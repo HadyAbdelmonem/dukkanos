@@ -40,7 +40,8 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "overrides": {
-        "minimatch": "11.0.10"
+        "minimatch": "11.0.10",
+        "glob": "15.0.0"
     },
     "dependencies": {
         "@inertiajs/vue3": "^3.11.0",
