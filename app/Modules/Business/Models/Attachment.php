@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 final class Attachment extends Model
 {
     use BelongsToBusiness;
+
     /** @use HasFactory<AttachmentFactory> */
     use HasFactory;
 

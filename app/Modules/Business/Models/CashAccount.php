@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 final class CashAccount extends Model
 {
     use BelongsToBusiness;
+
     /** @use HasFactory<CashAccountFactory> */
     use HasFactory;
 
