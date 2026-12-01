@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Models\AuditLog;
+use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Models\Role;
+use App\Modules\Business\Policies\AttachmentPolicy;
 use App\Modules\Business\Policies\AuditLogPolicy;
 use App\Modules\Business\Policies\BranchPolicy;
 use App\Modules\Business\Policies\BusinessMemberPolicy;
@@ -45,5 +47,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BusinessMember::class, BusinessMemberPolicy::class);
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(AuditLog::class, AuditLogPolicy::class);
+        Gate::policy(Attachment::class, AttachmentPolicy::class);
     }
 }

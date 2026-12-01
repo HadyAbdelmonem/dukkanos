@@ -108,6 +108,18 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'View the business audit log.',
             ],
+            'attachments.view' => [
+                'scope' => 'tenant',
+                'description' => 'View and download business attachments.',
+            ],
+            'attachments.upload' => [
+                'scope' => 'tenant',
+                'description' => 'Upload business attachments.',
+            ],
+            'attachments.delete' => [
+                'scope' => 'tenant',
+                'description' => 'Delete business attachments.',
+            ],
         ];
     }
 
@@ -135,6 +147,8 @@ final class RoleTemplates
                 'members.invite',
                 'roles.view',
                 'audit.view',
+                'attachments.view',
+                'attachments.upload',
             ],
             self::TEMPLATE_CASHIER => [
                 'business.view',
@@ -145,6 +159,7 @@ final class RoleTemplates
                 'business.settings.view',
                 'branch.view',
                 'audit.view',
+                'attachments.view',
             ],
             self::TEMPLATE_WAREHOUSE => [
                 'business.view',

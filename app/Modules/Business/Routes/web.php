@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Business\Controllers\AttachmentController;
 use App\Modules\Business\Controllers\AuditLogController;
 use App\Modules\Business\Controllers\BranchController;
 use App\Modules\Business\Controllers\BranchSettingController;
@@ -88,6 +89,16 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.audit.index');
     Route::get('/businesses/{business}/audit/{auditLog}', [AuditLogController::class, 'show'])
         ->name('businesses.audit.show');
+
+    Route::get('/businesses/{business}/attachments', [AttachmentController::class, 'index'])
+        ->name('businesses.attachments.index');
+    Route::post('/businesses/{business}/attachments', [AttachmentController::class, 'store'])
+        ->name('businesses.attachments.store');
+    Route::delete('/businesses/{business}/attachments/{attachment}', [AttachmentController::class, 'destroy'])
+        ->name('businesses.attachments.destroy');
+    Route::get('/businesses/{business}/attachments/{attachment}/download', [AttachmentController::class, 'download'])
+        ->middleware('signed')
+        ->name('businesses.attachments.download');
 
     Route::get('/invites', [InviteController::class, 'index'])
         ->name('invites.index');

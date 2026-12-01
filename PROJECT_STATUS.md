@@ -862,3 +862,65 @@ self-review, 15 modes).
   options).
 - **Next: F2.7 Attachments** (upload, storage, signed URLs,
   E2.9). F1.3 CI remains pending in parallel.
+
+## 25. Phase 2 — F2.7 Attachments service: DONE (1 Dec 2026)
+
+**F2.7 status: Done. E2.9 verified.** Full evidence in
+`docs/phase2/07-f2.7-plan.md` §2 (incl. the adversarial
+self-review, 14 modes).
+
+- Polymorphic `attachments` table (migration 000017):
+  `business_id`, `attachable_type`/`attachable_id`,
+  `uploaded_by`, `original_name`, `mime_type`, `size`, `disk`,
+  `path`, soft deletes. Files live on the private `local`
+  disk under `attachments/{business_id}/` with a random
+  40-hex-char name; the original filename is display-only
+  and never touches the filesystem.
+- Service `AttachmentService` (single seam): `store` (file
+  first, then row + audit in one transaction), `downloadUrl`
+  (signed route, 30-min TTL), `delete` (soft-delete only).
+  Per-kind limits from `config/attachments.php` — images
+  (jpg/png/webp) 5 MB, PDF 10 MB — closing the Phase 0 open
+  item "per-kind attachment limits". Malformed files rejected:
+  images must decode (`getimagesize`), PDFs must start with
+  `%PDF-`; the `mimes:` rule checks the real MIME via finfo.
+- Permissions `attachments.view` (Owner/Manager/Accountant),
+  `attachments.upload` (Owner/Manager), `attachments.delete`
+  (Owner only); migration 000017 backfills existing
+  businesses (proven by dropping the table and re-running
+  `up()`).
+- UI: business documents page (`/businesses/{business}/attachments`
+  — upload form, list, signed download links, delete
+  ConfirmDialog), linked from Business/Show. Downloads go
+  through the signed route (`signed` middleware) + tenant +
+  policy authorisation, streamed from private storage — never
+  a direct URL. Branch attachables work at the service level
+  (proven by a service test); the branch documents UI arrives
+  with the branch's own feature work.
+- Audit: `attachments.uploaded` / `attachments.deleted`.
+- **Pest 246 passed (1332 assertions, sqlite), Vitest 13 passed,
+  Pint PASS 218 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 1.73s, migrate:fresh --seed clean
+  (sqlite), live serve smoke (home 200, /login 200, /businesses
+  guest 302, /health 200).** Real MySQL 8.4 verification PENDING
+  via F1.3 CI or Windows/VPS (F1.7) — owner decision 1 Dec 2026
+  14:35: do NOT reinstall mysql-server on the build VM.
+- Deliberate-failure proof: weakening the policy (`delete` →
+  `return true`) failed the manager-cannot-delete test;
+  restoring passed it.
+- **Bugs found in verification (all fixed):** `tmpfile()`
+  trap — a fake image's file is deleted when the fake object
+  dies (test helpers must copy bytes to a real temp file
+  first); owners without 2FA are redirected to enrollment
+  before the tenant layer (use `actingAsOwner()` for the
+  uploading owner); service tests needing the booted app belong
+  in `tests/Feature/`, not `tests/Unit/`; `URL::hasValidSignature`
+  takes a Request, not a string; ConfirmDialog requires a
+  `message` prop (vue-tsc caught it).
+- **Environment note:** the build VM was replaced an EIGHTH
+  time on 2026-12-01 (~16:01 EET) and PHP vanished again; PHP
+  8.4.28 was restored by the platform's package replay (all
+  php8.4 debs were already in the apt cache). All F2.7 PHP
+  checks ran on the restored PHP 8.4.28.
+- **Next: F2.8 First-run wizard** (verifies E2.10 end-to-end).
+  F1.3 CI remains pending in parallel.
