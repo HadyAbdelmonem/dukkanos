@@ -29,8 +29,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $shortage_policy
  * @property string $rounding_mode
  * @property string|null $approval_threshold_amount
+ * @property string|null $first_warehouse_name First-run wizard (F2.8):
+ *                                             intended name of the first warehouse, seeded by F6 when the
+ *                                             business has no warehouse yet.
+ * @property string|null $first_cashbox_name First-run wizard (F2.8):
+ *                                           intended name of the first cashbox, seeded by Phase 5 when the
+ *                                           business has no cash account yet.
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'first_warehouse_name', 'first_cashbox_name'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;

@@ -924,3 +924,55 @@ self-review, 14 modes).
   checks ran on the restored PHP 8.4.28.
 - **Next: F2.8 First-run wizard** (verifies E2.10 end-to-end).
   F1.3 CI remains pending in parallel.
+
+## 26. Phase 2 — F2.8 First-run wizard: DONE (1 Dec 2026)
+
+**F2.8 status: Done. E2.10 verified.** Full evidence in
+`docs/phase2/08-f2.8-plan.md` §2 (incl. the adversarial
+self-review, 12 modes).
+
+- Four steps over the tested F2.3 Actions (no new domain
+  Actions): business (`CreateBusinessAction`) → settings
+  (`UpdateBusinessSettingsAction`: currency, timezone, fiscal
+  year) → first branch (`CreateBranchAction`) → warehouse +
+  cashbox names (`UpdateBusinessSettingsAction` again).
+- Warehouse placeholder + cashbox are REAL settings, not
+  stubs: migration 000018 adds `first_warehouse_name` /
+  `first_cashbox_name` to `business_settings`; the summary
+  page reads them back. Contract for later features: F6 seeds
+  the first warehouse from the name when a business has no
+  warehouse yet; Phase 5 seeds the first cash account the same
+  way. Opening balances are NOT collected — posting one needs
+  the accounting engine (Phase 4/5).
+- Progress in the session (`setup.business_id`,
+  `setup.step`, advanced only by a successful step
+  submission): steps cannot be skipped, and a user who already
+  belongs to a business is redirected to `/businesses` —
+  reopening creates no duplicates (E2.10). The 2FA enrollment
+  the middleware triggers mid-wizard (step 1 makes the user an
+  owner) is handled by resuming at the stored step afterwards
+  — proven by a test.
+- Routes: `GET/POST /setup/{business,settings,branch,finish}`,
+  `GET /setup`, `GET /setup/done` (single-use), behind
+  `['auth', 'two-factor']` — NOT `tenant` (the wizard creates
+  the business). Five Vue pages + lang ar/en `setup.php`; the
+  businesses empty state links to `/setup`.
+- **Pest 254 passed (1451 assertions, sqlite), Vitest 13 passed,
+  Pint PASS 227 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 1.67s, migrate:fresh --seed clean
+  (sqlite), live serve smoke (home 200, /login 200, /businesses
+  guest 302, /health 200, /setup guest 302).** Real MySQL 8.4
+  verification PENDING via F1.3 CI or Windows/VPS (F1.7) — owner
+  decision 1 Dec 2026 14:35: do NOT reinstall mysql-server on
+  the build VM.
+- Deliberate-failure proof: removing the step check from
+  `requireStep` failed the skip-ahead test; restoring passed it.
+- **Bugs found in verification (all fixed):** the wizard route
+  group was inserted mid-tenant-group (invites routes lost
+  their middleware + an unmatched `}` — anchor route-group
+  appends on the file's LAST route); EmptyState's slot is
+  named `action`, not default; vue-tsc rejects numbers in
+  `$t` replacements (string values needed).
+- **Next: F2.9 Cash-account/payment-method permissions**
+  (completes E2.5's end-to-end drawer check), then the Phase 2
+  gate review (E2.1–E2.10). F1.3 CI remains pending in parallel.

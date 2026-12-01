@@ -52,7 +52,16 @@ function confirmArchive(): void {
                 v-if="props.businesses.length === 0"
                 :title="$t('business.no_businesses')"
                 :message="$t('business.no_businesses_hint')"
-            />
+            >
+                <template #action>
+                    <a
+                        href="/setup"
+                        class="inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("setup.title") }}
+                    </a>
+                </template>
+            </EmptyState>
 
             <ul v-else class="flex flex-col gap-3">
                 <li

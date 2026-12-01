@@ -11,6 +11,7 @@ use App\Modules\Business\Controllers\BusinessMemberController;
 use App\Modules\Business\Controllers\BusinessSettingsController;
 use App\Modules\Business\Controllers\InviteController;
 use App\Modules\Business\Controllers\RoleController;
+use App\Modules\Business\Controllers\SetupWizardController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -106,4 +107,19 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('invites.accept');
     Route::post('/invites/{member}/decline', [InviteController::class, 'decline'])
         ->name('invites.decline');
+});
+
+// First-run wizard (F2.8). No `tenant` middleware: the wizard
+// creates the business, so there is no context yet.
+Route::middleware(['auth', 'two-factor'])->group(function (): void {
+    Route::get('/setup', [SetupWizardController::class, 'router'])->name('setup.index');
+    Route::get('/setup/business', [SetupWizardController::class, 'business'])->name('setup.business');
+    Route::post('/setup/business', [SetupWizardController::class, 'storeBusiness'])->name('setup.business.store');
+    Route::get('/setup/settings', [SetupWizardController::class, 'settings'])->name('setup.settings');
+    Route::post('/setup/settings', [SetupWizardController::class, 'storeSettings'])->name('setup.settings.store');
+    Route::get('/setup/branch', [SetupWizardController::class, 'branch'])->name('setup.branch');
+    Route::post('/setup/branch', [SetupWizardController::class, 'storeBranch'])->name('setup.branch.store');
+    Route::get('/setup/finish', [SetupWizardController::class, 'finish'])->name('setup.finish');
+    Route::post('/setup/finish', [SetupWizardController::class, 'storeFinish'])->name('setup.finish.store');
+    Route::get('/setup/done', [SetupWizardController::class, 'done'])->name('setup.done');
 });

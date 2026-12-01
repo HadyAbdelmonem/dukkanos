@@ -159,6 +159,32 @@ function actingAsOwner(array $attributes = []): User
     return $user;
 }
 
+/**
+ * Act as a 2FA-satisfied user with NO business (F2.8). The wizard
+ * creates the business, so its actor starts business-less — but
+ * step 1 makes them an owner, and the `two-factor` middleware
+ * would redirect them to enrollment on step 2. Enrolling up front
+ * lets the full flow run uninterrupted; the resume-after-enrollment
+ * case is tested separately with a plain user.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function actingAs2faUser(array $attributes = []): User
+{
+    $user = createUser($attributes);
+
+    $service = app(TwoFactorService::class);
+    $service->beginEnrollment($user);
+    $service->confirmEnrollment($user->fresh(), $service->currentCode($user->fresh()));
+
+    /** @var User $user */
+    $user = $user->fresh();
+
+    actingAs($user);
+
+    return $user;
+}
+
 /*
 |--------------------------------------------------------------------------
 | Test Case

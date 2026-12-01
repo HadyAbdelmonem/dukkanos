@@ -114,11 +114,11 @@ F2.3 (business & settings — businesses, branches, settings, tenant
 isolation E2.3) is done. F2.4 (membership & roles — ADR-014 project-owned
 role model, 5 templates, per-assignment branch/warehouse/cash-account
 scopes, invite flow, E2.5 verified for templates + mechanism) is done.
-F2.5 (tenant context), F2.6 (audit viewer) and F2.7
-(attachments service — private storage, signed download URLs,
-`attachments.view/upload/delete` permissions, E2.9) are done.
-F2.8 (first-run wizard) is next. Work proceeds one F-ID at a
-time.
+F2.5 (tenant context), F2.6 (audit viewer), F2.7
+(attachments service) and F2.8 (first-run wizard — 4 steps
+over the F2.3 Actions, E2.10 verified end-to-end) are done.
+F2.9 (cash-account/payment-method permissions) is next, then
+the Phase 2 gate review. Work proceeds one F-ID at a time.
 (E1.1). See `PROJECT_STATUS.md`.
 
 ## Phase 0 deliverables
