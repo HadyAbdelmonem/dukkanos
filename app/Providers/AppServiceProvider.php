@@ -12,6 +12,7 @@ use App\Modules\Business\Policies\BusinessMemberPolicy;
 use App\Modules\Business\Policies\BusinessPolicy;
 use App\Modules\Business\Policies\BusinessSettingsPolicy;
 use App\Modules\Business\Policies\RolePolicy;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,7 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Tenant context (F2.5, ADR-002): one resolved business per
+        // request, shared by the middleware, the global scope, and
+        // any service that needs it.
+        $this->app->singleton(TenantContext::class);
     }
 
     /**

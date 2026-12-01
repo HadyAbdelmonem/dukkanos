@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(['auth', 'two-factor'])->group(function (): void {
+Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses', [BusinessController::class, 'index'])
         ->name('businesses.index');
     Route::get('/businesses/create', [BusinessController::class, 'create'])

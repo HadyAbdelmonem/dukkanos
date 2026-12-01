@@ -2,16 +2,21 @@
 
 namespace App\Models;
 
+use App\Shared\Tenancy\BelongsToBusiness;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * Immutable audit-log entry (F1.5). Audit rows are never updated or
  * deleted by the application — there is no `updated_at` column.
- * `business_id` is nullable until Phase 2 wires tenant context.
+ * `business_id` is nullable for system/auth events; inside a
+ * resolved tenant request the TenantScope (F2.5) narrows audit
+ * reads to that business.
  */
 class AuditLog extends Model
 {
+    use BelongsToBusiness;
+
     public const UPDATED_AT = null;
 
     protected $fillable = [

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
+use App\Shared\Tenancy\TenantContext;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Resolves the tenant for the request (F2.5, ADR-002 decision 2).
+ *
+ * Runs AFTER `auth` and `two-factor` on the business route group.
+ * The route's `{business}` parameter names the business; the
+ * authenticated session's user plus an ACTIVE membership
+ * authorises it. A foreign or nonexistent id 404s — nothing leaks
+ * about whether it exists. Routes without a `{business}`
+ * parameter leave the context empty.
+ *
+ * The request payload is never consulted: a `business_id` (or
+ * branch / warehouse / cash-account id) submitted by the client
+ * is untrusted input (E2.4).
+ */
+final class ResolveTenantContext
+{
+    public function __construct(private readonly TenantContext $context) {}
+
+    /**
+     * @param  Closure(Request): Response  $next
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        $businessId = $request->route('business');
+
+        if ($businessId === null) {
+            return $next($request);
+        }
+
+        $businessId = (int) $businessId;
+
+        /** @var Business $business */
+        $business = Business::query()
+            ->whereHas('members', fn ($query) => $query
+                ->where('user_id', $request->user()->getKey())
+                ->where('status', BusinessMember::STATUS_ACTIVE))
+            ->findOrFail($businessId);
+
+        $this->context->set($business);
+
+        try {
+            return $next($request);
+        } finally {
+            // The context is strictly request-scoped: clear it once
+            // the response is built, so it can never leak into a
+            // later request sharing this application instance
+            // (tests, and any long-lived worker such as Octane).
+            $this->context->clear();
+        }
+    }
+}

@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\Permission;
 use App\Modules\Business\Models\Role;
 use App\Modules\Business\Support\RoleTemplates;
+use App\Shared\Tenancy\TenantScope;
 
 /**
  * Seeds the five template roles for a business (F2.4). Idempotent:
@@ -22,7 +23,10 @@ final class SeedBusinessRoles
     {
         foreach (RoleTemplates::templates() as $template => $permissionNames) {
             /** @var Role $role */
-            $role = Role::query()->firstOrCreate(
+            // Seeds roles for the given business, which may differ
+            // from the request's tenant context: bypass the
+            // TenantScope explicitly (F2.5).
+            $role = Role::query()->withoutGlobalScope(TenantScope::class)->firstOrCreate(
                 [
                     'business_id' => $business->getKey(),
                     'template' => $template,

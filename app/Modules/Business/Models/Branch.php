@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Business\Models;
 
 use App\Models\DocumentSequence;
+use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\BranchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['business_id', 'name_ar', 'name_en', 'status'])]
 final class Branch extends Model
 {
+    use BelongsToBusiness;
+
     /** @use HasFactory<BranchFactory> */
     use HasFactory;
 

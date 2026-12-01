@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureTwoFactorSatisfied;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveTenantContext;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Two-factor enforcement on protected routes (F2.2).
         $middleware->alias([
             'two-factor' => EnsureTwoFactorSatisfied::class,
+            // Tenant context resolution on business routes (F2.5).
+            'tenant' => ResolveTenantContext::class,
         ]);
 
         $middleware->web(append: [

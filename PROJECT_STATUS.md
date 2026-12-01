@@ -746,3 +746,63 @@ the adversarial self-review, 14 modes).
 - **Next: F2.5 Tenant context** (systemic scoping per ADR-002).
   F1.3 CI remains pending in parallel (unblocked — repo exists,
   first snapshot pushed).
+
+## 23. Phase 2 — F2.5 Tenant context: DONE (1 Dec 2026)
+
+**F2.5 status: Done. E2.3 re-verified (existing matrix passes
+with the scope as a second layer); E2.4 verified (8 tampering
+tests).** Full evidence in `docs/phase2/05-f2.5-plan.md` §2
+(incl. the adversarial self-review, 14 modes). No migration, no
+schema change, no UI — every `business_id` column already
+existed.
+
+- `TenantContext` (`app/Shared/Tenancy/`): per-request singleton
+  holding the resolved business; server-derived only (route
+  `{business}` + authenticated user's ACTIVE membership — never
+  a payload value). `ResolveTenantContext` middleware (alias
+  `tenant`, runs after `auth` + `two-factor` on the business
+  route group): foreign/nonexistent business id 404s; routes
+  without a `{business}` parameter leave the context empty.
+- `TenantScope` global scope + `BelongsToBusiness` trait: when
+  a context is resolved, queries on tenant-owned models are
+  narrowed to that business; without a context (console,
+  seeders, tests calling models directly) the scope adds
+  nothing — no existing behaviour changed. Trait applied to
+  BusinessSettings, Branch, BusinessMember, Role,
+  DocumentSequence, AuditLog. NOT applied: Business (the tenant
+  itself), Permission (global catalog), BranchSettings /
+  MemberRole / RolePermission (child tables, scoped via parent +
+  policies — documented rule: never query them directly without
+  the parent).
+- Cross-business calls bypass explicitly (2 sites, both
+  commented): `PermissionService::isOwnerAnywhere()` and
+  `SeedBusinessRoles::for()`. `ResolvesBusiness` stays as
+  defence-in-depth (per-controller membership re-check).
+- Tests: 18 new Pest tests (TenantScopeTest 5,
+  TenantContextMiddlewareTest 5, TenantTamperingTest 8).
+- **Pest 206 passed (1062 assertions, sqlite), Vitest 12 passed,
+  Pint PASS 196 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 2.03s, migrate:fresh --seed clean
+  (sqlite), live serve smoke (home 200, /login 200, /businesses
+  guest 302, /health 200).** Real MySQL 8.4 verification PENDING
+  via F1.3 CI or Windows/VPS (F1.7) — owner decision 1 Dec 2026
+  14:35: do NOT reinstall mysql-server on the build VM.
+- Deliberate-failure proof: removing the trait from Branch fails
+  the scope test; restoring passes all 10.
+- **Bugs found in verification (all fixed):** a `context()`
+  helper name collision (fatal); **nested relation scopes** —
+  `isOwnerAnywhere`'s `whereHas` on roles was silently narrowed
+  by the Role scope (bypass must cover the whole query chain);
+  **context leak across requests in one app instance** — the
+  singleton kept the business after the request ended (the
+  tampering settings test read B's settings as null); fixed by
+  clearing the context in the middleware's `finally` block
+  (tests and Octane share the app instance; php-fpm hides the
+  leak); a test-actor mistake (owner vs cashier for the 404
+  test); and a misleading test comment corrected (the show
+  page's branches are filtered by the relation FK, not the
+  scope — the scope is defence-in-depth today, proven at the
+  service level).
+- **Next: F2.6 Audit viewer** (filters, before/after diff,
+  immutable; must escape user-supplied audit changes — flagged
+  in the F2.1 self-review). F1.3 CI remains pending in parallel.

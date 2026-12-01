@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Business\Models;
 
+use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\BusinessSettingsFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount'])]
 final class BusinessSettings extends Model
 {
+    use BelongsToBusiness;
+
     /** @use HasFactory<BusinessSettingsFactory> */
     use HasFactory;
 

@@ -114,7 +114,9 @@ F2.3 (business & settings — businesses, branches, settings, tenant
 isolation E2.3) is done. F2.4 (membership & roles — ADR-014 project-owned
 role model, 5 templates, per-assignment branch/warehouse/cash-account
 scopes, invite flow, E2.5 verified for templates + mechanism) is done.
-F2.5 (tenant context) is next. Work
+F2.5 (tenant context — TenantContext service, ResolveTenantContext
+middleware, TenantScope global scope on tenant-owned models, E2.4
+tampering tests) is done. F2.6 (audit viewer) is next. Work
 proceeds one F-ID at a time.
 (E1.1). See `PROJECT_STATUS.md`.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Business\Models;
 
 use App\Modules\Identity\Models\User;
+use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\BusinessMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['business_id', 'user_id', 'status', 'invited_at', 'joined_at'])]
 final class BusinessMember extends Model
 {
+    use BelongsToBusiness;
+
     /** @use HasFactory<BusinessMemberFactory> */
     use HasFactory;
 

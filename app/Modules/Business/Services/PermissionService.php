@@ -10,6 +10,7 @@ use App\Modules\Business\Models\MemberRole;
 use App\Modules\Business\Models\Role;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Identity\Models\User;
+use App\Shared\Tenancy\TenantScope;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -81,10 +82,19 @@ final class PermissionService
     /** Does the user hold the Owner template role in ANY business? */
     public function isOwnerAnywhere(User $user): bool
     {
+        // Cross-business by definition ("Owner in ANY business"):
+        // the TenantScope must not narrow this to the request's
+        // business, so it is bypassed explicitly (F2.5).
         return BusinessMember::query()
+            ->withoutGlobalScope(TenantScope::class)
             ->where('user_id', $user->getKey())
             ->where('status', BusinessMember::STATUS_ACTIVE)
-            ->whereHas('memberRoles.role', fn ($query) => $query->where('template', RoleTemplates::TEMPLATE_OWNER))
+            // The nested role query is scoped too (Role carries the
+            // trait): bypass it as well, or an Owner role in another
+            // business is filtered out before the check sees it.
+            ->whereHas('memberRoles.role', fn ($query) => $query
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('template', RoleTemplates::TEMPLATE_OWNER))
             ->exists();
     }
 

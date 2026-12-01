@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Shared\Tenancy\BelongsToBusiness;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DocumentSequence extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = [
         'business_id',
         'branch_id',
