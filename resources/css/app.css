@@ -3,11 +3,6 @@
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../../storage/framework/views/*.php";
 
-/* E1.2 PROOF BREAK (build) — unknown utility; Vite build must fail. */
-.e12-proof {
-    @apply does-not-exist-xyz;
-}
-
 @theme {
     /* Instrument Sans is Latin-only; the Arabic-capable system fallbacks
        (Segoe UI, Tahoma, Arial) render Arabic until a webfont is chosen

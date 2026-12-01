@@ -5,8 +5,7 @@
 // (Africa/Cairo by default). Switching locale never mutates stored values —
 // these functions only format for display.
 
-// E1.2 PROOF BREAK (typecheck) — deliberately wrong type annotation.
-export const BUSINESS_TIMEZONE: number = "Africa/Cairo";
+export const BUSINESS_TIMEZONE = "Africa/Cairo";
 
 function bcp47(locale: string): string {
     return locale === "ar" ? "ar-EG" : "en-GB";

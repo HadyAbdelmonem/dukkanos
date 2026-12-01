@@ -3,8 +3,7 @@
 use App\Modules\Business\Support\AuditDiff;
 
 it('returns no rows for null or empty changes', function () {
-    // E1.2 PROOF BREAK (backend test) — deliberately failing assertion.
-    expect(AuditDiff::rows(null))->toBe(['e12-proof-break'])
+    expect(AuditDiff::rows(null))->toBe([])
         ->and(AuditDiff::rows([]))->toBe([]);
 });
 
