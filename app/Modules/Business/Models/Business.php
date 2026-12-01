@@ -83,6 +83,18 @@ final class Business extends Model
         return $this->hasMany(DocumentSequence::class);
     }
 
+    /** @return HasMany<CashAccount, $this> */
+    public function cashAccounts(): HasMany
+    {
+        return $this->hasMany(CashAccount::class);
+    }
+
+    /** @return HasMany<ApprovalRule, $this> */
+    public function approvalRules(): HasMany
+    {
+        return $this->hasMany(ApprovalRule::class);
+    }
+
     /** @param  Builder<Business>  $query */
     public function scopeActive($query): void
     {

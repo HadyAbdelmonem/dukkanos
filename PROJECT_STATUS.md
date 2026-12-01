@@ -976,3 +976,65 @@ self-review, 12 modes).
 - **Next: F2.9 Cash-account/payment-method permissions**
   (completes E2.5's end-to-end drawer check), then the Phase 2
   gate review (E2.1–E2.10). F1.3 CI remains pending in parallel.
+
+## 27. Phase 2 — F2.9 Cash-account & payment-method permissions: DONE (1 Dec 2026)
+
+**F2.9 status: Done. E2.5, E2.6 verified; E2.7 verified at the
+service + rules-UI level.** Full evidence in
+`docs/phase2/09-f2.9-plan.md` §2 (incl. the adversarial
+self-review, 14 modes).
+
+- **Real `cash_accounts` table** (migration 000019, minimal
+  master data: identity/scope + recorded opening balance; the
+  ledger, transfers, reconciliation and payments stay Phase 5)
+  + the `cash_account_id` FK on `member_roles` (left plain in
+  F2.4). Migration 000020 seeds the first account from the
+  wizard's `first_cashbox_name` (closes the F2.8 contract; F5.4
+  must NOT re-seed). List + detail UI are view-only; account
+  create/update/archive arrive with F5.4.
+- **11-permission catalog** (`cash_account.view`,
+  `view_balances`, `view_ledger`, `create_receipt`,
+  `create_payment`, `transfer`, `approve_transfer`,
+  `reverse_payment`, `reconcile`, `export_statement`,
+  `payment_method.edit_settings`, `backup.manage`) with
+  template grants (Owner all; Manager/Cashier/Accountant per
+  the plan). The workflow permissions are DEFINED here and
+  enforced by their features (F5.5/F5.6/F5.8/F5.9/F12.11) —
+  labelled in the catalog so nothing pretends to be enforced.
+- **Branch dimension inside cash checks (real design fix):**
+  `PermissionService::scopeMatches` for `cash_account` now
+  also checks the branch — a branch-1 Manager sees only
+  branch-1 accounts. The F2.4 drawer test now uses REAL
+  accounts (its fake id 1 is forbidden by the new FK).
+- **Approval rules + maker-checker** (`approval_rules`,
+  `approval_requests`, `ApprovalService`): threshold per action
+  (null = always), maker-checker flag, reason + approver +
+  timestamp + audit on every decision; the checker permission
+  is named by the calling workflow (F5.8 will pass
+  `cash_account.approve_transfer`). Rules are business settings
+  (`business.settings.update`, changes audited). E2.7's
+  end-to-end transfer approval completes at F5.8.
+- **Invite form gains the cash-account scope** (a cashier is
+  assigned to one drawer); the members list shows the account
+  name instead of a raw id.
+- **Pest 273 passed (1654 assertions, sqlite), Vitest 13 passed,
+  Pint PASS 250 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 1.85s, migrate:fresh --seed clean
+  (sqlite), live serve smoke (home 200, /login 200, /businesses
+  guest 302, /health 200, /setup guest 302).** Real MySQL 8.4
+  verification PENDING via F1.3 CI or Windows/VPS (F1.7) — owner
+  decision 1 Dec 2026 14:35: do NOT reinstall mysql-server on
+  the build VM.
+- Deliberate-failure proof: dropping the branch dimension from
+  the `cash_account` scope arm failed the branch-scoped manager
+  test; restoring passed it.
+- **Bugs found in verification (all fixed):** the F2.4 drawer
+  test broke on the new FK (now uses real accounts);
+  `permissionService()` moved from PermissionServiceTest to
+  `tests/Pest.php` (invisible when another file runs alone);
+  sqlite returns DECIMAL as int where MySQL returns the string
+  (tests compare money numerically); Inertia test props arrive
+  as Collections, not arrays.
+- **Phase 2's feature work is now COMPLETE (F2.1–F2.9). Next:
+  the Phase 2 gate review (E2.1–E2.10).** F1.3 CI remains
+  pending in parallel.

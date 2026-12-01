@@ -55,4 +55,10 @@ final class MemberRole extends Model
     {
         return $this->belongsTo(Branch::class);
     }
+
+    /** @return BelongsTo<CashAccount, $this> */
+    public function cashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class);
+    }
 }

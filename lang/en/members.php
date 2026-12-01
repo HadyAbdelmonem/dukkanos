@@ -41,4 +41,8 @@ return [
     'no_invites' => 'No pending invitations.',
     'accept' => 'Accept',
     'decline' => 'Decline',
+    'cash_account_not_in_business' => 'The selected cash account does not belong to this business.',
+    'cash_account_scope' => 'Cash-account scope (optional)',
+    'cash_account_scope_hint' => 'Leave empty for the role to cover all accounts, or pick one account to restrict it to — a cashier sees and uses only their assigned account.',
+    'all_cash_accounts' => 'All accounts',
 ];

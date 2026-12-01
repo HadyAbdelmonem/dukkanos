@@ -110,6 +110,18 @@ function confirmArchiveBranch(): void {
                         {{ $t("attachments.title") }}
                     </a>
                     <a
+                        :href="`/businesses/${props.business.id}/cash-accounts`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("cash_accounts.title") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/approval-rules`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("approval.title") }}
+                    </a>
+                    <a
                         :href="`/businesses/${props.business.id}/edit`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >

@@ -7,6 +7,7 @@ namespace App\Modules\Business\Actions;
 use App\Actions\Action;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\MemberRole;
 use App\Modules\Business\Models\Role;
 use App\Modules\Identity\Models\User;
@@ -24,15 +25,29 @@ final class InviteMemberAction extends Action
     {
         /** @var Business $business */
         /** @var User $inviter */
-        [$business, $inviter, $email, $role, $branchId] = $args;
+        [$business, $inviter, $email, $role, $branchId, $cashAccountId] = $args;
 
         /** @var Role $role */
         /** @var int|null $branchId */
+        /** @var int|null $cashAccountId */
         /** @var string $email */
         if ($role->business_id !== $business->getKey()) {
             throw ValidationException::withMessages([
                 'role_id' => trans('members.role_not_in_business'),
             ]);
+        }
+
+        if ($cashAccountId !== null) {
+            $accountInBusiness = CashAccount::query()
+                ->where('business_id', $business->getKey())
+                ->whereKey($cashAccountId)
+                ->exists();
+
+            if (! $accountInBusiness) {
+                throw ValidationException::withMessages([
+                    'cash_account_id' => trans('members.cash_account_not_in_business'),
+                ]);
+            }
         }
 
         /** @var User|null $invited */
@@ -66,12 +81,14 @@ final class InviteMemberAction extends Action
             'business_member_id' => $member->getKey(),
             'role_id' => $role->getKey(),
             'branch_id' => $branchId,
+            'cash_account_id' => $cashAccountId,
         ]);
 
         AuditLogger::record('members.invited', $member, [
             'email' => $email,
             'role' => $role->name,
             'branch_id' => $branchId,
+            'cash_account_id' => $cashAccountId,
         ], $inviter, $business->getKey());
 
         return $member;

@@ -120,6 +120,59 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Delete business attachments.',
             ],
+            // Cash-account permissions (F2.9). The workflow
+            // permissions (receipt/payment, transfer, reversal,
+            // reconcile, export) are DEFINED here and enforced by
+            // their features (F5.6/F5.8/F5.9); the view permissions
+            // are enforced by F2.9's cash-account pages.
+            'cash_account.view' => [
+                'scope' => 'cash_account',
+                'description' => 'View a cash account.',
+            ],
+            'cash_account.view_balances' => [
+                'scope' => 'cash_account',
+                'description' => 'View a cash account balance.',
+            ],
+            'cash_account.view_ledger' => [
+                'scope' => 'cash_account',
+                'description' => 'View a cash account movement ledger.',
+            ],
+            'cash_account.create_receipt' => [
+                'scope' => 'cash_account',
+                'description' => 'Create a receipt into a cash account (enforced at F5.6).',
+            ],
+            'cash_account.create_payment' => [
+                'scope' => 'cash_account',
+                'description' => 'Create a payment from a cash account (enforced at F5.6).',
+            ],
+            'cash_account.transfer' => [
+                'scope' => 'cash_account',
+                'description' => 'Transfer between cash accounts (enforced at F5.8).',
+            ],
+            'cash_account.approve_transfer' => [
+                'scope' => 'cash_account',
+                'description' => 'Approve a cash transfer (enforced at F5.8).',
+            ],
+            'cash_account.reverse_payment' => [
+                'scope' => 'cash_account',
+                'description' => 'Reverse a payment (enforced at F5.6).',
+            ],
+            'cash_account.reconcile' => [
+                'scope' => 'cash_account',
+                'description' => 'Reconcile a cash account (enforced at F5.9).',
+            ],
+            'cash_account.export_statement' => [
+                'scope' => 'cash_account',
+                'description' => 'Export a cash account statement (enforced at F5.9).',
+            ],
+            'payment_method.edit_settings' => [
+                'scope' => 'tenant',
+                'description' => 'Edit payment-method settings (enforced at F5.5).',
+            ],
+            'backup.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage backup settings (enforced at F12.11).',
+            ],
         ];
     }
 
@@ -149,10 +202,23 @@ final class RoleTemplates
                 'audit.view',
                 'attachments.view',
                 'attachments.upload',
+                'cash_account.view',
+                'cash_account.view_balances',
+                'cash_account.view_ledger',
+                'cash_account.create_receipt',
+                'cash_account.create_payment',
+                'cash_account.transfer',
+                'cash_account.approve_transfer',
+                'cash_account.export_statement',
+                'payment_method.edit_settings',
             ],
             self::TEMPLATE_CASHIER => [
                 'business.view',
                 'branch.view',
+                'cash_account.view',
+                'cash_account.view_balances',
+                'cash_account.create_receipt',
+                'cash_account.create_payment',
             ],
             self::TEMPLATE_ACCOUNTANT => [
                 'business.view',
@@ -160,6 +226,12 @@ final class RoleTemplates
                 'branch.view',
                 'audit.view',
                 'attachments.view',
+                'cash_account.view',
+                'cash_account.view_balances',
+                'cash_account.view_ledger',
+                'cash_account.reverse_payment',
+                'cash_account.reconcile',
+                'cash_account.export_statement',
             ],
             self::TEMPLATE_WAREHOUSE => [
                 'business.view',

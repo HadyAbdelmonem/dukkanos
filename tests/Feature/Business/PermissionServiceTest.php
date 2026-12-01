@@ -1,18 +1,13 @@
 <?php
 
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\MemberRole;
 use App\Modules\Business\Models\Permission;
-use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Support\RoleTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
-
-function permissionService(): PermissionService
-{
-    return app(PermissionService::class);
-}
 
 it('grants the owner template every catalog permission', function () {
     $owner = actingAsUser();
@@ -169,24 +164,35 @@ it('scopes cash-account assignments by drawer (E2.5 drawer test)', function () {
     $owner = actingAsUser();
     $business = createBusinessFor($owner);
 
-    // No cash-account-scoped permission exists in the catalog yet
-    // (Phase 5 / F2.9), and no cash_accounts table either — so this
-    // test seeds a test-only cash-account-scoped permission and
-    // proves the drawer rule: a cashier assigned to drawer 1 cannot
-    // use drawer 2.
-    $permission = Permission::create([
-        'name' => 'test.cash_account_scope',
-        'scope' => 'cash_account',
-        'description' => 'Test-only cash-account-scoped permission.',
-    ]);
-
-    $role = $business->roles()->where('template', RoleTemplates::TEMPLATE_CASHIER)->firstOrFail();
-    $role->permissions()->attach($permission->getKey());
+    // F2.9: cash_accounts are real now, so the drawer test uses
+    // real accounts (the F2.4 version used a test-only permission
+    // and a fake id 1, which the new FK on member_roles forbids).
+    // The catalog permission is the real cash_account.view.
+    $branch = createBranch(['business_id' => $business->getKey()]);
+    $drawer1 = CashAccount::factory()->create(['business_id' => $business->getKey(), 'branch_id' => $branch->getKey()]);
+    $drawer2 = CashAccount::factory()->create(['business_id' => $business->getKey(), 'branch_id' => $branch->getKey()]);
 
     $cashier = createUser();
-    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER, null, null, 1);
+    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER, null, null, $drawer1->getKey());
 
-    expect(permissionService()->userCan($cashier, $business, 'test.cash_account_scope', null, null, 1))->toBeTrue()
-        ->and(permissionService()->userCan($cashier, $business, 'test.cash_account_scope', null, null, 2))->toBeFalse()
-        ->and(permissionService()->userCan($cashier, $business, 'test.cash_account_scope'))->toBeFalse();
+    expect(permissionService()->userCan($cashier, $business, 'cash_account.view', null, null, $drawer1->getKey()))->toBeTrue()
+        ->and(permissionService()->userCan($cashier, $business, 'cash_account.view', null, null, $drawer2->getKey()))->toBeFalse()
+        ->and(permissionService()->userCan($cashier, $business, 'cash_account.view'))->toBeFalse();
+});
+
+it('restricts a branch-scoped manager to that branch’s cash accounts (F2.9)', function () {
+    $owner = actingAsUser();
+    $business = createBusinessFor($owner);
+
+    $branch1 = createBranch(['business_id' => $business->getKey()]);
+    $branch2 = createBranch(['business_id' => $business->getKey()]);
+    $account1 = CashAccount::factory()->create(['business_id' => $business->getKey(), 'branch_id' => $branch1->getKey()]);
+    $account2 = CashAccount::factory()->create(['business_id' => $business->getKey(), 'branch_id' => $branch2->getKey()]);
+
+    $manager = createUser();
+    addMemberWithRole($manager, $business, RoleTemplates::TEMPLATE_MANAGER, $branch1->getKey());
+
+    expect(permissionService()->userCan($manager, $business, 'cash_account.view', $branch1->getKey(), null, $account1->getKey()))->toBeTrue()
+        ->and(permissionService()->userCan($manager, $business, 'cash_account.view', $branch2->getKey(), null, $account2->getKey()))->toBeFalse()
+        ->and(permissionService()->userCan($manager, $business, 'cash_account.view'))->toBeFalse();
 });

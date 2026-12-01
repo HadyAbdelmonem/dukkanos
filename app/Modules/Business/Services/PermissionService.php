@@ -139,7 +139,12 @@ final class PermissionService
             'tenant' => true,
             'branch' => $assignment->branch_id === null || $assignment->branch_id === $branchId,
             'warehouse' => $assignment->warehouse_id === null || $assignment->warehouse_id === $warehouseId,
-            'cash_account' => $assignment->cash_account_id === null || $assignment->cash_account_id === $cashAccountId,
+            // Cash accounts also respect the branch dimension
+            // (F2.9, plan §0.7): a branch-scoped Manager sees only
+            // that branch's accounts. Callers pass the account's
+            // branch id as $branchId.
+            'cash_account' => ($assignment->cash_account_id === null || $assignment->cash_account_id === $cashAccountId)
+                && ($assignment->branch_id === null || $assignment->branch_id === $branchId),
             default => false,
         };
     }

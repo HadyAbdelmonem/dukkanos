@@ -185,6 +185,17 @@ function actingAs2faUser(array $attributes = []): User
     return $user;
 }
 
+/**
+ * The permission-check seam (F2.4). Moved here from
+ * PermissionServiceTest so every test file can call it — a
+ * helper defined in one test file is only loaded when that
+ * file runs.
+ */
+function permissionService(): PermissionService
+{
+    return app(PermissionService::class);
+}
+
 /*
 |--------------------------------------------------------------------------
 | Test Case

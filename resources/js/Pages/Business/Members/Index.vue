@@ -16,6 +16,7 @@ interface MemberRoleRow {
     branch_name: string | null;
     warehouse_id: number | null;
     cash_account_id: number | null;
+    cash_account_name: string | null;
 }
 
 interface MemberRow {
@@ -39,17 +40,25 @@ interface BranchOption {
     name_en: string;
 }
 
+interface CashAccountOption {
+    id: number;
+    name_ar: string;
+    name_en: string;
+}
+
 const props = defineProps<{
     business: { id: number; name: string };
     members: MemberRow[];
     roles: RoleOption[];
     branches: BranchOption[];
+    cashAccounts: CashAccountOption[];
 }>();
 
 const inviteForm = useForm({
     email: "",
     role_id: props.roles[0]?.id ?? 0,
     branch_id: "",
+    cash_account_id: "",
 });
 
 function submitInvite(): void {
@@ -170,6 +179,32 @@ function reactivate(id: number): void {
                             {{ $t("members.branch_scope_hint") }}
                         </p>
                     </div>
+
+                    <div class="flex-1">
+                        <label
+                            for="cash_account_id"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("members.cash_account_scope") }}
+                        </label>
+                        <select
+                            id="cash_account_id"
+                            v-model="inviteForm.cash_account_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("members.all_cash_accounts") }}</option>
+                            <option
+                                v-for="account in props.cashAccounts"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.name_ar }} / {{ account.name_en }}
+                            </option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">
+                            {{ $t("members.cash_account_scope_hint") }}
+                        </p>
+                    </div>
                 </div>
 
                 <button
@@ -211,8 +246,8 @@ function reactivate(id: number): void {
                             <span v-if="role.warehouse_id">
                                 warehouse {{ role.warehouse_id }} ·
                             </span>
-                            <span v-if="role.cash_account_id">
-                                cash account {{ role.cash_account_id }} ·
+                            <span v-if="role.cash_account_name">
+                                {{ role.cash_account_name }} ·
                             </span>
                             {{ role.template }}
                         </p>

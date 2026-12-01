@@ -33,7 +33,7 @@ final class BusinessMemberController extends Controller
 
         Gate::authorize('viewAny', [BusinessMember::class, $business]);
 
-        $business->load(['members.user', 'members.memberRoles.role', 'members.memberRoles.branch', 'roles']);
+        $business->load(['members.user', 'members.memberRoles.role', 'members.memberRoles.branch', 'members.memberRoles.cashAccount', 'roles']);
 
         return Inertia::render('Business/Members/Index', [
             'business' => [
@@ -60,6 +60,9 @@ final class BusinessMemberController extends Controller
                         : null,
                     'warehouse_id' => $assignment->warehouse_id,
                     'cash_account_id' => $assignment->cash_account_id,
+                    'cash_account_name' => $assignment->cashAccount !== null
+                        ? $assignment->cashAccount->name_ar.' / '.$assignment->cashAccount->name_en
+                        : null,
                 ])->values(),
             ])->values(),
             'roles' => $business->roles->map(fn (Role $role) => [
@@ -71,6 +74,11 @@ final class BusinessMemberController extends Controller
                 'id' => $branch->id,
                 'name_ar' => $branch->name_ar,
                 'name_en' => $branch->name_en,
+            ])->values(),
+            'cashAccounts' => $business->cashAccounts->map(fn ($account) => [
+                'id' => $account->id,
+                'name_ar' => $account->name_ar,
+                'name_en' => $account->name_en,
             ])->values(),
         ]);
     }
@@ -95,6 +103,7 @@ final class BusinessMemberController extends Controller
             $validated['email'],
             $role,
             $validated['branch_id'] ?? null,
+            $validated['cash_account_id'] ?? null,
         );
 
         return back()->with('success', trans('members.invited'));

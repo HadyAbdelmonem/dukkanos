@@ -41,6 +41,11 @@ final class InviteMemberRequest extends FormRequest
                 'integer',
                 Rule::exists('branches', 'id')->where('business_id', $businessId),
             ],
+            'cash_account_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('cash_accounts', 'id')->where('business_id', $businessId),
+            ],
         ];
     }
 }

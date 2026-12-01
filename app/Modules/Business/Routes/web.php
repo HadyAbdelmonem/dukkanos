@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Business\Controllers\ApprovalRuleController;
 use App\Modules\Business\Controllers\AttachmentController;
 use App\Modules\Business\Controllers\AuditLogController;
 use App\Modules\Business\Controllers\BranchController;
@@ -9,6 +10,7 @@ use App\Modules\Business\Controllers\BranchSettingController;
 use App\Modules\Business\Controllers\BusinessController;
 use App\Modules\Business\Controllers\BusinessMemberController;
 use App\Modules\Business\Controllers\BusinessSettingsController;
+use App\Modules\Business\Controllers\CashAccountController;
 use App\Modules\Business\Controllers\InviteController;
 use App\Modules\Business\Controllers\RoleController;
 use App\Modules\Business\Controllers\SetupWizardController;
@@ -100,6 +102,15 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/attachments/{attachment}/download', [AttachmentController::class, 'download'])
         ->middleware('signed')
         ->name('businesses.attachments.download');
+
+    Route::get('/businesses/{business}/cash-accounts', [CashAccountController::class, 'index'])
+        ->name('businesses.cash-accounts.index');
+    Route::get('/businesses/{business}/cash-accounts/{account}', [CashAccountController::class, 'show'])
+        ->name('businesses.cash-accounts.show');
+    Route::get('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'index'])
+        ->name('businesses.approval-rules.index');
+    Route::patch('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'update'])
+        ->name('businesses.approval-rules.update');
 
     Route::get('/invites', [InviteController::class, 'index'])
         ->name('invites.index');

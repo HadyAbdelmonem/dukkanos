@@ -117,8 +117,11 @@ scopes, invite flow, E2.5 verified for templates + mechanism) is done.
 F2.5 (tenant context), F2.6 (audit viewer), F2.7
 (attachments service) and F2.8 (first-run wizard — 4 steps
 over the F2.3 Actions, E2.10 verified end-to-end) are done.
-F2.9 (cash-account/payment-method permissions) is next, then
-the Phase 2 gate review. Work proceeds one F-ID at a time.
+F2.9 (cash-account/payment-method permissions — real
+cash_accounts table, 11-permission catalog, approval rules +
+maker-checker service, E2.5/E2.6/E2.7) is done. Next is the
+Phase 2 gate review (E2.1–E2.10). Work proceeds one F-ID at a
+time.
 (E1.1). See `PROJECT_STATUS.md`.
 
 ## Phase 0 deliverables
