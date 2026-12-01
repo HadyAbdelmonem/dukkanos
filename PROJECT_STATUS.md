@@ -554,9 +554,11 @@ runbook `docs/phase1/07-f1.7-deploy-runbook.md`.
 - **Pest 104 passed (374 assertions), Vitest 10 passed, Pint/
   PHPStan/ESLint/Prettier/vue-tsc clean, build 1.69s, migrate:fresh
   clean, live HTTP 200 (home + login), /profile as guest 302.**
-- Open item: the password policy (min 8, letters + numbers) is
+- ~~Open item: the password policy (min 8, letters + numbers) is
   PROPOSED — the Phase 0 open item still awaits the owner's
-  confirmation.
+  confirmation.~~ **CLOSED 1 Dec 2026 (Phase 2 gate decision 2):
+  the password policy (min 8, letters + numbers) is APPROVED as
+  proposed.**
 - **Next: F2.2 Two-factor auth (TOTP).**
 
 ## 20. Phase 2 — F2.2 Two-factor auth (TOTP, in-house): DONE (1 Dec 2026)
@@ -1038,3 +1040,41 @@ self-review, 14 modes).
 - **Phase 2's feature work is now COMPLETE (F2.1–F2.9). Next:
   the Phase 2 gate review (E2.1–E2.10).** F1.3 CI remains
   pending in parallel.
+
+## 28. Phase 2 gate review: PREPARED, awaiting the owner's decision (1 Dec 2026)
+
+- Review document: `docs/phase2/10-gate-review.md` — every
+  E2.1–E2.10 case with its verdict and evidence, final
+  verification numbers (Pest 273 passed / 1654 assertions,
+  sqlite), the honest gaps (real MySQL 8.4 pending, F1.3 CI
+  pending, E2.7 end-to-end at F5.8, workflow permissions
+  enforced by their Phase 5 features, 2FA residual risk), and
+  the five decisions the owner still owes (the gate itself,
+  password policy, ADR-014, accountant before Phase 4, F1.3
+  CI go-ahead).
+- **The gate is NOT passed until Hady says so.** Phase 3
+  (F3.1 Core catalog) starts only after his approval.
+
+## 29. Phase 2 gate: PASSED (1 Dec 2026)
+
+**Owner decision (1 Dec 2026 ~16:47 EET): the Phase 2 gate is
+APPROVED.** All five items from the gate review are decided:
+
+1. **Phase 2 gate — APPROVED.** Phase 2 (F2.1–F2.9) is closed.
+   Phase 3 starts at F3.1 Core catalog, one F-ID at a time.
+2. **Password policy — APPROVED as proposed** (minimum 8
+   characters, letters + numbers). The Phase 0 open item is
+   closed; `PasswordPolicy` already implements exactly this.
+3. **ADR-014 — APPROVED.** The project-owned role model
+   (multi-dimensional scopes: tenant, branch, warehouse, cash
+   account) without Spatie is confirmed; the ADR status line
+   now records the owner's explicit approval.
+4. **Accountant reviewer — remains TBD.** Hady will name the
+   accountant before Phase 4 starts (Phase 4 entry blocker,
+   unchanged).
+5. **F1.3 CI — GO-AHEAD APPROVED.** GitHub Actions CI is set up
+   and run now, including the E1.2 deliberate-failure proof on
+   a temporary branch (main stays green). The pipeline runs the
+   full Pest suite against a real MySQL 8.4 service container;
+   FEATURE_LEDGER.md is updated once real MySQL 8.4
+   verification passes.

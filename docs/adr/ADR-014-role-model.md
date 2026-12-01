@@ -1,6 +1,6 @@
 # ADR-014 — Role model: project-owned, per the ERD (no Spatie)
 
-- **Status:** Approved — F2.4, 1 Dec 2026 (owner: Hady Abdelmonem; decision recorded by the implementing engineer per the Phase 0 fallback clause)
+- **Status:** Approved — owner approval confirmed explicitly on 1 Dec 2026 (Phase 2 gate decision 3; Hady Abdelmonem). The decision was first recorded at F2.4 under the Phase 0 fallback clause and is now confirmed by the owner's own word.
 - **Date:** 2026-12-01
 - **Deciders:** Owner (approver); senior product engineer / architect (author)
 - **Roadmap references:** Roadmap line 187 (F2.4), line 194 (permission scoping), E2.5 (role and scope matrix); Baseline §16 §7.1 (spatie decision note)

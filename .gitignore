@@ -26,3 +26,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 lang/php_*.json
+
+# Playwright
+/test-results/
+/playwright-report/
