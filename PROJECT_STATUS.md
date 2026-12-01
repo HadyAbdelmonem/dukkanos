@@ -667,3 +667,82 @@ adversarial self-review).
 - **Next: F2.4 Membership & roles** (migrate `is_owner` and
   `owner_user_id` into roles/members; Spatie per-business scoping
   proven by E2.3/E2.5).
+
+## 22. Phase 2 — F2.4 Membership & roles: DONE (1 Dec 2026)
+
+**F2.4 status: Done. E2.5 verified for templates + scope mechanism;
+end-to-end drawer check through a real cash account completes at
+F2.9.** Full evidence in `docs/phase2/04-f2.4-plan.md` §8 (incl.
+the adversarial self-review, 14 modes).
+
+- **ADR-014: project-owned role model; `spatie/laravel-permission`
+  NOT installed.** Spatie's global-name schema does not match the
+  approved ERD, it has no per-assignment scopes
+  (`member_roles.branch_id/warehouse_id/cash_account_id`), and its
+  global role names collide across businesses. Enforcement stays
+  native Policies/Gates; checks go through one seam,
+  `PermissionService::userCan()`. The decision is reversible and
+  is flagged to the owner in the F2.4 report.
+- Migrations `2026_12_01_000010–000015`: business_members
+  (status invited/active/suspended/declined, unique
+  business+user), roles (per-business, template + custom, unique
+  business+name), permissions (global catalog, scope column,
+  seeded), role_permissions, member_roles (branch FK nullOnDelete;
+  warehouse_id / cash_account_id plain nullable — FKs land in
+  F6 / Phase 5), and the data migration 000015 (provisional
+  `owner_user_id` / `is_owner` → active Owner memberships, then
+  both columns dropped).
+- Permission catalog: 15 permissions (tenant + branch scopes).
+  Templates: Owner (all), Manager, Cashier, Accountant, Warehouse.
+  `RoleTemplates` is the single source of truth (catalog +
+  templates), used by the seeder, migration 000015, and tests.
+  Scope rule: a check without a scope id is granted only by an
+  unscoped assignment; a check with a scope id passes for an
+  unscoped or matching assignment.
+- Services/Actions: `PermissionService` (userCan, isOwnerOf,
+  isOwnerAnywhere, activeOwnerCount), `SeedBusinessRoles`
+  (idempotent), CreateBusinessAction extended (seeds roles +
+  creator member + Owner role in the same transaction),
+  Invite/Accept/Decline/Suspend/Reactivate/Remove member actions
+  (last-active-Owner guard), Create/Update/Delete role actions
+  (templates: permissions editable, never deletable/renamable).
+  Policies are now permission checks (`BusinessMemberPolicy`,
+  `RolePolicy` added; branch create/store gained an explicit
+  `createBranch` gate — F2.3 had none). Resolution is
+  `ResolvesBusiness::accessibleBusiness()` (active membership or
+  404). `TwoFactorService::requiresEnrollment` now uses
+  `isOwnerAnywhere` (membership, not the dropped flag).
+- UI: Members Index (invite form, suspend/reactivate/remove),
+  Roles Index + Edit (permission checkboxes), Invites Index
+  (accept/decline), AppLayout Invites link, Business/Show
+  Members + Roles links; `lang/{ar,en}/members.php` + `roles.php`.
+- Tests: 28 new Pest tests (PermissionServiceTest 9,
+  MemberInviteTest 9, RoleTest 7, OwnerMigrationTest 2,
+  TenantIsolationTest +1 — a member with only `business.view`
+  gets 403 on settings update, not 404).
+- **Pest 188 passed (1006 assertions, sqlite), Vitest 12 passed,
+  Pint PASS 189 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 2.06s, migrate:fresh --seed clean
+  (sqlite), live serve smoke (home 200, /login 200, /businesses
+  guest 302, /health 200).** Real MySQL 8.4 verification PENDING
+  via F1.3 CI or Windows/VPS (F1.7) — owner decision 1 Dec 2026
+  14:35: do NOT reinstall mysql-server on the build VM.
+- Deliberate-failure proof: weakening `userCan`'s active-status
+  check fails 5+ PermissionService tests; restore passes all 13.
+- **Bugs found in verification (all fixed):** the 000015 sqlite
+  dropColumn (three separate Schema::table steps); the `: void`
+  vs `: mixed` covariance repeat (RemoveMember/DeleteRole
+  actions); the `actingAsOwner` stale-user bug (fresh() after 2FA
+  confirm — owners on business routes must use `actingAsOwner()`);
+  Form Request route params are strings (`(int) $this->route(...)`);
+  missing test imports; OwnerMigrationTest index; RoleController
+  ordering (`orderBy('id')`); and the deep one — **the sqlite
+  table-rebuild cascade**: `PRAGMA foreign_keys = 0` is a no-op
+  inside a transaction, so dropping the `businesses` column
+  cascade-deleted the memberships just created; fixed by
+  reordering `up()` (read links into memory → drop columns →
+  insert memberships). Documented in the migration docblock and
+  plan §8.2.
+- **Next: F2.5 Tenant context** (systemic scoping per ADR-002).
+  F1.3 CI remains pending in parallel (unblocked — repo exists,
+  first snapshot pushed).

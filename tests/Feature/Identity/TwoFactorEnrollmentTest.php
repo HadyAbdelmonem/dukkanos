@@ -197,7 +197,8 @@ it('rejects a replayed confirmation code', function (): void {
 });
 
 it('redirects an owner without 2fa to enrollment on login and on protected routes', function (): void {
-    $owner = createUser(['password' => Hash::make('secret123'), 'is_owner' => true]);
+    $owner = createUser(['password' => Hash::make('secret123')]);
+    createBusinessFor($owner);
 
     login2fa($owner)->assertRedirect(route('two_factor.enroll'));
 
@@ -210,7 +211,8 @@ it('redirects an owner without 2fa to enrollment on login and on protected route
 it('lets an owner without 2fa log in normally when enforcement is off', function (): void {
     config(['two_factor.owner_enforced' => false]);
 
-    $owner = createUser(['password' => Hash::make('secret123'), 'is_owner' => true]);
+    $owner = createUser(['password' => Hash::make('secret123')]);
+    createBusinessFor($owner);
 
     login2fa($owner)->assertRedirect('/');
 

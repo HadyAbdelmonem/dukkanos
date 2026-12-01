@@ -6,10 +6,8 @@ namespace App\Modules\Business\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Actions\UpdateBusinessSettingsAction;
-use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Requests\UpdateBusinessSettingsRequest;
-use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -18,9 +16,11 @@ use Inertia\Response;
 /** Business settings screens (F2.3). */
 final class BusinessSettingsController extends Controller
 {
+    use ResolvesBusiness;
+
     public function edit(int $business): Response
     {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
 
         /** @var BusinessSettings $settings */
         $settings = $business->settings()->firstOrFail();
@@ -53,7 +53,7 @@ final class BusinessSettingsController extends Controller
         UpdateBusinessSettingsRequest $request,
         UpdateBusinessSettingsAction $action,
     ): RedirectResponse {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
 
         /** @var BusinessSettings $settings */
         $settings = $business->settings()->firstOrFail();
@@ -64,22 +64,5 @@ final class BusinessSettingsController extends Controller
 
         return redirect()->route('businesses.show', $business)
             ->with('success', trans('business.settings_updated'));
-    }
-
-    private function ownedBusiness(int $id): Business
-    {
-        /** @var Business $business */
-        $business = Business::where('owner_user_id', $this->user()->getKey())
-            ->findOrFail($id);
-
-        return $business;
-    }
-
-    private function user(): User
-    {
-        /** @var User $user */
-        $user = auth()->user();
-
-        return $user;
     }
 }

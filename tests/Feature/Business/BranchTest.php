@@ -15,8 +15,8 @@ use function Pest\Laravel\post;
 uses(RefreshDatabase::class);
 
 it('creates a branch under an owned business', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
 
     post("/businesses/{$business->getKey()}/branches", [
         'name_ar' => 'الفرع الرئيسي',
@@ -42,8 +42,8 @@ it('creates a branch under an owned business', function () {
 });
 
 it('requires both branch names', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
 
     post("/businesses/{$business->getKey()}/branches", ['name_ar' => 'x'])
         ->assertSessionHasErrors('name_en');
@@ -55,8 +55,8 @@ it('requires both branch names', function () {
 });
 
 it('updates a branch and audits before/after', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey(), 'name_ar' => 'قديم']);
 
     patch("/businesses/{$business->getKey()}/branches/{$branch->getKey()}", [
@@ -78,8 +78,8 @@ it('updates a branch and audits before/after', function () {
 });
 
 it('archives a branch when another active branch remains', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch1 = createBranch(['business_id' => $business->getKey()]);
     createBranch(['business_id' => $business->getKey()]);
 
@@ -97,8 +97,8 @@ it('archives a branch when another active branch remains', function () {
 });
 
 it('refuses to archive the last active branch of an active business', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey()]);
 
     post("/businesses/{$business->getKey()}/branches/{$branch->getKey()}/archive")
@@ -108,8 +108,8 @@ it('refuses to archive the last active branch of an active business', function (
 });
 
 it('sets a timezone override and the effective timezone follows it', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey()]);
 
     post("/businesses/{$business->getKey()}/branches/{$branch->getKey()}/settings", [
@@ -127,8 +127,8 @@ it('sets a timezone override and the effective timezone follows it', function ()
 });
 
 it('upserts a branch setting instead of duplicating it', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey()]);
 
     $url = "/businesses/{$business->getKey()}/branches/{$branch->getKey()}/settings";
@@ -141,8 +141,8 @@ it('upserts a branch setting instead of duplicating it', function () {
 });
 
 it('rejects unknown setting keys and invalid timezone values', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey()]);
 
     $url = "/businesses/{$business->getKey()}/branches/{$branch->getKey()}/settings";
@@ -157,8 +157,8 @@ it('rejects unknown setting keys and invalid timezone values', function () {
 });
 
 it('shows a branch with its settings and the timezone override form', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey()]);
 
     get("/businesses/{$business->getKey()}/branches/{$branch->getKey()}")

@@ -5,12 +5,15 @@ declare(strict_types=1);
 use App\Modules\Business\Controllers\BranchController;
 use App\Modules\Business\Controllers\BranchSettingController;
 use App\Modules\Business\Controllers\BusinessController;
+use App\Modules\Business\Controllers\BusinessMemberController;
 use App\Modules\Business\Controllers\BusinessSettingsController;
+use App\Modules\Business\Controllers\InviteController;
+use App\Modules\Business\Controllers\RoleController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Business routes (F2.3)
+| Business routes (F2.3, members & roles in F2.4)
 |--------------------------------------------------------------------------
 |
 | Required from routes/web.php. All routes are behind `auth` and the
@@ -57,4 +60,33 @@ Route::middleware(['auth', 'two-factor'])->group(function (): void {
 
     Route::post('/businesses/{business}/branches/{branch}/settings', [BranchSettingController::class, 'store'])
         ->name('businesses.branches.settings.store');
+
+    Route::get('/businesses/{business}/members', [BusinessMemberController::class, 'index'])
+        ->name('businesses.members.index');
+    Route::post('/businesses/{business}/members', [BusinessMemberController::class, 'store'])
+        ->name('businesses.members.store');
+    Route::post('/businesses/{business}/members/{member}/suspend', [BusinessMemberController::class, 'suspend'])
+        ->name('businesses.members.suspend');
+    Route::post('/businesses/{business}/members/{member}/reactivate', [BusinessMemberController::class, 'reactivate'])
+        ->name('businesses.members.reactivate');
+    Route::delete('/businesses/{business}/members/{member}', [BusinessMemberController::class, 'remove'])
+        ->name('businesses.members.remove');
+
+    Route::get('/businesses/{business}/roles', [RoleController::class, 'index'])
+        ->name('businesses.roles.index');
+    Route::post('/businesses/{business}/roles', [RoleController::class, 'store'])
+        ->name('businesses.roles.store');
+    Route::get('/businesses/{business}/roles/{role}/edit', [RoleController::class, 'edit'])
+        ->name('businesses.roles.edit');
+    Route::patch('/businesses/{business}/roles/{role}', [RoleController::class, 'update'])
+        ->name('businesses.roles.update');
+    Route::delete('/businesses/{business}/roles/{role}', [RoleController::class, 'destroy'])
+        ->name('businesses.roles.destroy');
+
+    Route::get('/invites', [InviteController::class, 'index'])
+        ->name('invites.index');
+    Route::post('/invites/{member}/accept', [InviteController::class, 'accept'])
+        ->name('invites.accept');
+    Route::post('/invites/{member}/decline', [InviteController::class, 'decline'])
+        ->name('invites.decline');
 });

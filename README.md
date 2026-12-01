@@ -111,7 +111,10 @@ profile, session management, throttling, security-event log) is done,
 F2.2 (two-factor auth, TOTP built in-house per RFC 6238 — no
 external package, per the owner's 1 Dec 2026 decision) is done, and
 F2.3 (business & settings — businesses, branches, settings, tenant
-isolation E2.3) is done. F2.4 (membership & roles) is next. Work
+isolation E2.3) is done. F2.4 (membership & roles — ADR-014 project-owned
+role model, 5 templates, per-assignment branch/warehouse/cash-account
+scopes, invite flow, E2.5 verified for templates + mechanism) is done.
+F2.5 (tenant context) is next. Work
 proceeds one F-ID at a time.
 (E1.1). See `PROJECT_STATUS.md`.
 

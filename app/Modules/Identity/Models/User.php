@@ -16,7 +16,6 @@ use Illuminate\Support\Carbon;
  * @property array<int, string>|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property int|null $two_factor_last_verified_at
- * @property bool $is_owner
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
@@ -51,17 +50,7 @@ class User extends Authenticatable
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_last_verified_at' => 'integer',
-            'is_owner' => 'boolean',
         ];
-    }
-
-    /**
-     * Provisional owner flag (F2.2 plan §0.8). F2.4 migrates
-     * `is_owner = true` users into the Owner role and drops the column.
-     */
-    public function isOwner(): bool
-    {
-        return $this->is_owner === true;
     }
 
     /** 2FA is enabled once enrollment is confirmed with a current code. */

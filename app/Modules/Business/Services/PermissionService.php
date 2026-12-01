@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Business\Services;
+
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Models\MemberRole;
+use App\Modules\Business\Models\Role;
+use App\Modules\Business\Support\RoleTemplates;
+use App\Modules\Identity\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The permission check (F2.4, plan §0.4). The ONE seam between the
+ * role model and the rest of the app: Policies call this, nothing
+ * else reads the role tables directly.
+ *
+ * - The user must hold an ACTIVE membership in the business.
+ * - The member must hold a role that grants the named permission.
+ * - Scope match: a NULL scope id on the assignment covers all of
+ *   that dimension; a set id covers only that id. A check WITHOUT
+ *   a scope id is granted only by an unscoped assignment — a
+ *   branch-1-only cashier does NOT pass a business-level check.
+ * - The permission's own scope decides which dimension is
+ *   consulted: tenant permissions ignore all scope ids.
+ */
+final class PermissionService
+{
+    public function userCan(
+        User $user,
+        Business $business,
+        string $permission,
+        ?int $branchId = null,
+        ?int $warehouseId = null,
+        ?int $cashAccountId = null,
+    ): bool {
+        /** @var BusinessMember|null $member */
+        $member = BusinessMember::query()
+            ->where('business_id', $business->getKey())
+            ->where('user_id', $user->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->first();
+
+        if ($member === null) {
+            return false;
+        }
+
+        $scope = $this->permissionScope($permission);
+
+        if ($scope === null) {
+            return false;
+        }
+
+        $assignments = MemberRole::query()
+            ->where('business_member_id', $member->getKey())
+            ->whereHas('role.permissions', fn ($query) => $query->where('name', $permission))
+            ->get();
+
+        foreach ($assignments as $assignment) {
+            if ($this->scopeMatches($scope, $assignment, $branchId, $warehouseId, $cashAccountId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Does the user hold the Owner template role in this business? */
+    public function isOwnerOf(User $user, Business $business): bool
+    {
+        return BusinessMember::query()
+            ->where('business_id', $business->getKey())
+            ->where('user_id', $user->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->whereHas('memberRoles.role', fn ($query) => $query->where('template', RoleTemplates::TEMPLATE_OWNER))
+            ->exists();
+    }
+
+    /** Does the user hold the Owner template role in ANY business? */
+    public function isOwnerAnywhere(User $user): bool
+    {
+        return BusinessMember::query()
+            ->where('user_id', $user->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->whereHas('memberRoles.role', fn ($query) => $query->where('template', RoleTemplates::TEMPLATE_OWNER))
+            ->exists();
+    }
+
+    /** Count the active Owner members of a business. */
+    public function activeOwnerCount(Business $business): int
+    {
+        return BusinessMember::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->whereHas('memberRoles.role', fn ($query) => $query->where('template', RoleTemplates::TEMPLATE_OWNER))
+            ->count();
+    }
+
+    /** The Owner template role of a business (null when not seeded). */
+    public function ownerRole(Business $business): ?Role
+    {
+        /** @var Role|null $role */
+        $role = Role::query()
+            ->where('business_id', $business->getKey())
+            ->where('template', RoleTemplates::TEMPLATE_OWNER)
+            ->first();
+
+        return $role;
+    }
+
+    private function permissionScope(string $permission): ?string
+    {
+        /** @var string|null $scope */
+        $scope = DB::table('permissions')->where('name', $permission)->value('scope');
+
+        return $scope;
+    }
+
+    private function scopeMatches(
+        string $scope,
+        MemberRole $assignment,
+        ?int $branchId,
+        ?int $warehouseId,
+        ?int $cashAccountId,
+    ): bool {
+        return match ($scope) {
+            'tenant' => true,
+            'branch' => $assignment->branch_id === null || $assignment->branch_id === $branchId,
+            'warehouse' => $assignment->warehouse_id === null || $assignment->warehouse_id === $warehouseId,
+            'cash_account' => $assignment->cash_account_id === null || $assignment->cash_account_id === $cashAccountId,
+            default => false,
+        };
+    }
+}

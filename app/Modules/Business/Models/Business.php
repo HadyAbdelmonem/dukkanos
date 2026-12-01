@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Business\Models;
 
 use App\Models\DocumentSequence;
-use App\Modules\Identity\Models\User;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -19,8 +17,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * A tenant business (F2.3). One business = one tenant; every
  * tenant-owned table carries `business_id` from day one.
  *
- * `owner_user_id` is PROVISIONAL (plan §0.4): F2.4 migrates it into
- * `business_members` (Owner role) and drops the column.
+ * Access is by membership (F2.4): a user sees a business only
+ * while they hold an active `business_members` row for it, and
+ * what they can do there comes from their roles. There is no
+ * owner column — the creator is simply the first member, holding
+ * the Owner template role.
  *
  * @property int $id
  * @property string $name
@@ -28,9 +29,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $base_currency
  * @property string $timezone
  * @property string $status
- * @property int $owner_user_id
  */
-#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'owner_user_id'])]
+#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status'])]
 final class Business extends Model
 {
     /** @use HasFactory<BusinessFactory> */
@@ -53,10 +53,16 @@ final class Business extends Model
         return BusinessFactory::new();
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function owner(): BelongsTo
+    /** @return HasMany<BusinessMember, $this> */
+    public function members(): HasMany
     {
-        return $this->belongsTo(User::class, 'owner_user_id');
+        return $this->hasMany(BusinessMember::class);
+    }
+
+    /** @return HasMany<Role, $this> */
+    public function roles(): HasMany
+    {
+        return $this->hasMany(Role::class);
     }
 
     /** @return HasOne<BusinessSettings, $this> */
@@ -81,11 +87,6 @@ final class Business extends Model
     public function scopeActive($query): void
     {
         $query->where('status', self::STATUS_ACTIVE);
-    }
-
-    public function isOwnedBy(User $user): bool
-    {
-        return $this->owner_user_id === $user->getKey();
     }
 
     public function isArchived(): bool

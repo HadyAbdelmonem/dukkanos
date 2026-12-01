@@ -10,8 +10,8 @@ use function Pest\Laravel\patch;
 uses(RefreshDatabase::class);
 
 it('updates settings and syncs currency and timezone to the business row', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
 
     patch("/businesses/{$business->getKey()}/settings", [
         'currency' => 'USD',
@@ -47,8 +47,8 @@ it('updates settings and syncs currency and timezone to the business row', funct
 });
 
 it('keeps the approval threshold null when untouched', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
 
     patch("/businesses/{$business->getKey()}/settings", [
         'currency' => 'EGP',
@@ -58,8 +58,8 @@ it('keeps the approval threshold null when untouched', function () {
 });
 
 it('rejects invalid settings values', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
 
     $url = "/businesses/{$business->getKey()}/settings";
 
@@ -78,8 +78,8 @@ it('rejects invalid settings values', function () {
 });
 
 it('renders the settings edit page', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
 
     get("/businesses/{$business->getKey()}/settings/edit")
         ->assertOk()

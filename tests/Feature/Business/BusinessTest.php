@@ -2,6 +2,7 @@
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
+use App\Modules\Business\Services\PermissionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -30,7 +31,8 @@ it('creates a business with defaults and a settings row', function () {
         ->and($business->base_currency)->toBe('EGP')
         ->and($business->timezone)->toBe('Africa/Cairo')
         ->and($business->status)->toBe(Business::STATUS_ACTIVE)
-        ->and($business->owner_user_id)->toBe($user->getKey());
+        ->and($business->members()->where('user_id', $user->getKey())->where('status', 'active')->exists())->toBeTrue()
+        ->and(app(PermissionService::class)->isOwnerOf($user, $business))->toBeTrue();
 
     /** @var BusinessSettings $settings */
     $settings = $business->settings()->firstOrFail();
@@ -66,11 +68,11 @@ it('rejects invalid business input', function () {
 });
 
 it('lists only the acting user’s businesses', function () {
-    $user = actingAsUser();
+    $user = actingAsOwner();
     $other = createUser();
 
-    createBusiness(['owner_user_id' => $user->getKey(), 'name' => 'Mine']);
-    createBusiness(['owner_user_id' => $other->getKey(), 'name' => 'Theirs']);
+    createBusinessFor($user, ['name' => 'Mine']);
+    createBusinessFor($other, ['name' => 'Theirs']);
 
     get('/businesses')
         ->assertOk()
@@ -81,8 +83,8 @@ it('lists only the acting user’s businesses', function () {
 });
 
 it('shows a business with its branches', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     createBranch(['business_id' => $business->getKey(), 'name_ar' => 'الفرع الرئيسي']);
 
     get("/businesses/{$business->getKey()}")
@@ -95,8 +97,8 @@ it('shows a business with its branches', function () {
 });
 
 it('updates a business and audits before/after', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey(), 'name' => 'Old Name']);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user, ['name' => 'Old Name']);
 
     patch("/businesses/{$business->getKey()}", [
         'name' => 'New Name',
@@ -117,8 +119,8 @@ it('updates a business and audits before/after', function () {
 });
 
 it('archives a business and its branches', function () {
-    $user = actingAsUser();
-    $business = createBusiness(['owner_user_id' => $user->getKey()]);
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
     $branch = createBranch(['business_id' => $business->getKey()]);
 
     post("/businesses/{$business->getKey()}/archive")->assertRedirect('/businesses');

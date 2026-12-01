@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Services;
 
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Identity\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -165,11 +166,15 @@ final class TwoFactorService
         session()->forget(self::CHALLENGE_SESSION_KEY);
     }
 
-    /** An owner without 2FA must enroll (when enforcement is on). */
+    /**
+     * An owner without 2FA must enroll (when enforcement is on).
+     * "Owner" means holding the Owner template role in any business
+     * (F2.4 — the provisional `is_owner` flag is gone).
+     */
     public function requiresEnrollment(User $user): bool
     {
         return (bool) config('two_factor.owner_enforced', true)
-            && $user->isOwner()
+            && app(PermissionService::class)->isOwnerAnywhere($user)
             && ! $user->hasTwoFactorEnabled();
     }
 

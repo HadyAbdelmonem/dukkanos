@@ -6,14 +6,19 @@ namespace App\Modules\Business\Actions;
 
 use App\Actions\Action;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\BusinessSettings;
+use App\Modules\Business\Models\MemberRole;
+use App\Modules\Business\Services\PermissionService;
+use App\Modules\Business\Services\SeedBusinessRoles;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
 
 /**
- * Create a business (F2.3): the business row, its settings row with
- * the defaults, and the audit row commit together. The creating user
- * becomes the provisional owner (plan §0.4).
+ * Create a business (F2.3, memberships added in F2.4): the business
+ * row, its settings row with the defaults, the five template roles,
+ * and the creator's member row holding the Owner role — all in one
+ * transaction, with the audit row.
  *
  * @param  array{name: string, activity_preset: string}  $data
  */
@@ -30,12 +35,30 @@ final class CreateBusinessAction extends Action
             'base_currency' => 'EGP',
             'timezone' => 'Africa/Cairo',
             'status' => Business::STATUS_ACTIVE,
-            'owner_user_id' => $owner->getKey(),
         ]);
 
         BusinessSettings::create([
             'business_id' => $business->getKey(),
         ]);
+
+        app(SeedBusinessRoles::class)->for($business);
+
+        $member = BusinessMember::create([
+            'business_id' => $business->getKey(),
+            'user_id' => $owner->getKey(),
+            'status' => BusinessMember::STATUS_ACTIVE,
+            'invited_at' => now(),
+            'joined_at' => now(),
+        ]);
+
+        $ownerRole = app(PermissionService::class)->ownerRole($business);
+
+        if ($ownerRole !== null) {
+            MemberRole::create([
+                'business_member_id' => $member->getKey(),
+                'role_id' => $ownerRole->getKey(),
+            ]);
+        }
 
         AuditLogger::record('business.created', $business, [], $owner, $business->getKey());
 

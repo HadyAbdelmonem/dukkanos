@@ -13,22 +13,26 @@ use App\Modules\Business\Models\BranchSettings;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\CreateBranchRequest;
 use App\Modules\Business\Requests\UpdateBranchRequest;
-use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Branch screens (F2.3). Branches are always resolved through their
- * business, which is itself resolved scoped to the owner — a foreign
- * business or branch id 404s before any policy runs.
+ * Branch screens (F2.3, memberships in F2.4). Branches are always
+ * resolved through their business, which is itself resolved through
+ * the user's active memberships — a foreign business or branch id
+ * 404s before any policy runs.
  */
 final class BranchController extends Controller
 {
+    use ResolvesBusiness;
+
     public function create(int $business): Response
     {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
+
+        Gate::authorize('createBranch', $business);
 
         return Inertia::render('Branch/Create', [
             'business' => [
@@ -43,7 +47,9 @@ final class BranchController extends Controller
         CreateBranchRequest $request,
         CreateBranchAction $action,
     ): RedirectResponse {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
+
+        Gate::authorize('createBranch', $business);
 
         $branch = $action($business, $request->validated(), $this->user());
 
@@ -53,8 +59,8 @@ final class BranchController extends Controller
 
     public function show(int $business, int $branch): Response
     {
-        $business = $this->ownedBusiness($business);
-        $branch = $this->ownedBranch($business, $branch);
+        $business = $this->accessibleBusiness($business);
+        $branch = $this->branchOf($business, $branch);
 
         Gate::authorize('view', $branch);
 
@@ -82,8 +88,8 @@ final class BranchController extends Controller
 
     public function edit(int $business, int $branch): Response
     {
-        $business = $this->ownedBusiness($business);
-        $branch = $this->ownedBranch($business, $branch);
+        $business = $this->accessibleBusiness($business);
+        $branch = $this->branchOf($business, $branch);
 
         Gate::authorize('update', $branch);
 
@@ -107,8 +113,8 @@ final class BranchController extends Controller
         UpdateBranchRequest $request,
         UpdateBranchAction $action,
     ): RedirectResponse {
-        $business = $this->ownedBusiness($business);
-        $branch = $this->ownedBranch($business, $branch);
+        $business = $this->accessibleBusiness($business);
+        $branch = $this->branchOf($business, $branch);
 
         Gate::authorize('update', $branch);
 
@@ -123,8 +129,8 @@ final class BranchController extends Controller
         int $branch,
         ArchiveBranchAction $action,
     ): RedirectResponse {
-        $business = $this->ownedBusiness($business);
-        $branch = $this->ownedBranch($business, $branch);
+        $business = $this->accessibleBusiness($business);
+        $branch = $this->branchOf($business, $branch);
 
         Gate::authorize('archive', $branch);
 
@@ -134,28 +140,11 @@ final class BranchController extends Controller
             ->with('success', trans('business.branch_archived'));
     }
 
-    private function ownedBusiness(int $id): Business
-    {
-        /** @var Business $business */
-        $business = Business::where('owner_user_id', $this->user()->getKey())
-            ->findOrFail($id);
-
-        return $business;
-    }
-
-    private function ownedBranch(Business $business, int $id): Branch
+    private function branchOf(Business $business, int $id): Branch
     {
         /** @var Branch $branch */
         $branch = $business->branches()->findOrFail($id);
 
         return $branch;
-    }
-
-    private function user(): User
-    {
-        /** @var User $user */
-        $user = auth()->user();
-
-        return $user;
     }
 }

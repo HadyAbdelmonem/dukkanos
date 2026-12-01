@@ -4,7 +4,7 @@ namespace Database\Factories;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
-use App\Modules\Identity\Models\User;
+use App\Modules\Business\Services\SeedBusinessRoles;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -25,13 +25,15 @@ class BusinessFactory extends Factory
             'base_currency' => 'EGP',
             'timezone' => 'Africa/Cairo',
             'status' => Business::STATUS_ACTIVE,
-            'owner_user_id' => User::factory(),
         ];
     }
 
     /**
      * A factory-created business is complete: its settings row exists
-     * with the defaults, exactly as `CreateBusinessAction` creates it.
+     * with the defaults and its five template roles are seeded,
+     * exactly as `CreateBusinessAction` creates it. (The creator's
+     * member row is made by the Action / the `createBusinessFor`
+     * test helper, not the factory.)
      */
     public function configure(): static
     {
@@ -39,6 +41,8 @@ class BusinessFactory extends Factory
             BusinessSettings::factory()->create([
                 'business_id' => $business->getKey(),
             ]);
+
+            app(SeedBusinessRoles::class)->for($business);
         });
     }
 }

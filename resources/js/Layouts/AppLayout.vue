@@ -66,6 +66,12 @@ function logout(): void {
                             {{ $t("business.businesses") }}
                         </a>
                         <a
+                            href="/invites"
+                            class="text-sm font-medium text-slate-700 hover:text-slate-900"
+                        >
+                            {{ $t("members.invites") }}
+                        </a>
+                        <a
                             href="/profile"
                             class="text-sm font-medium text-slate-700 hover:text-slate-900"
                         >

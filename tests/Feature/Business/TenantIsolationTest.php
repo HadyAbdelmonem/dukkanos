@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Business\Support\RoleTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\get;
@@ -23,7 +24,7 @@ it('denies user B every route into user A’s business', function () {
     $userA = createUser();
     $userB = actingAsUser();
 
-    $businessA = createBusiness(['owner_user_id' => $userA->getKey()]);
+    $businessA = createBusinessFor($userA);
     $branchA = createBranch(['business_id' => $businessA->getKey()]);
 
     $b = $businessA->getKey();
@@ -58,7 +59,7 @@ it('returns the same 404 for a foreign id and a nonexistent id', function () {
     $userA = createUser();
     actingAsUser();
 
-    $businessA = createBusiness(['owner_user_id' => $userA->getKey()]);
+    $businessA = createBusinessFor($userA);
 
     $foreign = get("/businesses/{$businessA->getKey()}");
     $missing = get('/businesses/999999');
@@ -67,13 +68,42 @@ it('returns the same 404 for a foreign id and a nonexistent id', function () {
         ->and($missing->status())->toBe(404);
 });
 
+/*
+|--------------------------------------------------------------------------
+| F2.4 — a MEMBER without the permission gets 403, not 404. They are
+| a member, so the business's existence is not a secret from them;
+| the policy is what stops them.
+|--------------------------------------------------------------------------
+*/
+
+it('gives a member without the permission a 403, not a 404', function () {
+    $owner = createUser();
+    $business = createBusinessFor($owner);
+
+    $cashier = actingAsUser();
+    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER);
+
+    // A cashier can view the business (business.view) but cannot
+    // update its settings (business.settings.update).
+    get("/businesses/{$business->getKey()}")->assertOk();
+    patch("/businesses/{$business->getKey()}/settings", [
+        'currency' => 'USD',
+        'timezone' => 'Africa/Cairo',
+        'fiscal_year_start' => '01-01',
+        'negative_stock_allowed' => false,
+        'return_policy' => 'linked_only',
+        'shortage_policy' => 'business_loss',
+        'rounding_mode' => 'half_up',
+    ])->assertForbidden();
+});
+
 it('never lists another user’s business or branches', function () {
     $userA = createUser();
-    $userB = actingAsUser();
+    $userB = actingAsOwner();
 
-    $businessA = createBusiness(['owner_user_id' => $userA->getKey(), 'name' => 'A Business']);
+    $businessA = createBusinessFor($userA, ['name' => 'A Business']);
     createBranch(['business_id' => $businessA->getKey(), 'name_ar' => 'فرع أ']);
-    createBusiness(['owner_user_id' => $userB->getKey(), 'name' => 'B Business']);
+    createBusinessFor($userB, ['name' => 'B Business']);
 
     get('/businesses')
         ->assertOk()

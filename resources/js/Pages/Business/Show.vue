@@ -86,6 +86,18 @@ function confirmArchiveBranch(): void {
                 </div>
                 <div class="flex shrink-0 gap-2">
                     <a
+                        :href="`/businesses/${props.business.id}/members`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("members.members") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/roles`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("roles.roles") }}
+                    </a>
+                    <a
                         :href="`/businesses/${props.business.id}/edit`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >

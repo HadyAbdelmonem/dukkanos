@@ -11,6 +11,7 @@ use App\Modules\Business\Actions\UpdateBusinessAction;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\BranchSettings;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Requests\CreateBusinessRequest;
 use App\Modules\Business\Requests\UpdateBusinessRequest;
@@ -21,16 +22,21 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Business screens (F2.3). Thin controller: resolve the record scoped
- * to the owner's businesses (a foreign id 404s — it never reaches the
- * policy), authorise through the policy, call one Action, redirect
- * with a flash message.
+ * Business screens (F2.3, memberships in F2.4). Thin controller:
+ * resolve the record through the user's active memberships (a
+ * foreign id 404s — it never reaches the policy), authorise through
+ * the policy, call one Action, redirect with a flash message.
  */
 final class BusinessController extends Controller
 {
+    use ResolvesBusiness;
+
     public function index(): Response
     {
-        $businesses = Business::where('owner_user_id', $this->user()->getKey())
+        $businesses = Business::query()
+            ->whereHas('members', fn ($query) => $query
+                ->where('user_id', $this->user()->getKey())
+                ->where('status', BusinessMember::STATUS_ACTIVE))
             ->orderBy('name')
             ->get()
             ->map(fn (Business $business): array => $this->businessData($business));
@@ -59,7 +65,7 @@ final class BusinessController extends Controller
 
     public function show(int $business): Response
     {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
 
         Gate::authorize('view', $business);
 
@@ -84,7 +90,7 @@ final class BusinessController extends Controller
 
     public function edit(int $business): Response
     {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
 
         Gate::authorize('update', $business);
 
@@ -99,7 +105,7 @@ final class BusinessController extends Controller
         UpdateBusinessRequest $request,
         UpdateBusinessAction $action,
     ): RedirectResponse {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
 
         Gate::authorize('update', $business);
 
@@ -113,7 +119,7 @@ final class BusinessController extends Controller
         int $business,
         ArchiveBusinessAction $action,
     ): RedirectResponse {
-        $business = $this->ownedBusiness($business);
+        $business = $this->accessibleBusiness($business);
 
         Gate::authorize('archive', $business);
 
@@ -121,27 +127,6 @@ final class BusinessController extends Controller
 
         return redirect()->route('businesses.index')
             ->with('success', trans('business.archived'));
-    }
-
-    /**
-     * Resolve a business owned by the acting user. A foreign or
-     * nonexistent id 404s — nothing leaks about whether it exists.
-     */
-    private function ownedBusiness(int $id): Business
-    {
-        /** @var Business $business */
-        $business = Business::where('owner_user_id', $this->user()->getKey())
-            ->findOrFail($id);
-
-        return $business;
-    }
-
-    private function user(): User
-    {
-        /** @var User $user */
-        $user = auth()->user();
-
-        return $user;
     }
 
     /** @return array<string, mixed> */
