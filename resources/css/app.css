@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
+@source "../../storage/framework/views/*.php";
+
+@theme {
+    /* Instrument Sans is Latin-only; the Arabic-capable system fallbacks
+       (Segoe UI, Tahoma, Arial) render Arabic until a webfont is chosen
+       at the localization audit (F12.2). */
+    --font-sans:
+        "Instrument Sans", "Segoe UI", Tahoma, Arial, ui-sans-serif, system-ui, sans-serif,
+        "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}

@@ -1,0 +1,57 @@
+<?php
+
+use App\Http\Middleware\EnsureTwoFactorSatisfied;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetLocale;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Two-factor enforcement on protected routes (F2.2).
+        $middleware->alias([
+            'two-factor' => EnsureTwoFactorSatisfied::class,
+        ]);
+
+        $middleware->web(append: [
+            // SetLocale runs first so Inertia shares the right locale/dir.
+            SetLocale::class,
+            HandleInertiaRequests::class,
+        ]);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        // Inertia error pages (F1.4). Web requests get the localized Vue
+        // error page; JSON/API requests keep their JSON response. Note: for
+        // unmatched routes the web middleware never runs, so those pages
+        // render in the default locale (Arabic).
+        // No namespace in this file, so unqualified Throwable is the global
+        // class (an import would trigger a PHP "non-compound use" warning).
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return $response;
+            }
+
+            $status = $response->getStatusCode();
+
+            if (in_array($status, [403, 404, 419, 500], true)) {
+                return Inertia::render("Errors/{$status}", [
+                    'status' => $status,
+                ])->toResponse($request)->setStatusCode($status);
+            }
+
+            return $response;
+        });
+    })->create();

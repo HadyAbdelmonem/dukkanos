@@ -1,0 +1,669 @@
+# PROJECT_STATUS.md — DukkanOS
+
+> Living status document. Source of truth for requirements is
+> `DukkanOS_ROADMAP_v3.4.2.md`; this file records the **actual repository state
+> and evidence**. It never overrides the roadmap.
+
+| Field               | Value                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Project             | DukkanOS — accounting + POS + inventory for Egyptian shops (pilot: electrical supplies)                           |
+| Date of this update | 1 Dec 2026                                                                                                        |
+| Current phase       | **Phase 1 — Repository, CI, app shell, cloud hosting: F1.1 (Scaffold) IN PROGRESS** (Phase 0 APPROVED 1 Dec 2026) |
+| Application code    | **None. No scaffold, no migrations, no PHP/Vue files exist yet.**                                                 |
+| Next phase          | F1.2 (Quality tooling) — only after F1.1 is fully verified per Roadmap §0.1 and E1.1                              |
+| Canonical roadmap   | `DukkanOS_ROADMAP_v3.4.2.md`                                                                                      |
+| Companion docs      | `00_AI_AGENT_RULES.md`, `DukkanOS_TECHNICAL_BASELINE_v1.0.md`                                                     |
+
+## 1. Where things stand
+
+Phase 0 was executed in full on 1 Dec 2026: the three specification files were read
+completely, the (empty) repository and both runtime environments were inspected, and
+all Phase 0 deliverables below were produced. Nothing was built, installed, or pushed.
+No GitHub repository exists for DukkanOS yet; creating one is a Phase 1 task, after
+the owner approves the gate (and confirms public vs private).
+
+**Nothing in this project is `Done-verified`.** All 139 features in
+`FEATURE_LEDGER.md` are `Not started`.
+
+## 2. Version and repository alignment (required by Roadmap § "Version and repository alignment")
+
+| Check                     | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canonical roadmap         | `DukkanOS_ROADMAP_v3.4.2.md` is the single roadmap source of truth. No older roadmap file exists in this repo; older versions are archive/reference only and must not be used as parallel instructions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `README.md`               | **Did not exist** for this repo before Phase 0 (the repo was empty). Phase 0 created `README.md` referencing v3.4.2 as canonical. No old-version references existed to update.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `00_AI_AGENT_RULES.md`    | Read in full (50 lines). Contains **no roadmap-version reference and no conflict** with v3.4.2 or Appendix E. No update was needed; no file was edited to resolve a conflict. Its rules (one phase at a time, thin controllers, decimal-safe money, idempotency, tenant scope, audit, i18n) are consistent with the roadmap and baseline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Conflicts found           | **None between the roadmap and the baseline on fixed decisions** (stack, money/quantity types, posting rules, backup cadence, Drive gate). Wording-level items found and recorded (not silently resolved): test-runner timing (Baseline §12 "Phase 0" vs Roadmap §2 "Phase 1" — recommendation recorded in Phase 0, confirmation at Phase 1 gate); folder-layout wording (Baseline §4 `app/Domain/` **or** `app/Modules/` vs Roadmap §5 `app/Modules/` — roadmap wins by hierarchy); Redis optional (Baseline §2) vs in Docker Compose (Roadmap F1.1 — present for parity, core correctness never depends on it); Appendix E numbering quirks (E3.15/E3.16 listed before E3.1, E5.21 out of sequence — cosmetic only, IDs unique). Full list: `docs/phase0/05-technical-baseline-section16.md` §8.2 and the ADRs. |
+| Repository before Phase 0 | Empty. No git repo, no code, no secrets, nothing to preserve. Spec files were copied into the repo root so future sessions are self-contained; the owner's originals remain in `~/workspace/user/files/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+## 3. Repository audit (summary)
+
+Full audit: `docs/phase0/01-repository-audit.md`.
+
+- **This VM (build agent):** PHP 8.3.6 CLI, Node 24.22.1, npm 10.9.4, git 2.43.0.
+  **No Composer, no MySQL client, no Docker.** These must be installed (or the work
+  done where they exist) before Phase 1 scaffolding.
+- **Owner's Windows machine:** XAMPP 8.5.12 (PHP 8.5.12, MariaDB 10.11.16),
+  Composer 2.8.5, Git 2.37.2, system Node **v12.3.1 pinned — never upgrade
+  system-wide** (company projects depend on it); portable Node 26 at `C:\node22`.
+  **MariaDB is not MySQL 8** — Phase 1 verification must run against real MySQL 8.4
+  (Docker); XAMPP MariaDB is dev convenience only.
+- **PHP spread:** 8.3.6 (agent VM) / 8.5.12 (owner Windows) / **8.4 recommended**
+  reference runtime. All inside the Laravel 13 range (8.3–8.5).
+- Phase 1 setup plan (not executed): git init, Laravel 13 scaffold via Composer,
+  MySQL 8.4 via Docker Compose, portable Node on owner Windows, `.env.example`,
+  one-command run. See the audit doc §5.
+
+## 4. Phase 0 deliverables
+
+| Deliverable                                         | File                                                                                                                                                                        | Status |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Repository audit + environment state + setup plan   | `docs/phase0/01-repository-audit.md`                                                                                                                                        | Done   |
+| MVP user stories per persona + workflows/edge cases | `docs/phase0/02-user-stories.md` (6 personas, 30+ stories, 7 workflows, 24-item adversarial edge-case list)                                                                 | Done   |
+| Section 2 + Section 6 confirmations                 | `docs/phase0/03-decisions-section2-section6.md`                                                                                                                             | Done   |
+| Mermaid ERD labelled by phase                       | `docs/erd/erd.md` (99 entities, 137 relationships, 0 duplicates, 0 undefined endpoints, 0 isolated entities — verified by script)                                           | Done   |
+| Technical Baseline §16 deliverables                 | `docs/phase0/05-technical-baseline-section16.md` (version matrix, conventions, UI/tooling strategy, commands, security/backup baselines, dependency register — 29 packages) | Done   |
+| ADRs (8 mandatory + 5 core)                         | `docs/adr/ADR-001` … `ADR-013` + `docs/adr/README.md` — **all 13 Proposed, none Approved**                                                                                  | Done   |
+| Risk register                                       | `docs/phase0/07-risk-register.md` (22 risks)                                                                                                                                | Done   |
+| Phase plan (Phases 0–16)                            | `docs/phase0/08-phase-plan.md` (relative sizes S/M/L/XL — explicitly not day-count commitments)                                                                             | Done   |
+| Seeded feature ledger                               | `FEATURE_LEDGER.md` (139 F-IDs, all Not started, Appendix E mapping)                                                                                                        | Done   |
+| README + backlog                                    | `README.md`, `BACKLOG.md`                                                                                                                                                   | Done   |
+| This status file                                    | `PROJECT_STATUS.md`                                                                                                                                                         | Done   |
+
+## 5. Decisions
+
+### 5.1 Section 2 fixed decisions — all 34 confirmed as-is
+
+Full table: `docs/phase0/03-decisions-section2-section6.md` §1. No Section 2 decision
+was changed. Implications recorded per decision (e.g. D-06 money `DECIMAL(18,4)` no
+floats; D-21 Draft → Posted → Cancelled-by-reversal, posted documents immutable;
+D-25 historical unit snapshots; idempotency + lock-ordering rules).
+
+### 5.2 Section 6 defaults — all 23 reviewed
+
+| Status                   | Count | Questions                                                                                                                                                                                 |
+| ------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CONFIRMED as default     | 13    | Q1, Q2, Q3, Q4, Q7, Q15, Q17, Q19 (default route), Q20, Q21, Q22 (core part), Q23 (basic warranty), Q9 (disabled for pilot)                                                               |
+| NEEDS OWNER CONFIRMATION | 7     | Q8 (FX purchases?), Q10 (projects/BOQ?), Q11 (consignment?), Q13 (printer model), Q14 (name the accountant — **Phase 0 blocker**), Q16 (shop internet reliability), Q18 (scale barcodes?) |
+| NEEDS ACCOUNTANT REVIEW  | 4     | Q5 (VAT registration/tax classes), Q6 (tax-inclusive/exclusive mode), Q12 (deposit forfeiture — with legal), Q9 if installments ever enabled                                              |
+| NEEDS LEGAL REVIEW       | 3     | Q9 if enabled (fees/interest), Q12 (forfeiture), Q19 (employee-receivable route)                                                                                                          |
+
+Categories overlap (e.g. Q9/Q12 appear under more than one reviewer); the distinct
+total is 23. Section 6.1 confirmations are tabulated in the same doc; unresolved
+items affecting schema, posting, tax, security, or inventory correctness are recorded
+as **Phase 0 blockers**, not guessed.
+
+**Conditional scope (ADR-013):** cable-roll cutting (F3.12/F6.12) and basic warranty
+(F8.15) are **in pilot scope**. Advanced promotions, delivery/dispatch, full service
+tickets, installments, BOQ, consignment, FX/landed cost, fixed assets, SaaS, and full
+offline POS are **deferred/conditional** — disabled for the pilot unless the owner
+explicitly pulls a module forward, in which case it must be built completely.
+
+### 5.3 Stack decision (Phase 0 — re-verify live at Phase 1 scaffold)
+
+| Component         | Target                                                                                                                 | Basis                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Laravel           | **13.x** (released 17 Mar 2026; security fixes until 17 Mar 2028)                                                      | Latest supported major, verified 1 Dec 2026. Laravel 12 is security-only until 24 Feb 2027 — not targeted.                                                       |
+| PHP               | **8.4** recommended (range 8.3–8.5)                                                                                    | Laravel 13 range. PHP 8.6 (19 Nov 2026) is NOT listed as supported by Laravel 13 — do not use.                                                                   |
+| Database          | MySQL **8.4 LTS**, `utf8mb4` / `utf8mb4_unicode_ci`                                                                    | Roadmap: MySQL 8+.                                                                                                                                               |
+| Frontend          | Vue 3.5.x, TypeScript strict, Inertia v3 (`inertia-laravel` ^3.7, `@inertiajs/vue3` ^3.11), Vite 8, Tailwind CSS 4.3.x | Verified 1 Dec 2026 (Inertia 3.11 / adapter 3.7.0, Nov 2026; Vue 3.5.46, Vite 8.3.8, Tailwind 4.3.5).                                                            |
+| Node / JS         | Node 22 LTS minimum, **npm only**                                                                                      | Tailwind v4 needs Node 20+. Owner Windows: portable Node only, system Node v12.3.1 untouched.                                                                    |
+| Tests / quality   | **Pest recommended** (confirm at Phase 1 gate), Vitest, Playwright, PHPStan + Larastan, Pint, ESLint, Prettier         | Roadmap allows Pest or PHPUnit; Baseline §12 wording vs Roadmap §2 timing recorded as a wording item (§2 above).                                                 |
+| UI                | Project-owned Tailwind component layer on headless primitives; **Lucide** icons (single set); server-paginated tables  | Baseline §7: no second full UI framework alongside Tailwind.                                                                                                     |
+| Permissions store | `spatie/laravel-permission` **recommended as persisted store, Policies remain enforcement** — confirm at Phase 2       | §16 §7.1. Per-business scoping (teams vs wrapper) must be proven by E2.3/E2.5; fallback is a project-owned role model recorded by ADR. Not installed in Phase 1. |
+
+Exact installed versions must be recorded in `composer.lock` / `package-lock.json` at
+scaffold time. Nothing is installed yet, so no version above is claimed as installed.
+
+## 6. F-ID audit (Phase 0)
+
+- **139 unique F-IDs**, extracted from the roadmap by script
+  (`grep -oE 'F[0-9]+\.[0-9]+' | sort -uV`), contiguous per phase, no gaps, no
+  duplicates. Phase counts: P1=7, P2=9, P3=13, P4=8, P5=10, P6=12, P7=9, P8=15,
+  P9=8, P10=7, P11=6, P12=14, P13=5, P14=6, P15=3, P16=7.
+- **Appendix E coverage:** 196 unique E-IDs (`E0.1`–`E16.9` incl. `E5.21`, `E15.0`).
+  192 map to at least one F-ID in `FEATURE_LEDGER.md`. The remaining 4 (`E0.1–E0.4`)
+  are Phase 0 gate cases, assessed in §7 below. E2E-A–E2E-E are journey scenarios,
+  not per-feature cases.
+- **Coverage gaps (features with no dedicated Appendix E case):** F7.8 (suggested
+  purchase list), F11.5 (fixed assets — conditional), F11.6 (estimate labelling),
+  F12.14 (support process). F12.8 has no dedicated E12 case (coverage via E3.9/E3.10).
+  A gap does not make a feature optional: a dedicated test must be added at
+  implementation time, or the owner must approve the gap in writing.
+- **ERD note:** 28 of 99 entities carry no `business_id` column. Most are line/child
+  tables (tenant scope inherited from the parent document + policies) or genuinely
+  global/system tables (`users`, `currencies`, `permissions`). Tenant scoping for
+  line tables via the parent must be confirmed against the ERD at Phase 2
+  (ADR-002 follow-up) and proven by E2.3/E2.4.
+
+## 7. Phase 0 certification (Appendix E.19 fields + E.1 gate)
+
+| Field           | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase and F-IDs | Phase 0. Phase 0 has no F-ID; gate cases are E0.1–E0.4.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Test IDs        | E0.1, E0.2, E0.3, E0.4 (all applicable).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Test layers     | Document audit (script-assisted extraction + manual read of all 1,390 spec lines); no code exists, so no test execution is possible or claimed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Commands        | `grep -oE 'F[0-9]+\.[0-9]+' … \| sort -uV` (139 unique F-IDs); `grep -oE 'E[0-9]+\.[0-9]+' … \| sort -uV` (196 unique E-IDs); ERD validation script (99 entities / 137 relationships / 0 undefined / 0 isolated); `find . -type f \( -name '*.php' -o -name '*.vue' -o -name 'composer.json' -o -name 'package.json' \)` → none found; `grep -rn TODO/FIXME` → only prose mentions in the roadmap text itself and in ADR/README statements that TODOs are forbidden. `php -v` → 8.3.6; `node --version` → 24.22.1; `composer`/`mysql`/`docker` → not installed (this VM).                                                                                                                     |
+| Results         | E0.1 **Passed** — ERD, user stories, risk register, ADR list, and seeded `FEATURE_LEDGER.md` cover every phase and every F-ID; no feature silently omitted or duplicated (see §6). E0.2 **Passed with OPEN items** — every Section 2 decision confirmed or covered by an ADR proposal; blocking decisions are listed as OPEN in §8, not silently resolved. E0.3 **Passed** — every Section 6 question has an answer or documented recommended default, including cable-roll, promotions, delivery, warranty, installments, BOQ, consignment. E0.4 **Passed** — repository inspection and planning artifacts are complete; no application feature code was written (verified by `find` above). |
+| Reconciliation  | Not applicable (no ledgers exist yet).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Security        | Phase 0 security baseline recorded in §16 doc §5; tenant/role/account-scope tests are Phase 2 (E2.1–E2.9), not yet run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Defects         | None in code (no code). Open items are decisions, listed in §8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Decision        | **APPROVED — Phase 0 gate, 1 Dec 2026 (owner: Hady Abdelmonem).** Scope, all 13 ADRs, Section 6 defaults, F-ID audit, and acceptance cases E0.1–E0.4 approved as recorded in §8 below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+## 8. Phase 0 gate decisions (recorded 1 Dec 2026, owner: Hady Abdelmonem)
+
+Phase 0 scope, all 13 ADRs (ADR-001…ADR-013), the Section 6 defaults, and the
+139 F-ID to Appendix E mapping are **APPROVED**. The 4 test-coverage gaps
+(F7.8, F11.5, F11.6, F12.14) are to be closed via dedicated tests at
+implementation time. GitHub repository visibility: **Private**.
+
+| #   | Gate decision                                                                                                                                                                                                                                                                                                          | Effect / where it lands                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| G1  | Operational bounds approved: **max 3 deadlock retries** (ADR-006), **180-day idempotency-key retention** (ADR-007)                                                                                                                                                                                                     | ADR-006/ADR-007 bounds are now commitments, not proposals.                                                                               |
+| G2  | Backend test runner: **Pest**. JS package manager: **npm** (Windows: portable Node only; never touch system Node v12.3.1)                                                                                                                                                                                              | F1.2/F1.3 tooling; §16 doc §8 items resolved.                                                                                            |
+| G3  | Local mail catcher: **Mailpit**. Queue driver: **database/Redis via Docker Compose**                                                                                                                                                                                                                                   | F1.1 Docker Compose; queue driver defaults to database until a measured need (Baseline §2).                                              |
+| G4  | Accountant reviewer (Q14): **TBD — owner will name the reviewer before Phase 4 starts** (and before the Alpha Pilot gate)                                                                                                                                                                                              | §5.2 Q14 is no longer a Phase 0 blocker; it is a Phase 4 entry blocker.                                                                  |
+| G5  | VAT (Q5/Q6): **disabled/exempt by default for the initial pilot** — retail prices are final, non-VAT unless activated. The full configurable VAT engine is still built in Phase 3 (F3.9/F8.1) so it can be enabled once the accountant confirms registration and tax-inclusive/exclusive rules. No rate is hard-coded. | F3.9/F8.1 build the engine; activation is a separate accountant-confirmed step.                                                          |
+| G6  | Pilot specialties **enabled**: cable-roll cutting by metre (F3.12/F6.12) and basic warranty cards/claims (F8.15)                                                                                                                                                                                                       | In pilot scope, as in ADR-013.                                                                                                           |
+| G7  | FX purchases (Q8): **No — EGP only for pilot**; schema stays FX-ready for Phase 14                                                                                                                                                                                                                                     | Phase 14 stays deferred.                                                                                                                 |
+| G8  | Projects/BOQ (Q10): **Deferred to Phase 15**. Phase 8 Quotations (F8.7) + Sales Orders/Deposits (F8.8) are sufficient for pilot contractor and apartment-finishing jobs                                                                                                                                                | Phase 15.2 stays deferred.                                                                                                               |
+| G9  | Consignment (Q11): **No — disabled for pilot**, deferred to Phase 15                                                                                                                                                                                                                                                   | Phase 15.3 stays deferred.                                                                                                               |
+| G10 | Printer (Q13): **80mm thermal receipt printer + A4 printer, browser print default** (ADR-010)                                                                                                                                                                                                                          | F12.2; no ESC/POS bridge unless a later ADR justifies it.                                                                                |
+| G11 | Internet (Q16): **standard VDSL with mobile hotspot fallback**; keep F12.6 offline tolerance and duplicate-submit protection active                                                                                                                                                                                    | F12.6; no LAN/on-prem ADR needed unless reliability proves worse in practice.                                                            |
+| G12 | Scale barcodes (Q18): **No — disabled for the electrical-shop pilot**                                                                                                                                                                                                                                                  | F3.10 parser is still built and unit-tested (roadmap requirement); shop use is disabled by setting and no scale format/device is tested. |
+| G13 | Delivery (Q22): **enable a simple printed delivery/dispatch slip**; full delivery/dispatch management (F8.14) stays **deferred to Phase 16**                                                                                                                                                                           | Simple slip is a pilot feature of the sales flow; F8.14 is not built.                                                                    |
+| G14 | Google Drive backup (F12.12): **keep disabled until written/legal consent is documented**                                                                                                                                                                                                                              | F12.11 provider object storage is the backup target.                                                                                     |
+| G15 | Production hosting: **Linux VPS (Ubuntu 24.04), Docker Compose (Nginx, PHP 8.4-FPM, MySQL 8.4, Redis), behind Cloudflare SSL**                                                                                                                                                                                         | ADR-005 provider is now named; deployment target for Phase 1/12.                                                                         |
+| G16 | Off-site encrypted backup target: **S3-compatible object storage (Cloudflare R2 or Backblaze B2)**                                                                                                                                                                                                                     | ADR-012 provider shortlist; final choice between R2/B2 at Alpha pull-forward.                                                            |
+| G17 | Recovery targets: **RPO ≤ 1 hour (fixed), RTO ≤ 2 hours**                                                                                                                                                                                                                                                              | ADR-012 RTO is now fixed (was OPEN).                                                                                                     |
+
+## 9. Open decisions / blockers (remaining after the Phase 0 gate)
+
+**Resolved at the gate (see §8):** test runner (Pest), JS package manager (npm),
+mail catcher (Mailpit), queue driver (database/Redis), hosting provider
+(VPS Ubuntu 24.04 + Cloudflare), backup target shortlist (R2/B2), RTO ≤ 2 h,
+deadlock bound (3), idempotency retention (180 days), VAT default (disabled/exempt),
+FX/projects/consignment/scale-barcodes/delivery-note/Drive decisions, printer setup,
+internet fallback.
+
+**Still open:**
+
+1. Name the **accountant reviewer** (Q14) — owner will name before Phase 4 starts and before the Alpha Pilot gate (gate decision G4).
+2. VAT registration + tax classes + tax-inclusive/exclusive rules (Q5/Q6) — accountant to confirm before tax _activation_; engine is still built in Phase 3.
+3. Exact printer **models** (Q13 — 80mm + A4 confirmed; models unconfirmed); exact backup choice between Cloudflare R2 and Backblaze B2 (G16 shortlist).
+4. 2FA recovery procedure for lost device + lost recovery codes; password-policy strictness; per-kind attachment size/type limits.
+5. `spatie/laravel-permission` per-business scoping approach (teams vs wrapper) — confirm at Phase 2, proven by E2.3/E2.5.
+6. Pilot branch / pilot users / pilot devices (naming required before Phase 2 role work is finalised and before the Alpha Pilot gate); opening balances, cutoff date, and source files (at go-live); unit base-quantity rounding confirmation by the accountant (ADR-008); Arabic search engine branch (FULLTEXT/NGram vs token table — decided by the Phase 3 benchmark, ADR-009).
+
+**Specialist flags (not decided by this document):** VAT rates / tax applicability
+(verify against current official Egyptian rules, accountant review before activation);
+e-invoice / ETA integration (Phase 13, tax/accounting specialist review before
+commercial use); Egypt PDPL Law 151/2020 (F12.10, legal review); Google Drive backup
+(F12.12 — **disabled until Google's written consent is documented**); deposit
+forfeiture and shortage-charging-to-employee legality (legal review); any
+installment fee/interest policy (legal + accounting — no interest/fees may be
+implemented on an unapproved policy).
+
+## 10. Risks (top 5 of 22 — full register: `docs/phase0/07-risk-register.md`)
+
+1. **Financial/stock correctness** — a posting bug double-posts money or stock. Mitigation: PostingService + one-transaction posting + idempotency + reconciliation tests + accountant review.
+2. **Concurrency** — two cashiers sell the last unit / overdraw an account. Mitigation: lock ordering ADR-006 + concurrency tests (E6.10, E2E-D).
+3. **Tenant/account data leakage** — cross-business or cross-account access via crafted IDs. Mitigation: server-derived tenant context, policies, E2.3–E2.6 tests.
+4. **Tax/e-invoice/PDPL compliance claimed without review** — Mitigation: config-driven rates, no hard-coded rates, specialist gates above; nothing ships as compliant without review.
+5. **Backup/restore never drilled** — Mitigation: hourly restore points from the Alpha pull-forward, staging restore drill, rollback-on-failure tests (E12.9–E12.21).
+
+## 11. Next steps (Phase 1 — F1.2 in progress)
+
+1. **F1.1 Docker run (outstanding, E1.1 NOT Done-verified):** run the documented
+   setup on a Docker-capable machine (owner's Windows with Docker Desktop, or
+   the VPS at F1.7) — `docker compose up -d --build`, `composer install`,
+   `key:generate`, `migrate:fresh --seed` inside Docker — and record the
+   output in §13. F1.1 stays In progress until that evidence exists. Per the
+   owner's 1 Dec 2026 decision, **F1.2 proceeds now** (one F-ID at a time)
+   while the Docker evidence is pending.
+2. **GitHub repo + push (owner action needed):** the F1.1 scaffold is APPROVED.
+   Repo creation via the connected GitHub App failed with
+   `403 Resource not accessible by integration` (1 Dec 2026) — the App cannot
+   create repositories. The owner creates the **empty private** repo
+   `HadyAbdelmonem/dukkanos` on github.com (no README/.gitignore/license
+   initialization), grants the Muse GitHub App access to it, and Muse pushes
+   the snapshot. One file cannot ride in the snapshot: `public/favicon.ico`
+   is binary and the snapshot push accepts UTF-8 text only — it stays in the
+   local repo and is omitted from the GitHub copy unless the owner agrees
+   otherwise (see §13).
+3. **F1.3 CI is blocked on the GitHub repo** (owner action, item 2): the
+   workflow file can be written locally, but the E1.2 CI-enforcement proof
+   needs real GitHub Actions runs. While the repo is pending, **F1.4 App
+   shell is pulled forward** (one F-ID at a time still applies — F1.3 is
+   recorded as blocked, not skipped; it resumes the moment the repo exists).
+4. **MySQL 8.4 on the build VM — DEFERRED by the owner's decision
+   (1 Dec 2026, 14:35 EET): do NOT spend any more time reinstalling
+   `mysql-server` after VM resets.** History: the native MySQL 8.4.13
+   server installed earlier vanished from this VM by 03:32 (binary,
+   APT source, and data dir all gone — most likely a VM
+   replacement/rollback). The earlier execution-risk block on the
+   official MySQL APT-config package is cleared by the owner's
+   explicit plain-words approval (12:41 EET). The mysql-apt-config
+   0.8.33-1 package was installed, the repo source put in place, and
+   the expired bundled GPG key was replaced with the fresh 2025 key
+   (same fingerprint, expiry extended to 2027-10-23 — the .deb
+   bundles the old expired copy, so `mysql-apt-config.gpg` must be
+   overwritten with `mysql-2025.gpg`); the 8.4 package lists were
+   downloaded (`mysql-server` 8.4.13.1-1ubuntu24.04 visible as the
+   candidate). The server install itself was then running when the
+   VM was replaced a fifth time (14:27 EET) — PHP, MySQL, and the
+   watcher script are all gone; a sixth replacement (14:35 EET)
+   wiped the PHP reinstall script too. **Going forward: Pest tests
+   run locally on PHP CLI + sqlite :memory: (restore PHP CLI only
+   when a reset wipes it). Real MySQL 8.4 verification happens via
+   F1.3 CI (MySQL 8.4 service container, once the GitHub repo
+   exists) or on the owner's Windows machine / the live VPS in
+   F1.7.** The ledger records each feature honestly as passing on
+   sqlite, pending that MySQL check.
+5. Phase 1 scope (F1.1–F1.7): scaffold, quality tooling, CI (incl. E1.2
+   enforcement proof), app shell, shared Money/Quantity primitives, Arabic
+   normalizer, cloud multi-device model — one feature at a time, each verified
+   per Section 0.1, with Appendix E IDs mapped in the ledger before
+   implementation.
+6. **Phase 1's implementable work is done (1 Dec 2026); Phase 2 is
+   under way — F2.1 done, F2.2 done, F2.3 next.** F1.3 CI stays
+   blocked on the GitHub repo (item 3). The Phase 1 gate is NOT fully
+   met (CI not green, E1.1 Docker half and E1.7 still open) — it
+   needs the owner's review; see §18.
+7. **The build VM was replaced a FOURTH time (1 Dec 2026, by
+   ~12:41):** all of PHP vanished again (`/usr/bin/php*` gone, PPA
+   source gone) along with MySQL; `~` survived. PHP 8.4.28 was
+   reinstalled from the Ondřej PPA (same procedure as before; this
+   time the script needed a lock-retry loop because the runtime's
+   package replay keeps holding the apt lock — a plain
+   `apt-get update` fails on the lock and `set -e` kills the
+   script). **Docker: the owner decided (12:41 EET) NOT to install
+   get.docker.com in this ephemeral VM** (it resets frequently and
+   has no CAP_NET_ADMIN for dockerd anyway); Docker verification
+   stays on his Windows machine or the live VPS in F1.7. The
+   get.docker.com attempt's approval had timed out ~06:44 and Docker
+   was never installed.
+
+## 12. Verification log (Phase 0, 1 Dec 2026)
+
+- Read `DukkanOS_ROADMAP_v3.4.2.md` (1,046 lines), `DukkanOS_TECHNICAL_BASELINE_v1.0.md`
+  (294 lines), `00_AI_AGENT_RULES.md` (50 lines) in full.
+- Verified Laravel 13 / Inertia 3.11 / Vue 3.5.46 / Vite 8.3.8 / Tailwind 4.3.5 currency
+  against live sources (1 Dec 2026); PHP 8.6 excluded (not listed as supported by
+  Laravel 13).
+- F-ID / E-ID extraction and ERD validation by script (results in §6–§7).
+- No application code written; no tests run (none exist); no command output fabricated.
+- Phase 0 work was split across three drafting tracks (core docs, §16 deliverables,
+  ADRs); this file is the parent's verification and consolidation of all three.
+
+---
+
+## 13. Phase 1 — F1.1 Scaffold verification (1 Dec 2026)
+
+**F1.1 status: In progress — scaffold complete, verification partial. E1.1 is
+Blocked on its Docker half (see below). F1.2 has NOT started.**
+
+### Installed versions (verified live, 1 Dec 2026)
+
+| Component                       | Version                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| Laravel Framework               | **13.44.1** (`laravel/framework ^13.17`)                                              |
+| PHP (this VM, host)             | 8.3.6 (in Laravel 13 range 8.3–8.5; container target PHP 8.4-FPM)                     |
+| inertiajs/inertia-laravel       | **v3.8.0** (released 2026-11-22)                                                      |
+| @inertiajs/vue3 / Vue           | **3.11.0 / 3.5.46**                                                                   |
+| Vite / Tailwind CSS             | **8.4.0 / 4.3.5**                                                                     |
+| TypeScript / vue-tsc            | **6.0.3 / 3.3.14**                                                                    |
+| Composer / Node / npm (this VM) | 2.11.3 / 24.22.1 / 10.9.4                                                             |
+| Docker / Compose (this VM)      | 29.1.3 / 2.40.3 — installed, **daemon cannot start here**                             |
+| MySQL (native verification)     | **8.4.13** (Oracle MySQL APT repo, `mysql-8.4-lts`; 2025 GPG key, expires 2027-10-23) |
+
+### Evidence (commands run in `~/workspace/dukkanos/`, real output)
+
+- `composer create-project` → Laravel 13.44.1; `inertia:middleware` published
+  `HandleInertiaRequests`; `route:list` shows `/` → Inertia `Welcome`.
+- `npm run build` → 579 modules, built in 2.77s, manifest present.
+  `vue-tsc --noEmit` → exit 0.
+- Fresh-clone path: `composer install` + `npm install` recreated `vendor/` and
+  `node_modules/` from the lockfiles.
+- `php artisan migrate:fresh --seed` against native MySQL 8.4.13 →
+  users/cache/jobs tables created, `users` collation `utf8mb4_unicode_ci`.
+- `php artisan serve` + `curl /` → HTTP 200, Inertia JSON
+  `component: Welcome`, `laravelVersion: 13.44.1`, `phpVersion: 8.3.6`,
+  `<html lang="ar" dir="rtl">`.
+- `docker compose config -q` → compose file renders.
+- Git: local repo initialized on `main`, commit `402909f` (96 files).
+  **No remote configured, nothing pushed** — GitHub private repo creation and
+  any push happen only after the owner reviews the scaffold.
+
+### What is BLOCKED (E1.1 Docker half)
+
+`docker compose up -d --build` was **not run in this VM**: the VM's shell lacks
+`CAP_NET_ADMIN`, so `dockerd` cannot create the `docker0` bridge (netlink
+"operation not permitted") and cannot initialize iptables/nft. User namespaces
+work, but a rootless-Docker workaround would not prove the documented Compose
+setup, so it was not attempted. Full E1.1 evidence requires running the
+documented setup (`cp .env.example .env && docker compose up -d --build &&
+docker compose exec app composer install && docker compose exec app php artisan
+key:generate && docker compose exec app php artisan migrate:fresh --seed`)
+on a Docker-capable machine — the owner's Windows (Docker Desktop) or the VPS
+at F1.7 — and recording the output here. Until then, **F1.1 is not
+Done-verified and F1.2 must not start.**
+
+### Environment notes recorded for future sessions
+
+- This VM's PHP `file_get_contents('https://…')` fails TLS ("wrong version
+  number"); curl and Composer's curl downloader work through the proxy env.
+  Composer 2.11.3 was installed from the curl-downloaded official phar
+  (hash-verified) at `~/.local/bin/composer`.
+- Docker/Composer/MySQL installed in this VM are **ephemeral tooling** (outside
+  `~`); a VM replacement requires reinstalling them. The repo itself is the
+  durable artifact.
+- The Laravel 13 skeleton ships `AGENTS.md`/`CLAUDE.md` in the repo root.
+  They are skeleton conventions, not DukkanOS governance — the authoritative
+  agent workflow is `00_AI_AGENT_RULES.md` and the roadmap. No package or
+  setup step from those skeleton files was installed or followed.
+
+### GitHub push attempt (1 Dec 2026)
+
+- `.gitignore` verified before push: `.env`, `.env.backup`, `.env.production`,
+  `/vendor`, `/node_modules`, `/public/build`, `/storage/*.key`, `*.log`,
+  `.phpunit.result.cache` are excluded; `git ls-files` contains no `.env`,
+  no sqlite file, no key, no log. Tracked files: 96, total ~1.1 MB, all UTF-8
+  except `public/favicon.ico` (binary, Laravel default). Dev-only placeholder
+  passwords (`dukkanos_dev` / `root_dev`) appear only in `.env.example` and
+  `docker-compose.yml`, labelled dev-only; no real secret is tracked.
+- `create_repository` (private `dukkanos`, no auto-init) via the connected
+  GitHub App failed: `403 Resource not accessible by integration`. The App
+  cannot create repositories — the owner must create the empty private repo.
+- Snapshot push (`push_files`) is the connector-supported path: it writes one
+  commit with the selected UTF-8 files; it does **not** preserve the local
+  commits (`402909f`, `a81a8be`, `5b5f7d7`) as separate GitHub commits and
+  cannot carry binary files. **Owner decision 1 Dec 2026: omit
+  `public/favicon.ico` from the snapshot; it stays in the local repo only.**
+  Local git history is unaffected either way.
+
+---
+
+## 14. Phase 1 — F1.2 Quality tooling: DONE (1 Dec 2026)
+
+**F1.2 status: Done.** Full evidence in `docs/phase1/02-f1.2-plan.md`.
+
+- Pest **4.7.8** + pest-plugin-laravel **4.1** (2 tests pass); PHPStan **2.3.7**
+  + Larastan **3.15**, level 6, `[OK] No errors`; Pint **1.27** (28 files
+  pass); ESLint **10.16.0** (0 problems); Prettier **3.10.1** (check passes);
+  Vitest **5.1.2** (1 test passes); `vue-tsc --noEmit` clean; `npm run build`
+  passes; `composer validate` passes; `composer audit` clean.
+- All six deliberate-failure proofs gate and restore (Pint, ESLint, Pest,
+  PHPStan, Vitest, vue-tsc). `npm audit` is not runnable in this VM (proxy
+  policy blocks the audit endpoint); re-check in CI at F1.3.
+- Host PHP switched to **8.4.28** (Ondřej PPA) because Pest 4 requires PHP
+  8.4+. `php8.4-pcntl` is not a separate PPA package (pcntl is bundled in
+  `php8.4-cli`). The owner's Windows XAMPP PHP 8.5.12 already satisfies
+  Pest 4.
+- Pre-commit hook (`scripts/git-hooks/pre-commit`, native — no Husky) passes
+  on direct invocation; git-triggered execution cannot be verified in this VM
+  (runtime forces `core.hooksPath=/dev/null`).
+- E1.2: **local half done; the CI-enforcement proof belongs to F1.3.**
+- Open follow-ups: MySQL 8.4 re-check (see §11 item 4); F1.3 blocked on the
+  GitHub repo (see §11 item 3) — **F1.4 App shell is next**.
+
+---
+
+## 15. Phase 1 — F1.4 App shell: DONE (1 Dec 2026)
+
+**F1.4 status: Done. E1.5 verified.** Full evidence in
+`docs/phase1/04-f1.4-plan.md`.
+
+- `laravel-vue-i18n` **2.9.0** + `lucide-vue-next` **1.0.0** installed.
+  Translations live in PHP `lang/ar` + `lang/en` (app / errors /
+  validation); the Vite plugin converts them to JSON for the frontend —
+  one source of truth, no duplicated strings.
+- AppLayout with the locale switcher (ar ⇄ en, session only), `SetLocale`
+  middleware, Inertia-shared `locale` + `dir`, `<html lang dir>` from the
+  server. Live: HTTP 200, `lang="ar" dir="rtl"` by default.
+- Error pages 403/404/419/500 as Inertia pages (JSON requests keep JSON);
+  health endpoint `GET /health` with a real DB ping (200 `ok` / 503
+  `degraded`).
+- Toast + Confirm (native `<dialog>`), EmptyState, Skeleton, `format.ts`
+  (Intl dates/numbers/currency, Africa/Cairo).
+- **Pest 15 passed (46 assertions), Vitest 8 passed, Pint 41 files, PHPStan
+  level 6 clean, ESLint clean, Prettier clean, vue-tsc clean, build 2.18s.**
+- Decisions: Reka UI deferred (native dialog covers Confirm); Arabic
+  webfont deferred to F12.2 (system Arabic fallbacks in the font stack);
+  the full 13-component UI layer arrives with the features that use it.
+- `.env.example` now carries `APP_TIMEZONE=Africa/Cairo` (the F1.1 gap).
+- **Next: F1.5 (shared Money/Quantity primitives).** F1.3 CI remains blocked
+  on the GitHub repo.
+
+---
+
+## 16. Phase 1 — F1.5 Shared primitives: DONE (1 Dec 2026)
+
+**F1.5 status: Done. E1.3 + E1.4 verified.** Full evidence in
+`docs/phase1/05-f1.5-plan.md`.
+
+- `brick/math` **1.0.0** (the §2-approved decimal library; note the 1.0
+  breaking change — `RoundingMode` is now a PHP enum:
+  `HalfUp`/`Down`/`Unnecessary`). **Namespace correction (F1.6):** the
+  F1.5 classes were moved from `App\Support\*` to `App\Shared\*`
+  (Money, Quantity, Sequences, Audit) to follow the approved §16 §2
+  convention; `app/Actions/Action.php` and the two models stay put
+  (reasoning in `docs/phase1/06-f1.6-plan.md` step 0).
+- `Money` (`DECIMAL(18,4)`, scale 4 internal, 2 display half-up, no float
+  entry point, `DECIMAL(18,4)` bounds enforced) and `Quantity`
+  (`DECIMAL(18,3)`) value objects; `MoneyAllocator` implementing the §2
+  pro-rata invoice-discount rule (leftover cents to the largest line).
+- `DocumentNumberService` + `document_sequences`: `SELECT … FOR UPDATE`,
+  increment inside the caller's transaction — a rollback releases the
+  number. E1.4 proven with 8 parallel worker processes (unique,
+  contiguous `INV-0001…0008` on file-sqlite; the MySQL row-lock path is
+  proven only in CI).
+- `AuditLogger` + `audit_logs` (immutable rows, morph, `business_id`
+  nullable until Phase 2); base `Action` (transaction-wrapped `handle()`,
+  nested Actions share the outer transaction); test helpers
+  `businessId()` / `createUser()` / `actingAsUser()` (the real tenant
+  factory arrives with the `businesses` table in F2.3).
+- **Pest 56 passed (173 assertions), Vitest 8 passed, Pint 58 files,
+  PHPStan level 6 clean, ESLint/Prettier/vue-tsc clean, build 1.31s,
+  `migrate:fresh --seed` clean, live HTTP 200 + health ok.**
+- **Next: F1.6 (Arabic normalizer).** F1.3 CI remains blocked on the
+  GitHub repo.
+
+---
+
+## 17. Phase 1 — F1.6 Arabic text utilities: DONE (1 Dec 2026)
+
+**F1.6 status: Done. E1.6 verified.** Full evidence in
+`docs/phase1/06-f1.6-plan.md`.
+
+- `ArabicNormalizer` (`App\Shared\Arabic`): alef forms → ا, ة → ه,
+  ى/ئ → ي, ؤ → و, tashkeel + tatweel stripped, Arabic-Indic and Extended
+  digits → Western, Latin lowercased, `×` → space (so `3×2.5`
+  tokenizes as `3` + `2.5`), Arabic decimal separator ٫ → `.`,
+  whitespace collapsed. Standalone hamza ء is kept; no stemming or
+  stop-word removal (F3.4's job).
+- All 9 Appendix B rows pass as token-containment assertions
+  (order-independent, mixed Arabic/Latin included); barcode digits
+  survive normalization unchanged; the original name is never mutated.
+- **Pest 77 passed (217 assertions), Vitest 8 passed, Pint 60 files,
+  PHPStan level 6 clean, ESLint/Prettier/vue-tsc clean, build 1.42s,
+  `migrate:fresh --seed` clean, live HTTP 200 + health ok.**
+- **Next: F1.7 (cloud hosting + multi-device).** F1.3 CI remains blocked
+  on the GitHub repo. Note: F1.7's VPS Docker run is the planned closure
+  for E1.1's Docker half (see §11 item 1).
+
+---
+
+## 18. Phase 1 — F1.7 Cloud hosting + multi-device: DONE (1 Dec 2026)
+
+**F1.7 status: Done (implementable scope). E1.9 Passed, E1.8 Partial,
+E1.7 Not Run.** Full evidence in `docs/phase1/07-f1.7-plan.md` and the
+runbook `docs/phase1/07-f1.7-deploy-runbook.md`.
+
+- Production stack: `docker-compose.prod.yml` (app/worker/scheduler/
+  nginx/MySQL/Redis; no mailpit, no published MySQL port),
+  `Dockerfile.prod` (multi-stage Node → Composer → PHP 8.4-FPM, code
+  baked in), `docker/nginx/prod.conf` (TLS via Cloudflare Origin
+  Certificate, security headers), `php-prod.ini`, `.dockerignore`.
+- Scripts: `deploy.sh` (build, migrate, cache warm, health check),
+  `backup.sh` (mysqldump + storage tarball, AES-256, S3-compatible
+  upload, retention), `restore.sh` (confirmation-gated, restart +
+  health check). All pass `bash -n` + `shellcheck`.
+- Validated for real: nginx conf (`nginx -t` ok), backup local dry-run
+  (archive decrypts, contents correct), deploy dry-run (all steps +
+  precondition failures), Dockerfile RUN syntax.
+- **NOT validated here:** `docker compose config` and the image build —
+  Docker is not installed in this VM and the `get.docker.com`
+  installer is waiting on the owner's approval (remote installer
+  script). First build happens on the VPS or the owner's Windows Docker.
+- **Pest 82 passed (237 assertions), Vitest 8 passed, Pint/PHPStan/
+  ESLint/Prettier/vue-tsc clean, build 1.53s, `migrate:fresh --seed`
+  clean, live HTTP 200 + health ok.**
+- E1.9 passes (static browser-storage test); E1.8 partial (retry
+  foundation passes); E1.7 Not Run (needs entities + auth + VPS).
+- **Phase 1 gate: NOT fully met.** F1.3 CI, E1.1 Docker half and E1.7
+  remain open (all blocked on the owner or on later phases). The gate
+  needs the owner's review; work continues into Phase 2 under his
+  overnight authorization, with these items tracked as blockers.
+- **Next: Phase 2 (F2.1).**
+
+---
+
+## 19. Phase 2 — F2.1 Authentication: DONE (1 Dec 2026)
+
+**F2.1 status: Done. E2.1 verified.** Full evidence in
+`docs/phase2/01-f2.1-plan.md` (incl. the adversarial self-review).
+
+- Identity module created (`app/Modules/Identity/`): User model moved
+  from `App\Models\User` (with an explicit `newFactory()` — the
+  factory guesser cannot derive the factory from a module namespace),
+  7 Actions, 5 Form Requests, 3 controllers, module routes.
+- Login/logout, password reset (60-min single-use tokens), profile
+  (name/email + password change), session list/revoke, throttling
+  (5 attempts / 60s per email+IP), security-event audit via the F1.5
+  AuditLogger (audit_logs.auditable made nullable by migration, so
+  failed logins for nonexistent emails can be logged).
+- UI: Auth/Login, Auth/ForgotPassword, Auth/ResetPassword,
+  Profile/Edit, Sessions/Index; AppLayout shows auth state and turns
+  server flash messages into toasts; `auth.user` + `flash` shared
+  props. `config/inertia.php` added (pages path is `js/Pages`, not
+  the package default `js/pages`).
+- **Security fix found during the self-review:** revoking a session
+  did not kill its "remember me" recaller, so the revoked device
+  would silently log back in. Revocation now rotates the user's
+  remember token; proven by a deliberate-failure test.
+- **Pest 104 passed (374 assertions), Vitest 10 passed, Pint/
+  PHPStan/ESLint/Prettier/vue-tsc clean, build 1.69s, migrate:fresh
+  clean, live HTTP 200 (home + login), /profile as guest 302.**
+- Open item: the password policy (min 8, letters + numbers) is
+  PROPOSED — the Phase 0 open item still awaits the owner's
+  confirmation.
+- **Next: F2.2 Two-factor auth (TOTP).**
+
+## 20. Phase 2 — F2.2 Two-factor auth (TOTP, in-house): DONE (1 Dec 2026)
+
+**F2.2 status: Done. E2.2 verified.** Full evidence in
+`docs/phase2/02-f2.2-plan.md` §9 (incl. the adversarial self-review)
+and `docs/phase2/02-f2.2-plan-inhouse.md` (the implemented spec).
+
+- **Owner decision (12:41 EET): build TOTP in-house, no external
+  package.** The work had stopped at ~06:44 on a system security
+  alert while downloading `pragmarx/google2fa`; the owner chose the
+  in-house path in plain words. The unpinned `"*"` entry was removed
+  from `composer.json` + lock (`composer remove`); no google2fa code
+  was ever installed or loaded. The RFC 6238 Appendix B SHA1 vectors
+  were verified directly against the RFC text at rfc-editor.org — all
+  six match the spec exactly.
+- In-house `Totp` class (framework-free: RFC 4648 Base32, otpauth
+  URL, HMAC-SHA1, window ±1 step, replay guard via
+  `two_factor_last_verified_at`) + `TwoFactorService` bridge;
+  migration `2026_12_01_000004` (secret, recovery codes, confirmed
+  at, last verified at, provisional `is_owner` — F2.4 migrates it
+  into the Owner role); `config/two_factor.php` (owner enforcement,
+  default on); 4 Actions, `TwoFactorController`, 4 Form Requests,
+  `EnsureTwoFactorSatisfied` middleware (alias `two-factor`);
+  login redirect hook (intended URL preserved through the
+  challenge); recovery codes 8 × `XXXXX-XXXXX`, bcrypt-hashed,
+  single-use; challenge throttle 5 attempts / 60s per user.
+- UI: `TwoFactor/Enroll` (QR rendered client-side, secret never
+  sent to a third party), `Challenge`, `Manage`, `RecoveryCodes`
+  (shown once); nav link in AppLayout; `lang/{ar,en}/two_factor.php`.
+- **Fixes found during the self-review:** (a) the challenge
+  endpoint had no throttle — added 5/60s; (b) the first
+  `VerifyTwoFactorChallengeAction` extended the base Action, whose
+  transaction would have rolled back the failure audit — it is now
+  a plain class like `LoginAction`, so the throttle hit and the
+  audit survive. Both proven by tests (incl. a deliberate-failure
+  proof on the replay guard).
+- **Pest 136 passed (595 assertions, sqlite), Vitest 12 passed,
+  Pint/PHPStan/ESLint/Prettier/vue-tsc clean, build 2.11s,
+  migrate:fresh clean (sqlite), live HTTP 200 (home + login),
+  guests 302 on /profile and /two-factor*.** Real MySQL 8.4
+  verification PENDING via F1.3 CI or Windows/VPS (F1.7) — owner
+  decision 1 Dec 2026 14:35: do NOT reinstall mysql-server on the
+  build VM (see §11 item 4).
+- Residual risk (plan §9.1 item 6): a stolen live session can enroll
+  2FA and lock the owner out — noted for F2.4/F2.6 (admin 2FA reset).
+- **Next: F2.3 Business & settings.**
+
+## 21. Phase 2 — F2.3 Business & settings: DONE (1 Dec 2026)
+
+**F2.3 status: Done. E2.3 verified; E2.10 foundations only.** Full
+evidence in `docs/phase2/03-f2.3-plan.md` §8–§9 (incl. the
+adversarial self-review).
+
+- Migrations `2026_12_01_000005–000009`: businesses (provisional
+  `owner_user_id` — F2.4 migrates it into `business_members`),
+  business_settings (EGP / Africa/Cairo / fiscal year `01-01` /
+  negative stock disallowed / returns linked-only / shortages
+  business loss / rounding half-up / approval threshold null),
+  branches (bilingual names), branch_settings (key-value, unique
+  branch+key), and the `document_sequences` foreign keys (business
+  restrictOnDelete, branch nullOnDelete). The FK migration runs
+  clean on sqlite (Laravel rebuilds the table).
+- Models + factories (Business, BusinessSettings, Branch,
+  BranchSettings — explicit `newFactory()` per the module-namespace
+  rule) and `config/branch_settings.php` (allowlist: `timezone`
+  only; F12.2 registers printing keys later). `BusinessSettings` is
+  the single source of truth for currency/timezone; the
+  `businesses` row carries denormalised copies synced by
+  `UpdateBusinessSettingsAction`.
+- 8 Actions, 6 Form Requests, 3 Policies (registered explicitly in
+  `AppServiceProvider` — the guesser does not find module
+  policies), 4 thin controllers, module routes behind `auth` +
+  `two-factor`. Records resolve scoped to the owner's businesses,
+  so a foreign id 404s (never 403-with-existence); the policy is
+  the declared enforcement point for F2.4/F2.5.
+- UI: Business Index/Create/Edit/Show, Settings Edit (with the
+  accountant note on fiscal year and the legal-review warning on
+  employee-receivable shortages), Branch Create/Edit/Show (incl.
+  the timezone-override form); `lang/{ar,en}/business.php`; RTL
+  verified by the build; AppLayout "Businesses" link.
+- Tests: 24 new Pest tests (business create/update/archive,
+  settings validation + sync, branches, last-active-branch guard,
+  branch-settings upsert, tenant-isolation matrix E2.3, FK
+  rejection). `tests/Pest.php` helpers are now real-tenant
+  factories (`businessId()` returns a real business id);
+  `DocumentNumberServiceTest` was updated to real tenants — the
+  FK ripple the F1.5 comment anticipated.
+- **Pest 160 passed (777 assertions, sqlite), Vitest 12 passed,
+  Pint PASS 146 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 1.65s, migrate:fresh clean (sqlite),
+  live serve smoke (home 200, /login 200, /businesses guest 302,
+  /health 200 database ok).** Real MySQL 8.4 verification PENDING
+  via F1.3 CI or Windows/VPS (F1.7) — owner decision 1 Dec 2026
+  14:35: do NOT reinstall mysql-server on the build VM.
+- Deliberate-failure proof: unscoped `ownedBusiness()` fails 2/3
+  isolation tests; restore passes all 3. Fixes during
+  verification: 3 BranchTest ownership bugs, a `sed` rename that
+  broke a config key, an untyped `withValidator` parameter, and a
+  misplaced docblock in the F2.2 enrollment test (present since
+  the F2.2 commit).
+- **GitHub repo created by the owner (1 Dec 2026, private
+  `HadyAbdelmonem/dukkanos`)** and the App granted access —
+  verified via search; the snapshot push happens with this
+  commit. The build VM was replaced a SEVENTH time (14:58 EET);
+  PHP 8.4.28 was reinstalled from the Ondřej PPA and the script
+  ended `PHP_REINSTALL_OK`.
+- **Next: F2.4 Membership & roles** (migrate `is_owner` and
+  `owner_user_id` into roles/members; Spatie per-business scoping
+  proven by E2.3/E2.5).

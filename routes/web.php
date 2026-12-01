@@ -1,0 +1,27 @@
+<?php
+
+use App\Http\Controllers\HealthController;
+use App\Http\Controllers\LocaleController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::get('/', function () {
+    return Inertia::render('Welcome', [
+        'laravelVersion' => app()->version(),
+        'phpVersion' => PHP_VERSION,
+    ]);
+});
+
+// Application health (F1.4): JSON status + a real database ping.
+Route::get('/health', HealthController::class)->name('health');
+
+// UI locale switch (F1.4): stores the locale in the session only.
+Route::post('/locale/{locale}', LocaleController::class)->name('locale.switch');
+
+// Identity routes (F2.1): login, password reset, profile, sessions.
+// They live in the module (app/Modules/Identity/Routes/web.php).
+require __DIR__.'/../app/Modules/Identity/Routes/web.php';
+
+// Business routes (F2.3): businesses, settings, branches.
+// They live in the module (app/Modules/Business/Routes/web.php).
+require __DIR__.'/../app/Modules/Business/Routes/web.php';

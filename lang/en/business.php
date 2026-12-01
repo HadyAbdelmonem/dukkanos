@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    // Flash messages
+    'created' => 'Business created.',
+    'updated' => 'Business updated.',
+    'archived' => 'Business and its branches archived.',
+    'settings_updated' => 'Settings updated.',
+    'branch_created' => 'Branch created.',
+    'branch_updated' => 'Branch updated.',
+    'branch_archived' => 'Branch archived.',
+    'branch_setting_saved' => 'Branch setting saved.',
+
+    // Validation
+    'last_active_branch' => 'Cannot archive the last active branch of an active business.',
+    'invalid_fiscal_year_start' => 'The fiscal year start date is invalid.',
+    'invalid_timezone' => 'The timezone is invalid.',
+
+    // Pages
+    'businesses' => 'Businesses',
+    'my_businesses' => 'My businesses',
+    'no_businesses' => 'No businesses yet.',
+    'no_businesses_hint' => 'Create your first business to start: a name and an activity type; the default currency and timezone are EGP and Cairo.',
+    'create_business' => 'Create business',
+    'edit_business' => 'Edit business',
+    'business_details' => 'Business details',
+    'name' => 'Name',
+    'activity_preset' => 'Activity type',
+    'activity_electrical' => 'Electrical supplies',
+    'activity_grocery' => 'Grocery',
+    'activity_general' => 'General retail',
+    'base_currency' => 'Base currency',
+    'timezone' => 'Timezone',
+    'status' => 'Status',
+    'status_active' => 'Active',
+    'status_archived' => 'Archived',
+    'save' => 'Save',
+    'archive' => 'Archive',
+    'archive_confirm' => 'Are you sure? The business and all of its branches will be archived.',
+    'edit' => 'Edit',
+    'back_to_businesses' => 'Back to businesses',
+    'back_to_business' => 'Back to business',
+
+    // Settings
+    'settings' => 'Settings',
+    'edit_settings' => 'Edit settings',
+    'currency' => 'Currency',
+    'fiscal_year_start' => 'Fiscal year start (month-day)',
+    'fiscal_year_note' => 'Confirm the fiscal year start with your accountant before Phase 4.',
+    'negative_stock_allowed' => 'Allow negative stock',
+    'negative_stock_hint' => 'Default: not allowed. When allowed, the cost is flagged provisional and corrected at the next receipt.',
+    'return_policy' => 'Return policy',
+    'return_linked_only' => 'Linked to the original invoice only',
+    'return_allow_unlinked' => 'Allow returns without an invoice (with a documented reason)',
+    'shortage_policy' => 'Shortage policy',
+    'shortage_business_loss' => 'Business loss (default)',
+    'shortage_employee_receivable' => 'Employee receivable (after investigation and approval)',
+    'shortage_warning' => 'Charging a shortage to an employee needs legal review before use; no automatic deduction happens.',
+    'rounding_mode' => 'Rounding mode',
+    'rounding_half_up' => 'Half-up per line',
+    'approval_threshold_amount' => 'Approval threshold (amount)',
+    'approval_threshold_hint' => 'Leave empty if not set yet — the owner sets it before Phase 8.',
+    'not_set' => 'Not set',
+
+    // Branches
+    'branches' => 'Branches',
+    'no_branches' => 'No branches yet.',
+    'create_branch' => 'Create branch',
+    'edit_branch' => 'Edit branch',
+    'branch_details' => 'Branch details',
+    'name_ar' => 'Name (Arabic)',
+    'name_en' => 'Name (English)',
+    'effective_timezone' => 'Effective timezone',
+    'branch_settings' => 'Branch settings',
+    'no_branch_settings' => 'No settings for this branch yet — the business settings apply.',
+    'setting_key' => 'Key',
+    'setting_value' => 'Value',
+    'set_setting' => 'Save setting',
+    'archive_branch_confirm' => 'Are you sure you want to archive this branch?',
+];

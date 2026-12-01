@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { ref } from "vue";
+import AppLayout from "../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
+import EmptyState from "../../components/ui/EmptyState.vue";
+
+// Business list (F2.3): the owner's businesses, with archive behind a
+// confirmation dialog. An empty state points at creation.
+interface BusinessRow {
+    id: number;
+    name: string;
+    activity_preset: string;
+    base_currency: string;
+    timezone: string;
+    status: string;
+}
+
+const props = defineProps<{
+    businesses: BusinessRow[];
+}>();
+
+const archiveId = ref<number | null>(null);
+
+function askArchive(id: number): void {
+    archiveId.value = id;
+}
+
+function confirmArchive(): void {
+    if (archiveId.value === null) {
+        return;
+    }
+    router.post(`/businesses/${archiveId.value}/archive`, {}, { preserveScroll: true });
+    archiveId.value = null;
+}
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold">{{ $t("business.my_businesses") }}</h1>
+                <a
+                    href="/businesses/create"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("business.create_business") }}
+                </a>
+            </div>
+
+            <EmptyState
+                v-if="props.businesses.length === 0"
+                :title="$t('business.no_businesses')"
+                :message="$t('business.no_businesses_hint')"
+            />
+
+            <ul v-else class="flex flex-col gap-3">
+                <li
+                    v-for="business in props.businesses"
+                    :key="business.id"
+                    class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                >
+                    <div>
+                        <a
+                            :href="`/businesses/${business.id}`"
+                            class="text-base font-semibold text-slate-900 hover:underline"
+                        >
+                            {{ business.name }}
+                        </a>
+                        <p class="mt-0.5 text-sm text-slate-500">
+                            {{ $t(`business.activity_${business.activity_preset}`) }} ·
+                            {{ business.base_currency }} · {{ business.timezone }} ·
+                            {{
+                                business.status === "active"
+                                    ? $t("business.status_active")
+                                    : $t("business.status_archived")
+                            }}
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <a
+                            :href="`/businesses/${business.id}/edit`"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            {{ $t("business.edit") }}
+                        </a>
+                        <button
+                            v-if="business.status === 'active'"
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="askArchive(business.id)"
+                        >
+                            {{ $t("business.archive") }}
+                        </button>
+                    </div>
+                </li>
+            </ul>
+        </div>
+
+        <ConfirmDialog
+            :open="archiveId !== null"
+            :title="$t('business.archive')"
+            :message="$t('business.archive_confirm')"
+            :confirm-label="$t('business.archive')"
+            @confirm="confirmArchive"
+            @cancel="archiveId = null"
+        />
+    </AppLayout>
+</template>

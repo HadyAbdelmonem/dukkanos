@@ -1,0 +1,73 @@
+<?php
+
+return [
+    'required' => 'The :attribute field is required.',
+    'string' => 'The :attribute field must be a string.',
+    'numeric' => 'The :attribute field must be a number.',
+    'integer' => 'The :attribute field must be an integer.',
+    'boolean' => 'The :attribute field must be true or false.',
+    'array' => 'The :attribute field must be an array.',
+    'email' => 'The :attribute field must be a valid email address.',
+    'url' => 'The :attribute field must be a valid URL.',
+    'date' => 'The :attribute field must be a valid date.',
+    'confirmed' => 'The :attribute field confirmation does not match.',
+    'unique' => 'The :attribute has already been taken.',
+    'exists' => 'The selected :attribute is invalid.',
+    'in' => 'The selected :attribute is invalid.',
+    'not_in' => 'The selected :attribute is invalid.',
+    'same' => 'The :attribute field must match :other.',
+    'different' => 'The :attribute field and :other must be different.',
+    'regex' => 'The :attribute field format is invalid.',
+    'file' => 'The :attribute field must be a file.',
+    'image' => 'The :attribute field must be an image.',
+    'mimes' => 'The :attribute field must be a file of type: :values.',
+    'digits' => 'The :attribute field must be :digits digits.',
+    'after' => 'The :attribute field must be a date after :date.',
+    'before' => 'The :attribute field must be a date before :date.',
+    'gt' => [
+        'numeric' => 'The :attribute field must be greater than :value.',
+        'string' => 'The :attribute field must be greater than :value characters.',
+        'array' => 'The :attribute field must have more than :value items.',
+    ],
+    'gte' => [
+        'numeric' => 'The :attribute field must be greater than or equal to :value.',
+        'string' => 'The :attribute field must be greater than or equal to :value characters.',
+        'array' => 'The :attribute field must have :value items or more.',
+    ],
+    'lt' => [
+        'numeric' => 'The :attribute field must be less than :value.',
+        'string' => 'The :attribute field must be less than :value characters.',
+        'array' => 'The :attribute field must have less than :value items.',
+    ],
+    'lte' => [
+        'numeric' => 'The :attribute field must be less than or equal to :value.',
+        'string' => 'The :attribute field must be less than or equal to :value characters.',
+        'array' => 'The :attribute field must not have more than :value items.',
+    ],
+    'min' => [
+        'numeric' => 'The :attribute field must be at least :min.',
+        'string' => 'The :attribute field must be at least :min characters.',
+        'array' => 'The :attribute field must have at least :min items.',
+        'file' => 'The :attribute field must be at least :min kilobytes.',
+    ],
+    'max' => [
+        'numeric' => 'The :attribute field must not be greater than :max.',
+        'string' => 'The :attribute field must not be greater than :max characters.',
+        'array' => 'The :attribute field must not have more than :max items.',
+        'file' => 'The :attribute field must not be greater than :max kilobytes.',
+    ],
+    'between' => [
+        'numeric' => 'The :attribute field must be between :min and :max.',
+        'string' => 'The :attribute field must be between :min and :max characters.',
+        'array' => 'The :attribute field must have between :min and :max items.',
+        'file' => 'The :attribute field must be between :min and :max kilobytes.',
+    ],
+    'size' => [
+        'numeric' => 'The :attribute field must be :size.',
+        'string' => 'The :attribute field must be :size characters.',
+        'array' => 'The :attribute field must contain :size items.',
+        'file' => 'The :attribute field must be :size kilobytes.',
+    ],
+
+    'attributes' => [],
+];

@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    // Flash messages
+    'created' => 'تم إنشاء النشاط التجاري.',
+    'updated' => 'تم تحديث النشاط التجاري.',
+    'archived' => 'تم أرشفة النشاط التجاري وفروعه.',
+    'settings_updated' => 'تم تحديث الإعدادات.',
+    'branch_created' => 'تم إنشاء الفرع.',
+    'branch_updated' => 'تم تحديث الفرع.',
+    'branch_archived' => 'تم أرشفة الفرع.',
+    'branch_setting_saved' => 'تم حفظ إعداد الفرع.',
+
+    // Validation
+    'last_active_branch' => 'لا يمكن أرشفة آخر فرع نشط في نشاط تجاري نشط.',
+    'invalid_fiscal_year_start' => 'تاريخ بداية السنة المالية غير صحيح.',
+    'invalid_timezone' => 'المنطقة الزمنية غير صحيحة.',
+
+    // Pages
+    'businesses' => 'الأنشطة التجارية',
+    'my_businesses' => 'أنشطتي التجارية',
+    'no_businesses' => 'لا توجد أنشطة تجارية بعد.',
+    'no_businesses_hint' => 'أنشئ نشاطك التجاري الأول لتبدأ: الاسم ونوع النشاط، والعملة والمنطقة الزمنية الافتراضية هما الجنيه المصري والقاهرة.',
+    'create_business' => 'إنشاء نشاط تجاري',
+    'edit_business' => 'تعديل النشاط التجاري',
+    'business_details' => 'تفاصيل النشاط التجاري',
+    'name' => 'الاسم',
+    'activity_preset' => 'نوع النشاط',
+    'activity_electrical' => 'أدوات كهربائية',
+    'activity_grocery' => 'بقالة',
+    'activity_general' => 'تجارة عامة',
+    'base_currency' => 'العملة الأساسية',
+    'timezone' => 'المنطقة الزمنية',
+    'status' => 'الحالة',
+    'status_active' => 'نشط',
+    'status_archived' => 'مؤرشف',
+    'save' => 'حفظ',
+    'archive' => 'أرشفة',
+    'archive_confirm' => 'هل أنت متأكد؟ ستتم أرشفة النشاط التجاري وجميع فروعه.',
+    'edit' => 'تعديل',
+    'back_to_businesses' => 'العودة إلى الأنشطة التجارية',
+    'back_to_business' => 'العودة إلى النشاط التجاري',
+
+    // Settings
+    'settings' => 'الإعدادات',
+    'edit_settings' => 'تعديل الإعدادات',
+    'currency' => 'العملة',
+    'fiscal_year_start' => 'بداية السنة المالية (شهر-يوم)',
+    'fiscal_year_note' => 'أكّد تاريخ بداية السنة المالية مع المحاسب قبل بدء المرحلة الرابعة.',
+    'negative_stock_allowed' => 'السماح بالمخزون السالب',
+    'negative_stock_hint' => 'الافتراضي: غير مسموح. عند السماح، تُعلَّم التكلفة بأنها مؤقتة وتُصحَّح عند أول استلام.',
+    'return_policy' => 'سياسة المرتجعات',
+    'return_linked_only' => 'مرتبطة بالفاتورة الأصلية فقط',
+    'return_allow_unlinked' => 'السماح بمرتجع بدون فاتورة (بسبب موثق)',
+    'shortage_policy' => 'سياسة العجز',
+    'shortage_business_loss' => 'خسارة على النشاط (افتراضي)',
+    'shortage_employee_receivable' => 'مستحق على الموظف (بعد تحقيق وموافقة)',
+    'shortage_warning' => 'تحميل العجز على موظف يحتاج مراجعة قانونية قبل الاستخدام، ولا يحدث أي خصم تلقائي.',
+    'rounding_mode' => 'طريقة التقريب',
+    'rounding_half_up' => 'تقريب نصف لأعلى لكل سطر',
+    'approval_threshold_amount' => 'حد الموافقة (مبلغ)',
+    'approval_threshold_hint' => 'اتركه فارغًا إن لم يُحدَّد بعد — يحدده المالك قبل المرحلة الثامنة.',
+    'not_set' => 'غير محدد',
+
+    // Branches
+    'branches' => 'الفروع',
+    'no_branches' => 'لا توجد فروع بعد.',
+    'create_branch' => 'إنشاء فرع',
+    'edit_branch' => 'تعديل الفرع',
+    'branch_details' => 'تفاصيل الفرع',
+    'name_ar' => 'الاسم بالعربية',
+    'name_en' => 'الاسم بالإنجليزية',
+    'effective_timezone' => 'المنطقة الزمنية الفعلية',
+    'branch_settings' => 'إعدادات الفرع',
+    'no_branch_settings' => 'لا توجد إعدادات خاصة بهذا الفرع بعد — تُستخدم إعدادات النشاط التجاري.',
+    'setting_key' => 'المفتاح',
+    'setting_value' => 'القيمة',
+    'set_setting' => 'حفظ الإعداد',
+    'archive_branch_confirm' => 'هل أنت متأكد من أرشفة هذا الفرع؟',
+];

@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Sequences;
+
+use App\Models\DocumentSequence;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Concurrency-safe document numbering (F1.5, E1.4).
+ *
+ * `next()` locks the sequence row (`SELECT … FOR UPDATE`) and increments
+ * it inside a transaction. The increment therefore participates in the
+ * caller's transaction: if the document's transaction rolls back, the
+ * number is released and issued again — a rollback never permanently
+ * consumes a number. When called standalone, the service wraps the work
+ * in its own transaction.
+ *
+ * The first allocation for a (business, branch, type) creates the sequence
+ * row atomically inside the same transaction; a concurrent first-use race
+ * (two transactions creating the same row) is resolved by retrying the
+ * locked read after the unique-constraint violation.
+ *
+ * Numbers are unique and correctly sequenced per (business, branch, type).
+ * Gaps can only come from a committed allocation whose document was later
+ * cancelled-by-reversal — which is a business event, not a numbering loss.
+ */
+final class DocumentNumberService
+{
+    private const MAX_CREATE_RETRIES = 3;
+
+    /**
+     * Issue the next document number, e.g. `INV-0001`.
+     *
+     * @param  int  $businessId  The tenant (business) the document belongs to.
+     * @param  int|null  $branchId  Null = business-level sequence.
+     * @param  string  $documentType  E.g. `sales_invoice`, `purchase_order`.
+     * @param  string|null  $prefix  Used only when the sequence row is
+     *                               created; afterwards the stored prefix wins.
+     * @param  int  $padding  Zero-padding width, used only at creation.
+     */
+    public function next(
+        int $businessId,
+        ?int $branchId,
+        string $documentType,
+        ?string $prefix = null,
+        int $padding = 4,
+    ): string {
+        if ($businessId <= 0) {
+            throw new InvalidArgumentException('businessId must be a positive integer.');
+        }
+
+        if ($branchId !== null && $branchId <= 0) {
+            throw new InvalidArgumentException('branchId must be a positive integer or null.');
+        }
+
+        if ($documentType === '') {
+            throw new InvalidArgumentException('documentType must not be empty.');
+        }
+
+        if ($padding < 1 || $padding > 12) {
+            throw new InvalidArgumentException('padding must be between 1 and 12.');
+        }
+
+        return DB::transaction(function () use ($businessId, $branchId, $documentType, $prefix, $padding) {
+            $sequence = $this->lockOrCreate($businessId, $branchId, $documentType, $prefix, $padding);
+
+            $number = $sequence->next_number;
+
+            // The UPDATE runs inside the (caller's) transaction, so a
+            // rollback releases this number — see the class docblock.
+            $sequence->increment('next_number');
+
+            return ($sequence->prefix ?? '').str_pad((string) $number, $sequence->padding, '0', STR_PAD_LEFT);
+        });
+    }
+
+    private function lockOrCreate(
+        int $businessId,
+        ?int $branchId,
+        string $documentType,
+        ?string $prefix,
+        int $padding,
+    ): DocumentSequence {
+        $attempts = 0;
+
+        while (true) {
+            $sequence = DocumentSequence::query()
+                ->where('business_id', $businessId)
+                ->where('branch_id', $branchId)
+                ->where('document_type', $documentType)
+                ->lockForUpdate()
+                ->first();
+
+            if ($sequence !== null) {
+                return $sequence;
+            }
+
+            try {
+                return DocumentSequence::create([
+                    'business_id' => $businessId,
+                    'branch_id' => $branchId,
+                    'document_type' => $documentType,
+                    'prefix' => $prefix,
+                    'next_number' => 1,
+                    'padding' => $padding,
+                ]);
+            } catch (QueryException $e) {
+                // Another transaction created the row first (unique
+                // constraint on business/branch/type). Re-read it locked.
+                if (! $this->isDuplicateKey($e) || ++$attempts >= self::MAX_CREATE_RETRIES) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    private function isDuplicateKey(QueryException $e): bool
+    {
+        // SQLSTATE 23000 covers MySQL (1062) and sqlite (2067) duplicates.
+        return $e->getCode() === '23000'
+            || str_contains($e->getMessage(), 'Duplicate entry')
+            || str_contains($e->getMessage(), 'UNIQUE constraint failed');
+    }
+}

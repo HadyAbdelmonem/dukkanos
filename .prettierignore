@@ -1,0 +1,15 @@
+# Prettier scope (F1.2): application source only. Spec and governance docs
+# (roadmap, baseline, ADRs, phase docs) must stay byte-identical, and
+# Composer/Docker files are not Prettier's to reformat.
+*.md
+composer.json
+docker-compose.yml
+*.yml
+*.yaml
+public/build
+node_modules
+vendor
+storage
+package-lock.json
+*.min.js
+*.min.css

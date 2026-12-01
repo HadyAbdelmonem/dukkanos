@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Business\Models;
+
+use Database\Factories\BusinessSettingsFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Settings for one business (F2.3). One row per business; the single
+ * source of truth for currency/timezone — `businesses.base_currency`
+ * and `businesses.timezone` are denormalised copies kept in sync by
+ * `UpdateBusinessSettingsAction` (plan §0.3).
+ *
+ * Defaults are the Phase 0 §6 confirmed values (plan §0.2).
+ *
+ * @property int $id
+ * @property int $business_id
+ * @property string $currency
+ * @property string $timezone
+ * @property string $fiscal_year_start
+ * @property bool $negative_stock_allowed
+ * @property string $return_policy
+ * @property string $shortage_policy
+ * @property string $rounding_mode
+ * @property string|null $approval_threshold_amount
+ */
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount'])]
+final class BusinessSettings extends Model
+{
+    /** @use HasFactory<BusinessSettingsFactory> */
+    use HasFactory;
+
+    public const RETURN_LINKED_ONLY = 'linked_only';
+
+    public const RETURN_ALLOW_UNLINKED = 'allow_unlinked';
+
+    public const RETURN_POLICIES = [self::RETURN_LINKED_ONLY, self::RETURN_ALLOW_UNLINKED];
+
+    public const SHORTAGE_BUSINESS_LOSS = 'business_loss';
+
+    public const SHORTAGE_EMPLOYEE_RECEIVABLE = 'employee_receivable';
+
+    public const SHORTAGE_POLICIES = [self::SHORTAGE_BUSINESS_LOSS, self::SHORTAGE_EMPLOYEE_RECEIVABLE];
+
+    public const ROUNDING_HALF_UP = 'half_up';
+
+    public const ROUNDING_MODES = [self::ROUNDING_HALF_UP];
+
+    /**
+     * The factory for this model. Set explicitly because the model lives
+     * in the Business module (see Business::newFactory()).
+     */
+    protected static function newFactory(): BusinessSettingsFactory
+    {
+        return BusinessSettingsFactory::new();
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'negative_stock_allowed' => 'boolean',
+            'approval_threshold_amount' => 'decimal:4',
+        ];
+    }
+
+    /** @return BelongsTo<Business, $this> */
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
+    }
+}

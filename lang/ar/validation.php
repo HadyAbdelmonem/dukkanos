@@ -1,0 +1,73 @@
+<?php
+
+return [
+    'required' => 'حقل :attribute مطلوب.',
+    'string' => 'حقل :attribute يجب أن يكون نصاً.',
+    'numeric' => 'حقل :attribute يجب أن يكون رقماً.',
+    'integer' => 'حقل :attribute يجب أن يكون عدداً صحيحاً.',
+    'boolean' => 'حقل :attribute يجب أن يكون صحيحاً أو خاطئاً.',
+    'array' => 'حقل :attribute يجب أن يكون مصفوفة.',
+    'email' => 'حقل :attribute يجب أن يكون بريداً إلكترونياً صحيحاً.',
+    'url' => 'حقل :attribute يجب أن يكون رابطاً صحيحاً.',
+    'date' => 'حقل :attribute يجب أن يكون تاريخاً صحيحاً.',
+    'confirmed' => 'تأكيد حقل :attribute غير مطابق.',
+    'unique' => 'قيمة حقل :attribute مستخدمة من قبل.',
+    'exists' => 'قيمة حقل :attribute المختارة غير صحيحة.',
+    'in' => 'قيمة حقل :attribute المختارة غير صحيحة.',
+    'not_in' => 'قيمة حقل :attribute المختارة غير صحيحة.',
+    'same' => 'حقل :attribute يجب أن يطابق :other.',
+    'different' => 'حقلا :attribute و :other يجب أن يكونا مختلفين.',
+    'regex' => 'صيغة حقل :attribute غير صحيحة.',
+    'file' => 'حقل :attribute يجب أن يكون ملفاً.',
+    'image' => 'حقل :attribute يجب أن يكون صورة.',
+    'mimes' => 'حقل :attribute يجب أن يكون ملفاً من نوع: :values.',
+    'digits' => 'حقل :attribute يجب أن يتكون من :digits أرقام.',
+    'after' => 'حقل :attribute يجب أن يكون تاريخاً بعد :date.',
+    'before' => 'حقل :attribute يجب أن يكون تاريخاً قبل :date.',
+    'gt' => [
+        'numeric' => 'حقل :attribute يجب أن يكون أكبر من :value.',
+        'string' => 'حقل :attribute يجب أن يكون أطول من :value أحرف.',
+        'array' => 'حقل :attribute يجب أن يحتوي على أكثر من :value عناصر.',
+    ],
+    'gte' => [
+        'numeric' => 'حقل :attribute يجب أن يكون أكبر من أو يساوي :value.',
+        'string' => 'حقل :attribute يجب أن يكون أطول من أو يساوي :value أحرف.',
+        'array' => 'حقل :attribute يجب أن يحتوي على :value عناصر أو أكثر.',
+    ],
+    'lt' => [
+        'numeric' => 'حقل :attribute يجب أن يكون أصغر من :value.',
+        'string' => 'حقل :attribute يجب أن يكون أقصر من :value أحرف.',
+        'array' => 'حقل :attribute يجب أن يحتوي على أقل من :value عناصر.',
+    ],
+    'lte' => [
+        'numeric' => 'حقل :attribute يجب أن يكون أصغر من أو يساوي :value.',
+        'string' => 'حقل :attribute يجب أن يكون أقصر من أو يساوي :value أحرف.',
+        'array' => 'حقل :attribute يجب ألا يحتوي على أكثر من :value عناصر.',
+    ],
+    'min' => [
+        'numeric' => 'حقل :attribute يجب ألا يقل عن :min.',
+        'string' => 'حقل :attribute يجب ألا يقل عن :min أحرف.',
+        'array' => 'حقل :attribute يجب أن يحتوي على :min عناصر على الأقل.',
+        'file' => 'حقل :attribute يجب ألا يقل عن :min كيلوبايت.',
+    ],
+    'max' => [
+        'numeric' => 'حقل :attribute يجب ألا يزيد عن :max.',
+        'string' => 'حقل :attribute يجب ألا يزيد عن :max أحرف.',
+        'array' => 'حقل :attribute يجب ألا يحتوي على أكثر من :max عناصر.',
+        'file' => 'حقل :attribute يجب ألا يزيد عن :max كيلوبايت.',
+    ],
+    'between' => [
+        'numeric' => 'حقل :attribute يجب أن يكون بين :min و :max.',
+        'string' => 'حقل :attribute يجب أن يكون بين :min و :max أحرف.',
+        'array' => 'حقل :attribute يجب أن يحتوي على عدد عناصر بين :min و :max.',
+        'file' => 'حقل :attribute يجب أن يكون بين :min و :max كيلوبايت.',
+    ],
+    'size' => [
+        'numeric' => 'حقل :attribute يجب أن يكون :size.',
+        'string' => 'حقل :attribute يجب أن يتكون من :size أحرف.',
+        'array' => 'حقل :attribute يجب أن يحتوي على :size عناصر.',
+        'file' => 'حقل :attribute يجب أن يكون :size كيلوبايت.',
+    ],
+
+    'attributes' => [],
+];
