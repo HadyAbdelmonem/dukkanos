@@ -98,6 +98,12 @@ function confirmArchiveBranch(): void {
                         {{ $t("roles.roles") }}
                     </a>
                     <a
+                        :href="`/businesses/${props.business.id}/audit`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("audit.title") }}
+                    </a>
+                    <a
                         :href="`/businesses/${props.business.id}/edit`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >

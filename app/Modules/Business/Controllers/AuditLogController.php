@@ -1,0 +1,196 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Business\Controllers;
+
+use App\Models\AuditLog;
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Requests\AuditFilterRequest;
+use App\Modules\Business\Support\AuditDiff;
+use App\Modules\Identity\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Audit-log viewer (F2.6, E2.8). Read-only: list with filters +
+ * server pagination, and a detail page with the before/after
+ * diff. The log is scoped to the context business twice over —
+ * the TenantScope (F2.5) and the explicit `business_id` where —
+ * so a foreign audit id 404s. Filter option lists are built
+ * from THIS business's log only, so a filter can never select
+ * another business's users, actions, or entities.
+ */
+final class AuditLogController
+{
+    use ResolvesBusiness;
+
+    public function index(int $business, AuditFilterRequest $request): Response
+    {
+        $business = $this->accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [AuditLog::class, $business]);
+
+        $validated = $request->validated();
+        $tz = $business->timezone;
+
+        $query = AuditLog::query()
+            ->where('business_id', $business->getKey())
+            ->with('user:id,name,email')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if (! empty($validated['user_id'])) {
+            $query->where('user_id', $validated['user_id']);
+        }
+
+        if (! empty($validated['action'])) {
+            $query->where('action', $validated['action']);
+        }
+
+        if (! empty($validated['auditable_type'])) {
+            $query->where('auditable_type', $validated['auditable_type']);
+        }
+
+        if (! empty($validated['date_from'])) {
+            $query->where('created_at', '>=', Carbon::parse($validated['date_from'], $tz)->startOfDay()->utc());
+        }
+
+        if (! empty($validated['date_to'])) {
+            $query->where('created_at', '<=', Carbon::parse($validated['date_to'], $tz)->endOfDay()->utc());
+        }
+
+        $logs = $query->paginate(15)->withQueryString();
+
+        $logs->getCollection()->transform(fn (AuditLog $log) => $this->rowData($log, $tz));
+
+        return Inertia::render('Business/Audit/Index', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'logs' => $logs,
+            'filters' => [
+                'user_id' => $validated['user_id'] ?? null,
+                'action' => $validated['action'] ?? null,
+                'auditable_type' => $validated['auditable_type'] ?? null,
+                'date_from' => $validated['date_from'] ?? null,
+                'date_to' => $validated['date_to'] ?? null,
+            ],
+            'users' => $this->userOptions($business),
+            'actions' => $this->actionOptions($business),
+            'entityTypes' => $this->entityTypeOptions($business),
+            'timezone' => $tz,
+        ]);
+    }
+
+    public function show(int $business, int $auditLog): Response
+    {
+        $business = $this->accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [AuditLog::class, $business]);
+
+        /** @var AuditLog $log */
+        $log = AuditLog::query()
+            ->where('business_id', $business->getKey())
+            ->with('user:id,name,email')
+            ->findOrFail($auditLog);
+
+        $tz = $business->timezone;
+
+        return Inertia::render('Business/Audit/Show', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'log' => array_merge($this->rowData($log, $tz), [
+                'ip_address' => $log->ip_address,
+                'user_agent' => $log->user_agent,
+                'diff' => AuditDiff::rows($log->changes),
+            ]),
+            'timezone' => $tz,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rowData(AuditLog $log, string $tz): array
+    {
+        $action = $log->action;
+        $label = trans("audit.actions.{$action}");
+
+        return [
+            'id' => $log->getKey(),
+            'action' => $action,
+            'action_label' => $label === "audit.actions.{$action}" ? $action : $label,
+            'actor' => $log->user !== null
+                ? ['id' => $log->user->getKey(), 'name' => $log->user->name, 'email' => $log->user->email]
+                : null,
+            'entity_type' => $log->auditable_type !== null ? class_basename($log->auditable_type) : null,
+            'entity_id' => $log->auditable_id,
+            'created_at' => $log->created_at->setTimezone($tz)->format('Y-m-d H:i'),
+        ];
+    }
+
+    /**
+     * @return array<int, array{id: int, name: string, email: string}>
+     */
+    private function userOptions(Business $business): array
+    {
+        $ids = AuditLog::query()
+            ->where('business_id', $business->getKey())
+            ->whereNotNull('user_id')
+            ->distinct()
+            ->pluck('user_id');
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email'])
+            ->map(fn (User $user) => ['id' => $user->getKey(), 'name' => $user->name, 'email' => $user->email])
+            ->all();
+    }
+
+    /**
+     * Action filter options: the stored action (what the filter
+     * queries on) plus its translated label (what the user sees).
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function actionOptions(Business $business): array
+    {
+        return AuditLog::query()
+            ->where('business_id', $business->getKey())
+            ->whereNotNull('action')
+            ->distinct()
+            ->orderBy('action')
+            ->pluck('action')
+            ->map(function (string $action) {
+                $label = trans("audit.actions.{$action}");
+
+                return [
+                    'value' => $action,
+                    'label' => $label === "audit.actions.{$action}" ? $action : $label,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Entity-type filter options: the stored value is the full
+     * morph class (what the filter queries on); the label is the
+     * short class name (what the user sees).
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function entityTypeOptions(Business $business): array
+    {
+        return AuditLog::query()
+            ->where('business_id', $business->getKey())
+            ->whereNotNull('auditable_type')
+            ->distinct()
+            ->orderBy('auditable_type')
+            ->pluck('auditable_type')
+            ->map(fn ($value) => ['value' => (string) $value, 'label' => class_basename((string) $value)])
+            ->values()
+            ->all();
+    }
+}

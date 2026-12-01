@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Business\Controllers\AuditLogController;
 use App\Modules\Business\Controllers\BranchController;
 use App\Modules\Business\Controllers\BranchSettingController;
 use App\Modules\Business\Controllers\BusinessController;
@@ -82,6 +83,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.roles.update');
     Route::delete('/businesses/{business}/roles/{role}', [RoleController::class, 'destroy'])
         ->name('businesses.roles.destroy');
+
+    Route::get('/businesses/{business}/audit', [AuditLogController::class, 'index'])
+        ->name('businesses.audit.index');
+    Route::get('/businesses/{business}/audit/{auditLog}', [AuditLogController::class, 'show'])
+        ->name('businesses.audit.show');
 
     Route::get('/invites', [InviteController::class, 'index'])
         ->name('invites.index');

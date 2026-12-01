@@ -806,3 +806,59 @@ existed.
 - **Next: F2.6 Audit viewer** (filters, before/after diff,
   immutable; must escape user-supplied audit changes — flagged
   in the F2.1 self-review). F1.3 CI remains pending in parallel.
+
+## 24. Phase 2 — F2.6 Audit viewer: DONE (1 Dec 2026)
+
+**F2.6 status: Done. E2.8 verified.** Full evidence in
+`docs/phase2/06-f2.6-plan.md` §2 (incl. the adversarial
+self-review, 15 modes).
+
+- Permission `audit.view` (tenant scope): Owner, Manager,
+  Accountant templates; Cashier/Warehouse denied. Seeded in
+  the catalog + templates; migration `000016` backfills
+  existing businesses (insert-if-missing; proven by detaching
+  the grant and re-running `up()`).
+- Viewer: `AuditLogController` (Business module), routes
+  `GET /businesses/{business}/audit` (Index: filters + 15/page
+  server pagination, newest first) and `GET
+  /businesses/{business}/audit/{auditLog}` (Show: actor, IP,
+  user agent, timestamp in business timezone, entity,
+  before/after diff). Policy `AuditLogPolicy::viewAny`
+  (`audit.view`); the row is resolved through the TenantScope
+  + an explicit `business_id` where, so a foreign audit id 404s.
+  Filters: actor, action, entity type, date range (Cairo day
+  boundaries, not UTC), all validated; option lists are built
+  from THIS business's log only.
+- Diff: `AuditDiff` normalises the `changes` JSON — `['old',
+  'new']` pairs become change rows, plain values become context
+  rows; values scalarised to strings server-side.
+- **Escaping (the F2.1 self-review flag):** values render with
+  Vue text interpolation only — `v-html` is forbidden in the
+  audit UI. Proven twice: a Pest test on the served HTML
+  (Inertia embeds the page JSON with `JSON_HEX_TAG`, verified
+  in the adapter's `App` component) and a Vitest component test
+  (malicious props render as text, no element created).
+- **Immutability:** no write routes (PUT/PATCH/DELETE → 405);
+  `AuditLog::UPDATED_AT = null`; a reversal (suspend →
+  reactivate) leaves both rows, the original byte-identical.
+- **Pest 224 passed (1214 assertions, sqlite), Vitest 13 passed,
+  Pint PASS 205 files, PHPStan [OK], ESLint clean, Prettier check
+  pass, vue-tsc clean, build 1.92s, migrate:fresh --seed clean
+  (sqlite), live serve smoke (home 200, /login 200, /businesses
+  guest 302, /health 200).** Real MySQL 8.4 verification PENDING
+  via F1.3 CI or Windows/VPS (F1.7) — owner decision 1 Dec 2026
+  14:35: do NOT reinstall mysql-server on the build VM.
+- Deliberate-failure proof: weakening the policy (`viewAny` →
+  `return true`) failed the cashier-denial test; restoring
+  passed it.
+- **Bugs found in verification (all fixed):** `Gate::authorize`
+  with a Business instance resolved BusinessPolicy (403 for
+  everyone) — the correct call is `[AuditLog::class, $business]`;
+  `created_at` is not fillable on AuditLog (test timestamps were
+  silently dropped — the helper now sets them explicitly);
+  the escaping encoding is `JSON_HEX_TAG`, not Blade HTML
+  escaping (plan wording corrected); `$t` takes no string
+  fallback (controller now passes `{value, label}` action
+  options).
+- **Next: F2.7 Attachments** (upload, storage, signed URLs,
+  E2.9). F1.3 CI remains pending in parallel.

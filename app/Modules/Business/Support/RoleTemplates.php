@@ -104,6 +104,10 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Create, edit, or delete custom roles.',
             ],
+            'audit.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the business audit log.',
+            ],
         ];
     }
 
@@ -130,6 +134,7 @@ final class RoleTemplates
                 'members.view',
                 'members.invite',
                 'roles.view',
+                'audit.view',
             ],
             self::TEMPLATE_CASHIER => [
                 'business.view',
@@ -139,6 +144,7 @@ final class RoleTemplates
                 'business.view',
                 'business.settings.view',
                 'branch.view',
+                'audit.view',
             ],
             self::TEMPLATE_WAREHOUSE => [
                 'business.view',

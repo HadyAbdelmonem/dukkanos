@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Modules\Identity\Models\User;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -35,6 +37,12 @@ class AuditLog extends Model
         'user_id' => 'integer',
         'changes' => 'array',
     ];
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     /** @return MorphTo<Model, $this> */
     public function auditable(): MorphTo
