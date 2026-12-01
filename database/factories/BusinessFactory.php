@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Services\SeedBusinessRoles;
+use App\Modules\Catalog\Support\SeedDefaultPriceList;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -30,10 +31,11 @@ class BusinessFactory extends Factory
 
     /**
      * A factory-created business is complete: its settings row exists
-     * with the defaults and its five template roles are seeded,
-     * exactly as `CreateBusinessAction` creates it. (The creator's
-     * member row is made by the Action / the `createBusinessFor`
-     * test helper, not the factory.)
+     * with the defaults, its five template roles are seeded and its
+     * default Retail price list exists, exactly as
+     * `CreateBusinessAction` creates it. (The creator's member row
+     * is made by the Action / the `createBusinessFor` test helper,
+     * not the factory.)
      */
     public function configure(): static
     {
@@ -43,6 +45,7 @@ class BusinessFactory extends Factory
             ]);
 
             app(SeedBusinessRoles::class)->for($business);
+            app(SeedDefaultPriceList::class)->for($business);
         });
     }
 }

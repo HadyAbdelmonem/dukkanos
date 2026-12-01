@@ -152,3 +152,52 @@ tenant's catalogue. This ADR is the mandatory Phase 0 ADR 4.
 ## Approval status
 
 Proposed — awaiting owner approval at Phase 0 gate. Not approved.
+
+## Amendment — Phase 3 benchmark (F3.4, 1 Dec 2026)
+
+**Chosen branch: token-AND `LIKE` over the normalised
+`search_text` column, with an exact-match fast path.**
+No MySQL FULLTEXT/NGram, no token table, no external
+engine. The fallback (normalised token table) stays
+available without changing the API, ranking, or
+normalisation if a later benchmark fails.
+
+**Benchmark method** (`php artisan catalog:benchmark-search
+--products=50000`): a dedicated benchmark business,
+50,000 realistic products bulk-inserted in chunks of
+1,000 (12 Arabic electrical name templates + "N أمبير"
+suffix, SKUs `BENCH-{n}`, barcodes `622` + zero-padded n,
+`search_text` built with the same `ArabicNormalizer`),
+each query class run 20×, p50/p95/max reported.
+
+**Results (1 Dec 2026, sqlite, 50,000 products):**
+
+| Query class    | p50    | p95     | max     | Budget |
+| -------------- | ------ | ------- | ------- | ------ |
+| exact barcode  | 9.0 ms | 12.1 ms | 12.1 ms | < 50 ms |
+| exact SKU      | 8.6 ms | 9.9 ms  | 9.9 ms  | < 50 ms |
+| 1-token        | 84.9 ms | 101.3 ms | 101.3 ms | p95 < 200 ms |
+| 2-token        | 81.8 ms | 105.6 ms | 105.6 ms | p95 < 200 ms |
+| numeric token  | 39.9 ms | 63.6 ms | 63.6 ms | p95 < 200 ms |
+
+All budgets met. **The fast path was added because the
+first run WITHOUT it measured barcode p95 115.3 ms** —
+the merged query (OR + ORDER BY CASE) scans the full
+catalogue for a query the index could answer in
+milliseconds. The fast path returns ONLY the exact
+matches (a barcode/SKU scan never shows partial matches);
+the token query runs only when nothing matches exactly.
+
+**Caveat (honest): these are sqlite numbers, indicative
+only. The MySQL 8.4 measurement must be re-run on the
+live VPS before the Alpha gate.** The benchmark business
+has no members and is invisible to users; it lives in the
+dev sqlite file only.
+
+**Recorded collapse:** "name contains" and "other fields"
+share rank band 4 in the merged `search_text` column
+(they cannot be distinguished); the testable ranking
+(barcode > SKU > alias > prefix > contains) is fully
+implemented. E3.7 and E3.8 verified at F3.4 (see
+`docs/phase3/04-f3.4-plan.md` §8); the E2.6
+search-snippet clause is verified there too.

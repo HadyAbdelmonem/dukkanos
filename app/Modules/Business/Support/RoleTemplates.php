@@ -173,6 +173,78 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Manage backup settings (enforced at F12.11).',
             ],
+            'catalog.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the catalog (categories, brands, products).',
+            ],
+            'catalog.import' => [
+                'scope' => 'tenant',
+                'description' => 'Import products from xlsx/csv (enforced at F3.7).',
+            ],
+            'catalog.export' => [
+                'scope' => 'tenant',
+                'description' => 'Export the catalog to xlsx/csv (enforced at F3.7).',
+            ],
+            'catalog.print_labels' => [
+                'scope' => 'tenant',
+                'description' => 'Print barcode labels (enforced at F3.8).',
+            ],
+            'tax.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage tax rates and VAT settings (enforced at F3.9).',
+            ],
+            'catalog.scale_manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage scale barcode settings (enforced at F3.10).',
+            ],
+            'catalog.cable_manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage cable rolls (enforced at F3.12).',
+            ],
+            'product.view' => [
+                'scope' => 'tenant',
+                'description' => 'View product details.',
+            ],
+            'product.create' => [
+                'scope' => 'tenant',
+                'description' => 'Create products, variants, attributes and aliases.',
+            ],
+            'product.update' => [
+                'scope' => 'tenant',
+                'description' => 'Edit products, variants, attributes and aliases.',
+            ],
+            'product.archive' => [
+                'scope' => 'tenant',
+                'description' => 'Archive products (and their variants).',
+            ],
+            'category.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit and archive categories.',
+            ],
+            'brand.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit and archive brands.',
+            ],
+            'unit.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit and delete units of measure.',
+            ],
+            'price_list.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit and archive price lists.',
+            ],
+            'price.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Set and remove product prices, floors and margins.',
+            ],
+            'price_history.view' => [
+                'scope' => 'tenant',
+                'description' => 'View price history.',
+            ],
+            'price.bulk_update' => [
+                'scope' => 'tenant',
+                'description' => 'Preview, apply and undo bulk price updates.',
+            ],
         ];
     }
 
@@ -211,6 +283,24 @@ final class RoleTemplates
                 'cash_account.approve_transfer',
                 'cash_account.export_statement',
                 'payment_method.edit_settings',
+                'catalog.view',
+                'catalog.import',
+                'catalog.export',
+                'catalog.print_labels',
+                'catalog.scale_manage',
+                'catalog.cable_manage',
+                'tax.manage',
+                'product.view',
+                'product.create',
+                'product.update',
+                'product.archive',
+                'category.manage',
+                'brand.manage',
+                'unit.manage',
+                'price_list.manage',
+                'price.manage',
+                'price_history.view',
+                'price.bulk_update',
             ],
             self::TEMPLATE_CASHIER => [
                 'business.view',
@@ -219,6 +309,8 @@ final class RoleTemplates
                 'cash_account.view_balances',
                 'cash_account.create_receipt',
                 'cash_account.create_payment',
+                'catalog.view',
+                'product.view',
             ],
             self::TEMPLATE_ACCOUNTANT => [
                 'business.view',
@@ -232,10 +324,19 @@ final class RoleTemplates
                 'cash_account.reverse_payment',
                 'cash_account.reconcile',
                 'cash_account.export_statement',
+                'catalog.view',
+                'tax.manage',
+                'product.view',
+                'price_history.view',
             ],
             self::TEMPLATE_WAREHOUSE => [
                 'business.view',
                 'branch.view',
+                'catalog.view',
+                'catalog.print_labels',
+                'catalog.scale_manage',
+                'catalog.cable_manage',
+                'product.view',
             ],
         ];
     }

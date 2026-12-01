@@ -3,6 +3,14 @@
 return [
     'name' => 'DukkanOS',
 
+    'create' => 'إنشاء',
+    'edit' => 'تعديل',
+    'filter' => 'تصفية',
+    'all' => 'الكل',
+    'default' => 'افتراضي',
+    'previous' => 'السابق',
+    'next' => 'التالي',
+
     'nav' => [
         'home' => 'الرئيسية',
         'dashboard' => 'لوحة التحكم',

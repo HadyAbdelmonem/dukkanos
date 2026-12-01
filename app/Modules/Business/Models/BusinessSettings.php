@@ -35,8 +35,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $first_cashbox_name First-run wizard (F2.8):
  *                                           intended name of the first cashbox, seeded by Phase 5 when the
  *                                           business has no cash account yet.
+ * @property bool $vat_enabled
+ * @property string $default_tax_class
+ * @property bool $tax_inclusive
+ * @property array<string, mixed>|null $scale_barcode_config
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'first_warehouse_name', 'first_cashbox_name'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -79,6 +83,9 @@ final class BusinessSettings extends Model
         return [
             'negative_stock_allowed' => 'boolean',
             'approval_threshold_amount' => 'decimal:4',
+            'vat_enabled' => 'boolean',
+            'tax_inclusive' => 'boolean',
+            'scale_barcode_config' => 'array',
         ];
     }
 

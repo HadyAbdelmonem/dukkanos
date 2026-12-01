@@ -122,6 +122,48 @@ function confirmArchiveBranch(): void {
                         {{ $t("approval.title") }}
                     </a>
                     <a
+                        :href="`/businesses/${props.business.id}/products`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("catalog.products") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/categories`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("catalog.categories") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/brands`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("catalog.brands") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/units`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("units.title") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/price-lists`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("pricing.title") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/bulk-prices`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("pricing.bulk_title") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/search`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("search.title") }}
+                    </a>
+                    <a
                         :href="`/businesses/${props.business.id}/edit`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >

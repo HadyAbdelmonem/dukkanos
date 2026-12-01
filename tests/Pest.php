@@ -5,6 +5,14 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\MemberRole;
 use App\Modules\Business\Services\PermissionService;
+use App\Modules\Catalog\Models\Brand;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\PriceList;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductPrice;
+use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Catalog\Models\SupplierProductCode;
+use App\Modules\Catalog\Models\Unit;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Services\TwoFactorService;
 use Tests\TestCase;
@@ -107,6 +115,124 @@ function addMemberWithRole(
 function createBranch(array $attributes = []): Branch
 {
     return Branch::factory()->create($attributes);
+}
+
+/** @param array<string, mixed> $attributes */
+function createCategory(array $attributes = []): Category
+{
+    return Category::factory()->create($attributes);
+}
+
+/** @param array<string, mixed> $attributes */
+function createBrand(array $attributes = []): Brand
+{
+    return Brand::factory()->create($attributes);
+}
+
+/** @param array<string, mixed> $attributes */
+function createProduct(array $attributes = []): Product
+{
+    return Product::factory()->create($attributes);
+}
+
+/** @param array<string, mixed> $attributes */
+function createUnit(array $attributes = []): Unit
+{
+    return Unit::factory()->create($attributes);
+}
+
+/** Assign a unit to a product (first assignment becomes the base). */
+function assignUnit(
+    Product $product,
+    Unit $unit,
+    string $role = 'selling',
+    string $factor = '1',
+): ProductUnit {
+    return ProductUnit::factory()->create([
+        'product_id' => $product->getKey(),
+        'unit_id' => $unit->getKey(),
+        'unit_role' => $role,
+        'conversion_factor' => $factor,
+    ]);
+}
+
+/** @param array<string, mixed> $attributes */
+function createPriceList(array $attributes = []): PriceList
+{
+    return PriceList::factory()->create($attributes);
+}
+
+/** @param array<string, mixed> $attributes */
+function createProductPrice(array $attributes = []): ProductPrice
+{
+    return ProductPrice::factory()->create($attributes);
+}
+
+/** @param array<string, mixed> $attributes */
+function createSupplierProductCode(array $attributes = []): SupplierProductCode
+{
+    return SupplierProductCode::factory()->create($attributes);
+}
+
+/**
+ * A product with a base piece (factor 1), a carton (24) and a roll
+ * (100), for unit-conversion tests.
+ *
+ * @return array{0: Product, 1: Unit, 2: Unit, 3: Unit}
+ */
+function conversionProduct(): array
+{
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+    $category = createCategory(['business_id' => $business->getKey()]);
+    $product = createProduct([
+        'business_id' => $business->getKey(),
+        'category_id' => $category->getKey(),
+    ]);
+
+    $piece = createUnit(['business_id' => $business->getKey(), 'name_ar' => 'قطعة', 'precision' => 0]);
+    $carton = createUnit(['business_id' => $business->getKey(), 'name_ar' => 'كرتونة', 'precision' => 3]);
+    $roll = createUnit(['business_id' => $business->getKey(), 'name_ar' => 'لفة', 'precision' => 3]);
+
+    assignUnit($product, $piece, 'base', '1');
+    assignUnit($product, $carton, 'selling', '24');
+    assignUnit($product, $roll, 'selling', '100');
+
+    return [$product, $piece, $carton, $roll];
+}
+
+/**
+ * A priced product: base piece priced 10.00 in the default Retail
+ * list, carton priced 200.00 (its own number, not 24 x 10).
+ *
+ * @return array{0: Product, 1: Unit, 2: Unit, 3: PriceList}
+ */
+function pricedProduct(): array
+{
+    [$product, $piece, $carton] = conversionProduct();
+    $businessId = $product->business_id;
+
+    $retail = PriceList::query()
+        ->where('business_id', $businessId)
+        ->where('name', 'Retail')
+        ->firstOrFail();
+
+    createProductPrice([
+        'business_id' => $businessId,
+        'product_id' => $product->getKey(),
+        'unit_id' => $piece->getKey(),
+        'price_list_id' => $retail->getKey(),
+        'price' => '10.0000',
+    ]);
+    createProductPrice([
+        'business_id' => $businessId,
+        'product_id' => $product->getKey(),
+        'unit_id' => $carton->getKey(),
+        'price_list_id' => $retail->getKey(),
+        'price' => '200.0000',
+    ]);
+
+    return [$product, $piece, $carton, $retail];
 }
 
 /** @param array<string, mixed> $attributes */

@@ -3,6 +3,14 @@
 return [
     'name' => 'DukkanOS',
 
+    'create' => 'Create',
+    'edit' => 'Edit',
+    'filter' => 'Filter',
+    'all' => 'All',
+    'default' => 'Default',
+    'previous' => 'Previous',
+    'next' => 'Next',
+
     'nav' => [
         'home' => 'Home',
         'dashboard' => 'Dashboard',

@@ -25,3 +25,8 @@ require __DIR__.'/../app/Modules/Identity/Routes/web.php';
 // Business routes (F2.3): businesses, settings, branches.
 // They live in the module (app/Modules/Business/Routes/web.php).
 require __DIR__.'/../app/Modules/Business/Routes/web.php';
+
+// Catalog routes (F3.1): categories, brands, products, variants,
+// attributes, aliases, product images.
+// They live in the module (app/Modules/Catalog/Routes/web.php).
+require __DIR__.'/../app/Modules/Catalog/Routes/web.php';

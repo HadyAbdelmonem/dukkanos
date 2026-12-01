@@ -97,32 +97,79 @@ are dev-only placeholders.
 
 **Phase 0 — Discovery & decisions: APPROVED 1 Dec 2026** (gate decisions in
 `PROJECT_STATUS.md` §8; all 13 ADRs Approved).
-**Phase 1 — F1.4 (App shell) done.** The Laravel 13 + Vue 3 + Inertia v3 +
-TypeScript scaffold is merged into this repo; see `docs/phase1/01-f1.1-plan.md`.
-Phase 1's implementable work is done: F1.2 (quality tooling), F1.4 (app
-shell: RTL/LTR, i18n, error pages, health endpoint, toast/confirm),
-F1.5 (shared Money/Quantity primitives, document numbering, audit log,
-base Action), F1.6 (Arabic normalizer) and F1.7 (production Docker
-stack, deploy/backup/restore scripts, runbook). Still open and blocked:
-F1.3 (CI — needs the GitHub repository), E1.1's Docker half (needs a
-`docker compose up` run), E1.7 (needs entities + auth + a live VPS).
-Phase 2 is under way: F2.1 (authentication — login, password reset,
-profile, session management, throttling, security-event log) is done,
-F2.2 (two-factor auth, TOTP built in-house per RFC 6238 — no
-external package, per the owner's 1 Dec 2026 decision) is done, and
-F2.3 (business & settings — businesses, branches, settings, tenant
-isolation E2.3) is done. F2.4 (membership & roles — ADR-014 project-owned
-role model, 5 templates, per-assignment branch/warehouse/cash-account
-scopes, invite flow, E2.5 verified for templates + mechanism) is done.
-F2.5 (tenant context), F2.6 (audit viewer), F2.7
-(attachments service) and F2.8 (first-run wizard — 4 steps
-over the F2.3 Actions, E2.10 verified end-to-end) are done.
-F2.9 (cash-account/payment-method permissions — real
-cash_accounts table, 11-permission catalog, approval rules +
-maker-checker service, E2.5/E2.6/E2.7) is done. Next is the
-Phase 2 gate review (E2.1–E2.10). Work proceeds one F-ID at a
-time.
-(E1.1). See `PROJECT_STATUS.md`.
+**Phase 1 — implementable work done** (F1.1 scaffold, F1.2 quality tooling,
+F1.4 app shell: RTL/LTR, i18n, error pages, health endpoint, toast/confirm,
+F1.5 shared Money/Quantity primitives, document numbering, audit log,
+base Action, F1.6 Arabic normalizer, F1.7 production Docker
+stack, deploy/backup/restore scripts, runbook).
+**F1.3 CI — green on real MySQL 8.4 (1 Dec 2026):** GitHub Actions runs
+all 9 jobs (Pest 273 passed on MySQL 8.4, Pint/ESLint/Prettier, PHPStan,
+Vitest, vue-tsc, Vite build, migrate:fresh + seed, Composer + npm audit
+with 0 vulnerabilities, Playwright E2E smoke). The E1.2 deliberate-failure
+proof ran on temporary PR #1 (4 breaks each failed their own job).
+Still open: E1.1's Docker half (needs a `docker compose up` run),
+E1.7 (needs entities + auth + a live VPS).
+**Phase 2 — gate PASSED 1 Dec 2026** (`PROJECT_STATUS.md` §29): F2.1
+(authentication), F2.2 (two-factor auth, TOTP built in-house per RFC 6238),
+F2.3 (business & settings), F2.4 (membership & roles — ADR-014
+project-owned role model), F2.5 (tenant context), F2.6 (audit viewer),
+F2.7 (attachments service), F2.8 (first-run wizard) and F2.9
+(cash-account/payment-method permissions) are all done.
+**Phase 3 — F3.1 (Core catalog) done** (`PROJECT_STATUS.md` §31):
+hierarchical categories, brands, stock/service/variant products,
+variants, flexible attributes, aliases, product images, normalised
+search text. **F3.2 (Units & conversions) is done**
+(`PROJECT_STATUS.md` §32): units master data, per-product unit
+assignments with conversion factors, base-unit change with
+factor recomputation, and the immutable unit snapshot for future
+posted lines. **F3.3 (Pricing control) is done**
+(`PROJECT_STATUS.md` §33): price lists, unit-keyed prices with
+quantity breaks, price history, price floors, and atomic bulk
+price updates with undo-by-reversal. **F3.4 (Arabic search) is done**
+(`PROJECT_STATUS.md` §34): hybrid search (exact barcode /
+SKU / supplier-code fast path + token-AND matching over
+normalised search text + ranking), supplier product codes,
+a search-text backfill command, and a search UI; benchmark
+on 50,000 products meets the budgets (barcode p95 12.1 ms,
+token queries p95 ≤ 105.6 ms, sqlite — MySQL 8.4
+re-measurement on the VPS before the Alpha gate).
+**F3.5 (Supplier product codes) is done**
+(`PROJECT_STATUS.md` §35): per-supplier code + name,
+ERD-shaped columns, a matcher service for supplier
+invoices (F7), and a management section on the product
+page. **F3.6 (Duplicate detection & merge) is done**
+(`PROJECT_STATUS.md` §36): normalised-name/barcode/SKU
+detection, confirmed merge with alias redirect and
+supplier-code move, archived (never deleted) duplicate.
+**F3.7 (Import/export) is done** (`PROJECT_STATUS.md`
+§37): xlsx/csv import with preview, duplicate decisions
+and a queued job, plus filtered export and an Arabic
+template. **F3.8 (Barcode labels) is done**
+(`PROJECT_STATUS.md` §38): hand-written Code128/EAN-13
+SVG barcodes, label templates and a browser-print page
+from the product selection. **F3.9 (VAT basics) is done**
+(`PROJECT_STATUS.md` §39): effective-dated tax rates,
+tax classes, and a pure per-line tax calculator —
+VAT off by default, no rate hard-coded. **F3.10 (Scale
+barcodes) is done** (`PROJECT_STATUS.md` §40): a pure
+scale-barcode parser (weight sets quantity, price
+locks the line total) with per-business settings. **F3.11 (Product
+relations) is done** (`PROJECT_STATUS.md` §41):
+substitute/complement/accessory/compatible/upgrade
+links between products, ready for the POS to
+surface later. **F3.12 (Cable-roll tracking) is
+done** (`PROJECT_STATUS.md` §42): every physical
+roll gets an ID/barcode, lengths in meters, a cost
+basis, guarded statuses and an immutable history —
+the foundation the cutting workflow builds on.
+**F3.13 (Promotion rules) is deferred to Phase 16
+by decision** (`PROJECT_STATUS.md` §43): the
+advanced multi-rule engine stays out of the pilot
+unless the owner explicitly pulls it forward; the
+basic line/invoice discounts and quantity-break
+pricing remain core (F8.1). Phase 3 is now
+complete except for its gate. Work proceeds one
+F-ID at a time. See `PROJECT_STATUS.md`.
 
 ## Phase 0 deliverables
 

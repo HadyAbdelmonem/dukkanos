@@ -11,6 +11,7 @@ use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Models\MemberRole;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Services\SeedBusinessRoles;
+use App\Modules\Catalog\Support\SeedDefaultPriceList;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
 
@@ -42,6 +43,7 @@ final class CreateBusinessAction extends Action
         ]);
 
         app(SeedBusinessRoles::class)->for($business);
+        app(SeedDefaultPriceList::class)->for($business);
 
         $member = BusinessMember::create([
             'business_id' => $business->getKey(),

@@ -1078,3 +1078,530 @@ APPROVED.** All five items from the gate review are decided:
    full Pest suite against a real MySQL 8.4 service container;
    FEATURE_LEDGER.md is updated once real MySQL 8.4
    verification passes.
+
+## 30. F1.3 CI — green run + E1.2 proof (1 Dec 2026)
+
+- **CI run #5 (commit `74f0494a`, run 46699626209): SUCCESS —
+  all 9 jobs green** (1m 46s). Backend tests: Pest 273 passed
+  (1654 assertions) on real MySQL 8.4. Lint, PHPStan, Vitest
+  (13), typecheck, build, migrate-fresh, security-audit
+  (Composer clean, npm audit "found 0 vulnerabilities"), E2E
+  smoke — all passed. This closes the "pending real MySQL 8.4
+  verification" note on F2.1–F2.9 (FEATURE_LEDGER F2.2/F2.3
+  rows updated; the other F2.x rows never carried the note).
+- The road to green: run #1 7/9 (Pint + `composer audit`
+  without `--locked`); run #2 8/9 (Pint fixed, commit
+  `900b086e`); run #3 8/9 (owner's `--locked` edit, commit
+  `dd210d1e`; npm audit 5 moderate); run #4 8/9 (minimatch
+  11.0.10 override, commit `ff97ed74`; npm audit 3 moderate,
+  glob GHSA-qxr8-q827-836c); run #5 9/9 (glob 15.0.0 override,
+  commit `74f0494a`).
+- **E1.2 proof (failure half, PR #1, branch `ci-proof/e1.2`,
+  commit `4b9979a0`): observed 5 failed / 4 passed.** The four
+  deliberate breaks each failed exactly their own job
+  (failing Pest test → backend-tests; Pint violation →
+  lint; TS type error → typecheck; unknown Tailwind utility
+  → build). E2E failed as collateral (its "Build assets"
+  step hits the same Tailwind error). Restore pushed to the
+  branch (commit `39c57f64`); green re-check in flight, then
+  the PR is closed unmerged and the branch deleted.
+  F1.3 status stays In progress in FEATURE_LEDGER until the
+  PR closes; then F1.3 → Done.
+- The GitHub App cannot create files under
+  `.github/workflows/` (no Workflows permission) — the owner
+  created `ci.yml` by hand (commit `04de3e43`) and applied
+  the `--locked` fix by hand (commit `dd210d1e`). The local
+  file matches remote exactly (blob `fbddbc31`).
+
+## 31. Phase 3 — F3.1 Core catalog: DONE (1 Dec 2026)
+
+- **F3.1 DONE** (plan `docs/phase3/01-f3.1-plan.md`,
+  FEATURE_LEDGER F3.1 → Done, acceptance **E3.1 verified**).
+  Categories (hierarchical, cycle-checked, archive refuses
+  with children/products), brands (unique per business),
+  products (stock/service/variant; SKU + barcode unique per
+  business across products and variants), variants (variant
+  type only), flexible attributes (text/number/boolean/select/
+  date, incl. Arabic boolean words), aliases (normalised,
+  one product per business), product images (F2.7 Attachment
+  service), `search_text` normalised column (F3.4 foundation),
+  7 new permissions (`catalog.view`, `product.view/create/
+  update/archive`, `category.manage`, `brand.manage`).
+- Recorded deviations: product-level `barcode` column added
+  (ERD has none, roadmap + E3.1 require it); `options` JSON
+  on attributes (select needs an options list); unit-level
+  barcodes deferred to F3.2; `default_supplier_id` has no FK
+  until the supplier entity lands (F5/F7).
+- Verification (sqlite): Pest **322 passed (1906 assertions)**,
+  Pint PASS 320 files, PHPStan [OK] level 6, ESLint clean,
+  Prettier clean, vue-tsc clean, Vitest **15 passed**,
+  build 2.79s, live serve smoke ok. Deliberate-failure proof:
+  weakening `ProductPolicy::archive` failed the warehouse
+  test; restoring passed it. Two void weakenings recorded as
+  defense-in-depth (Request + Action both enforce SKU
+  uniqueness; controller scope + TenantScope both enforce
+  tenant isolation).
+- Next: F3.2 Units & conversions, one F-ID at a time. The
+  snapshot push (F1.3 close-out + F3.1) awaits the owner's
+  single approval when he is back.
+
+## 32. Phase 3 — F3.2 Units & conversions: DONE (1 Dec 2026)
+
+- **F3.2 DONE** (plan `docs/phase3/02-f3.2-plan.md`,
+  FEATURE_LEDGER F3.2 → Done, acceptance **E3.2 verified**;
+  **E3.15 mechanism verified** — the end-to-end half waits
+  for the first posting feature, F6).
+  Units master data (name, symbol, precision 0–3), per-product
+  unit assignments with roles (base/selling/purchasing) and
+  DECIMAL(18,8) conversion factors, unit-level barcodes,
+  base-unit change with factor recomputation (new = old /
+  old-new-base at scale 8), immutable `UnitSnapshot` value
+  object (unit_id, unit_quantity, conversion_factor_snapshot,
+  base_quantity, unit_display_name) for future line/movement
+  tables, new permission `unit.manage` (Owner/Manager).
+- Round-trip honesty: exact for divisible quantities; in
+  general bounded by `factor × 0.5 × 10^(-scale)` — proven
+  in the test (100 pieces → 4.167 cartons → 100.008 pieces,
+  error 0.008 ≤ 0.012).
+- Verification (sqlite): Pest **347 passed (1992 assertions)**,
+  Pint PASS 348 files, PHPStan [OK] level 6, ESLint clean
+  (7 warnings, 0 errors), Prettier clean, vue-tsc clean,
+  Vitest **17 passed**, build 2.05s, live serve smoke ok.
+  Deliberate-failure proof: weakening the zero-factor guard
+  failed the test; restoring passed it.
+- Next: F3.4 Arabic search, one F-ID at a time. The
+  snapshot push (F1.3 close-out + F3.1 + F3.2) awaits the
+  owner's single approval when he is back.
+
+## 33. Phase 3 — F3.3 Pricing control: DONE (1 Dec 2026)
+
+- **F3.3 DONE** (plan `docs/phase3/03-f3.3-plan.md`,
+  FEATURE_LEDGER F3.3 → Done, acceptance **E3.3, E3.4, E3.5,
+  E3.6 verified**).
+  Price lists (Retail seeded by default for every business),
+  prices keyed by (product/variant, unit, list) plus quantity
+  breaks, the factor-suggested default that never overwrites
+  a stored price, price history (price/cost/floor, old/new,
+  actor, timestamp, reason, immutable), price floors per
+  price row, target margin %, and bulk price updates
+  (percentage/fixed, rounding to a configured step, floor
+  clamping, preview == applied, one-transaction atomicity,
+  undo-by-reversal under a new batch id). Permissions:
+  `price_list.manage`, `price.manage`,
+  `price_history.view`, `price.bulk_update`.
+  Deviations recorded in the plan: floor/margin per price
+  row (ERD shape); history carries variant/unit/list ids +
+  `product_price_id` + `batch_id` (ERD has none);
+  `min_quantity` break column (ERD has none); margin
+  changes audit-logged only.
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (37 migrations). **Pest 373 passed (2125
+  assertions)**; **Pint PASS 390 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 19 passed; `npm run build` 1.90s; live serve smoke
+  ok.** Deliberate-failure proof: weakening the bulk
+  negative-price guard failed the test; restoring passed
+  it. Residuals: floor-clear semantics + undo-of-an-undo
+  untested; the bulk preview is not a reservation (data
+  changed between preview and apply changes the applied
+  values).
+- Next: F3.4 Arabic search, one F-ID at a time. The
+  snapshot push (F1.3 close-out + F3.1 + F3.2 + F3.3)
+  awaits the owner's single approval when he is back.
+
+## 34. Phase 3 — F3.4 Arabic search: DONE (1 Dec 2026)
+
+- **F3.4 DONE** (plan `docs/phase3/04-f3.4-plan.md`,
+  FEATURE_LEDGER F3.4 → Done, acceptance **E3.7, E3.8
+  verified**; the **E2.6 search-snippet clause is verified
+  too**).
+  `CatalogSearchService`: exact-match fast path (barcode /
+  SKU / supplier code, indexed equalities) + token-AND
+  `LIKE` over the normalised `search_text` + SQL ranking
+  (barcode > SKU > alias > prefix > contains, tie-breaker
+  `products.id`); wildcards stripped from query tokens.
+  Supplier product codes (migration 000038, model, set /
+  remove Actions, endpoints — no dedicated Vue page; import
+  / parties own the UI). `catalog:rebuild-search-text`
+  backfill command (re-run safe). Search UI at
+  `GET /businesses/{business}/search` (`catalog.view`).
+  ADR-009 amendment written: chosen branch (token-AND
+  LIKE) + benchmark method + results.
+  Two real bugs found by the tests and fixed: the
+  `ProductFactory` created products with NULL
+  `search_text` (now built in `afterCreating`), and
+  `ProductSearchTextService::build` used `loadMissing()`,
+  which reused stale empty relations (now `load()`).
+- Benchmark (E3.8, sqlite, 50,000 products, 20 runs per
+  class, 1 Dec 2026): exact barcode p50 9.0 ms / p95
+  12.1 ms; exact SKU p50 8.6 ms / p95 9.9 ms; 1-token p50
+  84.9 ms / p95 101.3 ms; 2-token p50 81.8 ms / p95
+  105.6 ms; numeric token p50 39.9 ms / p95 63.6 ms. All
+  budgets met (p95 < 200 ms; barcode < 50 ms). The fast
+  path was added because the first run WITHOUT it measured
+  barcode p95 115.3 ms. **sqlite numbers are indicative
+  only; the MySQL 8.4 measurement must be re-run on the
+  live VPS before the Alpha gate.**
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (38 migrations). **Pest 388 passed (2185
+  assertions)**; **Pint PASS 406 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 21 passed; `npm run build` 2.80s; live serve smoke
+  ok.** Deliberate-failure proof: dropping the business
+  scope from the token query failed the cross-tenant
+  isolation test; restoring passed it. Residuals: no
+  relevance tuning beyond the documented ranking;
+  "name contains" and "other fields" share rank band 4;
+  the fast path returns only exact matches; no query-length
+  cap.
+- Next: F3.5, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4) awaits the
+  owner's single approval when he is back.
+
+## 35. Phase 3 — F3.5 Supplier product codes: DONE (1 Dec 2026)
+
+- **F3.5 DONE** (plan `docs/phase3/05-f3.5-plan.md`,
+  FEATURE_LEDGER F3.5 → Done; no dedicated E case —
+  E3.7's supplier-code clause was verified at F3.4 and
+  E7.7 verifies the mapping end-to-end at F7).
+  Migration 000039 aligns the table with the ERD:
+  `code` → `supplier_code` + new nullable
+  `supplier_name`. `SetSupplierProductCodeAction` sets
+  code + name (same product + same code updates the row).
+  `SupplierCodeMatcher` — the F7 invoice-matching seam:
+  `findByCode` (exact, case-insensitive, supplier-scoped
+  or any supplier, null on no match) and `findByName`
+  (normalised token-AND over supplier names, candidates
+  by product id). Supplier names join `search_text`.
+  UI: supplier codes section on the Product Show page
+  (supplier shown as "Supplier #id" — no parties table
+  yet, F5). No new permission (`product.update`).
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (39 migrations). **Pest 394 passed (2204
+  assertions)**; **Pint PASS 409 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 22 passed; `npm run build` 2.41s; live serve smoke
+  ok.** Deliberate-failure proof: changing the uniqueness
+  check to `'never-matches'` failed the refusal test;
+  restoring passed all 10. Residuals: supplier shown as
+  "Supplier #id" until F5; old index names keep the `code`
+  text; `findByName` scans the business's code rows in PHP.
+- Next: F3.6, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5) awaits the
+  owner's single approval when he is back.
+
+## 36. Phase 3 — F3.6 Duplicate detection & merge: DONE (1 Dec 2026)
+
+- **F3.6 DONE** (plan `docs/phase3/06-f3.6-plan.md`,
+  FEATURE_LEDGER F3.6 → Done; **E3.9 verified except
+  the stock-movement clause, which completes at F6** —
+  products carry no stock until F6, so the merge moves
+  zero stock; F6 must add the merge-stock-transfer
+  requirement). `DuplicateDetector` (same business,
+  active products, normalised name / barcode / SKU,
+  with a superset SQL pre-filter and the exact rule in
+  PHP). `MergeProductAction` (alias redirect + supplier
+  code move with conflict skipping + archive via
+  `ArchiveProductAction` + `products.merged` audit, one
+  transaction). Confirmation is backend-enforced
+  (`confirmed` = true + both ids in the URL; UI
+  ConfirmDialog). Merging gates on `product.archive`.
+  `CatalogSearchService` now filters `status = 'active'`
+  in both query paths. UI: possible-duplicates section
+  on the Product Show page. No new tables/migrations.
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (39 migrations). **Pest 402 passed (2233
+  assertions)**; **Pint PASS 415 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 22 passed; `npm run build` 2.44s; live serve smoke
+  ok.** Deliberate-failure proof: `if (false)` on the
+  active-status guard failed the refusal test; restoring
+  passed all 8. Finding: barcode/SKU duplicates cannot
+  be created through the app (unique indexes per business)
+  — the detector covers those branches for legacy/import
+  data. Residuals: no un-merge workflow, no fuzzy
+  detection.
+- Next: F3.7, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6)
+  awaits the owner's single approval when he is back.
+
+## 37. Phase 3 — F3.7 Import/export: DONE (1 Dec 2026)
+
+- **F3.7 DONE** (plan `docs/phase3/07-f3.7-plan.md`,
+  FEATURE_LEDGER F3.7 → Done; **E3.10 verified**).
+  PhpSpreadsheet 5.11.0 (5.12.0's zipball would not
+  download in this VM — the GitHub API link stalls;
+  5.11.0 was in the local composer cache). Import:
+  upload (xlsx/csv ≤ 10 MB, headers must match the
+  Arabic template) → synchronous dry-run preview
+  (counts + first 20 rows with per-row errors) →
+  confirm with a duplicate mode (skip/update/create)
+  → queued job (100-row chunks, one DB transaction
+  per row, progress + counts after every chunk, CSV
+  error file). A name-only duplicate creates an alias
+  redirect in skip/update (F3.6's mechanism); a SKU
+  duplicate with a different name is skipped with
+  NOTHING added. Export: same columns, ACTIVE products
+  only, category/search filters, `catalog.export`
+  (Owner + Manager). Arabic template with an
+  instructions sheet (no example data row). New
+  permissions `catalog.import` / `catalog.export`
+  (backfill migration 000040); `catalog_imports` table
+  (migration 000041).
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (41 migrations). **Pest 419 passed (2356
+  assertions)**; **Pint PASS 427 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 24 passed; `npm run build` 2.31s; live serve smoke
+  ok.** Deliberate-failure proof: `if (false)` on the
+  SKU/barcode-match guard failed the "SKU matches but
+  name differs" test; restoring passed all 15. Finding:
+  the F3.6 name probe must be a plain `new Product` —
+  the factory burns Faker's unique word pool and a
+  250-row import exhausts it. Cross-test flake fixed:
+  `SearchIsolationTest` used faker default names and
+  failed in the full suite when the sequence shifted
+  (a random word containing 'b' matched the 'LED-B'
+  query through E3.7's substring tokens) — the test
+  now uses explicit names. Residuals: no dedicated
+  unit/price sheets; one supplier code per row; export
+  is synchronous; a 1,000-row large-import run is a VPS
+  scale check.
+- Next: F3.8, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7)
+  awaits the owner's single approval when he is back.
+
+## 38. Phase 3 — F3.8 Barcode labels: DONE (1 Dec 2026)
+
+- **F3.8 DONE** (plan `docs/phase3/08-f3.8-plan.md`,
+  FEATURE_LEDGER F3.8 → Done; **E3.11 verified**).
+  `BarcodeService`: Code128-B + EAN-13 rendered as
+  inline SVG, hand-written in pure PHP — the library
+  (`picqer/php-barcode-generator`) could not be
+  downloaded in this VM (codeload/GitHub stalls, same
+  as PhpSpreadsheet 5.12.0 at F3.7). Barcode type:
+  12-digit → EAN-13 with computed check digit;
+  13-digit with a valid check digit → EAN-13;
+  anything else → Code128-B. The label's barcode is
+  resolved variant → unit → product. Label templates
+  (per business, sizes in mm, columns, shown fields)
+  with two seeded defaults ("50 × 30 مم" roll,
+  "A4 — 21 ملصق" 63.5×38.1, 3 columns) + CRUD
+  (no deleting the default or the last one). Print
+  page: browser-print (Phase 0 decision), selection
+  from the product index (checkboxes + copies),
+  skipped products listed, never a blank barcode.
+  New permission `catalog.print_labels` (Owner +
+  Manager + Warehouse, backfill migration 000042).
+  The receipt-based batch is the SAME endpoint (item
+  shape is the contract) — F7.3 implements the caller.
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (43 dated migrations). **Pest 436 passed (2438
+  assertions)**; **Pint PASS 438 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 24 passed; `npm run build` 2.46s; live serve smoke
+  ok.** Deliberate-failure proof: `if (false)` on the
+  variant branch failed the resolver test; restoring
+  passed all 17. Finding: the Code128/EAN-13 tables are
+  pinned by hand-computed vectors (EAN-13 5901234123457
+  95-bit pattern, Code128-B "Hi" sequence) + a
+  decode-back test. Residual: the owner must scan one
+  printed label with a phone camera before relying on
+  the labels.
+- Next: F3.9, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8)
+  awaits the owner's single approval when he is back.
+
+## 39. Phase 3 — F3.9 VAT basics: DONE (1 Dec 2026)
+
+- **F3.9 DONE** (plan `docs/phase3/09-f3.9-plan.md`,
+  FEATURE_LEDGER F3.9 → Done; **E3.12 verified**).
+  Tax rates with effective dates (`tax_rates`,
+  migration 000044): a rate's value and effective_from
+  are immutable — changing a rate creates a NEW
+  record and auto-closes the previous open-ended one,
+  so posted documents never change retroactively.
+  Tax classes standard/exempt/zero-rated: per-product
+  `tax_class` (migration 000046, default exempt) +
+  business default. VAT is OFF by default
+  (`vat_enabled=false`, migration 000045) — nothing
+  charges tax until the owner enables it and
+  configures a rate. **No rate is seeded and no rate
+  is hard-coded anywhere** (the standard Egyptian
+  rate is not written in the code): the owner /
+  accountant creates it after verifying the current
+  official rules. `TaxCalculator` (pure, brick/math,
+  half-up to 2 decimals; inclusive extraction keeps
+  net + tax == gross exactly) + `TaxLineCalculator`
+  (the one per-line function sales F8.1 and purchases
+  F7 will call). New permission `tax.manage` (Owner +
+  Manager + Accountant, backfill migration 000047).
+  Tax page (rates + settings) + tax-class select on
+  product create/edit. Journals at F8.1; the
+  invoice-level discount allocation at F8.1.
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (47 dated migrations). **Pest 448 passed (2484
+  assertions)**; **Pint PASS 450 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 24 passed; `npm run build` 2.26s; live serve smoke
+  ok.** Deliberate-failure proof: the naive inclusive
+  formula (`tax = gross × rate`) failed the inclusive
+  test; restoring passed all 12. Findings: the `date`
+  cast stores midnight datetimes — the resolver now
+  compares day bounds (a boundary test covers it);
+  mass-assignment silently dropped the new settings
+  fields and the product tax_class (Fillable lists +
+  the Actions' explicit field lists both needed the
+  new fields).
+- Next: F3.10, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8 + F3.9)
+  awaits the owner's single approval when he is back.
+
+## 40. Phase 3 — F3.10 Scale barcodes: DONE (1 Dec 2026)
+
+- **F3.10 DONE** (plan `docs/phase3/10-f3.10-plan.md`,
+  FEATURE_LEDGER F3.10 → Done; **E3.13 verified**).
+  `ScaleBarcodeParser` (pure, the function POS F8.2
+  will call): EAN-13 layout — 2-digit prefix, item
+  code, 5-digit value, check digit. A weight barcode
+  sets the quantity in kg; a price barcode locks the
+  line total to the exact encoded price and computes
+  the rounded quantity (`quantityForPrice`, 3 decimals
+  half-up — the caller keeps the original total, never
+  recomputes `qty × price`). Business config in one
+  JSON column on `business_settings` (migration
+  000048) via `ScaleBarcodeConfig` (defaults: prefixes
+  20–29, item code 5 digits at position 2, value
+  5 digits, weight 3 decimals, check-digit on).
+  Products carry `scale_item_code` (migration
+  000049, unique per business). New permission
+  `catalog.scale_manage` (Owner + Manager + Warehouse,
+  backfill migration 000050). Settings page with a
+  test-parse box + scale-code field on product
+  create/edit. Arabic-Indic digits normalise to
+  Western before validation. The EAN-13 check digit
+  only applies when the configured total is 13
+  digits; for other lengths the flag is ignored.
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (50 dated migrations). **Pest 459 passed (2520
+  assertions)**; **Pint PASS 460 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 24 passed; `npm run build` 2.83s; live serve smoke
+  ok.** Deliberate-failure proof: disabling the
+  check-digit validation failed the rejection test;
+  restoring passed all 11. Note: the build VM was
+  replaced a 12th time mid-F3.10 (PHP gone again);
+  the durable reinstall script restored PHP 8.4.28
+  (apt update took ~14 min — the VM network is slow).
+- Next: F3.11, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8 + F3.9 + F3.10)
+  awaits the owner's single approval when he is back.
+
+## 41. Phase 3 — F3.11 Product relations: DONE (1 Dec 2026)
+
+- **F3.11 DONE** (plan `docs/phase3/11-f3.11-plan.md`,
+  FEATURE_LEDGER F3.11 → Done; **no dedicated E-ID**
+  — the acceptance is the roadmap scope plus the
+  F16.1 seam). `product_relationships` (migration
+  000051): one directed row per (business, product,
+  related, type); five types (substitute /
+  complement / accessory / compatible / upgrade).
+  `RelatedProductsService::forProduct` reads every
+  relation touching a product from either side —
+  the seam the POS (F16.1) will call to surface
+  suggestions when stock is zero; the cashier picks
+  manually, nothing auto-replaces. Add/remove
+  Actions with the self / foreign / archived /
+  duplicate guards, audited; gated on
+  `product.update` (no new permission). Product
+  Show page section (list + add form + delete).
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (51 dated migrations). **Pest 465 passed (2560
+  assertions)**; **Pint PASS 468 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 24 passed; `npm run build` 2.79s; live serve smoke
+  ok.** Deliberate-failure proof: disabling the
+  self-relation guard failed the refusal test;
+  restoring passed all 6. Findings: the `#[Fillable]`
+  attribute must be Laravel's own (a wrong import is
+  silently ignored and every create 500s); Actions
+  are invokable, not `->run()`; a new required prop
+  on the product Show page must be added to the
+  three Vitest mounts or vue-tsc fails.
+- Next: F3.12, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8 + F3.9 + F3.10 + F3.11)
+  awaits the owner's single approval when he is back.
+
+## 42. Phase 3 — F3.12 Cable-roll tracking foundation: DONE (1 Dec 2026)
+
+- **F3.12 DONE** (plan `docs/phase3/12-f3.12-plan.md`,
+  FEATURE_LEDGER F3.12 → Done, **E3.14 verified**).
+  `cable_rolls` (migration 000052) + `cable_roll_events`
+  (migration 000053, append-only): one row per
+  physical roll/coil — roll code (`ROLL-0001`…,
+  concurrency-safe document sequence), barcode
+  (unique per business), product, warehouse name,
+  original + remaining length in meters, supplier
+  (plain id) + receipt reference, total cost and a
+  cost per meter computed once at creation. Status:
+  available / opened / depleted / damaged /
+  quarantined, with the guarded transition map in
+  `CableRoll::TRANSITIONS` (`depleted` is terminal
+  and is refused while any length remains). New
+  permission `catalog.cable_manage` (Owner +
+  Manager + Warehouse; backfill migration 000054).
+  Rolls list + create + detail (with the immutable
+  event history and the allowed transitions). The
+  full partial-cut workflow is E6.13 at F6.12.
+- Verification (sqlite, 1 Dec 2026): `migrate:fresh --seed`
+  clean (54 dated migrations). **Pest 474 passed (2632
+  assertions)**; **Pint PASS 480 files; PHPStan [OK] level
+  6; ESLint clean; Prettier check pass; vue-tsc clean;
+  Vitest 24 passed; `npm run build` 2.81s; live serve smoke
+  ok.** Deliberate-failure proof: disabling the
+  depletion guard failed the transitions test;
+  restoring passed all 9. Findings: a foreign
+  business redirects away before the roll is looked
+  up (the test first asserted 404 — the established
+  behaviour is the redirect); the depletion guard
+  needed its own test case (opened → depleted with
+  length remaining) or the proof would have been
+  void.
+- Next: F3.13, one F-ID at a time. The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8 + F3.9 + F3.10 + F3.11 + F3.12)
+  awaits the owner's single approval when he is back.
+
+## 43. Phase 3 — F3.13 Promotion rules data foundation: DEFERRED to Phase 16 (1 Dec 2026)
+
+- **F3.13 is conditional and is NOT built now**
+  (plan `docs/phase3/13-f3.13-plan.md`, FEATURE_LEDGER
+  F3.13 → Not started, conditional note). The
+  decision is already recorded and approved:
+  Roadmap §6 Q22 ("Advanced multi-rule promotion
+  engine remains Phase 16 unless the owner
+  explicitly pulls it forward") and **ADR-013**
+  (Phase 0 gate). The owner has not pulled it
+  forward. The sibling F8.13 is recorded the same
+  way.
+- **E3.16 (deferred clause) verified**: advanced
+  promotion UI/actions must be unavailable when
+  deferred — `grep -rni "promotion" app/
+  resources/js/ routes/ lang/ database/migrations/`
+  returns **zero matches** (1 Dec 2026). No
+  promotion model, route, page, permission, or
+  language key exists; nothing is half-exposed as
+  if it worked.
+- Not deferred: basic price override / line
+  discount / quantity-break pricing is core and is
+  built with approval, audit, and margin
+  protection — that is F8.1 (Phase 8), unaffected
+  by this deferral. Pull-forward condition: if the
+  owner explicitly pulls the engine forward, F3.13
+  is built completely per its spec and the
+  Completeness Contract, and E3.16 is verified in
+  full.
+- Next: Phase 3 is now complete except for the
+  Phase 3 gate itself (F3.1–F3.12 done, F3.13
+  deferred by decision). The snapshot push (F1.3
+  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8 + F3.9 + F3.10 + F3.11 + F3.12)
+  awaits the owner's single approval when he is back.
