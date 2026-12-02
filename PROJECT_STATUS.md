@@ -1600,8 +1600,159 @@ APPROVED.** All five items from the gate review are decided:
   is built completely per its spec and the
   Completeness Contract, and E3.16 is verified in
   full.
-- Next: Phase 3 is now complete except for the
-  Phase 3 gate itself (F3.1–F3.12 done, F3.13
-  deferred by decision). The snapshot push (F1.3
-  close-out + F3.1 + F3.2 + F3.3 + F3.4 + F3.5 + F3.6 + F3.7 + F3.8 + F3.9 + F3.10 + F3.11 + F3.12)
-  awaits the owner's single approval when he is back.
+- **Pushed 2 Dec 2026 (owner-approved, one tap):
+  snapshot commit `0d0088c4` on main** — "DukkanOS:
+  F1.3 close-out + Phase 3 F3.1-F3.13 (snapshot)",
+  676 files (272 new), head verified live.
+  Excluded as always: `.github/workflows/ci.yml`
+  (owner-managed on GitHub) and `public/favicon.ico`
+  (local-only). Sync record updated (12 entries).
+- Next: the Phase 3 gate itself (F3.1–F3.12 done,
+  F3.13 deferred by decision) — the owner's review.
+
+## 44. Phase 3 — End-of-phase verification report (Section 4.2 + E.19) — 2 Dec 2026
+
+**Phase and F-IDs:** Phase 3 — F3.1 Core catalog,
+F3.2 Units & conversions, F3.3 Pricing control,
+F3.4 Arabic search, F3.5 Supplier product codes,
+F3.6 Duplicate detection & merge, F3.7
+Import/export, F3.8 Barcode labels, F3.9 VAT
+basics, F3.10 Scale barcodes, F3.11 Product
+relations, F3.12 Cable-roll tracking foundation,
+F3.13 Promotion rules (deferred to Phase 16 by
+decision, ADR-013).
+
+**Test IDs (Appendix E):** E3.1–E3.16, all mapped
+in FEATURE_LEDGER.md. Section 4.3 regression
+scenarios: only scenario 8 applies in part at
+Phase 3 (scale-barcode rounding, fractional
+quantity — covered by the F3.10/F3.12 tests);
+scenarios 1–7 and 9–13 need sales, purchases,
+cash, inventory or close (Phases 4–9, 12) and
+are Not applicable yet.
+
+**Test layers:** Pest feature/unit (474 tests),
+Vitest (24), vue-tsc, PHPStan level 6, Pint,
+ESLint, Prettier, Vite build, `migrate:fresh
+--seed`, migrate-on-existing-data, live serve
+smoke. No Playwright E2E run in this VM (CI
+owns it on GitHub; the run on snapshot head
+`0d0088c4` is not visible from this VM).
+
+**Commands (this session, 2 Dec 2026, all exit 0):**
+`./vendor/bin/pest` → **474 passed (2632
+assertions)**; `./vendor/bin/pint --test` → **PASS
+480 files**; `./vendor/bin/phpstan analyse` →
+**[OK] No errors**; `npx eslint resources/js/` →
+**11 warnings, 0 errors (all pre-existing)**;
+`npx prettier --check resources/js/` → **clean**;
+`npx vue-tsc --noEmit` → **clean**; `npx vitest
+run` → **24 passed**; `npm run build` → **2.48s**;
+`php artisan migrate:fresh --seed` (sqlite) →
+**clean, 57 migrations ran**; `php artisan
+migrate` on the seeded database → **"Nothing to
+migrate"**.
+
+**Results:** 474/474 Pest passed, 24/24 Vitest
+passed, 0 failures, 0 skipped tests. Every
+feature also passed its own deliberate-failure
+proof (a weakened check failed its test, restoring
+passed all).
+
+**Reconciliation:** no reconciliation checks exist
+yet at Phase 3 — there is no stock ledger, GL,
+or sub-ledger until Phases 4–6. Nothing to
+reconcile, nothing hidden: the first
+reconciliation surface arrives with F4 (journals)
+and F6 (stock).
+
+**Security:** tenant scope on every endpoint
+(`business_id` everywhere, `ResolveTenantContext`,
+policies registered in AppServiceProvider);
+role/permission gates verified per feature
+(cashier 403s asserted in the F3.5/F3.6/F3.7/
+F3.8/F3.9/F3.10/F3.11/F3.12 tests); branch scope
+via the tenant context; no warehouse/account
+scope exists yet (warehouses arrive at F6, cash
+accounts at F2.9/F5). No cross-tenant leak found
+(search isolation asserted, E3.8).
+
+**Defects:** 0 open failures. Known issues (all
+documented residuals, none blocking the phase):
+- E3.8: search benchmark re-measurement on real
+  MySQL 8.4 required on the VPS before the Alpha
+  gate (sqlite p95s met budgets).
+- E3.9: the merge stock-movement clause completes
+  at F6 (no stock table until F6).
+- E3.10: the 1,000-row large-import run is a VPS
+  scale check.
+- E3.11: the owner must scan one printed label
+  with a phone camera before relying on labels.
+- E3.12: the VAT rate must be created by the
+  owner/accountant after verifying current
+  official rules; the accountant reviewer is
+  still TBD before Phase 4.
+- E3.13: the scale must be tested against a real
+  scale + real label before relying on it at
+  the POS.
+- E3.15: the UnitSnapshot mechanism is verified;
+  the end-to-end clause (posted purchase/sale/
+  return/transfer lines keeping their snapshot
+  after a conversion change) completes at F6.
+- E1.1 Docker half (Phase 1) and E1.7 (not run)
+  remain open from earlier phases — unchanged
+  by Phase 3, still owned by the laptop/VPS path.
+
+**Self-review of the diff (Section 4.2 step 4):**
+`grep -rnw TODO|FIXME|XXX|HACK` over
+app/resources/js/tests/database → **no markers**
+(the only `XXX` hits are an invalid-currency
+test value); no float math on money (brick/math
++ DECIMAL(18,4)/(18,3) everywhere; the only
+`float` hits are docblocks stating "never
+floats"); authorization via policies on every
+endpoint; audit entries asserted per feature;
+transactions/locks where they matter
+(DocumentNumberService row locks, per-row
+import transactions); no idempotency surface
+yet (no posting endpoints until Phase 4);
+eager loads (`with()`) on list endpoints;
+indexes on every migration's lookup columns.
+
+**Evidence:** FEATURE_LEDGER.md F3.1–F3.13 rows
+(status + evidence + E-IDs); plan docs
+`docs/phase3/01–13-*.md` §2/§8/§9;
+PROJECT_STATUS.md §§31–43; GitHub snapshot
+`0d0088c4` (676 files, pushed 2 Dec 2026,
+owner-approved).
+
+**Decision: `Verified` — GATE APPROVED by the
+owner (Hady Abdelmonem), 2 Dec 2026, 02:06 EET.**
+His recorded confirmations:
+1. Phase 3 approved (F3.1–F3.12 Done, F3.13
+   explicitly deferred to Phase 16 per ADR-013).
+   The residuals stay tracked in PROJECT_STATUS.md
+   and FEATURE_LEDGER.md for their phases:
+   E3.8 benchmark re-run on real MySQL 8.4
+   before the Alpha Pilot gate; the E3.9
+   stock-transfer half of merge in Phase 6;
+   physical scan verification of printed
+   barcodes/scale labels before commercial launch.
+2. Snapshot push & CI verification approved: push
+   the accumulated snapshot now so GitHub Actions
+   CI runs the full 474-test suite against real
+   MySQL 8.4, and record the CI result here.
+3. Accountant reviewer (Q14) for Phase 4: build
+   all Phase 4 features (F4.1–F4.8) now; the
+   accountant reviewer assignment (TBD unless he
+   provides a name before the Phase 4 gate) is an
+   explicit blocker on passing the **Phase 4
+   gate**, so the chart of accounts, system
+   account mappings, and posting matrix are
+   reviewed by an accountant before Phase 4 is
+   signed off.
+
+**Snapshot push after the gate (2 Dec 2026):**
+commit `ecef883` + this gate record pushed as
+snapshot `________` (to be filled with the
+confirmed SHA after the push).
