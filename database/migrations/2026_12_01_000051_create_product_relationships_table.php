@@ -24,7 +24,11 @@ return new class extends Migration
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
-            $table->unique(['business_id', 'product_id', 'related_product_id', 'type']);
+            // Explicit short name: the auto-generated
+            // name is 75 characters, over MySQL's 64-char
+            // identifier limit (same failure class as CI
+            // run #9's product_prices error 1059).
+            $table->unique(['business_id', 'product_id', 'related_product_id', 'type'], 'product_relationships_unique');
             $table->index(['business_id', 'product_id']);
             $table->index(['business_id', 'related_product_id']);
         });

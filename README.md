@@ -167,9 +167,28 @@ by decision** (`PROJECT_STATUS.md` §43): the
 advanced multi-rule engine stays out of the pilot
 unless the owner explicitly pulls it forward; the
 basic line/invoice discounts and quantity-break
-pricing remain core (F8.1). Phase 3 is now
-complete except for its gate. Work proceeds one
-F-ID at a time. See `PROJECT_STATUS.md`.
+pricing remain core (F8.1). **The Phase 3 gate
+was APPROVED by the owner on 2 Dec 2026**
+(`PROJECT_STATUS.md` §44): the snapshot was
+pushed as `a2d5de9b`; GitHub Actions CI run #9
+is in progress on that head — the "Migrate fresh
++ seed (MySQL 8.4)" job has already failed
+(cause being investigated), everything else green
+so far. Work proceeds one F-ID at a time.
+
+**Phase 4 — F4.1 (Chart of accounts) is done**
+(`PROJECT_STATUS.md` §45): a 38-account
+Egyptian-friendly default template (seeded
+idempotently from the chart page or with
+`accounting:seed-chart`), parent/child tree,
+explicit normal balances (Sales Returns and Owner
+Drawings debit), custom create/edit/deactivate
+(no delete), `accounting.manage` permission
+(Owner + Manager + Accountant). E4.1's seeding
+half is verified; the mapping half is F4.2. The
+accountant reviewer is still TBD — an explicit
+blocker on the Phase 4 gate. See
+`PROJECT_STATUS.md`.
 
 ## Phase 0 deliverables
 

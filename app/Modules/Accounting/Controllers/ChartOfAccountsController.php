@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounting\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Actions\CreateChartAccountAction;
+use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
+use App\Modules\Accounting\Actions\SetChartAccountActiveAction;
+use App\Modules\Accounting\Actions\UpdateChartAccountAction;
+use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Accounting\Requests\CreateChartAccountRequest;
+use App\Modules\Accounting\Requests\UpdateChartAccountRequest;
+use App\Modules\Business\Controllers\ResolvesBusiness;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Chart of accounts (F4.1): the tree (parents
+ * before children, by code), the default-template
+ * seed, custom create/edit, and (de)activation.
+ * There is no delete endpoint — deactivation is
+ * the only removal.
+ */
+final class ChartOfAccountsController extends Controller
+{
+    use ResolvesBusiness;
+
+    public function index(int $business): Response
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('viewAny', [ChartOfAccount::class, $business]);
+
+        $accounts = ChartOfAccount::query()
+            ->where('business_id', $business->getKey())
+            ->orderBy('code')
+            ->get(['id', 'parent_id', 'code', 'name_ar', 'name_en', 'account_type', 'normal_balance', 'is_system', 'is_active']);
+
+        return Inertia::render('Accounting/Chart/Index', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'accounts' => $accounts->map(fn (ChartOfAccount $account) => [
+                'id' => $account->getKey(),
+                'parent_id' => $account->parent_id,
+                'code' => $account->code,
+                'name_ar' => $account->name_ar,
+                'name_en' => $account->name_en,
+                'account_type' => $account->account_type,
+                'normal_balance' => $account->normal_balance,
+                'is_system' => $account->is_system,
+                'is_active' => $account->is_active,
+            ])->all(),
+            'types' => ChartOfAccount::TYPES,
+            'normalBalances' => ChartOfAccount::NORMAL_BALANCES,
+        ]);
+    }
+
+    public function seed(int $business): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('create', [ChartOfAccount::class, $business]);
+
+        app(SeedDefaultChartOfAccountsAction::class)(
+            $business,
+            request()->user(),
+        );
+
+        return redirect()->route('businesses.accounting.chart.index', $business)
+            ->with('success', trans('accounting.chart_seeded'));
+    }
+
+    public function create(int $business): Response
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('create', [ChartOfAccount::class, $business]);
+
+        return Inertia::render('Accounting/Chart/Create', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'accounts' => $this->parentOptions($business->getKey()),
+            'types' => ChartOfAccount::TYPES,
+            'normalBalances' => ChartOfAccount::NORMAL_BALANCES,
+        ]);
+    }
+
+    public function store(int $business, CreateChartAccountRequest $request): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('create', [ChartOfAccount::class, $business]);
+
+        $account = app(CreateChartAccountAction::class)(
+            $business,
+            $request->validated(),
+            $request->user(),
+        );
+
+        return redirect()->route('businesses.accounting.chart.index', $business)
+            ->with('success', trans('accounting.chart_created', ['code' => $account->code]));
+    }
+
+    public function edit(int $business, int $account): Response
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('viewAny', [ChartOfAccount::class, $business]);
+
+        $account = $this->resolveAccount($business->getKey(), $account);
+        Gate::authorize('update', [$account, $business]);
+
+        return Inertia::render('Accounting/Chart/Edit', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'account' => [
+                'id' => $account->getKey(),
+                'parent_id' => $account->parent_id,
+                'code' => $account->code,
+                'name_ar' => $account->name_ar,
+                'name_en' => $account->name_en,
+                'account_type' => $account->account_type,
+                'normal_balance' => $account->normal_balance,
+                'is_system' => $account->is_system,
+                'is_active' => $account->is_active,
+            ],
+            'accounts' => $this->parentOptions($business->getKey(), $account->getKey()),
+        ]);
+    }
+
+    public function update(int $business, int $account, UpdateChartAccountRequest $request): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+
+        $account = $this->resolveAccount($business->getKey(), $account);
+        Gate::authorize('update', [$account, $business]);
+
+        app(UpdateChartAccountAction::class)(
+            $account,
+            $request->validated(),
+            $request->user(),
+        );
+
+        return redirect()->route('businesses.accounting.chart.index', $business)
+            ->with('success', trans('accounting.chart_updated'));
+    }
+
+    public function setActive(int $business, int $account): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+
+        $account = $this->resolveAccount($business->getKey(), $account);
+        Gate::authorize('update', [$account, $business]);
+
+        $active = (bool) request()->boolean('is_active');
+
+        app(SetChartAccountActiveAction::class)(
+            $account,
+            $active,
+            request()->user(),
+        );
+
+        return redirect()->route('businesses.accounting.chart.index', $business)
+            ->with('success', trans($active ? 'accounting.chart_activated' : 'accounting.chart_deactivated'));
+    }
+
+    private function resolveAccount(int $businessId, int $accountId): ChartOfAccount
+    {
+        return ChartOfAccount::query()
+            ->where('business_id', $businessId)
+            ->findOrFail($accountId);
+    }
+
+    /** @return list<array{id: int, code: string, name_ar: string, account_type: string}> */
+    private function parentOptions(int $businessId, ?int $excludeId = null): array
+    {
+        return ChartOfAccount::query()
+            ->where('business_id', $businessId)
+            ->when($excludeId !== null, fn ($query) => $query->where('id', '!=', $excludeId))
+            ->orderBy('code')
+            ->get(['id', 'code', 'name_ar', 'account_type'])
+            ->map(fn (ChartOfAccount $account) => [
+                'id' => $account->getKey(),
+                'code' => $account->code,
+                'name_ar' => $account->name_ar,
+                'account_type' => $account->account_type,
+            ])->all();
+    }
+}

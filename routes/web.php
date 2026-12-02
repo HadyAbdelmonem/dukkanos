@@ -30,3 +30,7 @@ require __DIR__.'/../app/Modules/Business/Routes/web.php';
 // attributes, aliases, product images.
 // They live in the module (app/Modules/Catalog/Routes/web.php).
 require __DIR__.'/../app/Modules/Catalog/Routes/web.php';
+
+// Accounting routes (F4.1): chart of accounts.
+// They live in the module (app/Modules/Accounting/Routes/web.php).
+require __DIR__.'/../app/Modules/Accounting/Routes/web.php';

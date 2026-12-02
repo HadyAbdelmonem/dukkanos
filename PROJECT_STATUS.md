@@ -1753,6 +1753,122 @@ His recorded confirmations:
    signed off.
 
 **Snapshot push after the gate (2 Dec 2026):**
-commit `ecef883` + this gate record pushed as
-snapshot `________` (to be filled with the
-confirmed SHA after the push).
+local commits `ecef883` (verification report) +
+`3bd450e` (gate record) pushed as snapshot
+**`a2d5de9b`** on main — "DukkanOS: Phase 3 gate
+approval + verification report (snapshot)", 676
+files, head verified live. Sync record updated
+(13 entries).
+
+**CI result (GitHub Actions, head `a2d5de9b`):**
+run #9 — https://github.com/HadyAbdelmonem/
+dukkanos/actions/runs/46776137954 (checked
+02:15 EET, 2 Dec 2026; the GitHub connector in
+this VM exposes no workflow-run read tool, so
+the run was read on the Actions page).
+**Status: IN PROGRESS — and one job has already
+FAILED: "Migrate fresh + seed (MySQL 8.4)"
+(exit code 1, 51s).** The run therefore cannot
+conclude as success. Green so far: Lint (Pint,
+ESLint, Prettier), Static analysis (PHPStan),
+Frontend tests (Vitest), Typecheck (vue-tsc),
+Build (Vite), Security audit (Composer + npm),
+E2E smoke (Playwright). "Backend tests (Pest on
+MySQL 8.4)" was still running at the check.
+The failure log is being pulled from the job
+page to find the cause — the local full suite on
+the same code is green on sqlite (474 Pest
+passed), so the cause is MySQL-specific.
+
+**Cause found (verbatim log, 02:19 EET):**
+`2026_12_01_000034_create_product_prices_table`
+failed with MySQL error **1059: identifier name
+'product_prices_business_id_product_id_variant_
+id_unit_id_price_list_id_min_quantity_unique'
+is too long**. Laravel auto-generates the unique
+index name from table + columns (90 chars here);
+MySQL's identifier limit is 64, and sqlite does
+not enforce it — which is why the local suite
+passed. A second index had the same problem
+(`product_relationships_…_unique`, 75 chars).
+**Fix (local commit, not yet pushed):** both
+migrations now give the unique index an explicit
+short name (`product_prices_price_unique`,
+`product_relationships_unique`), plus a new
+regression test
+`tests/Unit/Migrations/IndexNameLengthTest.php`
+that scans every migration and fails if any
+generated index name exceeds 64 chars (proved:
+it fails with the old name, passes with the
+fix). Full suite after the fix: Pest 484 passed.
+**Note on the log reads:** the first browser
+read (02:15) reported a different error
+(`valid_from` / error 1072), and a later read
+showed a `purchase_orders` failure against a
+database named `testing` — neither matches the
+pushed tree (`purchase_orders` never existed in
+this repo's history; the workflow uses database
+`dukkanos_test`). Both were stale/wrong page
+reads; the 02:19 verbatim log is the
+authoritative one and matches the repo exactly.
+**Run #9 final status: FAILED** (the migrate
+job failed; the backend-tests job was still
+running at 11m25s when last checked — its
+result is about the old snapshot and no longer
+matters, since the fix requires a new run). The
+fix + F4.1 will go up in the next snapshot push
+once the owner approves it, which triggers CI
+run #10.
+
+## 45. F4.1 — Chart of accounts — DONE 2 Dec 2026
+
+**Scope:** the Egyptian-friendly default chart
+template (38 accounts), account types,
+parent/child tree, explicit normal balances,
+system vs custom, active flag, plus the
+`accounting.manage` permission. Plan:
+`docs/phase4/01-f4.1-plan.md`.
+
+**What was built:** `chart_of_accounts` (migration
+000055; parent self-FK `restrictOnDelete`; code
+unique per business) + `accounting.manage`
+backfill (000056; Owner + Manager + Accountant).
+`DefaultChartOfAccounts` (38 rows; FX gain/loss
+as two accounts, 4400 revenue/credit and 5400
+expense/debit; Landed Cost Clearing as an asset,
+1550). `SeedDefaultChartOfAccountsAction`
+(idempotent by code), `CreateChartAccountAction`
+(parent must share the type), `UpdateChartAccount
+Action` (code and type immutable; parent-cycle
+refused), `SetChartAccountActiveAction` (a parent
+with an active child cannot be deactivated; no
+delete endpoint). Chart pages (Index/Create/Edit)
++ `accounting:seed-chart` command. The template
+is seeded from the chart page, NOT automatically
+at business creation (that would change the
+Phase 2 business flow).
+
+**Verified:** Pest **483 passed (2732 assertions,
+9 new)**; Pint PASS 497; PHPStan OK level 6;
+ESLint 11 warnings (0 errors, pre-existing);
+Prettier clean; vue-tsc clean; Vitest 24 passed;
+build 2.58s; `migrate:fresh --seed` clean (59
+migrations); `migrate` on seeded data "Nothing
+to migrate"; live serve smoke ok (port 8016).
+Deliberate-failure proof: weakening the
+parent-type guard failed its test; restoring
+passed all 9. **E4.1 (seeding half) verified** —
+the mapping half is F4.2.
+
+**Findings:** the route group first used
+`['web', 'auth', 'verified', 'tenant']` — the
+established pattern is `['auth', 'two-factor',
+'tenant']`. The F3.12 plan's "foreign business
+redirect" note was corrected: the redirect was
+the `two-factor` middleware, not the business
+guard; a 2FA-satisfied foreign user gets a 404
+from the tenant middleware (verified here).
+
+**Residuals:** the accountant reviewer is still
+TBD — an explicit blocker on the Phase 4 gate
+(owner's decision, 2 Dec 2026). F4.2 next.

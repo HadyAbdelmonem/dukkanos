@@ -25,7 +25,11 @@ return new class extends Migration
             $table->decimal('min_quantity', 18, 3)->default(1);
             $table->timestamps();
 
-            $table->unique(['business_id', 'product_id', 'variant_id', 'unit_id', 'price_list_id', 'min_quantity']);
+            // Explicit short name: the auto-generated
+            // name is 90 characters, over MySQL's 64-char
+            // identifier limit (CI run #9 failed with
+            // error 1059 on this line).
+            $table->unique(['business_id', 'product_id', 'variant_id', 'unit_id', 'price_list_id', 'min_quantity'], 'product_prices_price_unique');
             $table->index(['product_id', 'unit_id', 'price_list_id']);
         });
     }

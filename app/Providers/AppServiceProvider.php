@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\AuditLog;
+use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Accounting\Policies\ChartOfAccountPolicy;
 use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Branch;
@@ -81,5 +83,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PriceList::class, PriceListPolicy::class);
         Gate::policy(ProductPrice::class, ProductPricePolicy::class);
         Gate::policy(PriceHistory::class, PriceHistoryPolicy::class);
+        Gate::policy(ChartOfAccount::class, ChartOfAccountPolicy::class);
     }
 }

@@ -201,6 +201,10 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Manage cable rolls (enforced at F3.12).',
             ],
+            'accounting.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage the chart of accounts (enforced at F4.1).',
+            ],
             'product.view' => [
                 'scope' => 'tenant',
                 'description' => 'View product details.',
@@ -290,6 +294,7 @@ final class RoleTemplates
                 'catalog.scale_manage',
                 'catalog.cable_manage',
                 'tax.manage',
+                'accounting.manage',
                 'product.view',
                 'product.create',
                 'product.update',
@@ -326,6 +331,7 @@ final class RoleTemplates
                 'cash_account.export_statement',
                 'catalog.view',
                 'tax.manage',
+                'accounting.manage',
                 'product.view',
                 'price_history.view',
             ],
