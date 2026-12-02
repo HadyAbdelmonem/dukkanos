@@ -36,7 +36,7 @@ return new class extends Migration
             $table->foreignId('reversed_by_id')->nullable()->constrained('payments')->nullOnDelete();
             $table->foreignId('refunds_payment_id')->nullable()->constrained('payments')->nullOnDelete();
             $table->text('notes')->nullable();
-            $table->foreignId('created_by')->constrained('users')->nullOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 

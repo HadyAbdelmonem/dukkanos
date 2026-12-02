@@ -27,7 +27,7 @@ return new class extends Migration
             $table->decimal('counted_closing', 18, 4);
             $table->decimal('variance', 18, 4);
             $table->string('status', 16)->default('draft');
-            $table->foreignId('counted_by')->constrained('users')->nullOnDelete();
+            $table->foreignId('counted_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->text('notes')->nullable();
             $table->timestamps();

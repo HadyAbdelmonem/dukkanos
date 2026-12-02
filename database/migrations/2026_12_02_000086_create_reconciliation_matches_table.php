@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('cash_reconciliation_id')->constrained()->cascadeOnDelete();
             $table->foreignId('cash_account_movement_id')->constrained()->cascadeOnDelete();
             $table->string('statement_reference', 128);
-            $table->foreignId('matched_by')->constrained('users')->nullOnDelete();
+            $table->foreignId('matched_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
             $table->unique(['cash_reconciliation_id', 'cash_account_movement_id'], 'reconciliation_matches_unique');

@@ -30,7 +30,7 @@ return new class extends Migration
             $table->string('status', 32)->default('draft');
             $table->dateTime('dispatched_at')->nullable();
             $table->dateTime('received_at')->nullable();
-            $table->foreignId('created_by')->constrained('users')->nullOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('dispatched_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('received_by')->nullable()->constrained('users')->nullOnDelete();

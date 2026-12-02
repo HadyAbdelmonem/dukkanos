@@ -37,7 +37,7 @@ return new class extends Migration
             $table->dateTime('recorded_at');
             $table->string('posting_status', 16)->default('posted');
             $table->foreignId('reversal_id')->nullable()->constrained('cash_account_movements')->nullOnDelete();
-            $table->foreignId('created_by')->constrained('users')->nullOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->text('notes')->nullable();
             $table->timestamps();

@@ -3428,3 +3428,79 @@ REMAINS OPEN: the accountant reviewer
 (Q14) is still TBD and must sign off on
 the chart of accounts and the posting
 matrix before it can pass.
+
+## 78. Joint snapshot push — Phases 4 + 5 + 6 (2 Dec 2026)
+
+Hady approved the push (2 Dec 2026 ~09:24 EET)
+with the gate decisions: Phase 4's gate
+REMAINS OPEN (accountant reviewer Q14
+still TBD); Phase 5 & Phase 6 gates
+APPROVED (the E3.9 check satisfied by
+§77). Pre-push verification: Pest 806
+passed (4838 assertions), Pint PASS 816,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.29s,
+`migrate:fresh --seed` clean (105
+migrations), serve smoke welcome 200.
+
+Live head verified BEFORE the push:
+`14cc6a15` (the recorded sync base);
+spot check: remote PROJECT_STATUS.md at
+that head was byte-identical to the local
+`9ac4db1` version, and the new
+`CutCableRollAction.php` was absent
+remotely — no divergence, no concurrent
+writer. The full-tree snapshot (1102
+paths, 5.16 MiB) was REJECTED by the
+MCP transport (HTTP 413: request body
+too large), so the push went as the
+455 changed/new paths since `9ac4db1`
+(2.23 MiB, 0 deletions) — the unchanged
+paths were already on GitHub at their
+recorded SHAs, so the end state is the
+full local tree. Excluded as always:
+`.github/workflows/ci.yml` (owner-managed)
+and `public/favicon.ico` (local-only).
+
+Pushed as **`646c719a`** on main
+(455 paths, local commit `1a8292e`),
+head verified live. Sync record entry
+#15 appended.
+
+CI run #11 — FAILED (run https://github.com/HadyAbdelmonem/dukkanos/actions/runs/46835114320, head `646c719a`, checked via the browser 2 Dec 2026 ~09:59 EET): 7 of 9 jobs green (PHPStan 35s, Vitest 24 passed, vue-tsc 20s, Vite build 19s, security audit 13s, E2E smoke 58s; Backend tests + Lint were still in progress at the check). **"Migrate fresh + seed (MySQL 8.4)" FAILED in 48s**: migration 000078 `create_payments_table` — MySQL error 1830, "Column 'created_by' cannot be NOT NULL: needed in a foreign key" (`created_by` was declared NOT NULL with a `nullOnDelete()` foreign key; sqlite does not enforce it, so the local suite passed). The same missing `->nullable()` was latent in four more migrations (000082, 000083, 000085, 000086) — the migrate job stops at the first failure, so they never ran. Fix (local commit, see below): `->nullable()` added to all five columns + a regression test `tests/Unit/Migrations/ForeignKeyNullabilityTest.php` that scans every migration and fails on any SET NULL foreign key whose column is not nullable (proved: failed with the 5 violations before the fix, passes after; the first version of the test also flagged a false positive on `member_roles.cash_account_id` — a file holding two Schema blocks — fixed by attributing each statement to its nearest preceding Schema block). Lesson, second time: sqlite passing does not prove MySQL migrations — the index-name test guards the 64-char rule, this test guards SET NULL nullability.
+
+## 79. CI run #11 fix — SET NULL foreign keys (2 Dec 2026)
+
+Five migrations declared a NOT NULL column
+with a `nullOnDelete()` foreign key
+(MySQL error 1830, sqlite silent):
+000078 `payments.created_by`, 000082
+`cash_account_movements.created_by`,
+000083 `internal_transfers.created_by`,
+000085 `cash_reconciliations.counted_by`,
+000086 `reconciliation_matches.matched_by`.
+All five gained `->nullable()` (the
+intent of SET NULL is right — the row
+survives a deleted user with a null
+actor — the column declaration was
+wrong). The two `->foreign()` SET NULL
+cases found by the scan are safe
+(`document_sequences.branch_id` and
+`member_roles.cash_account_id` are both
+nullable in their create migrations).
+Edited in place per the 9ac4db1
+precedent: none of the five ever applied
+on MySQL (run #11 failed at the first),
+and they run only on disposable local
+sqlite databases.
+
+Verified: Pest 807 passed (4840
+assertions, 1 new), Pint PASS 817,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.25s,
+`migrate:fresh --seed` clean (105
+migrations), serve smoke ok (port 8051,
+welcome 200). Follow-up snapshot push
+below; CI run #12 to be filled after it.
