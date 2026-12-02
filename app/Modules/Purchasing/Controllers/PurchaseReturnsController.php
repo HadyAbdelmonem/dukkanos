@@ -91,7 +91,7 @@ final class PurchaseReturnsController
                 ->all(),
             'products' => Product::query()
                 ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
+                ->orderBy('name_ar')
                 ->get(['id', 'name_ar', 'sku'])
                 ->all(),
             'productUnits' => $this->productUnits($businessModel->getKey()),
@@ -184,7 +184,7 @@ final class PurchaseReturnsController
                 ->all(),
             'products' => Product::query()
                 ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
+                ->orderBy('name_ar')
                 ->get(['id', 'name_ar', 'sku'])
                 ->all(),
             'productUnits' => $this->productUnits($businessModel->getKey()),

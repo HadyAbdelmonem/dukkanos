@@ -27,6 +27,7 @@ use App\Modules\Purchasing\Actions\PostPurchaseReturnAction;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Services\RegisterPurchaseInvoiceAllocatable;
+use Brick\Math\BigDecimal;
 use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\actingAs;
@@ -140,8 +141,8 @@ it('returns part of a posted invoice, drops the stock and the payable, and posts
         ->where('source_id', $posted->getKey())
         ->firstOrFail();
 
-    expect($entry->lines()->sum('debit'))->toBe(100)
-        ->and($entry->lines()->sum('credit'))->toBe(100);
+    expect(BigDecimal::of($entry->lines()->sum('debit'))->toScale(4)->__toString())->toBe('100.0000')
+        ->and(BigDecimal::of($entry->lines()->sum('credit'))->toScale(4)->__toString())->toBe('100.0000');
 
     // The payable is reduced: the
     // outstanding follows the return.
@@ -278,6 +279,7 @@ it('moves quarantined goods into the quarantine warehouse', function () {
 
     $quarantine = Warehouse::factory()->create([
         'business_id' => $business->getKey(),
+        'branch_id' => $warehouse->branch_id,
         'warehouse_type' => Warehouse::TYPE_QUARANTINE,
     ]);
 

@@ -29,6 +29,7 @@ use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierCredit;
 use App\Modules\Purchasing\Models\SupplierRma;
 use App\Modules\Purchasing\Services\RegisterPurchaseInvoiceAllocatable;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
@@ -169,8 +170,8 @@ it('credits the payable and writes the journal on the Credited outcome', functio
         ->where('source_id', $rma->getKey())
         ->firstOrFail();
 
-    expect($journal->lines()->sum('debit'))->toBe(100)
-        ->and($journal->lines()->sum('credit'))->toBe(100);
+    expect(BigDecimal::of($journal->lines()->sum('debit'))->toScale(4)->__toString())->toBe('100.0000')
+        ->and(BigDecimal::of($journal->lines()->sum('credit'))->toScale(4)->__toString())->toBe('100.0000');
 
     // The payable is reduced: the
     // outstanding follows the credit.
@@ -213,8 +214,8 @@ it('returns the goods to sellable on Repaired and writes the write-off journal o
         ->where('source_id', $second->getKey())
         ->firstOrFail();
 
-    expect($journal->lines()->sum('debit'))->toBe(75)
-        ->and($journal->lines()->sum('credit'))->toBe(75);
+    expect(BigDecimal::of($journal->lines()->sum('debit'))->toScale(4)->__toString())->toBe('75.0000')
+        ->and(BigDecimal::of($journal->lines()->sum('credit'))->toScale(4)->__toString())->toBe('75.0000');
 });
 
 it('refuses a quantity beyond the received quantity and a second claim on the same goods', function () {
