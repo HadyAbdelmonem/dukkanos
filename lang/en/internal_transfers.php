@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Internal transfers',
+    'transfer' => 'Transfer',
+    'create' => 'New transfer',
+    'no_transfers' => 'No transfers yet',
+    'from_account' => 'From account',
+    'to_account' => 'To account',
+    'amount' => 'Amount',
+    'fee_amount' => 'Fee',
+    'in_transit' => 'In-transit transfer',
+    'approve' => 'Approve',
+    'dispatch' => 'Dispatch',
+    'confirm_receipt' => 'Confirm receipt',
+    'reverse' => 'Reverse transfer',
+    'reversal_of' => 'Reversal of transfer :number',
+    'account_foreign' => 'The account does not belong to this business.',
+    'transfer_foreign' => 'The transfer does not belong to this business.',
+    'same_account' => 'Cannot transfer to the same account.',
+    'account_not_active' => 'The account is not active.',
+    'amount_positive' => 'The amount must be greater than zero.',
+    'fee_positive' => 'The fee cannot be negative.',
+    'currency_mismatch' => 'The transfer currency differs from one of the accounts.',
+    'not_pending_approval' => 'The transfer is not pending approval.',
+    'not_approved' => 'The transfer has not been approved yet.',
+    'not_in_transit' => 'The transfer is not in transit.',
+    'not_completed' => 'Cannot reverse a transfer that is not completed.',
+    'self_approval_refused' => 'The maker of a transfer cannot approve it.',
+    'statuses' => [
+        'draft' => 'Draft',
+        'pending_approval' => 'Pending approval',
+        'approved' => 'Approved',
+        'in_transit' => 'In transit',
+        'completed' => 'Completed',
+        'reversed' => 'Reversed',
+    ],
+];

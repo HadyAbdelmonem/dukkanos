@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Models;
 
+use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,8 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * cable. Lengths are meters; money is DECIMAL(18,4).
  * `remaining_length_m` starts equal to the original
  * and only the cut workflow (F6.12) changes it.
- * `warehouse_name` is a string until F6 converts it
- * to a real warehouse FK.
+ * `warehouse_id` is a real FK since F6.1 (it was a
+ * string name before).
  *
  * @property int $id
  * @property int $business_id
@@ -28,11 +29,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $cost_per_meter
  * @property int|null $supplier_id
  * @property string|null $receipt_reference
- * @property string $warehouse_name
+ * @property int|null $warehouse_id
  * @property string $status
  * @property int|null $created_by
  */
-#[Fillable(['business_id', 'product_id', 'roll_code', 'barcode', 'original_length_m', 'remaining_length_m', 'total_cost', 'cost_per_meter', 'supplier_id', 'receipt_reference', 'warehouse_name', 'status', 'created_by'])]
+#[Fillable(['business_id', 'product_id', 'roll_code', 'barcode', 'original_length_m', 'remaining_length_m', 'total_cost', 'cost_per_meter', 'supplier_id', 'receipt_reference', 'warehouse_id', 'status', 'created_by'])]
 final class CableRoll extends Model
 {
     public const STATUS_AVAILABLE = 'available';
@@ -73,6 +74,12 @@ final class CableRoll extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** @return BelongsTo<Warehouse, $this> */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     /** @return HasMany<CableRollEvent, $this> */

@@ -11,7 +11,7 @@ use function Pest\Laravel\patch;
 
 uses(RefreshDatabase::class);
 
-it('shows the four actions with defaults and saves a threshold (E2.7)', function () {
+it('shows the five actions with defaults and saves a threshold (E2.7)', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
 
@@ -19,11 +19,12 @@ it('shows the four actions with defaults and saves a threshold (E2.7)', function
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Business/ApprovalRules/Index')
-            ->has('rules', 4)
+            ->has('rules', 5)
             ->where('rules.0.action', 'cash_transfer')
             ->where('rules.1.action', 'cash_payout')
             ->where('rules.2.action', 'payment_reversal')
-            ->where('rules.3.action', 'adjustment'));
+            ->where('rules.3.action', 'adjustment')
+            ->where('rules.4.action', 'stock_transfer'));
 
     patch("/businesses/{$business->getKey()}/approval-rules", [
         'action' => 'cash_transfer',

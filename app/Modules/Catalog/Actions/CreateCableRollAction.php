@@ -10,6 +10,7 @@ use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\CableRollEvent;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\Warehouse;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
@@ -71,9 +72,7 @@ final class CreateCableRollAction extends Action
             'cost_per_meter' => (string) $costPerMeter,
             'supplier_id' => $data['supplier_id'] ?? null,
             'receipt_reference' => $data['receipt_reference'] ?? null,
-            'warehouse_name' => $data['warehouse_name']
-                ?? $business->settings->first_warehouse_name
-                ?? trans('catalog.roll_warehouse_default'),
+            'warehouse_id' => $this->resolveWarehouseId($business, $data['warehouse_id'] ?? null),
             'status' => CableRoll::STATUS_AVAILABLE,
             'created_by' => $actor->getKey(),
         ]);
@@ -94,5 +93,28 @@ final class CreateCableRollAction extends Action
         ], $actor, $businessId);
 
         return $roll;
+    }
+
+    /**
+     * Resolves the warehouse for a new roll (F6.1): the given
+     * id when it belongs to the business, else the business's
+     * first warehouse, else null (unassigned).
+     */
+    private function resolveWarehouseId(Business $business, mixed $warehouseId): ?int
+    {
+        if ($warehouseId !== null) {
+            $warehouse = Warehouse::query()
+                ->where('business_id', $business->getKey())
+                ->find($warehouseId);
+
+            if ($warehouse !== null) {
+                return (int) $warehouse->getKey();
+            }
+        }
+
+        return Warehouse::query()
+            ->where('business_id', $business->getKey())
+            ->orderBy('id')
+            ->value('id');
     }
 }

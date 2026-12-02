@@ -43,4 +43,34 @@ final class CashAccountPolicy
     {
         return $this->permissions->userCan($user, $account->business, 'cash_account.view_ledger', branchId: $account->branch_id, cashAccountId: $account->getKey());
     }
+
+    /**
+     * Master-data management (F5.4): creating, editing and
+     * freezing/archiving an account. Tenant scope — the
+     * per-account view rules do not apply here.
+     */
+    public function create(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'cash_account.manage');
+    }
+
+    public function update(User $user, CashAccount $account): bool
+    {
+        return $this->permissions->userCan($user, $account->business, 'cash_account.manage');
+    }
+
+    public function setStatus(User $user, CashAccount $account): bool
+    {
+        return $this->permissions->userCan($user, $account->business, 'cash_account.manage');
+    }
+
+    /**
+     * Reconciliation (F5.9): creating, matching and approving a
+     * reconciliation on this account, under the F2.9
+     * `cash_account.reconcile` key.
+     */
+    public function reconcile(User $user, CashAccount $account): bool
+    {
+        return $this->permissions->userCan($user, $account->business, 'cash_account.reconcile', branchId: $account->branch_id, cashAccountId: $account->getKey());
+    }
 }

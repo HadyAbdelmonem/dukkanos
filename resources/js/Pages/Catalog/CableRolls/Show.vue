@@ -31,6 +31,8 @@ const props = defineProps<{
         created_at: string;
     }[];
     allowedTransitions: string[];
+    canManageStock: boolean;
+    warehouses: { id: number; name: string }[];
 }>();
 
 const statusForm = useForm({
@@ -43,6 +45,24 @@ function changeStatus(status: string): void {
         .patch(`/businesses/${props.business.id}/catalog/cable-rolls/${props.roll.id}/status`, {
             preserveScroll: true,
         });
+}
+
+// The cut workflow (F6.12): cut /
+// transfer / damage / scrap / return.
+const cutForm = useForm({ length_m: "" });
+const transferForm = useForm({ to_warehouse_id: "" });
+const damageForm = useForm({ length_m: "" });
+const scrapForm = useForm({ length_m: "" });
+const returnForm = useForm({ length_m: "" });
+
+type RollForm = {
+    post: (url: string, options: { preserveScroll: boolean }) => void;
+};
+
+function postAction(action: string, form: RollForm): void {
+    form.post(`/businesses/${props.business.id}/catalog/cable-rolls/${props.roll.id}/${action}`, {
+        preserveScroll: true,
+    });
 }
 </script>
 
@@ -69,6 +89,49 @@ function changeStatus(status: string): void {
             </button>
         </div>
         <div v-if="statusForm.errors.status">{{ statusForm.errors.status }}</div>
+
+        <div v-if="props.canManageStock" class="flex flex-col gap-4">
+            <form @submit.prevent="postAction('cut', cutForm)">
+                <label>{{ $t("catalog.roll_cut") }}</label>
+                <input v-model="cutForm.length_m" type="number" step="0.001" min="0.001" />
+                <button type="submit">{{ $t("catalog.roll_cut") }}</button>
+                <div v-if="cutForm.errors.length_m">{{ cutForm.errors.length_m }}</div>
+            </form>
+            <form @submit.prevent="postAction('transfer', transferForm)">
+                <label>{{ $t("catalog.roll_transfer") }}</label>
+                <select v-model="transferForm.to_warehouse_id">
+                    <option
+                        v-for="warehouse in props.warehouses"
+                        :key="warehouse.id"
+                        :value="warehouse.id"
+                    >
+                        {{ warehouse.name }}
+                    </option>
+                </select>
+                <button type="submit">{{ $t("catalog.roll_transfer") }}</button>
+                <div v-if="transferForm.errors.to_warehouse_id">
+                    {{ transferForm.errors.to_warehouse_id }}
+                </div>
+            </form>
+            <form @submit.prevent="postAction('damage', damageForm)">
+                <label>{{ $t("catalog.roll_damage") }}</label>
+                <input v-model="damageForm.length_m" type="number" step="0.001" min="0.001" />
+                <button type="submit">{{ $t("catalog.roll_damage") }}</button>
+                <div v-if="damageForm.errors.length_m">{{ damageForm.errors.length_m }}</div>
+            </form>
+            <form @submit.prevent="postAction('scrap', scrapForm)">
+                <label>{{ $t("catalog.roll_scrap") }}</label>
+                <input v-model="scrapForm.length_m" type="number" step="0.001" min="0.001" />
+                <button type="submit">{{ $t("catalog.roll_scrap") }}</button>
+                <div v-if="scrapForm.errors.length_m">{{ scrapForm.errors.length_m }}</div>
+            </form>
+            <form @submit.prevent="postAction('return', returnForm)">
+                <label>{{ $t("catalog.roll_return") }}</label>
+                <input v-model="returnForm.length_m" type="number" step="0.001" min="0.001" />
+                <button type="submit">{{ $t("catalog.roll_return") }}</button>
+                <div v-if="returnForm.errors.length_m">{{ returnForm.errors.length_m }}</div>
+            </form>
+        </div>
 
         <h2>{{ $t("catalog.roll_events") }}</h2>
         <ul>

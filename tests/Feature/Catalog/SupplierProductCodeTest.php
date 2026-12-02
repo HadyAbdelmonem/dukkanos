@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Catalog\Models\SupplierProductCode;
 use App\Modules\Catalog\Support\ProductSearchTextService;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\delete;
@@ -14,6 +15,7 @@ uses(RefreshDatabase::class);
 it('sets a supplier code and makes it searchable', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
     $category = createCategory(['business_id' => $business->getKey()]);
     $product = createProduct([
         'business_id' => $business->getKey(),
@@ -22,7 +24,7 @@ it('sets a supplier code and makes it searchable', function () {
     ]);
 
     post("/businesses/{$business->getKey()}/products/{$product->getKey()}/supplier-codes", [
-        'supplier_id' => 5,
+        'supplier_id' => $supplier->getKey(),
         'supplier_code' => 'SUP-777',
         'supplier_name' => 'كابل سويدي 16مم',
     ])->assertRedirect("/businesses/{$business->getKey()}/products/{$product->getKey()}");
@@ -32,7 +34,7 @@ it('sets a supplier code and makes it searchable', function () {
         ->firstOrFail();
 
     expect($row->supplier_code)->toBe('SUP-777')
-        ->and($row->supplier_id)->toBe(5)
+        ->and($row->supplier_id)->toBe($supplier->getKey())
         ->and($row->supplier_name)->toBe('كابل سويدي 16مم')
         ->and($product->fresh()->search_text)->toContain('sup 777')
         ->and($product->fresh()->search_text)->toContain('سويدي');
@@ -41,6 +43,7 @@ it('sets a supplier code and makes it searchable', function () {
 it('refuses the same supplier code for another product', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
     $category = createCategory(['business_id' => $business->getKey()]);
     $first = createProduct([
         'business_id' => $business->getKey(),
@@ -54,12 +57,12 @@ it('refuses the same supplier code for another product', function () {
     ]);
 
     post("/businesses/{$business->getKey()}/products/{$first->getKey()}/supplier-codes", [
-        'supplier_id' => 5,
+        'supplier_id' => $supplier->getKey(),
         'supplier_code' => 'SUP-777',
     ])->assertRedirect();
 
     post("/businesses/{$business->getKey()}/products/{$second->getKey()}/supplier-codes", [
-        'supplier_id' => 5,
+        'supplier_id' => $supplier->getKey(),
         'supplier_code' => 'SUP-777',
     ])->assertSessionHasErrors('supplier_code');
 });
@@ -92,6 +95,8 @@ it('removes a supplier code and rebuilds search text', function () {
 it('allows the same code for a different supplier', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+    $otherSupplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
     $category = createCategory(['business_id' => $business->getKey()]);
     $first = createProduct([
         'business_id' => $business->getKey(),
@@ -105,12 +110,12 @@ it('allows the same code for a different supplier', function () {
     ]);
 
     post("/businesses/{$business->getKey()}/products/{$first->getKey()}/supplier-codes", [
-        'supplier_id' => 5,
+        'supplier_id' => $supplier->getKey(),
         'supplier_code' => 'SUP-777',
     ])->assertRedirect();
 
     post("/businesses/{$business->getKey()}/products/{$second->getKey()}/supplier-codes", [
-        'supplier_id' => 9,
+        'supplier_id' => $otherSupplier->getKey(),
         'supplier_code' => 'SUP-777',
     ])->assertRedirect();
 });
@@ -118,6 +123,7 @@ it('allows the same code for a different supplier', function () {
 it('updates the name of an existing code on the same product', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
     $category = createCategory(['business_id' => $business->getKey()]);
     $product = createProduct([
         'business_id' => $business->getKey(),
@@ -126,12 +132,12 @@ it('updates the name of an existing code on the same product', function () {
     ]);
 
     post("/businesses/{$business->getKey()}/products/{$product->getKey()}/supplier-codes", [
-        'supplier_id' => 5,
+        'supplier_id' => $supplier->getKey(),
         'supplier_code' => 'SUP-777',
     ])->assertRedirect();
 
     post("/businesses/{$business->getKey()}/products/{$product->getKey()}/supplier-codes", [
-        'supplier_id' => 5,
+        'supplier_id' => $supplier->getKey(),
         'supplier_code' => 'SUP-777',
         'supplier_name' => 'كابل سويدي 16مم',
     ])->assertRedirect();

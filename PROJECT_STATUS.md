@@ -1815,10 +1815,36 @@ authoritative one and matches the repo exactly.
 job failed; the backend-tests job was still
 running at 11m25s when last checked — its
 result is about the old snapshot and no longer
-matters, since the fix requires a new run). The
-fix + F4.1 will go up in the next snapshot push
-once the owner approves it, which triggers CI
-run #10.
+matters, since the fix requires a new run).
+
+**Snapshot push of the fix + F4.1 (2 Dec 2026,
+owner-approved):** local commit `9ac4db1`
+pushed as snapshot **`14cc6a15`** on main —
+"DukkanOS: F4.1 chart of accounts + MySQL
+index-name fix (snapshot)", 698 files (22 new),
+head verified live. The manifest was built from
+a worktree at `9ac4db1` so the push contains
+exactly the approved scope — F4.2 (local commit
+`6d3ba13`) is NOT in this snapshot and joins the
+next one. Sync record updated (14 entries).
+**CI run #10 — SUCCESS (all 9 jobs green on
+real MySQL 8.4).** Run:
+https://github.com/HadyAbdelmonem/dukkanos/actions/runs/46779273303
+(head `14cc6a15`, triggered 2 Dec 2026 02:29
+EET, duration 2m05s). Lint 46s, PHPStan 30s,
+Vitest 30s (24 tests), vue-tsc 25s, Vite build
+15s, **Migrate fresh + seed (MySQL 8.4) 51s —
+the job that failed in run #9 now passes**,
+backend tests (Pest on MySQL 8.4) 2m00s,
+security audit 10s, E2E smoke 1m00s. The
+index-name fix is verified on real MySQL 8.4:
+all 61 migrations run clean. 19 non-failing
+warning annotations on the run page (mostly
+Node.js 20 deprecation warnings, plus the
+known ESLint warnings in
+CatalogProductUnits.test.ts and
+Pages/Catalog/Products/Show.vue) — no action
+needed.
 
 ## 45. F4.1 — Chart of accounts — DONE 2 Dec 2026
 
@@ -1872,3 +1898,1533 @@ from the tenant middleware (verified here).
 **Residuals:** the accountant reviewer is still
 TBD — an explicit blocker on the Phase 4 gate
 (owner's decision, 2 Dec 2026). F4.2 next.
+
+## 46. F4.2 — Account mapping — DONE 2 Dec 2026
+
+**Scope:** per-business mapping of system roles
+and cash-account types to GL accounts, editable
+with validation (no hardcoded account IDs).
+Plan: `docs/phase4/02-f4.2-plan.md`.
+
+**What was built:** `account_mappings`
+(migration 000057; unique business + role; the
+GL account FK is `restrictOnDelete`).
+`SystemAccountRole` — a fixed registry of 33
+roles: 26 control accounts + 7 cash-account
+types (F2.9), each with its allowed account
+types and its default template code.
+`SeedDefaultAccountMappingsAction` (idempotent
+by role; roles whose template account does not
+exist are skipped) — called by the chart seed
+flow and by the mapping page's own seed button.
+`SetAccountMappingAction` (the account must be
+active, of a compatible type, and in the same
+business; null removes the mapping).
+`AccountMappingResolver::accountFor` — the seam
+F4.4's PostingService and F4.8's matrix will
+call. Per-row mapping UI (Index + RoleRow).
+`accounting.manage` gates everything (no new
+permission).
+
+**Verified:** Pest **495 passed (2794 assertions,
+11 new)**; Pint PASS 508; PHPStan OK level 6;
+ESLint 11 warnings (0 errors, pre-existing);
+Prettier clean; vue-tsc clean; Vitest 24 passed;
+build 2.60s; `migrate:fresh --seed` clean (60
+migrations); `migrate` on seeded data "Nothing
+to migrate"; live serve smoke ok (port 8017).
+Deliberate-failure proof: weakening the
+incompatible-type check failed its test;
+restoring passed all 11. **E4.1 (mapping half)
+verified — E4.1 is now fully verified** (seeding
+half at F4.1, mapping half here).
+
+**Residuals:** `card_clearing` maps to the Bank
+account (1120) — there is no separate clearing
+account in the template; the accountant may
+want one at the Phase 4 gate. F4.3 next.
+
+## 47. F4.3 — Periods — DONE 2 Dec 2026
+
+**Scope:** accounting periods (open/closed),
+fiscal year setup. Plan:
+`docs/phase4/03-f4.3-plan.md`.
+
+**What was built:** `accounting_periods`
+(migration 000058; fiscal_year, period_start,
+period_end, status open/closed, unique
+business + period_start).
+`GenerateFiscalYearPeriodsAction` creates the
+12 monthly periods of a fiscal year from the
+business settings' `fiscal_year_start`
+(default "01-01"); the label is the start year
+when the year starts on 01-01, else
+"YYYY-YYYY+1" (July start → "2026-2027").
+Idempotent — but only for months under the
+SAME fiscal-year label; a month under a
+different label goes through the overlap check,
+which refuses the whole generation (one
+physical month cannot belong to two fiscal
+years). `CloseAccountingPeriodAction` /
+`ReopenAccountingPeriodAction` — both explicit
+and audited; reopening never rewrites history.
+`AccountingPeriodResolver::periodFor` /
+`isOpen` — the seam F4.4's PostingService will
+call; the period is decided by the LOCAL date
+in the business timezone. Periods page with
+generate form + close/reopen buttons.
+`accounting.manage` gates everything (no new
+permission). No manual create-period UI —
+generation from the fiscal year setup IS the
+setup.
+
+**Verified:** Pest **504 passed (2850
+assertions, 9 new)**; Pint PASS 518; PHPStan
+OK level 6; ESLint 11 warnings (0 errors,
+pre-existing); Prettier clean; vue-tsc clean;
+Vitest 24 passed; build 2.16s;
+`migrate:fresh --seed` clean (61 migrations);
+`migrate` on seeded data "Nothing to migrate";
+live serve smoke ok (port 8018).
+Deliberate-failure proof: weakening the
+overlap check failed its test; restoring
+passed all 9. **E4.4 (period half) verified**
+— the resolver decides by the local date
+(midnight boundary in Africa/Cairo) and a
+closed period reports not open. The posting
+half is F4.4.
+
+**Residuals:** none. F4.4 next.
+
+## 48. F4.4 — Journal engine — DONE 2 Dec 2026
+
+**Scope:** the journal engine — `journal_entries`
+/ `journal_entry_lines` with source reference,
+currency + exchange rate + base amounts, branch
+dimension, party reference; `PostingService`
+validating balanced debits/credits, period
+open, accounts active/usable, idempotent per
+source. Plan: `docs/phase4/04-f4.4-plan.md`.
+
+**What was built:** `journal_entries`
+(migration 000059; branch nullable, period FK,
+source_type + source_id with a unique index,
+document_number, currency, exchange_rate
+DECIMAL(18,8), status posted/reversed,
+reversed_by_id self-FK for F4.5, created_by,
+payload_hash) and `journal_entry_lines`
+(migration 000060; account, party id/type,
+debit/credit + base_debit/base_credit
+DECIMAL(18,4)). `PostingService::post` — one
+side per line, base amounts = amount × rate
+half-up to 4 decimals (brick/math, never
+float), the rounded base sums must balance
+exactly or the posting is refused (the engine
+never silently adjusts a line), the period
+comes from the F4.3 resolver (no period or a
+closed period refuses), accounts must exist,
+be in this business and be active, the branch
+must be in this business, the party pair is
+both-or-neither. Idempotency: the same source
+with the same payload hash returns the
+original entry; a changed payload conflicts;
+the unique index guards racing workers (the
+service catches the violation and re-reads).
+Everything runs in one transaction, so a
+rejection leaves no partial journal. No UI of
+its own — F4.5 builds the manual-journal UI
+on it, F4.7 the viewer, F4.8 the matrix.
+
+**Verified:** Pest **514 passed (2883
+assertions, 10 new)**; Pint PASS 524; PHPStan
+OK level 6; ESLint 11 warnings (0 errors,
+pre-existing); Prettier clean; vue-tsc clean;
+Vitest 24 passed; build 2.47s;
+`migrate:fresh --seed` clean (63 migrations);
+`migrate` on seeded data "Nothing to migrate";
+live serve smoke ok (port 8019). Deliberate-
+failure proof: weakening the balance check
+failed its test; restoring passed all 10.
+**E4.2, E4.3 and E4.9 verified — E4.4 is now
+fully verified** (period half at F4.3, posting
+half here).
+
+**Residuals:** true parallel-worker
+idempotency is NOT testable on sqlite in this
+VM — the unique index is the guard; verify on
+the VPS/CI. F4.5 next.
+
+## 49. F4.5 — Manual journals & reversal — DONE 2 Dec 2026
+
+**Scope:** permissioned manual entry, linked
+reversal entries, audit. Plan:
+`docs/phase4/05-f4.5-plan.md`.
+
+**What was built:** `CreateManualJournalAction`
+(posts through F4.4's engine; document number
+from the F1.5 sequence `JV-0001`…, and the
+sequence number is also the engine's
+`source_id`) and `ReverseJournalEntryAction`
+(the reversal is a new balanced entry with
+the sides swapped, posted into the CURRENT
+period; the original is marked `reversed`
+with `reversed_by_id` and its lines are never
+edited; a second reversal is refused).
+`DocumentNumberService::nextRaw()` (the raw
+integer behind `next()`, same locking;
+`next()` is refactored onto it).
+`JournalEntryPolicy` on `accounting.manage`.
+Manual-journal Create page (dynamic lines)
+and journal Show page (lines, period, reverse
+button while posted). No new migration. The
+list/index is F4.7's viewer.
+
+**Verified:** Pest **526 passed (2945
+assertions, 12 new)**; Pint PASS 531; PHPStan
+OK level 6; ESLint 11 warnings (0 errors,
+pre-existing); Prettier clean; vue-tsc clean;
+Vitest 24 passed; build 3.07s;
+`migrate:fresh --seed` clean (63 migrations);
+`migrate` on seeded data "Nothing to migrate";
+live serve smoke ok (port 8020). Deliberate-
+failure proof: weakening the reversal guard
+failed its test; restoring passed all 12. The
+first proof attempt was void (the engine's
+source-unique index refused the second
+reversal as a conflict even with the guard
+weakened), so the test now asserts the refusal
+comes from the guard itself (error key
+`status`). **E4.5 verified** — the reversal
+is balanced, linked, auditable, nets the
+account balances to zero per account, and a
+second reversal is blocked.
+
+**Residuals:** no separately approved
+correction flow exists — a reversed entry can
+never be reversed again or corrected except
+by a new manual journal. F4.6 next.
+
+## 50. F4.6 — Opening balances wizard — DONE 2 Dec 2026
+
+**Scope:** one balanced opening entry
+(cash, bank, wallets, customers, suppliers,
+stock, other). Plan:
+`docs/phase4/06-f4.6-plan.md`.
+
+**What was built:** `PostOpeningBalancesAction`
+(posts one entry through F4.4's engine,
+`source_type = 'opening_balances'`,
+`source_id` = the business id, document
+`OB-0001`…). Debit lines: cash, bank,
+e-wallet, receivables, inventory. Credit
+lines: payables. "Other" balances are
+explicit lines on any account the user
+picks. The balancing plug is Opening Balance
+Equity (3300): the difference between the
+debit and credit totals. A re-run with the
+same balances returns the original entry;
+different balances conflict; correction =
+reverse (F4.5) + a new manual journal. The
+wizard page shows each category with the
+account it maps to (or that it is unmapped)
+and a live review of the totals and the plug.
+No new migration.
+
+**Verified:** Pest **536 passed (2989
+assertions, 10 new)**; Pint PASS 535; PHPStan
+OK level 6; ESLint 11 warnings (0 errors,
+pre-existing); Prettier clean; vue-tsc clean;
+Vitest 24 passed; build 2.71s;
+`migrate:fresh --seed` clean (63 migrations);
+`migrate` on seeded data "Nothing to migrate";
+live serve smoke ok (port 8021). Deliberate-
+failure proof: weakening the empty-balances
+guard failed its test; restoring passed all
+10. **E4.6 verified.**
+
+**Engine fix found by F4.6:** the payload
+hash in `PostingService` no longer includes
+the document number — a re-run allocated a
+fresh OB number and the hash mismatch made
+the engine conflict with itself (F4.4 plan
+§0.5 amended). The action also reuses the
+existing entry's document number on a re-run
+instead of consuming a fresh one.
+
+**Residuals:** customers/suppliers are totals
+only (per-party detail arrives with F5);
+stock is a total value (per-product opening
+arrives with F6). F4.7 next.
+
+## 51. F4.7 — Journal viewer — DONE 2 Dec 2026
+
+**Scope:** filtered journal list + drill-down
+to the source document. Plan:
+`docs/phase4/07-f4.7-plan.md`.
+
+**What was built:** `JournalEntriesController
+::index` — paginated (15 per page), filtered
+by period, source type, status, date range
+(`created_at`) and document number (partial
+match), with each row's debit/credit totals;
+`JournalSourceLink::for()` — a reversal links
+to its original entry, a reversed original
+links to its reversal, an opening entry links
+to the wizard, a manual journal has no
+outside source, and any unknown source type
+returns null so the page shows a safe status
+instead of a broken link. The Show page
+(F4.5) now renders the source link. No new
+migration.
+
+**Verified:** Pest **543 passed (3150
+assertions, 7 new)**; Pint PASS 537; PHPStan
+OK level 6; ESLint 11 warnings (0 errors,
+pre-existing); Prettier clean; vue-tsc clean;
+Vitest 24 passed; build 3.20s;
+`migrate:fresh --seed` clean (63 migrations);
+`migrate` on seeded data "Nothing to migrate";
+live serve smoke ok (port 8022). Deliberate-
+failure proof: emptying the source-type
+filter failed its test; restoring passed all
+7. **E4.8 verified** — from every journal
+line, navigate to its source; from the
+source, navigate to the journal; a missing
+source shows a safe status.
+
+**Residuals:** none. F4.8 next — the last
+Phase 4 feature, and the one the accountant
+must review at the gate.
+
+## 52. F4.8 — Posting matrix — DONE 2 Dec 2026
+
+**Scope:** the documented, configurable-
+but-validated Dr/Cr rules for every
+movement/payment type. Plan:
+`docs/phase4/08-f4.8-plan.md`.
+
+**What was built:** `PostingMatrix` — one row
+per movement + method, each naming a debit
+role and a credit role (never an account
+ID); the method dimension uses the F2.9
+cash-account-type roles (cashbox, bank
+account, InstaPay, Vodafone Cash, wallet,
+card clearing). `validate()` checks every
+role exists, no row posts a role to itself,
+every method role is asset-type (so a
+transfer can never touch P&L), and every
+movement the roadmap names exists.
+`MatrixPostingService::post()` — the seam
+F7 and F8.1 will call: it resolves the row,
+resolves both roles through the F4.2
+mappings, and posts the two lines through
+F4.4's engine. The transfer is one template
+row (Dr {destination} / Cr {source}). The
+matrix page renders the full table with the
+resolved accounts, for the accountant's
+review.
+
+**Verified:** Pest **551 passed (3491
+assertions, 8 new)**; Pint PASS 541; PHPStan
+OK level 6; ESLint 11 warnings (0 errors,
+pre-existing); Prettier clean; vue-tsc clean;
+Vitest 24 passed; build 2.94s;
+`migrate:fresh --seed` clean (63 migrations);
+`migrate` on seeded data "Nothing to migrate";
+live serve smoke ok (port 8023). Deliberate-
+failure proof: weakening the same-role check
+failed its test; restoring passed all 8.
+**E4.7 verified** — every matrix row posts
+the Dr/Cr rule; a transfer is P&L neutral
+(30 pairs checked); fees are separately
+expensed.
+
+**Phase 4 is now implementable-complete
+(F4.1–F4.8). The Phase 4 gate is NOT met:**
+the accountant reviewer is still TBD and
+must review the chart of accounts, the
+system account mappings, and this matrix
+before the gate can pass (Phase 3 gate
+decision, 2 Dec 2026).
+
+## 53. Owner decision — finish Phase 4 + Phase 5 together, one joint push (2 Dec 2026)
+
+Hady: finish Phase 4 and Phase 5 together,
+then one full snapshot push of both phases —
+with the explicit emphasis to check
+everything and make sure it all works well
+without any error before the push.
+
+**This does NOT pass the Phase 4 gate.**
+The accountant reviewer is still TBD and the
+gate still cannot pass without that review.
+What Hady authorized is: build Phase 5 now
+(F5.1–F5.10, one F-ID at a time, with the
+full verification battery per feature), then
+a single snapshot push covering F4.2–F4.8
+plus all of Phase 5, after a final full
+verification of everything. The Phase 4 gate
+decision stays open until the accountant is
+named and reviews the COA, mappings, and
+matrix.
+
+## 54. F5.1 Customers — DONE (2 Dec 2026)
+
+`customer_groups`, `customers`,
+`customer_contacts`, `customer_addresses`
+(migrations 000061–000064) + the
+`parties.manage` backfill (000065, Owner +
+Manager + Accountant). `EgyptianPhone`
+normalizes `01…` / `0020…` to `+20…`
+(incl. Arabic-Indic digits). The
+`CreateCustomerAction` posts a non-zero
+opening balance as a real receivable journal
+(Dr 1210 / Cr 3300, `COB-` + code) in the
+same transaction; the update action never
+touches the code or the opening balance.
+Customers Index (search by name/phone/code,
+group + status filters) + Create / Edit /
+Show pages; the show page links the opening
+journal.
+
+Verified: Pest 561 passed (3592 assertions,
+10 new), Pint PASS 565, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 2.97s, `migrate:fresh --seed`
+clean (68 migrations), serve smoke ok
+(port 8024). Deliberate-failure proof:
+weakening the phone validation failed its
+test; restoring passed all 10. **E5.12 /
+E5.18 (customer side) verified.** Residuals:
+credit-limit / blocked-status enforcement
+is F8.1's; the cashier's customer lookup
+at the POS is F8.2's.
+
+## 55. F5.2 Suppliers — DONE (2 Dec 2026)
+
+`suppliers`, `supplier_contacts`,
+`supplier_addresses` (migrations
+000066–000068). The opening balance posts
+a payable journal (Dr 3300 / Cr 2110,
+`SOB-` + code) in the same transaction;
+the update action never touches the code
+or the opening balance. The two plain
+supplier ids became real FKs (migrations
+000069–000070): `supplier_product_codes
+.supplier_id` and `products
+.default_supplier_id` (both `nullOnDelete`);
+`SupplierProductCode` gained `supplier()`,
+`Product` gained `defaultSupplier()`.
+`parties.manage` reused. Suppliers Index +
+Create / Edit / Show pages; the show page
+links the opening journal and lists the
+linked supplier product codes.
+
+Verified: Pest 573 passed (3700 assertions,
+12 new), Pint PASS 583, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.37s, `migrate:fresh --seed`
+clean (73 migrations), serve smoke ok
+(port 8025). Deliberate-failure proof:
+weakening the duplicate-phone check failed
+its test; restoring passed all 10. **E5.12
+/ E5.18 (supplier side) verified.**
+
+The FK conversion broke 20 older catalog
+tests that used placeholder supplier ids
+(`5`, `9`) — all fixed by creating real
+suppliers. Two product fixes came with it:
+an unknown supplier id in an import row is
+now an invalid row (not a 500 at apply),
+and `SetSupplierProductCodeAction` plus the
+supplier-code / product requests refuse an
+unknown supplier with a clean validation
+error.
+
+## 56. F5.3 Walk-in customer — DONE (2 Dec 2026)
+
+`EnsureWalkInCustomerAction` (idempotent,
+code `WALK-IN`, name `عميل نقدي`, credit
+limit 0, payment terms 0, no phone, no
+opening balance) + the backfill migration
+(000071) + the ensure call in
+`CreateBusinessAction`. The walk-in customer
+is immutable: the controller refuses
+edit/update with 403 and
+`UpdateCustomerAction` refuses it too; the
+store never creates one by hand. The
+customers index shows it with a walk-in
+badge; the show page notes it is the system
+customer.
+
+Verified: Pest 579 passed (3739 assertions,
+6 new), Pint PASS 586, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 2.83s, `migrate:fresh --seed`
+clean (74 migrations), serve smoke ok
+(port 8026). Deliberate-failure proof:
+weakening the walk-in refusal failed its
+test; restoring passed all 6. **E5.6
+(walk-in side) verified.** Residual:
+refusing a credit sale to the walk-in
+customer is enforced in F8.1.
+
+## 57. Owner decision — add Phase 6 to the joint finish + push (2 Dec 2026)
+
+Hady: continue Phase 6 as well, together
+with Phases 4 and 5. So the work is now:
+finish Phases 4 + 5 + 6, then ONE joint
+snapshot push of all three, after a final
+full verification of everything.
+
+This does NOT pass the Phase 4 gate (the
+accountant reviewer is still TBD) or the
+Phase 5 gate — it authorizes building
+Phase 6 (F6.1–F6.12, one F-ID at a time,
+full verification per feature) and pushing
+F4.2–F4.8 + all of Phase 5 + all of Phase 6
+together. The Phase 4 gate decision stays
+open until the accountant is named and
+reviews the COA, mappings, and matrix.
+
+## 58. F5.4 Cash accounts master data — DONE (2 Dec 2026)
+
+Migrations 000072–000074: the policy
+columns (`reconciliation_policy` default
+`none`, `overdraft_allowed` default false,
+`allowed_methods` JSON), `cash_account_users`
+(assigned users), and the
+`cash_account.manage` backfill (Owner +
+Manager + Accountant). Create/Update/
+SetStatus Actions + the two Form Requests
++ the policy manage checks + controller
+create/store/edit/update/status + routes +
+Create/Edit Vue pages + Index (create link)
++ Show (policies, assigned users,
+freeze/unfreeze/archive buttons). The
+masked identifier refuses a full card
+number; type/branch are immutable once an
+opening balance exists; there is no delete
+endpoint — an account is frozen or
+archived. The first account is not
+re-seeded.
+
+Verified: Pest 590 passed (3791 assertions,
+11 new), Pint PASS 595, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 2.80s, `migrate:fresh --seed`
+clean (77 migrations), serve smoke ok
+(port 8027). Deliberate-failure proof:
+weakening the type-immutability check failed
+its test; restoring passed all 11.
+**E5.13 (stored) / E5.20 (F5.4 half)
+verified.** Residuals: the movements half
+of E5.20 is enforced in F5.7; the
+`allowed_methods` entries are validated
+against the method registry in F5.5.
+
+## 59. F5.5 Payment methods setup & routing — DONE (2 Dec 2026)
+
+New module `app/Modules/Payments/`:
+`PaymentMethod` model + factory, the
+seed/create/update/set-active Actions, the
+policy (`payment_method.edit_settings`),
+the two Form Requests, the controller, the
+routes, the lang files, and the
+Index/Create/Edit Vue pages. Migrations
+000075–000077: `payment_methods`,
+`payment_method_accounts` (allowed
+destination accounts), and the defaults
+backfill. The seed action seeds the 8
+defaults (idempotent by code) and is called
+from `CreateBusinessAction`; the
+cash-account `allowed_methods` guard now
+validates entries against the method codes
+(the F5.4 test seeds the defaults first).
+
+Verified: Pest 602 passed (3830 assertions,
+12 new), Pint PASS 612, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 2.83s, `migrate:fresh --seed`
+clean (80 migrations), serve smoke ok
+(port 8028). Deliberate-failure proof:
+weakening the default-outside-allowed check
+failed its test; restoring passed all 12.
+**E5.1 (method side) / E5.2 verified.**
+Residual: F5.6 must record every payment's
+verification status as staff-recorded for
+manual-entry methods.
+
+## 60. F5.6 Unified payments & multi-document allocation engine — DONE (2 Dec 2026)
+
+`payments` / `payment_splits` /
+`payment_allocations` (migrations
+000078–000080) + the duplicate-reference
+setting (000081). `RecordPaymentAction`
+(splits, allocations, idempotency,
+duplicate reference), `AllocateUnappliedCreditAction`,
+`ReversePaymentAction`, `PaymentPostingService`
+(one multi-line journal per payment via
+the new `MatrixPostingService::postMultiLine`),
+`AllocatableDocumentRegistry` (the
+allocation seam — no resolver registered
+in production yet; F7/F8 register the
+real ones), `PaymentPolicy` (F2.9
+per-account gates), the request, the
+controller, the routes, the lang files,
+and the Index/Create/Show Vue pages.
+Unapplied credit is derived (total −
+active allocations) and posts to
+advances, never revenue; a credit refund
+posts Dr sales_returns / Cr customer
+advances with no cash leg.
+
+Verified: Pest 623 passed (3904 assertions,
+33 new), Pint PASS 634, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 2.93s, `migrate:fresh --seed`
+clean (84 migrations), serve smoke ok
+(port 8030). Deliberate-failure proof:
+weakening the split-sum guard failed its
+test (the first attempt was void — the
+journal engine also refuses an unbalanced
+journal — so the test now asserts the
+refusal comes from the guard itself);
+restoring passed all 33. **E5.1 (engine
+half) / E5.3 / E5.4 / E5.7 / E5.9 / E5.10 /
+E5.21 verified; E5.5 / E5.8 (engine half)
+verified** through the registry seam with
+the test resolver. Residuals: the movements
+half of E5.1 is F5.7's; the real-document
+half of E5.5/E5.8 is F7/F8's; a receipt
+from a supplier is refused until F7.5;
+refund methods are cash/bank/card_clearing
+only (the matrix's rows); `requires_attachment`
+is stored but not yet enforced; payment
+approval thresholds are not wired here.
+
+## 61. F5.7 Canonical append-only cash-account movement ledger — DONE (2 Dec 2026)
+
+`cash_account_movements` (migration
+000082). `RecordCashMovementAction`
+(the writer seam every money producer
+calls), `CashAccountMovement::balanceFor`,
+the ledger page (with the running
+balance per row), and the movements half
+of E5.20. F5.6's payment actions now
+write the movements per split in the
+same transaction as the payment + journal.
+A credit refund writes NO movement
+(E5.7); a reversal writes the opposite
+movements and marks the originals
+reversed.
+
+Verified: Pest 637 passed (3959 assertions,
+14 new), Pint PASS 642, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.37s, `migrate:fresh --seed`
+clean (85 migrations), serve smoke ok
+(port 8032). Deliberate-failure proof:
+weakening the overdraft check failed its
+test; restoring passed all 14. **E5.1
+(movement half) / E5.11 / E5.12 / E5.13 /
+E5.20 (movements half) verified.**
+Residuals: the true parallel-outflow case
+is not testable on sqlite (the row lock
+is the guard; verify on the VPS); the
+per-branch PAY/JV number collision
+(two branches could both issue PAY-0001)
+needs a design decision and stays open.
+
+## 62. F5.8 Internal transfers — DONE (2 Dec 2026)
+
+`internal_transfers` (migration 000083)
++ the `cash_account.reverse_transfer`
+permission (migration 000084, Accountant
+only — like `reverse_payment`). Five
+actions (create / approve / dispatch /
+confirm receipt / reverse), the policy
+(both accounts for create/approve/
+dispatch/reverse, either for view), the
+request, the controller, the routes, the
+lang files, and the Index/Create/Show
+Vue pages. New chart account 1440
+"تحويلات قيد التنفيذ" + the `in_transit`
+system role + the two matrix rows
+(dispatch/receive) for the clearing leg;
+the `fee` rows now cover all six methods;
+the template is now 39 accounts and the
+registry 34 roles. The fee is a separate
+expense movement + journal and is NOT
+reversed with the transfer.
+
+Verified: Pest 650 passed (4093 assertions,
+13 new), Pint PASS 657, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.49s, `migrate:fresh --seed`
+clean (87 migrations), serve smoke ok
+(port 8034). Deliberate-failure proof:
+weakening the same-account check failed
+its test; restoring passed all 13.
+**E5.14 / E5.15 / E5.16 verified.**
+
+## 63. F5.9 Statements, aging & reconciliation — DONE (2 Dec 2026)
+
+`cash_reconciliations` (migration 000085)
++ `reconciliation_matches` (migration
+000086). Three actions (create / approve /
+match), the `reconcile` policy on the
+account (F2.9 `cash_account.reconcile`),
+the controllers, the routes, the lang
+files, and the statement/aging/
+reconciliation Vue pages. New chart
+account 5410 "فروق مطابقة نقدية" + the
+`cash_reconciliation` system role + the
+two matrix rows (`reconciliation_shortage`
+/ `_overage`); the template is now 40
+accounts and the registry 35 roles.
+
+The statement's running balance is always
+"what is owed" (a charge adds, a payment
+subtracts); the aging's opening-balance
+outstanding is reduced by the party's
+unapplied credit (the oldest debt first)
+and the math still reconciles with the
+statement. A stale reconciliation (a new
+movement arrived after creation) is
+refused at approval. Matching is manual,
+one movement at a time, by reference —
+there is no auto-match code path.
+
+Verified: Pest 669 passed (4224 assertions,
+19 new), Pint PASS 674, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.58s, `migrate:fresh --seed`
+clean (89 migrations), serve smoke ok
+(port 8036). Deliberate-failure proof:
+weakening the staleness check failed its
+test; restoring passed all 10.
+**E5.12 (statement half) / E5.17 verified.**
+
+Residuals: a server-side PDF (dompdf) for
+the statement is still open (no PDF library
+installed; the print-optimized page is the
+export path today). Per-invoice aging
+activates when F7/F8 register their
+documents (the lister seam is in place).
+
+## 64. F5.10 Bidirectional Linked Records / drill-down — DONE (2 Dec 2026)
+
+`LinkedRecordsRegistry` + `LinkedRecordsService`
+(`app/Shared/LinkedRecords/`) with one
+resolver per record type: payment,
+internal_transfer, cash_account_movement,
+journal_entry, cash_account, customer,
+supplier, cash_reconciliation. A reusable
+`LinkedRecords.vue` panel, wired into the
+seven show pages (Payment, InternalTransfer,
+JournalEntry, CashReconciliation, Customer,
+Supplier, CashAccount) plus a standalone
+drill-down page
+`/businesses/{business}/linked-records/{type}/{id}`.
+
+Every resolver enforces its own record's
+view policy first; every link is checked
+through its target's policy. A restricted
+link carries no URL and no amount — only
+the explicit `restricted` status. A missing
+record shows `missing`, never a crash.
+
+Verified: Pest 677 passed (4260 assertions,
+8 new), Pint PASS 688, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.68s, `migrate:fresh --seed`
+clean (89 migrations — no new migration),
+serve smoke ok (port 8037).
+Deliberate-failure proof: weakening the
+per-account viewLedger check failed the
+restricted test; restoring passed all 8.
+**E5.18 / E5.19 verified. Phase 5 is now
+complete (F5.1–F5.10 all Done).**
+
+Residuals: the invoice / stock / cheque /
+attachment types register when F6/F7/F8
+build them; the allocation documents link
+to a `document` node with no page yet —
+the URL arrives with F7/F8.
+
+## 65. F6.1 Warehouses — DONE (2 Dec 2026)
+
+`warehouses` (migration 000087): one row
+per physical warehouse, owned by one
+branch; types sellable / quarantine /
+damaged / in_transit (consignment in
+Phase 15); status active / archived.
+`SeedFirstWarehouseAction` creates the
+first warehouse from the wizard's
+`first_warehouse_name` when the business
+has none yet (the F6 half of E3.15).
+Permissions `warehouse.view` +
+`warehouse.manage` (backfill 000088;
+Owner + Manager + Accountant hold both,
+the Warehouse template holds view only).
+`WarehousePolicy` checks per-warehouse
+via PermissionService with the warehouse
+id. Migration 000089 converted
+`cable_rolls.warehouse_name` to a real
+`warehouse_id` FK. A top-level `save`
+key was added to `lang/{ar,en}/app.php` —
+the older pages used `$t("app.save")`
+but the value lived only under
+`actions.save`.
+
+Verified: Pest 687 passed (4317 assertions,
+10 new), Pint PASS 705, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.52s, `migrate:fresh --seed`
+clean (92 migrations), serve smoke ok
+(port 8038). Deliberate-failure proof:
+weakening the branch-immutability check
+failed its test; restoring passed all 10.
+**E6.1 verified.**
+
+Residuals: archiving a warehouse that
+holds stock is refused only once F6.2's
+balances exist; the first warehouse is
+seeded from the index visit, not from
+business creation.
+
+## 66. F6.2 Stock ledger & balances — DONE (2 Dec 2026)
+
+`stock_movements` (migration 000090):
+the append-only ledger — business,
+warehouse, product, variant (nullable),
+cable_roll (nullable), movement type,
+source type/id/number, unit + unit
+quantity + conversion-factor snapshot +
+signed base quantity, unit cost,
+reversal_id, created_by. No updated_at,
+no delete endpoint.
+`stock_balances` (migration 000091):
+the projection — on_hand, reserved,
+average_cost. Unique key (business,
+warehouse, product, variant_key) where
+`variant_key` is the variant id or 0
+for the base product.
+`RecordStockMovementAction` is the ONLY
+writer: it validates the warehouse and
+product in-business, the movement type
+and the non-zero signed base quantity,
+then writes the movement and updates
+the balance row in the same transaction
+under a row lock on the balance row.
+An outflow that would take the balance
+below zero is refused when the business
+setting `negative_stock_allowed` is
+false (the default).
+`ReverseStockMovementAction`: a reversal
+is a NEW movement with the opposite
+signed quantity, the same source, and
+`reversal_id` pointing at the original;
+a second reversal is refused.
+Permissions `stock.view` +
+`stock.manage` (backfill 000092),
+checked on WarehousePolicy as
+`viewStock` (per-warehouse) and
+`manageStock` (tenant scope).
+
+Verified: Pest 697 passed (4367 assertions,
+10 new), Pint PASS 719, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.49s, `migrate:fresh --seed`
+clean (95 migrations), serve smoke ok
+(port 8039). Deliberate-failure proof:
+weakening the negative-stock check failed
+its test; restoring passed all 10.
+**E6.2 verified.**
+
+Residuals: true parallel-outflow behaviour
+is not testable on sqlite (the row lock
+is the guard; verify on the VPS); the
+costing of a negative balance is F6.7's.
+
+## 67. F6.3 Opening stock — DONE (2 Dec 2026)
+
+`PostOpeningStockAction`: one line per
+key (warehouse/product/variant) becomes
+an `opening` movement through
+`RecordStockMovementAction` (source_type
+`opening_stock`, source_id = the business
+id, source_number `OST-0001`), and the
+total inventory value posts as ONE
+balanced journal through the Phase 4
+engine: Dr inventory (1310) / Cr opening
+balance equity (3300). The movements
+and the journal post in ONE transaction
+— a failure leaves neither.
+A key with ANY prior movement refuses
+(opening is a one-time act per key; a
+correction is an adjustment in F6.4 or
+a reversal in F6.2). Re-running the SAME
+lines returns the original journal (the
+F4.6 idempotency pattern); different
+lines conflict. Each line carries its own
+unit cost; the balance row's
+`average_cost` is set to the line's unit
+cost when the balance is created by the
+opening (F6.7 owns later updates).
+The wizard page shows per-line warehouse
++ product + quantity + unit cost and a
+live total. Reuses `stock.manage` — no
+new permission, no backfill.
+
+Verified: Pest 706 passed (4395 assertions,
+9 new), Pint PASS 723, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 4.09s, `migrate:fresh --seed`
+clean (95 migrations — no new migration),
+serve smoke ok (port 8040). Deliberate-
+failure proof: weakening the per-key guard
+failed its test; restoring passed all 9.
+**E6.3 verified.**
+
+Residuals: none.
+
+## 68. F6.4 Adjustments — DONE (2 Dec 2026)
+
+`stock_adjustments` (migration 000093):
+the audit trail — business, warehouse,
+product, variant, signed quantity, unit
+cost snapshot, value, reason, status
+(pending_approval/posted/rejected),
+created_by, approved_by, stock_movement_id,
+journal_entry_id, notes.
+`PostStockAdjustmentAction`: ONE movement
+through `RecordStockMovementAction`
+(type `adjustment_in` for a gain,
+`adjustment_out` for a loss, source_type
+`stock_adjustment`, source_number `ADJ-0001`)
+and ONE balanced journal through the
+Phase 4 engine, in the same transaction.
+The value is the signed quantity × the
+balance row's average cost.
+The journal: gain Dr inventory (1310) /
+Cr inventory adjustment (5300); loss
+follows `business_settings.shortage_policy`
+— `business_loss` (the default): Dr 5300 /
+Cr 1310; `employee_receivable`: Dr
+employee receivables (1422) / Cr 1310.
+The employee receivable is a TOTAL only
+— which employee owes it is F9.7's.
+Reason codes: damage, theft, found,
+expired, count_variance, other.
+Approval: the F2.9 `ApprovalRule` for
+action `adjustment` decides (the F5.8
+pattern) — an enabled rule with a
+threshold ⇒ adjustments whose absolute
+VALUE ≥ the threshold need approval; a
+null threshold ⇒ approval always
+required; no/disabled rule ⇒ none.
+`maker_checker` on ⇒ the approver must
+differ from the creator. A pending
+adjustment posts NOTHING until approved.
+Reuses `stock.manage` — no new permission,
+no backfill.
+
+Verified: Pest 715 passed (4439 assertions,
+9 new), Pint PASS 733, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 2.35s, `migrate:fresh --seed`
+clean (96 migrations), serve smoke ok
+(port 8041). Deliberate-failure proof:
+weakening the reason check failed its test;
+restoring passed all 9.
+**E6.3 verified.**
+
+Residuals: which employee owes an
+employee-receivable shortage is F9.7's.
+
+## 69. F6.5 Transfers — DONE (2 Dec 2026)
+
+`stock_transfers` (migration 000094):
+business, from/to warehouse,
+`quarantine_warehouse_id` (nullable),
+transfer number, in_transit flag, status
+(draft/pending_approval/approved/
+dispatched/in_transit/completed/
+cancelled/reversed), created_by,
+approved_by, dispatched_by, received_by,
+reversed_by_id self-FK, notes.
+`stock_transfer_lines` (migration
+000095): transfer, product, variant,
+quantity (requested), received_quantity,
+damaged_quantity, quarantined_quantity,
+unit_cost snapshot.
+Simple flow: dispatch posts the paired
+movements atomically — `transfer_out`
+on the source and `transfer_in` on the
+destination, same quantity, source
+`stock_transfer` — and completes.
+In-transit flow: dispatch posts ONLY
+the out movement; receive posts the in
+legs (good → destination; damaged and
+quarantined → the quarantine warehouse
+when one is set, else the destination).
+Never a transfer-in without a
+transfer-out. A partial receipt is
+allowed; the short quantity is recorded
+on the line and stays unreceived —
+genuinely lost in transit, surfaced by
+F6.10. NO journal: both warehouses map
+to the same inventory GL account (1310).
+The `transfer_in` movement carries the
+source balance's average cost; a fresh
+destination balance takes it as its
+`average_cost` (the F6.3 rule).
+Approval: a NEW F2.9 action
+`stock_transfer` (the threshold applies
+to the transfer's absolute VALUE);
+`maker_checker` on ⇒ the approver must
+differ from the creator. Cancellation
+only before dispatch. Reversal only
+from completed: a reversal transfer
+(from/to swapped) posts the opposite
+movements for the RECEIVED quantities
+only. Reuses `stock.manage` — no new
+permission, no backfill.
+
+Verified: Pest 726 passed (4490 assertions,
+11 new), Pint PASS 748, PHPStan OK L6,
+ESLint 11 warnings (pre-existing baseline),
+Prettier clean, vue-tsc clean, Vitest 24
+passed, build 3.62s, `migrate:fresh --seed`
+clean (98 migrations), serve smoke ok
+(port 8042). Deliberate-failure proof:
+weakening the same-warehouse check failed
+its test; restoring passed all 11.
+**E6.4 verified.**
+
+Residuals: the short quantity of a
+partial receipt stays unreceived by
+design (F6.10 surfaces the gap); the
+weighted average cost after a transfer
+into a non-fresh balance is F6.7's.
+
+## 70. F6.6 Stock counts — DONE (2 Dec 2026)
+
+`stock_counts` (migration 000096):
+business, warehouse, `category_id`
+nullable FK (the stored partial-count
+scope), `count_number` unique per
+business (`CNT-0001` from
+DocumentNumberService type
+`stock_count`), status
+(draft/counting/reviewed/applied/
+cancelled), created_by/reviewed_by/
+applied_by, notes. `stock_count_lines`
+(migration 000097): count FK cascade,
+product, variant nullable,
+`snapshot_quantity` DECIMAL(18,3),
+`counted_quantity` nullable,
+`variance` DECIMAL(18,3) default 0,
+`applied` bool, `stock_movement_id`
+nullable FK. Lifecycle draft →
+counting (after snapshot) → reviewed →
+applied. Snapshot is taken from the
+BALANCE TABLE (rows with on_hand ≠ 0
+for the warehouse, scoped by the stored
+category when set), immutable
+afterwards; extra products can be added
+by hand with a zero snapshot (found on
+shelf, no balance row). Count: only in
+status counting; negative counted
+quantity refused; a line counted twice
+keeps the last value. Review: only from
+counting; refuses while any line has a
+null counted_quantity. Apply: only from
+status reviewed; per line with non-zero
+variance posts ONE `count_adjustment`
+movement through
+`RecordStockMovementAction` (source_type
+`stock_count`, source_id = count id,
+source_number = count_number, unit_cost
+= the balance row's current
+average_cost); line marked applied with
+its movement id; a line already applied
+throws — duplicate-apply/double-click
+prevention is the status check + the
+per-line applied flag. Journal: ONE per
+count, NOT per line (the F4.4 engine's
+unique index is on (business,
+source_type, source_id) — a second
+line's journal with the same source
+would conflict): gains and losses are
+summed separately; lines are Dr
+inventory (gain total) + Cr inventory
+adjustment (gain total) + Dr inventory
+adjustment (loss total) + Cr inventory
+(loss total), posted via
+`PostingService::post` with source_type
+`stock_count`, source_id = count id,
+document = count_number. The shortage
+policy does NOT apply to count
+variances — a count variance is a
+business gain/loss by definition
+(Dr/Cr 1310/5300); F9.7's employee
+charging is a separate explicit act.
+Partial counts: lines not in the count
+are never touched; category scope is a
+creation-time convenience, stored as
+`category_id` on the count. Reuses
+`stock.manage` — no new permission, no
+backfill. E6.5 verified.
+
+Verified: Pest 736 passed (4535
+assertions, 10 new), Pint PASS 762,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 3.60s, `migrate:fresh
+--seed` clean (100 migrations), serve
+smoke ok (port 8043, welcome 200).
+Deliberate-failure proof: weakening
+the apply guard failed its test;
+restoring passed all 10. **E6.5
+verified.**
+
+Residuals: none.
+
+## 71. F6.7 Costing service — DONE (2 Dec 2026)
+
+`CostingService`
+(`app/Modules/Inventory/Services/`):
+the moving weighted average, wired
+into `RecordStockMovementAction` in
+the same transaction — every producer
+gets correct costing with no caller
+changed. Direction comes from the
+sign of the base quantity: a positive
+quantity is a receipt (new cost
+enters the average), a negative
+quantity is an issue (at the current
+average, which the service writes
+onto the movement). Receipt rule:
+`new_avg = (on_hand × avg + qty ×
+cost) / (on_hand + qty)`, brick/math
+half-up 4dp; into a negative balance
+the new average is simply the receipt
+cost. A linked return re-enters at
+the original sale-line cost and a
+no-invoice return at the current
+average — both fall out of the same
+receipt rule because the movement's
+`unit_cost` carries the caller's
+semantics. A posted movement's cost
+is never rewritten. Negative stock
+(E6.8): the portion issued beyond the
+on-hand is flagged
+`is_provisional_cost` on the movement
+and tracked on the balance row
+(`provisional_quantity` /
+`provisional_cost`, migrations
+000099–000100; several provisional
+issues at different averages blend
+by quantity). A later receipt
+corrects them: `correctable ×
+(actual − provisional)` posts a
+balanced journal (Dr/Cr COGS 5100 ↔
+inventory 1310, direction by the
+sign) with source_type
+`cost_correction`, document `CC-0001`,
+and a `stock_cost_corrections`
+record (migration 000098) linked to
+the receipt movement and the journal;
+a zero amount posts nothing. The
+F6.5 residual is closed: a transfer
+into a non-fresh balance now mixes
+the averages. Explicit cost
+adjustment (`SetStockCostAction` +
+`stock_cost_adjustments`, migration
+000101): value delta = on_hand ×
+(new − old); gain Dr 1310 / Cr 5300,
+loss the opposite, document `CA-0001`,
+audited; zero delta or zero on-hand
+updates the cost with no journal.
+`InventoryValuationService::valuation`
+returns per-key rows (on_hand ×
+average_cost) + total — the F6.10/
+F6.11 seam. Reuses `stock.manage` —
+no new permission, no backfill. E6.6
+and E6.8 verified.
+
+Verified: Pest 748 passed (4592
+assertions, 12 new), Pint PASS 776,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 3.23s, `migrate:fresh
+--seed` clean (104 migrations),
+serve smoke ok (port 8044, welcome
+200). Deliberate-failure proof:
+weakening the weighted-average
+formula failed its test; restoring
+passed all 12. **E6.6 and E6.8
+verified.**
+
+Residuals: none.
+
+## 72. F6.8 Stock reservations — DONE (2 Dec 2026)
+
+`stock_reservations` (migration
+000102): business, warehouse,
+product, variant nullable,
+`reservation_number` unique per
+business (`RSV-0001` from
+DocumentNumberService type
+`stock_reservation`), `source_type`
+(`manual` for now; Phase 8 registers
+`sales_order`/`deposit`),
+`source_id`/`source_number`,
+quantity, `released_quantity`,
+`consumed_quantity`, status
+(active/released/consumed/expired/
+cancelled), `expires_at` nullable,
+created_by, notes. The outstanding
+hold is quantity − released −
+consumed. `stock_balances.reserved`
+(F6.2's column, never written until
+now) holds the sum of the outstanding
+holds for the key; available =
+on_hand − reserved. A reservation
+posts NO stock movement and NO
+journal — it is a hold on the
+projection only. Create: lazy expiry
+for the key, then the available check
+under the balance row lock (two
+parallel checkouts for the last units
+cannot both pass); refused beyond
+available EVEN when negative stock is
+allowed (that setting governs sales
+issues, not reservations). Release
+(partial or full; terminal = no-op)
+and consume (the sale already issued
+the goods; over-consume refuses)
+free the hold; expiry (lazy + the
+`stock:expire-reservations` sweep)
+and cancel free the remainder
+exactly once. `StockAvailabilityService`
+(onHandFor/reservedFor/availableFor)
+is the F8.1/F8.2 checkout seam.
+Reuses `stock.manage` — no new
+permission, no backfill. E6.9
+verified.
+
+Verified: Pest 759 passed (4642
+assertions, 11 new), Pint PASS 790,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 5.42s, `migrate:fresh
+--seed` clean (105 migrations),
+serve smoke ok (port 8045, welcome
+200). Deliberate-failure proof:
+weakening the available check failed
+its test; restoring passed all 11.
+**E6.9 verified.**
+
+Residuals: the F8.1 sale must call
+ConsumeStockReservationAction with
+the issued quantity; scheduling the
+expiry sweep is F16's.
+
+## 73. F6.9 Concurrency protection — DONE (2 Dec 2026)
+
+The ADR-006 machinery, built at
+last: `app/Shared/Concurrency/
+LockOrder.php` (the central registry
+— the per-family orders, the retry
+bound MAX_ATTEMPTS = 3 decided at
+the Phase 0 gate, the canonical
+ascending sort for balance keys),
+`DeadlockRetry.php` (whole-
+transaction retry on a recognised
+deadlock/serialization failure, up
+to 3 attempts, then rethrow; any
+other exception is never retried),
+and `StockBalanceLocker.php`
+(`lockKeys` — dedupes, sorts, locks-
+or-creates each balance row in ONE
+ascending pass). The five multi-key
+stock actions call the locker FIRST
+inside their transaction and wrap
+the whole transaction in the retry:
+opening, transfer dispatch/receive/
+reverse, count apply. `ReservedStock::
+lockBalance` now survives the
+concurrent-create race (a duplicate-
+key error re-locks the row that now
+exists). Sequence-before-balance
+fixed in three flows (the RSV and CA
+numbers are allocated before the
+balance lock; the correction journal
+now derives its document from the
+receipt movement, `CC-{movement_id}`,
+so no sequence lock is taken on the
+receipt path — amends the F6.7 plan
+§0.5). Payment splits (record and
+reverse) now write their cash
+movements in ONE ascending account
+pass. ADR-006 amended (retry bound
+decided, registry location, approval
+status corrected to Approved). No
+new migration. E6.10 verified
+sequentially.
+
+Verified: Pest 769 passed (4660
+assertions, 10 new), Pint PASS 794,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 4.66s, `migrate:fresh
+--seed` clean (105 migrations),
+serve smoke ok (port 8046, welcome
+200). Deliberate-failure proof:
+reversing the balance-key sort failed
+its test; restoring passed all 10.
+**E6.10 verified** (sequentially).
+
+Residuals: true parallel tests are
+not possible on sqlite (the row lock
+is the guard; the parallel proof
+waits for MySQL 8.4 on the VPS/CI).
+
+## 74. F6.10 Reconciliation tool — DONE (2 Dec 2026)
+
+`StockReconciliationService::reconcile`
+— the report: ledger vs balance per
+key (the union of both sources),
+reserved vs the reservation sums,
+valuation (F6.7) vs the inventory GL
+balance, plus the informational
+sections (in-transit gap, short
+quantities, provisional leftovers).
+`RebuildStockBalancesAction` rebuilds
+the balance table from the ledger
+(on_hand = ledger sum, reserved =
+reservation sum), touches NO movement
+and NO journal, leaves average_cost
+untouched, creates a missing row with
+a zero average cost, and audits
+`stock.balances_rebuilt` with the
+before/after per key as the rebuild
+evidence. The correction path for a
+wrong LEDGER is the existing
+adjustment (F6.4) / count (F6.6) —
+the page links to the adjustment
+create page. The report page and the
+rebuild button are gated on
+`manageStock`. No new migration. E6.11
+verified.
+
+Verified: Pest 779 passed (4706
+assertions, 10 new), Pint PASS 798,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 4.79s, `migrate:fresh
+--seed` clean (105 migrations),
+serve smoke ok (port 8047, welcome
+200). Deliberate-failure proof:
+zeroing the ledger sum failed the
+clean-business test; restoring passed
+all 10. **E6.11 verified.**
+
+Residuals: none.
+
+## 75. F6.11 Reports & Item Card drill-down — DONE (2 Dec 2026)
+
+`ItemCardService::card` — the item
+card (كارت الصنف): the product's
+movements in posting order with the
+movement id, source document number,
+date/time, warehouse, type, qty
+in/out, the RUNNING balance, unit
+cost, valuation, recorder and the
+source/journal links. The running
+balance is accumulated over the FULL
+history and the filters apply
+afterwards; the valuation per row is
+replayed with the F6.7 engine's math;
+the running balance is per KEY
+(warehouse + variant). The journal
+link matches the movement's own
+(source_type, source_id), falling
+back to the cost-correction journal;
+transfers post no journal. The source
+link: transfer → transfer show, count
+→ count show, adjustment → adjustments
+index, opening → the journal show.
+`StockReportService` — on hand
+(available = on_hand − reserved),
+low/out of stock (available <= 0 out;
+available <= the product's
+`minimum_stock` low), valuation (the
+F6.7 service), count variances
+(applied counts with non-zero variance
+lines only). Transfer status is the
+existing F6.5 transfers index —
+linked, not duplicated. CSV export
+for the card and the on-hand report,
+gated on the same `viewStock` check
+as the pages. No new migration. E6.12
+verified.
+
+Verified: Pest 791 passed (4771
+assertions, 12 new), Pint PASS 805,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 5.98s, `migrate:fresh
+--seed` clean (105 migrations),
+serve smoke ok (port 8048, welcome
+200). Deliberate-failure proof:
+reporting the movement quantity
+instead of the running balance failed
+the card test; restoring passed all
+12. **E6.12 verified.**
+
+Residuals: none.
+
+## 76. F6.12 Cable roll / partial-cut inventory — DONE (2 Dec 2026)
+
+`CutCableRollAction` — locks the
+roll row first, validates the length
+(> 0 and <= remaining), posts a
+`cable_cut` stock movement through
+the F6.2 writer, records a `cut`
+event, deducts the length, and updates
+the status (available → opened on the
+first cut; → depleted at exactly 0).
+`RollSelectionService::selectForCut`
+— FIFO: the oldest available/opened
+roll in the warehouse whose remaining
+covers the cut; null when none does
+(the POS seam). `TransferCableRollAction`
+— a simple F6.5 stock transfer for
+the roll's remaining length, then the
+roll's warehouse updates and a
+`transfer` event; the roll keeps its
+id, code and remaining length.
+`DamageCableRollAction` (damage +
+scrap) and `ReturnCableRollAction` —
+both through the F6.4 adjustment so
+the loss/gain posts its journal; a
+return can never push the roll above
+its original length, and a depleted
+roll that receives a return goes back
+to `opened`. Two reason values added
+to the registry (`scrap`, `return`);
+four event types added to
+`CableRollEvent`. The F3.12 roll show
+page was extended in place with the
+five forms, gated on `stock.manage`.
+No new migration. E6.13 verified.
+
+Verified: Pest 801 passed (4813
+assertions, 10 new), Pint PASS 814,
+PHPStan OK L6, ESLint 11 warnings
+(pre-existing baseline), Prettier
+clean, vue-tsc clean, Vitest 24
+passed, build 5.67s, `migrate:fresh
+--seed` clean (105 migrations),
+serve smoke ok (port 8049, welcome
+200). Deliberate-failure proof:
+weakening the cut guard failed the
+refusal test; restoring passed all
+10. **E6.13 verified.**
+
+Residuals: when the business has an
+enabled approval rule for
+`adjustment` or `stock_transfer`, the
+roll action refuses rather than moving
+the roll without its movement; true
+parallel-cut proof waits for MySQL 8.4
+on the VPS/CI.
+
+## Phase 6 — COMPLETE (2 Dec 2026)
+
+All twelve Phase 6 features are
+Done locally: F6.1 Warehouses, F6.2
+Stock ledger & balances, F6.3 Opening
+stock, F6.4 Adjustments, F6.5
+Transfers, F6.6 Stock counts, F6.7
+Costing service, F6.8 Stock
+reservations, F6.9 Concurrency
+protection, F6.10 Reconciliation
+tool, F6.11 Reports & Item Card, F6.12
+Cable roll / partial-cut inventory.
+Phase 6 joins the joint snapshot push
+with Phases 4 + 5 after a final full
+verification and Hady's approval.
+
+## 77. E3.9 stock clause — COMPLETED (2 Dec 2026, with the joint push)
+
+Hady's gate check: does `MergeProductAction`
+(F3.6) transfer stock/balances? It did NOT —
+F3.6 had no stock table, and the plan §0.7
+deferred the clause to F6. Wired in cleanly
+before the push: `TransferProductStockAction`
+— per warehouse key, a `transfer_out`
+movement off the duplicate and a
+`transfer_in` onto the survivor (source
+`product_merge`, source_id = the
+duplicate's id, source_number = the
+duplicate's SKU), in the same transaction
+as the merge. Both products share the
+inventory GL account, so no journal is
+posted (the F6.5 transfer precedent);
+the F6.7 costing service blends the
+averages. Active reservations move with
+the stock (their outstanding hold moves
+to the survivor's balance) and live
+cable rolls are re-pointed at the
+survivor; variant-level stock refuses
+the merge with a clear error. All balance
+keys are locked in ascending order first
+(the F6.9 pattern). Tests:
+`tests/Feature/Catalog/ProductMergeStockTest.php`
+(5): the stock moves and blends, the
+reservations move, the live rolls move,
+variant stock refuses, no-stock merges
+post nothing. **E3.9 is now FULLY
+verified.**
+
+Deliberate-failure proof: skipping the
+transfer-in movement failed the
+survivor-balance test; restoring passed
+all 10 merge tests.
+
+## Phase 5 & Phase 6 Gates — APPROVED (2 Dec 2026)
+
+Hady approved both gates in writing
+(2 Dec 2026 ~09:24 EET), with the E3.9
+check above as the one condition —
+satisfied by §77. Phase 4's gate
+REMAINS OPEN: the accountant reviewer
+(Q14) is still TBD and must sign off on
+the chart of accounts and the posting
+matrix before it can pass.

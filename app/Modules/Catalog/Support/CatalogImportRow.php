@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Unit;
+use App\Modules\Parties\Models\Supplier;
 use App\Shared\Arabic\ArabicNormalizer;
 
 /**
@@ -121,6 +122,10 @@ final class CatalogImportRow
             if (! preg_match('/^\d+(\.\d{1,4})?$/', $this->price) || bccomp($this->price, '0', 4) < 0) {
                 $errors[] = trans('catalog.import_price_invalid');
             }
+        }
+
+        if ($this->supplierId !== null && ! Supplier::query()->where('business_id', $business->getKey())->whereKey($this->supplierId)->exists()) {
+            $errors[] = trans('catalog.import_supplier_not_found');
         }
 
         return $errors;

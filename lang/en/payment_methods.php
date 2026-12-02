@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Payment methods',
+    'method' => 'Payment method',
+    'create_method' => 'Create payment method',
+    'edit_method' => 'Edit payment method',
+    'method_created' => 'Payment method created.',
+    'method_updated' => 'Payment method updated.',
+    'status_changed' => 'Payment method status changed.',
+    'no_methods' => 'No payment methods yet',
+    'code' => 'Code',
+    'name' => 'Name',
+    'icon' => 'Icon',
+    'color' => 'Color',
+    'active' => 'Active',
+    'allowed_transaction_types' => 'Allowed transaction types',
+    'transaction_types' => [
+        'sale' => 'Sale',
+        'receipt' => 'Receipt',
+        'payment' => 'Payment',
+        'refund' => 'Refund',
+        'transfer' => 'Transfer',
+    ],
+    'default_account' => 'Default account',
+    'allowed_accounts' => 'Allowed accounts',
+    'requires_reference' => 'Requires a reference',
+    'requires_attachment' => 'Requires an attachment',
+    'split_eligible' => 'Split eligible',
+    'is_manual_entry' => 'Manual entry',
+    'manual_entry_note' => 'Recording this method is manual staff entry — the system never verifies with the provider and never shows a "verified" status.',
+    'branch_restrictions' => 'Branch restrictions',
+    'code_duplicate' => 'This code is already used for this business.',
+    'default_account_foreign' => 'The default account does not belong to this business.',
+    'allowed_account_foreign' => 'One of the allowed accounts does not belong to this business.',
+    'default_account_not_allowed' => 'The default account must be one of the allowed accounts.',
+    'branch_foreign' => 'One of the branches does not belong to this business.',
+];

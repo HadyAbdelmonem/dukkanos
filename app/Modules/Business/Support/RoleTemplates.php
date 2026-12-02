@@ -157,6 +157,10 @@ final class RoleTemplates
                 'scope' => 'cash_account',
                 'description' => 'Reverse a payment (enforced at F5.6).',
             ],
+            'cash_account.reverse_transfer' => [
+                'scope' => 'cash_account',
+                'description' => 'Reverse an internal transfer (enforced at F5.8).',
+            ],
             'cash_account.reconcile' => [
                 'scope' => 'cash_account',
                 'description' => 'Reconcile a cash account (enforced at F5.9).',
@@ -204,6 +208,30 @@ final class RoleTemplates
             'accounting.manage' => [
                 'scope' => 'tenant',
                 'description' => 'Manage the chart of accounts (enforced at F4.1).',
+            ],
+            'parties.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage customers and suppliers (enforced at F5.1).',
+            ],
+            'cash_account.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage cash accounts (enforced at F5.4).',
+            ],
+            'warehouse.view' => [
+                'scope' => 'warehouse',
+                'description' => 'View a warehouse.',
+            ],
+            'warehouse.manage' => [
+                'scope' => 'warehouse',
+                'description' => 'Manage warehouse master data (enforced at F6.1).',
+            ],
+            'stock.view' => [
+                'scope' => 'warehouse',
+                'description' => 'View stock ledgers and balances.',
+            ],
+            'stock.manage' => [
+                'scope' => 'warehouse',
+                'description' => 'Record and reverse stock movements (enforced at F6.2).',
             ],
             'product.view' => [
                 'scope' => 'tenant',
@@ -286,6 +314,10 @@ final class RoleTemplates
                 'cash_account.transfer',
                 'cash_account.approve_transfer',
                 'cash_account.export_statement',
+                'warehouse.view',
+                'warehouse.manage',
+                'stock.view',
+                'stock.manage',
                 'payment_method.edit_settings',
                 'catalog.view',
                 'catalog.import',
@@ -295,6 +327,8 @@ final class RoleTemplates
                 'catalog.cable_manage',
                 'tax.manage',
                 'accounting.manage',
+                'parties.manage',
+                'cash_account.manage',
                 'product.view',
                 'product.create',
                 'product.update',
@@ -327,11 +361,18 @@ final class RoleTemplates
                 'cash_account.view_balances',
                 'cash_account.view_ledger',
                 'cash_account.reverse_payment',
+                'cash_account.reverse_transfer',
                 'cash_account.reconcile',
                 'cash_account.export_statement',
+                'warehouse.view',
+                'warehouse.manage',
+                'stock.view',
+                'stock.manage',
                 'catalog.view',
                 'tax.manage',
                 'accounting.manage',
+                'parties.manage',
+                'cash_account.manage',
                 'product.view',
                 'price_history.view',
             ],
@@ -343,6 +384,8 @@ final class RoleTemplates
                 'catalog.scale_manage',
                 'catalog.cable_manage',
                 'product.view',
+                'warehouse.view',
+                'stock.view',
             ],
         ];
     }

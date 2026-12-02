@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Support\CatalogSpreadsheetService;
 use App\Modules\Identity\Models\User;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -52,7 +53,7 @@ function validRow(array $overrides = []): array
 {
     $row = [
         'لمبة LED موفرة 9 وات', 'LED Lamp 9W', 'LED-9W', '6221001111111',
-        'تأسيس', null, 'قطعة', '45.5', 'لمبه ليد; سلك', 'SUP-777', 'لمبه ليد 9 وات', '5',
+        'تأسيس', null, 'قطعة', '45.5', 'لمبه ليد; سلك', 'SUP-777', 'لمبه ليد 9 وات', null,
     ];
 
     // Positional overrides (array_merge would append, not
@@ -309,6 +310,43 @@ it('applies a 250-row file across the 100-row chunk boundary', function () {
         ->and($import->processed_rows)->toBe(250)
         ->and($import->created_count)->toBe(250)
         ->and(Product::query()->where('business_id', $business->getKey())->count())->toBe(250);
+});
+
+it('links the imported supplier code and default supplier to a real supplier', function () {
+    [$business] = importBusiness();
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+
+    $response = post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile([validRow([11 => (string) $supplier->getKey()])]),
+    ]);
+    $response->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->valid_rows)->toBe(1);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'create',
+    ])->assertRedirect();
+
+    $product = Product::query()->where('business_id', $business->getKey())->firstOrFail();
+
+    expect($product->default_supplier_id)->toBe($supplier->getKey())
+        ->and($product->supplierCodes()->firstOrFail()->supplier_id)->toBe($supplier->getKey());
+});
+
+it('marks a row with an unknown supplier id as invalid', function () {
+    [$business] = importBusiness();
+
+    $response = post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile([validRow([11 => '999999'])]),
+    ]);
+    $response->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+
+    expect($import->total_rows)->toBe(1)
+        ->and($import->valid_rows)->toBe(0)
+        ->and($import->invalid_rows)->toBe(1);
 });
 
 it('records a failure instead of getting stuck when the file disappears before apply', function () {

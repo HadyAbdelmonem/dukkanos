@@ -12,6 +12,7 @@ use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Requests\ChangeCableRollStatusRequest;
 use App\Modules\Catalog\Requests\CreateCableRollRequest;
+use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -139,7 +140,8 @@ final class CableRollController extends Controller
                 'cost_per_meter' => $roll->cost_per_meter,
                 'supplier_id' => $roll->supplier_id,
                 'receipt_reference' => $roll->receipt_reference,
-                'warehouse_name' => $roll->warehouse_name,
+                'warehouse_id' => $roll->warehouse_id,
+                'warehouse_name' => $roll->warehouse?->name,
                 'status' => $roll->status,
             ],
             'events' => $roll->events->map(fn ($event) => [
@@ -151,6 +153,8 @@ final class CableRollController extends Controller
                 'created_at' => $event->created_at->toDateTimeString(),
             ])->all(),
             'allowedTransitions' => CableRoll::TRANSITIONS[$roll->status] ?? [],
+            'canManageStock' => $roll->warehouse_id !== null && Gate::allows('manageStock', [Warehouse::class, $business]),
+            'warehouses' => $business->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
         ]);
     }
 

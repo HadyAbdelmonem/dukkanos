@@ -34,3 +34,15 @@ require __DIR__.'/../app/Modules/Catalog/Routes/web.php';
 // Accounting routes (F4.1): chart of accounts.
 // They live in the module (app/Modules/Accounting/Routes/web.php).
 require __DIR__.'/../app/Modules/Accounting/Routes/web.php';
+
+// Parties routes (F5.1): customers.
+// They live in the module (app/Modules/Parties/Routes/web.php).
+require __DIR__.'/../app/Modules/Parties/Routes/web.php';
+
+// Payment methods routes (F5.5).
+// They live in the module (app/Modules/Payments/Routes/web.php).
+require __DIR__.'/../app/Modules/Payments/Routes/web.php';
+
+// Inventory routes (F6.1): warehouses.
+// They live in the module (app/Modules/Inventory/Routes/web.php).
+require __DIR__.'/../app/Modules/Inventory/Routes/web.php';

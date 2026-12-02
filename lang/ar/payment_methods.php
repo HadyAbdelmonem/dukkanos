@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'طرق الدفع',
+    'method' => 'طريقة الدفع',
+    'create_method' => 'إنشاء طريقة دفع',
+    'edit_method' => 'تعديل طريقة الدفع',
+    'method_created' => 'تم إنشاء طريقة الدفع.',
+    'method_updated' => 'تم تحديث طريقة الدفع.',
+    'status_changed' => 'تم تغيير حالة طريقة الدفع.',
+    'no_methods' => 'لا توجد طرق دفع بعد',
+    'code' => 'الرمز',
+    'name' => 'الاسم',
+    'icon' => 'الأيقونة',
+    'color' => 'اللون',
+    'active' => 'نشطة',
+    'allowed_transaction_types' => 'أنواع المعاملات المسموحة',
+    'transaction_types' => [
+        'sale' => 'بيع',
+        'receipt' => 'تحصيل',
+        'payment' => 'دفع',
+        'refund' => 'استرداد',
+        'transfer' => 'تحويل',
+    ],
+    'default_account' => 'الحساب الافتراضي',
+    'allowed_accounts' => 'الحسابات المسموحة',
+    'requires_reference' => 'يتطلب مرجعاً',
+    'requires_attachment' => 'يتطلب مرفقاً',
+    'split_eligible' => 'تقبل التقسيم',
+    'is_manual_entry' => 'إدخال يدوي',
+    'manual_entry_note' => 'تسجيل هذه الطريقة إدخال يدوي من الموظف — النظام لا يتحقق من المزود ولا يعرض حالة "تم التحقق".',
+    'branch_restrictions' => 'قيود الفروع',
+    'code_duplicate' => 'هذا الرمز مستخدم بالفعل لهذا النشاط.',
+    'default_account_foreign' => 'الحساب الافتراضي لا ينتمي إلى هذا النشاط.',
+    'allowed_account_foreign' => 'أحد الحسابات المسموحة لا ينتمي إلى هذا النشاط.',
+    'default_account_not_allowed' => 'الحساب الافتراضي يجب أن يكون من الحسابات المسموحة.',
+    'branch_foreign' => 'أحد الفروع لا ينتمي إلى هذا النشاط.',
+];

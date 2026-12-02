@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Business\Controllers;
+
+use App\Modules\Business\Actions\ApproveCashReconciliationAction;
+use App\Modules\Business\Actions\CreateCashReconciliationAction;
+use App\Modules\Business\Actions\MatchReconciliationMovementAction;
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Business\Models\CashReconciliation;
+use App\Modules\Business\Models\ReconciliationMatch;
+use App\Shared\Audit\AuditLogger;
+use App\Shared\LinkedRecords\LinkedRecordsService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The cash reconciliation tool (F5.9,
+ * E5.17): create a reconciliation (expected
+ * vs counted closing), match movements to
+ * statement lines manually, and approve —
+ * a non-zero variance posts the approved
+ * adjustment (a movement + a journal).
+ */
+final class CashReconciliationsController
+{
+    use ResolvesBusiness;
+
+    public function index(int $business, int $account): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $accountModel = $this->accountFor($businessModel, $account);
+
+        Gate::authorize('viewLedger', $accountModel);
+
+        $reconciliations = CashReconciliation::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('cash_account_id', $accountModel->getKey())
+            ->orderByDesc('reconciliation_date')
+            ->orderByDesc('id')
+            ->paginate(15);
+
+        return Inertia::render('Business/CashReconciliations/Index', [
+            'business' => $businessModel,
+            'account' => $accountModel,
+            'reconciliations' => $reconciliations,
+        ]);
+    }
+
+    public function create(int $business, int $account): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $accountModel = $this->accountFor($businessModel, $account);
+
+        Gate::authorize('viewLedger', $accountModel);
+
+        return Inertia::render('Business/CashReconciliations/Create', [
+            'business' => $businessModel,
+            'account' => $accountModel,
+            'expectedClosing' => CashAccountMovement::balanceFor($accountModel),
+        ]);
+    }
+
+    public function store(Request $request, int $business, int $account): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $accountModel = $this->accountFor($businessModel, $account);
+
+        Gate::authorize('reconcile', $accountModel);
+
+        $data = $request->validate([
+            'reconciliation_date' => ['nullable', 'date'],
+            'counted_closing' => ['required', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $reconciliation = app(CreateCashReconciliationAction::class)(
+            $businessModel,
+            ['cash_account_id' => $accountModel->getKey(), ...$data],
+            $request->user(),
+        );
+
+        AuditLogger::record('cash_reconciliation.created', $reconciliation, [
+            'cash_account_id' => $accountModel->getKey(),
+            'expected_closing' => $reconciliation->expected_closing,
+            'counted_closing' => $reconciliation->counted_closing,
+        ]);
+
+        return redirect()->route('businesses.cash-accounts.reconciliations.show', [$businessModel, $accountModel, $reconciliation]);
+    }
+
+    public function show(int $business, int $account, int $reconciliation): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $accountModel = $this->accountFor($businessModel, $account);
+        $reconciliationModel = $this->reconciliationFor($businessModel, $accountModel, $reconciliation);
+
+        Gate::authorize('viewLedger', $accountModel);
+
+        $movements = CashAccountMovement::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('cash_account_id', $accountModel->getKey())
+            ->whereDate('transaction_at', '<=', $reconciliationModel->reconciliation_date)
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
+        $matched = ReconciliationMatch::query()
+            ->where('cash_reconciliation_id', $reconciliationModel->getKey())
+            ->pluck('statement_reference', 'cash_account_movement_id');
+
+        return Inertia::render('Business/CashReconciliations/Show', [
+            'business' => $businessModel,
+            'account' => $accountModel,
+            'reconciliation' => $reconciliationModel,
+            'movements' => $movements,
+            'matched' => $matched,
+            'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($businessModel, $this->user(), 'cash_reconciliation', $reconciliationModel->getKey()),
+        ]);
+    }
+
+    public function approve(Request $request, int $business, int $account, int $reconciliation): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $accountModel = $this->accountFor($businessModel, $account);
+        $reconciliationModel = $this->reconciliationFor($businessModel, $accountModel, $reconciliation);
+
+        Gate::authorize('reconcile', $accountModel);
+
+        app(ApproveCashReconciliationAction::class)($businessModel, $reconciliationModel, $request->user());
+
+        AuditLogger::record('cash_reconciliation.approved', $reconciliationModel, [
+            'cash_account_id' => $accountModel->getKey(),
+            'variance' => $reconciliationModel->variance,
+        ]);
+
+        return redirect()->route('businesses.cash-accounts.reconciliations.show', [$businessModel, $accountModel, $reconciliationModel]);
+    }
+
+    public function match(Request $request, int $business, int $account, int $reconciliation): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $accountModel = $this->accountFor($businessModel, $account);
+        $reconciliationModel = $this->reconciliationFor($businessModel, $accountModel, $reconciliation);
+
+        Gate::authorize('reconcile', $accountModel);
+
+        $data = $request->validate([
+            'movement_id' => ['required', 'integer'],
+            'statement_reference' => ['required', 'string', 'max:128'],
+        ]);
+
+        app(MatchReconciliationMovementAction::class)(
+            $businessModel, $reconciliationModel, (int) $data['movement_id'], $data['statement_reference'], $request->user(),
+        );
+
+        return redirect()->route('businesses.cash-accounts.reconciliations.show', [$businessModel, $accountModel, $reconciliationModel]);
+    }
+
+    private function accountFor(Business $business, int $account): CashAccount
+    {
+        return CashAccount::query()->where('business_id', $business->getKey())->findOrFail($account);
+    }
+
+    private function reconciliationFor(Business $business, CashAccount $account, int $reconciliation): CashReconciliation
+    {
+        return CashReconciliation::query()
+            ->where('business_id', $business->getKey())
+            ->where('cash_account_id', $account->getKey())
+            ->findOrFail($reconciliation);
+    }
+}

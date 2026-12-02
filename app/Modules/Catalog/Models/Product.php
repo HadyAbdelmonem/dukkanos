@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Models;
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Parties\Models\Supplier;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,9 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A catalog product (F3.1). `search_text` is a normalised,
  * index-only column maintained by the create/update Actions
  * (see `ProductSearchTextService`); display text is never
- * normalised. `default_supplier_id` is a plain integer until
- * the supplier entity lands (F5/F7) — it must never be treated
- * as proof a supplier exists.
+ * normalised. `default_supplier_id` is a real FK to
+ * `suppliers` since F5.2.
  *
  * @property int $id
  * @property int $business_id
@@ -100,6 +100,12 @@ final class Product extends Model
     public function aliases(): HasMany
     {
         return $this->hasMany(ProductAlias::class);
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function defaultSupplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'default_supplier_id');
     }
 
     /** @return HasMany<SupplierProductCode, $this> */

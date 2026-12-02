@@ -1,6 +1,7 @@
 # ADR-006 — Posting transactions and lock ordering (mandatory Phase 0 ADR)
 
 - **Status:** Approved — Phase 0 gate, 1 Dec 2026 (owner: Hady Abdelmonem)
+- **Amendment (F6.9, 2 Dec 2026):** the retry bound is **3 attempts total**, decided at the Phase 0 gate; the central lock-order registry is `app/Shared/Concurrency/LockOrder.php`, the retry helper is `app/Shared/Concurrency/DeadlockRetry.php`, and the stock-balance locker is `app/Modules/Inventory/Support/StockBalanceLocker.php`.
 - **Date:** 2026-12-01
 - **Deciders:** Owner (approver); senior product engineer / architect (author); qualified accountant reviewer (posting-matrix review, Roadmap §6 Q14)
 - **Roadmap references:** Roadmap §2 (Posting, Idempotency, Lock ordering & retries, Phase 0 ADR 1), §4.3 scenario 11, F4.4, F4.8, F5.6–F5.8, F6.9; Baseline §5, §15
@@ -196,10 +197,9 @@ Appendix D) — no provider call exists to make.
 
 ## Conflicts / questions
 
-- **Retry bound.** The roadmap requires a "bounded number of times with
-  jitter" without naming the number. This ADR proposes 3 attempts total.
-  Status: **OPEN — owner decision required at Phase 0 gate** (confirm 3,
-  or set another bound; the bound is recorded here once decided).
+- **Retry bound.** Decided at the Phase 0 gate: **3 attempts total**
+  (`LockOrder::MAX_ATTEMPTS`). Recorded here by the F6.9 amendment,
+  2 Dec 2026.
 - **Per-family orders are proposed, not proven.** The orders above are the
   Phase 0 policy; they are validated by the concurrency tests listed above
   during Phases 4–6. If a test shows a different order is required, this ADR
@@ -208,4 +208,5 @@ Appendix D) — no provider call exists to make.
 
 ## Approval status
 
-Proposed — awaiting owner approval at Phase 0 gate. Not approved.
+Approved at the Phase 0 gate, 1 Dec 2026. Amended 2 Dec 2026 (F6.9:
+retry bound decided, registry location recorded).

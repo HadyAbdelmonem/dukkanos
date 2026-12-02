@@ -58,7 +58,7 @@ final class CreateProductRequest extends FormRequest
             'product_type' => ['sometimes', 'string', Rule::in(Product::TYPES)],
             'minimum_stock' => ['nullable', 'numeric', 'min:0'],
             'reorder_quantity' => ['nullable', 'numeric', 'min:0'],
-            'default_supplier_id' => ['nullable', 'integer'],
+            'default_supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
         ];
     }
 }

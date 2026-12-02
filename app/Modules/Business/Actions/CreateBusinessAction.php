@@ -13,6 +13,8 @@ use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Services\SeedBusinessRoles;
 use App\Modules\Catalog\Support\SeedDefaultPriceList;
 use App\Modules\Identity\Models\User;
+use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
+use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Shared\Audit\AuditLogger;
 
 /**
@@ -44,6 +46,8 @@ final class CreateBusinessAction extends Action
 
         app(SeedBusinessRoles::class)->for($business);
         app(SeedDefaultPriceList::class)->for($business);
+        app(EnsureWalkInCustomerAction::class)($business);
+        app(SeedDefaultPaymentMethodsAction::class)($business);
 
         $member = BusinessMember::create([
             'business_id' => $business->getKey(),

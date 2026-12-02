@@ -40,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $tax_inclusive
  * @property array<string, mixed>|null $scale_barcode_config
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -86,6 +86,7 @@ final class BusinessSettings extends Model
             'vat_enabled' => 'boolean',
             'tax_inclusive' => 'boolean',
             'scale_barcode_config' => 'array',
+            'duplicate_reference_block' => 'boolean',
         ];
     }
 

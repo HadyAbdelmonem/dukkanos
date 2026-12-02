@@ -35,6 +35,9 @@ final class CashAccountFactory extends Factory
             'masked_identifier' => null,
             'opening_balance' => '0.0000',
             'opening_date' => null,
+            'reconciliation_policy' => 'none',
+            'overdraft_allowed' => false,
+            'allowed_methods' => null,
         ];
     }
 }

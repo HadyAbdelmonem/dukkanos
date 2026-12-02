@@ -45,6 +45,7 @@ final class DefaultChartOfAccounts
             ['code' => '1421', 'parent' => '1420', 'name_ar' => 'عهدة موظفين', 'name_en' => 'Employee custody', 'account_type' => $a, 'normal_balance' => $d],
             ['code' => '1422', 'parent' => '1420', 'name_ar' => 'سلف موظفين', 'name_en' => 'Employee advances', 'account_type' => $a, 'normal_balance' => $d],
             ['code' => '1430', 'parent' => '1400', 'name_ar' => 'شيكات تحت التحصيل', 'name_en' => 'Cheques under collection', 'account_type' => $a, 'normal_balance' => $d],
+            ['code' => '1440', 'parent' => '1400', 'name_ar' => 'تحويلات قيد التنفيذ', 'name_en' => 'In-transit transfers', 'account_type' => $a, 'normal_balance' => $d],
             ['code' => '1510', 'parent' => '1000', 'name_ar' => 'ضريبة القيمة المضافة — مدخلات', 'name_en' => 'VAT input', 'account_type' => $a, 'normal_balance' => $d],
             ['code' => '1550', 'parent' => '1000', 'name_ar' => 'تسوية تكاليف الشحن', 'name_en' => 'Landed cost clearing', 'account_type' => $a, 'normal_balance' => $d],
             ['code' => '2000', 'parent' => null, 'name_ar' => 'الالتزامات', 'name_en' => 'Liabilities', 'account_type' => $l, 'normal_balance' => $c],
@@ -68,6 +69,7 @@ final class DefaultChartOfAccounts
             ['code' => '5200', 'parent' => '5000', 'name_ar' => 'المصروفات التشغيلية', 'name_en' => 'Operating expenses', 'account_type' => $x, 'normal_balance' => $d],
             ['code' => '5300', 'parent' => '5000', 'name_ar' => 'تسويات المخزون', 'name_en' => 'Inventory adjustments', 'account_type' => $x, 'normal_balance' => $d],
             ['code' => '5400', 'parent' => '5000', 'name_ar' => 'خسائر فروق عملة', 'name_en' => 'FX losses', 'account_type' => $x, 'normal_balance' => $d],
+            ['code' => '5410', 'parent' => '5000', 'name_ar' => 'فروق مطابقة نقدية', 'name_en' => 'Cash reconciliation differences', 'account_type' => $x, 'normal_balance' => $d],
         ];
     }
 }

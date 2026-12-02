@@ -35,11 +35,14 @@ final class ApprovalRule extends Model
 
     public const ACTION_ADJUSTMENT = 'adjustment';
 
+    public const ACTION_STOCK_TRANSFER = 'stock_transfer';
+
     public const ACTIONS = [
         self::ACTION_CASH_TRANSFER,
         self::ACTION_CASH_PAYOUT,
         self::ACTION_PAYMENT_REVERSAL,
         self::ACTION_ADJUSTMENT,
+        self::ACTION_STOCK_TRANSFER,
     ];
 
     /** @return BelongsTo<Business, $this> */

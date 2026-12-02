@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'التحويلات الداخلية',
+    'transfer' => 'تحويل',
+    'create' => 'تحويل جديد',
+    'no_transfers' => 'لا توجد تحويلات بعد',
+    'from_account' => 'من حساب',
+    'to_account' => 'إلى حساب',
+    'amount' => 'المبلغ',
+    'fee_amount' => 'الرسوم',
+    'in_transit' => 'تحويل قيد التنفيذ',
+    'approve' => 'اعتماد',
+    'dispatch' => 'إرسال',
+    'confirm_receipt' => 'تأكيد الاستلام',
+    'reverse' => 'عكس التحويل',
+    'reversal_of' => 'عكس التحويل :number',
+    'account_foreign' => 'الحساب لا ينتمي إلى هذا النشاط.',
+    'transfer_foreign' => 'التحويل لا ينتمي إلى هذا النشاط.',
+    'same_account' => 'لا يمكن التحويل إلى نفس الحساب.',
+    'account_not_active' => 'الحساب غير نشط.',
+    'amount_positive' => 'المبلغ يجب أن يكون أكبر من صفر.',
+    'fee_positive' => 'الرسوم لا يمكن أن تكون سالبة.',
+    'currency_mismatch' => 'عملة التحويل مختلفة عن عملة أحد الحسابين.',
+    'not_pending_approval' => 'التحويل ليس بانتظار الاعتماد.',
+    'not_approved' => 'التحويل لم يُعتمد بعد.',
+    'not_in_transit' => 'التحويل ليس قيد التنفيذ.',
+    'not_completed' => 'لا يمكن عكس تحويل غير مكتمل.',
+    'self_approval_refused' => 'صانع التحويل لا يمكنه اعتماده بنفسه.',
+    'statuses' => [
+        'draft' => 'مسودة',
+        'pending_approval' => 'بانتظار الاعتماد',
+        'approved' => 'معتمد',
+        'in_transit' => 'قيد التنفيذ',
+        'completed' => 'مكتمل',
+        'reversed' => 'معكوس',
+    ],
+];

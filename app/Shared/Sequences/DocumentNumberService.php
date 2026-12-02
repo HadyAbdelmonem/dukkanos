@@ -49,6 +49,30 @@ final class DocumentNumberService
         ?string $prefix = null,
         int $padding = 4,
     ): string {
+        [$number, $sequencePrefix, $sequencePadding] = $this->nextRaw(
+            $businessId, $branchId, $documentType, $prefix, $padding,
+        );
+
+        return ($sequencePrefix ?? '').str_pad((string) $number, $sequencePadding, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Issue the next raw sequence number (F4.5):
+     * the integer behind `next()`. Callers that
+     * need the number itself — a manual journal
+     * uses it as its idempotency `source_id` —
+     * take it here instead of parsing the
+     * formatted string.
+     *
+     * @return array{0: int, 1: string|null, 2: int}
+     */
+    public function nextRaw(
+        int $businessId,
+        ?int $branchId,
+        string $documentType,
+        ?string $prefix = null,
+        int $padding = 4,
+    ): array {
         if ($businessId <= 0) {
             throw new InvalidArgumentException('businessId must be a positive integer.');
         }
@@ -74,7 +98,7 @@ final class DocumentNumberService
             // rollback releases this number — see the class docblock.
             $sequence->increment('next_number');
 
-            return ($sequence->prefix ?? '').str_pad((string) $number, $sequence->padding, '0', STR_PAD_LEFT);
+            return [$number, $sequence->prefix, $sequence->padding];
         });
     }
 

@@ -31,7 +31,7 @@ final class CreateCableRollRequest extends FormRequest
             'total_cost' => ['required', 'numeric', 'gte:0', 'max:999999999999'],
             'supplier_id' => ['nullable', 'integer', 'min:1'],
             'receipt_reference' => ['nullable', 'string', 'max:64'],
-            'warehouse_name' => ['nullable', 'string', 'max:128'],
+            'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
         ];
     }
 }

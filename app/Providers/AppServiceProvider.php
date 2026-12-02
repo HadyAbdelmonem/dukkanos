@@ -3,8 +3,14 @@
 namespace App\Providers;
 
 use App\Models\AuditLog;
+use App\Modules\Accounting\Models\AccountingPeriod;
+use App\Modules\Accounting\Models\AccountMapping;
 use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Accounting\Policies\AccountingPeriodPolicy;
+use App\Modules\Accounting\Policies\AccountMappingPolicy;
 use App\Modules\Accounting\Policies\ChartOfAccountPolicy;
+use App\Modules\Accounting\Policies\JournalEntryPolicy;
 use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Branch;
@@ -40,6 +46,27 @@ use App\Modules\Catalog\Policies\ProductPolicy;
 use App\Modules\Catalog\Policies\ProductPricePolicy;
 use App\Modules\Catalog\Policies\TaxRatePolicy;
 use App\Modules\Catalog\Policies\UnitPolicy;
+use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Inventory\Policies\WarehousePolicy;
+use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Policies\CustomerPolicy;
+use App\Modules\Parties\Policies\SupplierPolicy;
+use App\Modules\Payments\Models\InternalTransfer;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PaymentMethod;
+use App\Modules\Payments\Policies\InternalTransferPolicy;
+use App\Modules\Payments\Policies\PaymentMethodPolicy;
+use App\Modules\Payments\Policies\PaymentPolicy;
+use App\Shared\LinkedRecords\LinkedRecordsRegistry;
+use App\Shared\LinkedRecords\Resolvers\CashAccountLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\CashAccountMovementLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\CashReconciliationLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\InternalTransferLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\JournalEntryLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\PartyLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\PaymentLinkedRecords;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -84,5 +111,26 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ProductPrice::class, ProductPricePolicy::class);
         Gate::policy(PriceHistory::class, PriceHistoryPolicy::class);
         Gate::policy(ChartOfAccount::class, ChartOfAccountPolicy::class);
+        Gate::policy(AccountMapping::class, AccountMappingPolicy::class);
+        Gate::policy(AccountingPeriod::class, AccountingPeriodPolicy::class);
+        Gate::policy(JournalEntry::class, JournalEntryPolicy::class);
+        Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(Supplier::class, SupplierPolicy::class);
+        Gate::policy(PaymentMethod::class, PaymentMethodPolicy::class);
+        Gate::policy(Payment::class, PaymentPolicy::class);
+        Gate::policy(InternalTransfer::class, InternalTransferPolicy::class);
+        Gate::policy(Warehouse::class, WarehousePolicy::class);
+
+        // Linked-records resolvers (F5.10): one per record type.
+        // New types (invoice, stock, cheque, attachment) register
+        // when F6/F7/F8 build them.
+        LinkedRecordsRegistry::register('payment', PaymentLinkedRecords::resolve(...));
+        LinkedRecordsRegistry::register('internal_transfer', InternalTransferLinkedRecords::resolve(...));
+        LinkedRecordsRegistry::register('cash_account_movement', CashAccountMovementLinkedRecords::resolve(...));
+        LinkedRecordsRegistry::register('journal_entry', JournalEntryLinkedRecords::resolve(...));
+        LinkedRecordsRegistry::register('cash_account', CashAccountLinkedRecords::resolve(...));
+        LinkedRecordsRegistry::register('customer', fn (Business $business, User $user, int|string $id): ?array => PartyLinkedRecords::resolveFor($business, $user, 'customer', $id));
+        LinkedRecordsRegistry::register('supplier', fn (Business $business, User $user, int|string $id): ?array => PartyLinkedRecords::resolveFor($business, $user, 'supplier', $id));
+        LinkedRecordsRegistry::register('cash_reconciliation', CashReconciliationLinkedRecords::resolve(...));
     }
 }

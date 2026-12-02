@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Business\Models;
 
 use App\Models\DocumentSequence;
+use App\Modules\Inventory\Models\Warehouse;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,6 +76,12 @@ final class Business extends Model
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);
+    }
+
+    /** @return HasMany<Warehouse, $this> */
+    public function warehouses(): HasMany
+    {
+        return $this->hasMany(Warehouse::class);
     }
 
     /** @return HasMany<DocumentSequence, $this> */

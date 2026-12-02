@@ -9,6 +9,7 @@ use App\Modules\Catalog\Actions\SetSupplierProductCodeAction;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Support\CatalogSearchService;
 use App\Modules\Identity\Models\User;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\get;
@@ -20,13 +21,14 @@ uses(RefreshDatabase::class);
  * brands, categories and attributes exercise the normaliser,
  * the token AND, and the ranking.
  *
- * @return array{business: Business, owner: User, lamp: Product, breaker: Product, cable: Product, socket: Product, doubleSocket: Product, cableWire: Product}
+ * @return array{business: Business, owner: User, lamp: Product, breaker: Product, cable: Product, socket: Product, doubleSocket: Product, cableWire: Product, supplier: Supplier}
  */
 function searchCatalogue(): array
 {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
     $businessId = $business->getKey();
+    $supplier = Supplier::factory()->create(['business_id' => $businessId]);
 
     $lighting = createCategory(['business_id' => $businessId, 'name_ar' => 'إنارة وديكور']);
     $wiring = createCategory(['business_id' => $businessId, 'name_ar' => 'تأسيس كهرباء']);
@@ -98,6 +100,7 @@ function searchCatalogue(): array
         'owner' => $owner,
         'lamp' => $lamp->fresh(),
         'breaker' => $breaker->fresh(),
+        'supplier' => $supplier,
         'cable' => $cable->fresh(),
         'socket' => $socket->fresh(),
         'doubleSocket' => $doubleSocket->fresh(),
@@ -190,7 +193,7 @@ it('finds products by supplier code (E3.7)', function () {
     $business = $c['business'];
 
     app(SetSupplierProductCodeAction::class)(
-        $c['cable'], ['supplier_id' => 5, 'supplier_code' => 'SUP-777'], $c['owner'],
+        $c['cable'], ['supplier_id' => $c['supplier']->getKey(), 'supplier_code' => 'SUP-777'], $c['owner'],
     );
 
     expect(searchIds($business, 'SUP-777'))->toBe([$c['cable']->getKey()]);

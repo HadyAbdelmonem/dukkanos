@@ -10,6 +10,7 @@ use App\Modules\Catalog\Models\ProductAlias;
 use App\Modules\Catalog\Models\SupplierProductCode;
 use App\Modules\Catalog\Support\CatalogSearchService;
 use App\Modules\Identity\Models\User;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -18,11 +19,12 @@ use function Pest\Laravel\post;
 
 uses(RefreshDatabase::class);
 
-/** @return array{business: Business, owner: User, survivor: Product, duplicate: Product} */
+/** @return array{business: Business, owner: User, survivor: Product, duplicate: Product, supplier: Supplier} */
 function mergeCatalogue(): array
 {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
     $category = createCategory(['business_id' => $business->getKey()]);
 
     $survivor = createProduct([
@@ -43,10 +45,10 @@ function mergeCatalogue(): array
     ]);
 
     app(SetSupplierProductCodeAction::class)(
-        $duplicate, ['supplier_id' => 5, 'supplier_code' => 'SUP-777', 'supplier_name' => 'لمبه ليد 9 وات'], $owner,
+        $duplicate, ['supplier_id' => $supplier->getKey(), 'supplier_code' => 'SUP-777', 'supplier_name' => 'لمبه ليد 9 وات'], $owner,
     );
 
-    return ['business' => $business, 'owner' => $owner, 'survivor' => $survivor, 'duplicate' => $duplicate];
+    return ['business' => $business, 'owner' => $owner, 'survivor' => $survivor, 'duplicate' => $duplicate, 'supplier' => $supplier];
 }
 
 it('merges a duplicate: aliases redirect, codes move, duplicate archived', function () {
@@ -127,7 +129,7 @@ it('skips a supplier code that conflicts on the survivor', function () {
     createSupplierProductCode([
         'business_id' => $c['business']->getKey(),
         'product_id' => $c['survivor']->getKey(),
-        'supplier_id' => 5,
+        'supplier_id' => $c['supplier']->getKey(),
         'supplier_code' => 'SUP-777',
     ]);
 

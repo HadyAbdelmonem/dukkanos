@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Actions;
 
 use App\Actions\Action;
+use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\SupplierProductCode;
 use App\Modules\Catalog\Support\ProductSearchTextService;
 use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Actions\TransferProductStockAction;
 use App\Shared\Arabic\ArabicNormalizer;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Validation\ValidationException;
@@ -22,9 +24,16 @@ use Illuminate\Validation\ValidationException;
  * rewritten. Units, prices and attributes are NOT moved:
  * the survivor keeps its own.
  *
- * Stock: products carry no stock at F3.6 (no stock table
- * until F6), so the merge moves zero stock; F6 must add
- * the merge-stock-transfer requirement (plan §0.7).
+ * Stock (F6, plan §0.7 — completes E3.9's
+ * stock clause): the duplicate's remaining
+ * stock moves to the survivor through
+ * explicit `product_merge` movements in
+ * the same transaction
+ * (`TransferProductStockAction`) —
+ * never a silent rewrite. Active
+ * reservations and live cable rolls
+ * move with it; variant-level stock
+ * refuses the merge.
  */
 final class MergeProductAction extends Action
 {
@@ -107,6 +116,10 @@ final class MergeProductAction extends Action
             $movedCodes++;
         }
 
+        $business = Business::query()->findOrFail($survivor->business_id);
+
+        $stock = app(TransferProductStockAction::class)($business, $duplicate, $survivor, $actor);
+
         app(ArchiveProductAction::class)($duplicate, $actor);
 
         AuditLogger::record('products.merged', $survivor, [
@@ -115,6 +128,9 @@ final class MergeProductAction extends Action
             'skipped_aliases' => ['old' => null, 'new' => $skippedAliases],
             'moved_codes' => ['old' => null, 'new' => $movedCodes],
             'skipped_codes' => ['old' => null, 'new' => $skippedCodes],
+            'moved_stock_quantity' => ['old' => null, 'new' => $stock['moved_quantity']],
+            'moved_reservations' => ['old' => null, 'new' => $stock['moved_reservations']],
+            'moved_rolls' => ['old' => null, 'new' => $stock['moved_rolls']],
         ], $actor, $survivor->business_id);
 
         app(ProductSearchTextService::class)->rebuild($survivor->fresh());

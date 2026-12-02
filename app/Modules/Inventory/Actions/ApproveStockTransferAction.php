@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Inventory\Actions;
+
+use App\Actions\Action;
+use App\Modules\Business\Models\ApprovalRule;
+use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\StockTransfer;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Approves a pending stock transfer (F6.5):
+ * the maker-checker rule applies (the F5.8
+ * pattern) — when the approval rule for
+ * action `stock_transfer` has `maker_checker`
+ * on, the approver must differ from the
+ * creator.
+ */
+final class ApproveStockTransferAction extends Action
+{
+    protected function handle(mixed ...$args): StockTransfer
+    {
+        /** @var StockTransfer $transfer */
+        /** @var User $actor */
+        [$transfer, $actor] = $args;
+
+        if ($transfer->status !== StockTransfer::STATUS_PENDING_APPROVAL) {
+            throw ValidationException::withMessages([
+                'status' => trans('stock.transfer_not_pending'),
+            ]);
+        }
+
+        $rule = ApprovalRule::query()
+            ->where('business_id', $transfer->business_id)
+            ->where('action', ApprovalRule::ACTION_STOCK_TRANSFER)
+            ->where('enabled', true)
+            ->first();
+
+        if ($rule !== null && $rule->maker_checker && (int) $transfer->created_by === (int) $actor->getKey()) {
+            throw ValidationException::withMessages([
+                'status' => trans('stock.transfer_self_approval'),
+            ]);
+        }
+
+        $transfer->update([
+            'status' => StockTransfer::STATUS_APPROVED,
+            'approved_by' => $actor->getKey(),
+        ]);
+
+        return $transfer->fresh();
+    }
+}

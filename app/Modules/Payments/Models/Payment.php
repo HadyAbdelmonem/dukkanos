@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Models;
+
+use App\Modules\Business\Models\Business;
+use App\Shared\Tenancy\BelongsToBusiness;
+use Brick\Math\BigDecimal;
+use Database\Factories\PaymentFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Payment / receipt header (F5.6). One row
+ * per payment document; the money moves in
+ * `payment_splits`, the document links in
+ * `payment_allocations`, and the unapplied
+ * credit is derived: total − active
+ * allocations. The request hash is stored
+ * for the idempotency rule (E5.21) and must
+ * never be exposed in a response or a prop.
+ *
+ * @property int $id
+ * @property int $business_id
+ * @property int|null $branch_id
+ * @property string $document_number
+ * @property string $payment_type
+ * @property int|null $party_id
+ * @property string|null $party_type
+ * @property string $total_amount
+ * @property string $currency
+ * @property string $exchange_rate
+ * @property string $status
+ * @property string $idempotency_key
+ * @property string $request_hash
+ * @property bool $has_duplicate_reference
+ * @property int|null $reverses_payment_id
+ * @property int|null $reversed_by_id
+ * @property int|null $refunds_payment_id
+ * @property string|null $notes
+ */
+#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'notes', 'created_by', 'approved_by'])]
+final class Payment extends Model
+{
+    use BelongsToBusiness;
+
+    /** @use HasFactory<PaymentFactory> */
+    use HasFactory;
+
+    public const TYPE_RECEIPT = 'receipt';
+
+    public const TYPE_PAYMENT = 'payment';
+
+    public const STATUS_POSTED = 'posted';
+
+    public const STATUS_REVERSED = 'reversed';
+
+    /** @var array<string, string> */
+    protected $casts = [
+        'total_amount' => 'decimal:4',
+        'exchange_rate' => 'decimal:8',
+        'has_duplicate_reference' => 'boolean',
+    ];
+
+    protected static function newFactory(): PaymentFactory
+    {
+        return PaymentFactory::new();
+    }
+
+    /** @return BelongsTo<Business, $this> */
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
+    }
+
+    /** @return HasMany<PaymentSplit, $this> */
+    public function splits(): HasMany
+    {
+        return $this->hasMany(PaymentSplit::class);
+    }
+
+    /** @return HasMany<PaymentAllocation, $this> */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /** The explicit unapplied credit: total − active allocations. */
+    public function unappliedAmount(): string
+    {
+        $allocated = $this->allocations()->where('status', PaymentAllocation::STATUS_ACTIVE)->sum('allocated_amount');
+
+        return (string) BigDecimal::of($this->total_amount)->minus(BigDecimal::of((string) $allocated))->toScale(4);
+    }
+}

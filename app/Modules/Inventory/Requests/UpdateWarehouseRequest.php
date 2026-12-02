@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Inventory\Requests;
+
+use App\Modules\Inventory\Models\Warehouse;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+final class UpdateWarehouseRequest extends FormRequest
+{
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [
+            'name' => ['sometimes', 'required', 'string', 'max:128'],
+            'branch_id' => ['sometimes', 'integer', 'exists:branches,id'],
+            'warehouse_type' => ['sometimes', 'string', Rule::in(Warehouse::TYPES)],
+        ];
+    }
+}

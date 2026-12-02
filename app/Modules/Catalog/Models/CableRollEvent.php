@@ -39,6 +39,14 @@ final class CableRollEvent extends Model
 
     public const TYPE_NOTE = 'note';
 
+    public const TYPE_TRANSFER = 'transfer';
+
+    public const TYPE_DAMAGE = 'damage';
+
+    public const TYPE_SCRAP = 'scrap';
+
+    public const TYPE_RETURN = 'return';
+
     protected $casts = [
         'length_m' => 'decimal:3',
     ];

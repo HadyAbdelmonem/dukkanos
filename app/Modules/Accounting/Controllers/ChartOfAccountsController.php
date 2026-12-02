@@ -6,6 +6,7 @@ namespace App\Modules\Accounting\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Accounting\Actions\CreateChartAccountAction;
+use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Actions\SetChartAccountActiveAction;
 use App\Modules\Accounting\Actions\UpdateChartAccountAction;
@@ -63,6 +64,14 @@ final class ChartOfAccountsController extends Controller
         Gate::authorize('create', [ChartOfAccount::class, $business]);
 
         app(SeedDefaultChartOfAccountsAction::class)(
+            $business,
+            request()->user(),
+        );
+
+        // The default mappings point at the template
+        // accounts (F4.2); seeding them here keeps
+        // the chart and its mappings in step.
+        app(SeedDefaultAccountMappingsAction::class)(
             $business,
             request()->user(),
         );

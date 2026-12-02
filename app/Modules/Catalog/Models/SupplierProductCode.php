@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Models;
 
+use App\Modules\Parties\Models\Supplier;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\SupplierProductCodeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -41,5 +42,11 @@ final class SupplierProductCode extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 }

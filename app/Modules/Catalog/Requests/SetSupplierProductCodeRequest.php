@@ -18,7 +18,7 @@ final class SetSupplierProductCodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'supplier_id' => ['nullable', 'integer', 'min:1'],
+            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id', 'min:1'],
             'supplier_code' => ['required', 'string', 'max:255'],
             'supplier_name' => ['nullable', 'string', 'max:255'],
         ];

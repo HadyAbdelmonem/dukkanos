@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Parties\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Catalog\Models\PriceList;
+use App\Modules\Parties\Actions\CreateCustomerAction;
+use App\Modules\Parties\Actions\UpdateCustomerAction;
+use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Models\CustomerGroup;
+use App\Modules\Parties\Requests\StoreCustomerRequest;
+use App\Modules\Parties\Requests\UpdateCustomerRequest;
+use App\Shared\LinkedRecords\LinkedRecordsService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Customers (F5.1): list, create, edit and
+ * show. The opening journal (if any) is
+ * linked from the show page.
+ */
+final class CustomersController extends Controller
+{
+    use ResolvesBusiness;
+
+    public function index(int $business, Request $request): Response
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('viewAny', [Customer::class, $business]);
+
+        $query = Customer::query()->where('business_id', $business->getKey())->with('group');
+
+        if ($request->filled('group_id')) {
+            $query->where('group_id', (int) $request->input('group_id'));
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('q')) {
+            $q = '%'.$request->input('q').'%';
+            $query->where(function ($inner) use ($q): void {
+                $inner->where('name', 'like', $q)
+                    ->orWhere('code', 'like', $q)
+                    ->orWhere('phone', 'like', $q);
+            });
+        }
+
+        $customers = $query->orderBy('name')->paginate(15)->withQueryString();
+
+        $groups = CustomerGroup::query()
+            ->where('business_id', $business->getKey())
+            ->orderBy('name_ar')
+            ->get(['id', 'name_ar', 'is_active'])
+            ->map(fn (CustomerGroup $group) => [
+                'id' => $group->getKey(),
+                'name_ar' => $group->name_ar,
+                'is_active' => $group->is_active,
+            ])->all();
+
+        return Inertia::render('Parties/Customers/Index', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'customers' => $customers,
+            'groups' => $groups,
+            'filters' => $request->only(['group_id', 'status', 'q']),
+        ]);
+    }
+
+    public function create(int $business): Response
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('create', [Customer::class, $business]);
+
+        return Inertia::render('Parties/Customers/Create', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'groups' => $this->groupOptions($business->getKey()),
+            'priceLists' => $this->priceListOptions($business->getKey()),
+        ]);
+    }
+
+    public function store(int $business, StoreCustomerRequest $request): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        Gate::authorize('create', [Customer::class, $business]);
+
+        $data = $request->validated();
+
+        $customer = app(CreateCustomerAction::class)(
+            $business,
+            $data,
+            $data['contacts'] ?? [],
+            $data['addresses'] ?? [],
+            $request->user(),
+        );
+
+        return redirect()->route('businesses.parties.customers.show', [$business, $customer])
+            ->with('success', trans('parties.customer_created'));
+    }
+
+    public function show(int $business, int $customer): Response
+    {
+        $business = $this->accessibleBusiness($business);
+
+        $customer = $this->resolveCustomer($business->getKey(), $customer);
+        Gate::authorize('view', [Customer::class, $business]);
+
+        $customer->load(['group', 'contacts', 'addresses', 'defaultPriceList']);
+
+        $openingEntry = JournalEntry::query()
+            ->where('business_id', $business->getKey())
+            ->where('source_type', 'customer_opening')
+            ->where('source_id', $customer->getKey())
+            ->first();
+
+        return Inertia::render('Parties/Customers/Show', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'customer' => $this->customerData($customer),
+            'openingEntry' => $openingEntry === null ? null : [
+                'id' => $openingEntry->getKey(),
+                'document_number' => $openingEntry->document_number,
+            ],
+            'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'customer', $customer->getKey()),
+        ]);
+    }
+
+    public function edit(int $business, int $customer): Response
+    {
+        $business = $this->accessibleBusiness($business);
+
+        $customer = $this->resolveCustomer($business->getKey(), $customer);
+        Gate::authorize('update', [Customer::class, $business]);
+
+        if ($customer->is_walk_in) {
+            abort(403, trans('parties.walk_in_immutable'));
+        }
+
+        $customer->load(['contacts', 'addresses']);
+
+        return Inertia::render('Parties/Customers/Edit', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'customer' => $this->customerData($customer),
+            'groups' => $this->groupOptions($business->getKey()),
+            'priceLists' => $this->priceListOptions($business->getKey()),
+        ]);
+    }
+
+    public function update(int $business, int $customer, UpdateCustomerRequest $request): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+
+        $customer = $this->resolveCustomer($business->getKey(), $customer);
+        Gate::authorize('update', [Customer::class, $business]);
+
+        if ($customer->is_walk_in) {
+            abort(403, trans('parties.walk_in_immutable'));
+        }
+
+        $data = $request->validated();
+
+        $customer = app(UpdateCustomerAction::class)(
+            $business,
+            $customer,
+            $data,
+            $data['contacts'] ?? [],
+            $data['addresses'] ?? [],
+            $request->user(),
+        );
+
+        return redirect()->route('businesses.parties.customers.show', [$business, $customer])
+            ->with('success', trans('parties.customer_updated'));
+    }
+
+    private function resolveCustomer(int $businessId, int $customerId): Customer
+    {
+        return Customer::query()->where('business_id', $businessId)->findOrFail($customerId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function groupOptions(int $businessId): array
+    {
+        return CustomerGroup::query()
+            ->where('business_id', $businessId)
+            ->orderBy('name_ar')
+            ->get(['id', 'name_ar', 'is_active'])
+            ->map(fn (CustomerGroup $group) => [
+                'id' => $group->getKey(),
+                'name_ar' => $group->name_ar,
+                'is_active' => $group->is_active,
+            ])->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function priceListOptions(int $businessId): array
+    {
+        return PriceList::query()
+            ->where('business_id', $businessId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'status'])
+            ->map(fn (PriceList $list) => [
+                'id' => $list->getKey(),
+                'name' => $list->name,
+                'status' => $list->status,
+            ])->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function customerData(Customer $customer): array
+    {
+        return [
+            'id' => $customer->getKey(),
+            'code' => $customer->code,
+            'name' => $customer->name,
+            'group_id' => $customer->group_id,
+            'phone' => $customer->phone,
+            'tax_id' => $customer->tax_id,
+            'credit_limit' => $customer->credit_limit,
+            'payment_terms_days' => $customer->payment_terms_days,
+            'default_price_list_id' => $customer->default_price_list_id,
+            'status' => $customer->status,
+            'notes' => $customer->notes,
+            'opening_balance' => $customer->opening_balance,
+            'tags' => $customer->tags,
+            'is_walk_in' => $customer->is_walk_in,
+            'contacts' => $customer->contacts->map(fn ($c) => [
+                'id' => $c->getKey(),
+                'name' => $c->name,
+                'role' => $c->role,
+                'phone' => $c->phone,
+                'email' => $c->email,
+                'is_primary' => $c->is_primary,
+            ])->all(),
+            'addresses' => $customer->addresses->map(fn ($a) => [
+                'id' => $a->getKey(),
+                'label' => $a->label,
+                'governorate' => $a->governorate,
+                'city' => $a->city,
+                'address' => $a->address,
+                'is_default' => $a->is_default,
+            ])->all(),
+        ];
+    }
+}

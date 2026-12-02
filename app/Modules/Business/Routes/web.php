@@ -11,7 +11,10 @@ use App\Modules\Business\Controllers\BusinessController;
 use App\Modules\Business\Controllers\BusinessMemberController;
 use App\Modules\Business\Controllers\BusinessSettingsController;
 use App\Modules\Business\Controllers\CashAccountController;
+use App\Modules\Business\Controllers\CashAccountMovementsController;
+use App\Modules\Business\Controllers\CashReconciliationsController;
 use App\Modules\Business\Controllers\InviteController;
+use App\Modules\Business\Controllers\LinkedRecordsController;
 use App\Modules\Business\Controllers\RoleController;
 use App\Modules\Business\Controllers\SetupWizardController;
 use Illuminate\Support\Facades\Route;
@@ -105,8 +108,34 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
 
     Route::get('/businesses/{business}/cash-accounts', [CashAccountController::class, 'index'])
         ->name('businesses.cash-accounts.index');
+    Route::get('/businesses/{business}/cash-accounts/create', [CashAccountController::class, 'create'])
+        ->name('businesses.cash-accounts.create');
+    Route::post('/businesses/{business}/cash-accounts', [CashAccountController::class, 'store'])
+        ->name('businesses.cash-accounts.store');
     Route::get('/businesses/{business}/cash-accounts/{account}', [CashAccountController::class, 'show'])
         ->name('businesses.cash-accounts.show');
+    Route::get('/businesses/{business}/cash-accounts/{account}/edit', [CashAccountController::class, 'edit'])
+        ->name('businesses.cash-accounts.edit');
+    Route::put('/businesses/{business}/cash-accounts/{account}', [CashAccountController::class, 'update'])
+        ->name('businesses.cash-accounts.update');
+    Route::post('/businesses/{business}/cash-accounts/{account}/status', [CashAccountController::class, 'setStatus'])
+        ->name('businesses.cash-accounts.status');
+    Route::get('/businesses/{business}/cash-accounts/{account}/movements', [CashAccountMovementsController::class, 'index'])
+        ->name('businesses.cash-accounts.movements');
+    Route::get('/businesses/{business}/cash-accounts/{account}/reconciliations', [CashReconciliationsController::class, 'index'])
+        ->name('businesses.cash-accounts.reconciliations.index');
+    Route::get('/businesses/{business}/cash-accounts/{account}/reconciliations/create', [CashReconciliationsController::class, 'create'])
+        ->name('businesses.cash-accounts.reconciliations.create');
+    Route::post('/businesses/{business}/cash-accounts/{account}/reconciliations', [CashReconciliationsController::class, 'store'])
+        ->name('businesses.cash-accounts.reconciliations.store');
+    Route::get('/businesses/{business}/cash-accounts/{account}/reconciliations/{reconciliation}', [CashReconciliationsController::class, 'show'])
+        ->name('businesses.cash-accounts.reconciliations.show');
+    Route::post('/businesses/{business}/cash-accounts/{account}/reconciliations/{reconciliation}/approve', [CashReconciliationsController::class, 'approve'])
+        ->name('businesses.cash-accounts.reconciliations.approve');
+    Route::post('/businesses/{business}/cash-accounts/{account}/reconciliations/{reconciliation}/match', [CashReconciliationsController::class, 'match'])
+        ->name('businesses.cash-accounts.reconciliations.match');
+    Route::get('/businesses/{business}/linked-records/{type}/{id}', [LinkedRecordsController::class, 'show'])
+        ->name('businesses.linked-records.show');
     Route::get('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'index'])
         ->name('businesses.approval-rules.index');
     Route::patch('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'update'])

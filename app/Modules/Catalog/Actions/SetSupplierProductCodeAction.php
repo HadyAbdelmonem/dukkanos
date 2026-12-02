@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\SupplierProductCode;
 use App\Modules\Catalog\Support\ProductSearchTextService;
 use App\Modules\Identity\Models\User;
+use App\Modules\Parties\Models\Supplier;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Validation\ValidationException;
 
@@ -27,6 +28,12 @@ final class SetSupplierProductCodeAction extends Action
         /** @var Product $product */
         /** @var User $actor */
         [$product, $data, $actor] = $args;
+
+        if (($data['supplier_id'] ?? null) !== null && ! Supplier::query()->where('business_id', $product->business_id)->whereKey($data['supplier_id'])->exists()) {
+            throw ValidationException::withMessages([
+                'supplier_id' => trans('catalog.supplier_not_found'),
+            ]);
+        }
 
         $exists = SupplierProductCode::query()
             ->where('business_id', $product->business_id)
