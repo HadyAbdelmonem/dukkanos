@@ -233,6 +233,14 @@ final class RoleTemplates
                 'scope' => 'warehouse',
                 'description' => 'Record and reverse stock movements (enforced at F6.2).',
             ],
+            'purchase.view' => [
+                'scope' => 'tenant',
+                'description' => 'View purchase invoices and receipts.',
+            ],
+            'purchase.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit and post purchase invoices (enforced at F7.1).',
+            ],
             'product.view' => [
                 'scope' => 'tenant',
                 'description' => 'View product details.',
@@ -318,6 +326,8 @@ final class RoleTemplates
                 'warehouse.manage',
                 'stock.view',
                 'stock.manage',
+                'purchase.view',
+                'purchase.manage',
                 'payment_method.edit_settings',
                 'catalog.view',
                 'catalog.import',
@@ -368,6 +378,8 @@ final class RoleTemplates
                 'warehouse.manage',
                 'stock.view',
                 'stock.manage',
+                'purchase.view',
+                'purchase.manage',
                 'catalog.view',
                 'tax.manage',
                 'accounting.manage',

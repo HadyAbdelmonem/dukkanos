@@ -25,6 +25,20 @@ const props = defineProps<{
         type: string;
         branch_id: number | null;
     }[];
+    prefill: {
+        payment_type: string;
+        party_type: string | null;
+        party_id: number | null;
+        allocatable_type: string | null;
+        allocatable_id: number | null;
+    };
+    allocatableDocuments: {
+        type: string;
+        id: number | string;
+        document_number: string;
+        total: string;
+        outstanding: string;
+    }[];
 }>();
 
 interface SplitRow {
@@ -34,17 +48,32 @@ interface SplitRow {
     external_reference: string;
 }
 
+// F7.4: the invoice show page opens this
+// form pre-filled (a supplier payment
+// against one invoice). Each outstanding
+// document gets an allocation row; the
+// prefilled one defaults to its full
+// outstanding amount.
 const form = useForm({
-    payment_type: "receipt",
-    party_type: "",
-    party_id: "",
+    payment_type: props.prefill.payment_type,
+    party_type: props.prefill.party_type ?? "",
+    party_id: props.prefill.party_id !== null ? String(props.prefill.party_id) : "",
     total_amount: "",
     notes: "",
     idempotency_key: crypto.randomUUID(),
     splits: [
         { payment_method_id: "", cash_account_id: "", amount: "", external_reference: "" },
     ] as SplitRow[],
-    allocations: [] as never[],
+    allocations: props.allocatableDocuments.map((document) => ({
+        allocatable_type: document.type,
+        allocatable_id: document.id,
+        allocated_amount:
+            props.prefill.allocatable_type === document.type &&
+            props.prefill.allocatable_id !== null &&
+            String(props.prefill.allocatable_id) === String(document.id)
+                ? document.outstanding
+                : "",
+    })),
 });
 
 function addSplit(): void {
@@ -71,6 +100,10 @@ function submit(): void {
             amount: split.amount,
             external_reference: split.external_reference === "" ? null : split.external_reference,
         })),
+        allocations: data.allocations.filter(
+            (allocation) =>
+                allocation.allocated_amount !== "" && Number(allocation.allocated_amount) > 0,
+        ),
     })).post(`/businesses/${props.business.id}/payments`);
 }
 </script>
@@ -125,6 +158,24 @@ function submit(): void {
                     </button>
                 </div>
                 <button type="button" @click="addSplit">{{ $t("app.actions.add_line") }}</button>
+            </fieldset>
+
+            <fieldset v-if="props.allocatableDocuments.length > 0">
+                <legend>{{ $t("payments.allocations") }}</legend>
+                <div
+                    v-for="(document, index) in props.allocatableDocuments"
+                    :key="`${document.type}-${document.id}`"
+                >
+                    <span>{{ document.document_number }}</span>
+                    <span>{{ $t("payments.outstanding_amount") }}: {{ document.outstanding }}</span>
+                    <input
+                        v-model="form.allocations[index].allocated_amount"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        :placeholder="$t('payments.allocated_amount')"
+                    />
+                </div>
             </fieldset>
             <div v-if="form.errors.splits">{{ form.errors.splits }}</div>
 

@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Purchasing\Actions;
+
+use App\Actions\Action;
+use App\Modules\Business\Models\Business;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
+use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
+use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
+use App\Shared\Audit\AuditLogger;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Edits a DRAFT purchase invoice (F7.1).
+ * Lines are replaced wholesale; every amount
+ * is recomputed by the calculator. A posted
+ * invoice is never edited — correction is a
+ * reversal / return (F7.5).
+ *
+ * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
+ */
+final class UpdatePurchaseInvoiceAction extends Action
+{
+    public function __construct(
+        private readonly PurchaseInvoiceLineResolver $resolver,
+        private readonly PurchaseInvoiceCalculator $calculator,
+    ) {}
+
+    protected function handle(mixed ...$args): mixed
+    {
+        /** @var Business $business */
+        /** @var PurchaseInvoice $invoice */
+        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
+        /** @var User $actor */
+        [$business, $invoice, $data, $actor] = $args;
+
+        $businessId = (int) $business->getKey();
+
+        if ((int) $invoice->business_id !== $businessId) {
+            throw ValidationException::withMessages([
+                'invoice' => trans('purchasing.invoice_foreign'),
+            ]);
+        }
+
+        if (! $invoice->isDraft()) {
+            throw ValidationException::withMessages([
+                'invoice' => trans('purchasing.not_draft'),
+            ]);
+        }
+
+        $supplierId = isset($data['supplier_id']) ? (int) $data['supplier_id'] : (int) $invoice->supplier_id;
+
+        $supplier = Supplier::query()
+            ->where('business_id', $businessId)
+            ->find($supplierId);
+
+        if ($supplier === null) {
+            throw ValidationException::withMessages([
+                'supplier_id' => trans('purchasing.supplier_foreign'),
+            ]);
+        }
+
+        if ($supplier->isBlocked()) {
+            throw ValidationException::withMessages([
+                'supplier_id' => trans('purchasing.supplier_blocked'),
+            ]);
+        }
+
+        $warehouseId = array_key_exists('warehouse_id', $data)
+            ? ($data['warehouse_id'] !== null ? (int) $data['warehouse_id'] : null)
+            : $invoice->warehouse_id;
+
+        if ($warehouseId !== null) {
+            $warehouse = Warehouse::query()
+                ->where('business_id', $businessId)
+                ->find($warehouseId);
+
+            if ($warehouse === null) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => trans('purchasing.warehouse_foreign'),
+                ]);
+            }
+        }
+
+        $branchId = array_key_exists('branch_id', $data)
+            ? ($data['branch_id'] !== null ? (int) $data['branch_id'] : null)
+            : $invoice->branch_id;
+
+        if ($branchId !== null && ! $business->branches()->whereKey($branchId)->exists()) {
+            throw ValidationException::withMessages([
+                'branch_id' => trans('purchasing.branch_foreign'),
+            ]);
+        }
+
+        $freightAmount = (string) ($data['freight_amount'] ?? $invoice->freight_amount);
+        $freightAllocation = (string) ($data['freight_allocation'] ?? $invoice->freight_allocation);
+        $invoiceDiscount = (string) ($data['discount_amount'] ?? $invoice->discount_amount);
+        $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? $invoice->is_tax_inclusive);
+
+        if ((float) $freightAmount < 0) {
+            throw ValidationException::withMessages([
+                'freight_amount' => trans('purchasing.freight_negative'),
+            ]);
+        }
+
+        if (! in_array($freightAllocation, PurchaseInvoice::FREIGHT_ALLOCATIONS, true)) {
+            throw ValidationException::withMessages([
+                'freight_allocation' => trans('purchasing.freight_allocation_unknown'),
+            ]);
+        }
+
+        if ((float) $invoiceDiscount < 0) {
+            throw ValidationException::withMessages([
+                'discount_amount' => trans('purchasing.discount_negative'),
+            ]);
+        }
+
+        // The amounts are ALWAYS recomputed — a
+        // header-only edit (freight, discount,
+        // tax treatment) changes the totals
+        // too. With new lines the input is
+        // resolved from the request; otherwise
+        // it is rebuilt from the stored lines.
+        $rawLines = $data['lines'] ?? null;
+
+        if ($rawLines !== null && $rawLines === []) {
+            throw ValidationException::withMessages([
+                'lines' => trans('purchasing.lines_empty'),
+            ]);
+        }
+
+        $resolved = $rawLines !== null
+            ? $this->resolver->resolve($business, $rawLines)
+            : $this->storedLines($business, $invoice);
+
+        $netSum = BigDecimal::zero();
+
+        foreach ($resolved as $line) {
+            $netSum = $netSum->plus(
+                BigDecimal::of($line['unit_quantity'])
+                    ->multipliedBy($line['unit_cost'])
+                    ->minus($line['discount_amount'])
+            );
+        }
+
+        if (BigDecimal::of($invoiceDiscount)->isGreaterThan($netSum)) {
+            throw ValidationException::withMessages([
+                'discount_amount' => trans('purchasing.discount_exceeds_total'),
+            ]);
+        }
+
+        $computed = $this->calculator->compute(
+            $business,
+            $resolved,
+            $freightAmount,
+            $freightAllocation,
+            $invoiceDiscount,
+            $isTaxInclusive,
+            CarbonImmutable::today(),
+        );
+
+        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed): PurchaseInvoice {
+            $invoice->update([
+                'supplier_id' => $supplierId,
+                'warehouse_id' => $warehouseId,
+                'branch_id' => $branchId,
+                'freight_amount' => $freightAmount,
+                'freight_allocation' => $freightAllocation,
+                'discount_amount' => $invoiceDiscount,
+                'is_tax_inclusive' => $isTaxInclusive,
+                'total_amount' => $computed['total'],
+                'notes' => $data['notes'] ?? $invoice->notes,
+            ]);
+
+            $invoice->lines()->delete();
+
+            foreach ($computed['lines'] as $line) {
+                $invoice->lines()->create([
+                    'product_id' => $line['product']->getKey(),
+                    'variant_id' => $line['variant_id'],
+                    'unit_id' => $line['unit_id'],
+                    'unit_quantity' => $line['unit_quantity'],
+                    'conversion_factor_snapshot' => $line['conversion_factor'],
+                    'base_quantity' => $line['base_quantity'],
+                    'unit_cost' => $line['unit_cost'],
+                    'discount_amount' => $line['discount_amount'],
+                    'allocated_discount_amount' => $line['allocated_discount_amount'],
+                    'allocated_freight_amount' => $line['allocated_freight_amount'],
+                    'tax_amount' => $line['tax_amount'],
+                    'line_total' => $line['line_total'],
+                    'cost_snapshot' => $line['cost_snapshot'],
+                ]);
+            }
+
+            AuditLogger::record('purchasing.invoice_updated', $invoice, [
+                'document_number' => $invoice->document_number,
+                'total_amount' => $invoice->total_amount,
+            ], $actor, $businessId);
+
+            return $invoice->fresh();
+        });
+    }
+
+    /**
+     * Rebuilds the calculator's input from the
+     * invoice's stored lines (header-only
+     * edits): the product is re-resolved, the
+     * stored unit snapshot is reused as-is.
+     *
+     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string}>
+     */
+    private function storedLines(Business $business, PurchaseInvoice $invoice): array
+    {
+        $resolved = [];
+
+        foreach ($invoice->lines()->with('product')->get() as $stored) {
+            $resolved[] = [
+                'product' => $stored->product,
+                'variant_id' => $stored->variant_id,
+                'unit_id' => $stored->unit_id,
+                'unit_quantity' => (string) $stored->unit_quantity,
+                'conversion_factor' => (string) $stored->conversion_factor_snapshot,
+                'base_quantity' => (string) $stored->base_quantity,
+                'unit_cost' => (string) $stored->unit_cost,
+                'discount_amount' => (string) $stored->discount_amount,
+            ];
+        }
+
+        return $resolved;
+    }
+}

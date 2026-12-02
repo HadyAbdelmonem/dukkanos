@@ -10,6 +10,7 @@ return [
     'deactivate' => 'إلغاء التفعيل',
     'activate' => 'تفعيل',
     'filter' => 'تصفية',
+    'export' => 'تصدير',
     'all' => 'الكل',
     'default' => 'افتراضي',
     'previous' => 'السابق',

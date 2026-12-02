@@ -14,7 +14,9 @@ use App\Modules\Payments\Actions\ReversePaymentAction;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Requests\StorePaymentRequest;
+use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Shared\LinkedRecords\LinkedRecordsService;
+use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -55,6 +57,36 @@ final class PaymentsController extends Controller
         $business = $this->accessibleBusiness($business);
         Gate::authorize('create', [Payment::class, $business]);
 
+        // F7.4 prefill: the invoice show page
+        // opens this form with the supplier +
+        // the invoice to pay. The outstanding
+        // amounts are resolved server-side
+        // (never from the client).
+        $partyType = request()->query('party_type');
+        $partyId = request()->query('party_id');
+        $prefillType = request()->query('allocatable_type');
+        $prefillId = request()->query('allocatable_id');
+
+        $documents = [];
+
+        if ($partyType === 'supplier' && is_numeric($partyId)) {
+            foreach (AllocatableDocumentRegistry::listForParty($business, 'supplier', (int) $partyId) as $document) {
+                $resolved = AllocatableDocumentRegistry::resolve($business, $document['type'], $document['id']);
+
+                if ($resolved === null || ! BigDecimal::of($resolved['outstanding'])->isPositive()) {
+                    continue;
+                }
+
+                $documents[] = [
+                    'type' => $document['type'],
+                    'id' => $document['id'],
+                    'document_number' => $document['document_number'],
+                    'total' => $document['total'],
+                    'outstanding' => $resolved['outstanding'],
+                ];
+            }
+        }
+
         return Inertia::render('Business/Payments/Create', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'methods' => PaymentMethod::query()
@@ -67,6 +99,14 @@ final class PaymentsController extends Controller
                 ->where('status', CashAccount::STATUS_ACTIVE)
                 ->orderBy('name_ar')
                 ->get(['id', 'name_ar', 'name_en', 'type', 'branch_id']),
+            'prefill' => [
+                'payment_type' => 'payment',
+                'party_type' => $partyType === 'supplier' ? 'supplier' : null,
+                'party_id' => is_numeric($partyId) ? (int) $partyId : null,
+                'allocatable_type' => $prefillType === 'purchase_invoice' ? 'purchase_invoice' : null,
+                'allocatable_id' => is_numeric($prefillId) ? (int) $prefillId : null,
+            ],
+            'allocatableDocuments' => $documents,
         ]);
     }
 

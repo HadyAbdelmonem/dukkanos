@@ -15,6 +15,7 @@ use App\Modules\Inventory\Services\CostingService;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -139,6 +140,11 @@ final class RecordStockMovementAction extends Action
                 'base_quantity' => (string) $baseQuantity,
                 'unit_cost' => $data['unit_cost'] ?? '0.0000',
                 'created_by' => $actor->getKey(),
+                // The ledger's date column: the
+                // model disables timestamps, so
+                // the writer stamps it (the F7.8
+                // velocity window reads it).
+                'created_at' => CarbonImmutable::now(),
             ]);
 
             $balance->update(['on_hand' => (string) $newOnHand->toScale(3, RoundingMode::HalfUp)]);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -125,6 +125,48 @@ const props = defineProps<{
     duplicate_candidates: DuplicateCandidate[];
     relationships: RelationshipRow[];
     relationshipTypes: string[];
+    suppliers: { id: number; name: string }[];
+    supplier_prices: {
+        summary: {
+            last_from_supplier: {
+                cost: string;
+                date: string;
+                currency: string;
+                document_number: string;
+            } | null;
+            last_from_any: {
+                cost: string;
+                date: string;
+                currency: string;
+                document_number: string;
+            } | null;
+            lowest_12m: string | null;
+            average_cost: string | null;
+            threshold: string;
+        };
+        history: {
+            cost: string;
+            date: string;
+            currency: string;
+            supplier_id: number;
+            supplier_name: string;
+            document_number: string;
+            base_quantity: string;
+            invoice_id: number;
+        }[];
+        quotes: {
+            id: number;
+            supplier_id: number;
+            supplier_name: string;
+            price: string;
+            currency: string;
+            verified: boolean;
+            valid_from: string | null;
+            valid_until: string | null;
+        }[];
+        sparkline: { date: string; cost: string }[];
+        substitutes: { id: number; name_ar: string; type: string }[];
+    };
 }>();
 
 const base = `/businesses/${props.business.id}/products/${props.product.id}`;
@@ -162,6 +204,14 @@ const supplierCodeForm = useForm({
 const relationshipForm = useForm({
     related_product_id: "",
     type: "substitute",
+});
+const quoteForm = useForm({
+    supplier_id: "",
+    price: "",
+    currency: "EGP",
+    verified: false,
+    valid_from: "",
+    valid_until: "",
 });
 
 const deleteImageId = ref<number | null>(null);
@@ -244,6 +294,43 @@ function submitSupplierCode(): void {
             onSuccess: () => supplierCodeForm.reset(),
         });
 }
+
+function submitQuote(): void {
+    quoteForm
+        .transform((data) => ({
+            ...data,
+            supplier_id: Number(data.supplier_id),
+            valid_from: data.valid_from.trim() === "" ? null : data.valid_from.trim(),
+            valid_until: data.valid_until.trim() === "" ? null : data.valid_until.trim(),
+        }))
+        .post(`${base}/supplier-prices`, {
+            preserveScroll: true,
+            onSuccess: () => quoteForm.reset(),
+        });
+}
+
+// The sparkline (F7.6): an inline SVG
+// polyline of the cost over time — no
+// chart library. Points are the posted
+// invoice costs in the base currency,
+// oldest first.
+const sparklinePoints = computed(() => {
+    const points = props.supplier_prices.sparkline;
+    if (points.length === 0) {
+        return "";
+    }
+    const costs = points.map((point) => Number(point.cost));
+    const min = Math.min(...costs);
+    const max = Math.max(...costs);
+    const span = max - min || 1;
+    return points
+        .map((point, index) => {
+            const x = points.length === 1 ? 50 : (index / (points.length - 1)) * 100;
+            const y = 38 - ((Number(point.cost) - min) / span) * 36;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(" ");
+});
 
 function submitRelationship(): void {
     relationshipForm
@@ -638,6 +725,114 @@ function confirmDeleteAlias(): void {
                 {{ $t("catalog.add_supplier_code") }}
             </button>
         </form>
+
+        <h2>{{ $t("purchasing.supplier_prices") }}</h2>
+        <div class="flex flex-wrap gap-4">
+            <p>
+                {{ $t("purchasing.last_from_any") }}:
+                {{ supplier_prices.summary.last_from_any?.cost ?? "—" }}
+                <span v-if="supplier_prices.summary.last_from_any !== null">
+                    ({{ supplier_prices.summary.last_from_any.date }})
+                </span>
+            </p>
+            <p>
+                {{ $t("purchasing.lowest_12m") }}:
+                {{ supplier_prices.summary.lowest_12m ?? "—" }}
+            </p>
+            <p>
+                {{ $t("purchasing.average_cost") }}:
+                {{ supplier_prices.summary.average_cost ?? "—" }}
+            </p>
+        </div>
+
+        <svg
+            v-if="sparklinePoints !== ''"
+            viewBox="0 0 100 40"
+            class="h-16 w-full border"
+            role="img"
+            :aria-label="$t('purchasing.price_history')"
+        >
+            <polyline
+                :points="sparklinePoints"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+            />
+        </svg>
+
+        <EmptyState
+            v-if="supplier_prices.history.length === 0"
+            :title="$t('purchasing.price_history')"
+        />
+        <table v-else class="w-full border">
+            <thead>
+                <tr class="bg-slate-100">
+                    <th class="border p-2 text-start">{{ $t("purchasing.date") }}</th>
+                    <th class="border p-2 text-start">{{ $t("purchasing.supplier") }}</th>
+                    <th class="border p-2 text-start">{{ $t("purchasing.cost_snapshot") }}</th>
+                    <th class="border p-2 text-start">{{ $t("purchasing.document_number") }}</th>
+                    <th class="border p-2 text-start">{{ $t("purchasing.currency") }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    v-for="row in supplier_prices.history"
+                    :key="row.invoice_id + '-' + row.document_number"
+                >
+                    <td class="border p-2">{{ row.date }}</td>
+                    <td class="border p-2">{{ row.supplier_name }}</td>
+                    <td class="border p-2">{{ row.cost }}</td>
+                    <td class="border p-2">{{ row.document_number }}</td>
+                    <td class="border p-2">{{ row.currency }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3>{{ $t("purchasing.verified_quote") }}</h3>
+        <ul v-if="supplier_prices.quotes.length > 0">
+            <li v-for="quote in supplier_prices.quotes" :key="quote.id">
+                {{ quote.supplier_name }} — {{ quote.price }} {{ quote.currency }}
+                <span v-if="quote.verified">({{ $t("purchasing.verified") }})</span>
+                <span v-else>({{ $t("purchasing.unverified_quote") }})</span>
+            </li>
+        </ul>
+        <form @submit.prevent="submitQuote">
+            <label>
+                {{ $t("purchasing.supplier") }}
+                <select v-model="quoteForm.supplier_id" required>
+                    <option value="">—</option>
+                    <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
+                        {{ supplier.name }}
+                    </option>
+                </select>
+            </label>
+            <label>
+                {{ $t("pricing.price") }}
+                <input v-model="quoteForm.price" type="text" inputmode="decimal" required />
+            </label>
+            <label>
+                {{ $t("purchasing.currency") }}
+                <input v-model="quoteForm.currency" type="text" required />
+            </label>
+            <label>
+                <input v-model="quoteForm.verified" type="checkbox" />
+                {{ $t("purchasing.verified") }}
+            </label>
+            <button type="submit" :disabled="quoteForm.processing">
+                {{ $t("purchasing.add_supplier_price") }}
+            </button>
+        </form>
+
+        <h3>{{ $t("purchasing.substitutes") }}</h3>
+        <EmptyState
+            v-if="supplier_prices.substitutes.length === 0"
+            :title="$t('purchasing.substitutes')"
+        />
+        <ul v-else>
+            <li v-for="row in supplier_prices.substitutes" :key="row.id">
+                {{ row.name_ar }} — {{ $t(`catalog.relationship_${row.type}`) }}
+            </li>
+        </ul>
 
         <h2>{{ $t("catalog.related_products") }}</h2>
         <EmptyState v-if="relationships.length === 0" :title="$t('catalog.related_products')" />

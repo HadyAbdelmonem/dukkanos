@@ -3502,5 +3502,409 @@ PHPStan OK L6, ESLint 11 warnings
 clean, Vitest 24 passed, build 3.25s,
 `migrate:fresh --seed` clean (105
 migrations), serve smoke ok (port 8051,
-welcome 200). Follow-up snapshot push
-below; CI run #12 to be filled after it.
+welcome 200). Follow-up snapshot push: local commit
+`50bc11b` pushed as **`1d153a84`** on
+main (8 paths, sync record #16).
+
+CI run #12 — SUCCESS, all 9 jobs green
+on real MySQL 8.4 (run https://github.com/HadyAbdelmonem/dukkanos/actions/runs/46837892528, head `1d153a84`, triggered 2 Dec 2026 10:03 EET, duration 5m03s, checked via the browser ~10:11 EET): Backend tests (Pest on MySQL 8.4) 4m41s, Lint 53s, PHPStan 34s, Vitest 30s (24 tests), vue-tsc 25s, Vite build 25s, **Migrate fresh + seed (MySQL 8.4) 50s — passes now**, security audit 12s, E2E smoke 1m01s. 19 non-failing warning annotations (mostly Node.js 20 deprecation warnings + known ESLint warnings) — no action needed. The Phases 4 + 5 + 6 joint push is now fully verified on real MySQL 8.4.
+
+## 80. F7.1 — Purchase invoices DONE (2 Dec 2026)
+
+Draft → posted. Posting creates exactly
+one `purchase_receipts` row, one
+`purchase_receipt` movement per line
+(unit_cost = landed cost per BASE unit)
+and one balanced journal (Dr inventory
+goods + freight, Dr VAT input / Cr
+payables) in one transaction under the
+F6.9 deadlock retry (ADR-006 purchase
+order: supplier row, then stock balances
+ascending). The calculator is the one
+place the money is computed; the draft
+stores computed values and posting
+recomputes from the stored lines.
+Freight by value / by quantity and the
+invoice discount allocate pro-rata with
+the largest-line remainder (sum exact).
+Tax per line through the F3.9 seam
+(inclusive extracts, exclusive adds).
+Idempotency (E7.9): same key + hash
+returns the original posted invoice,
+a different payload refuses 409.
+Attachments via the F2.7 service
+(`attachable_type` = `PurchaseInvoice`).
+Permissions `purchase.view` +
+`purchase.manage` (Manager + Accountant;
+backfill 000106). `purchase_order_id` is
+a plain integer until F7.2 (no
+`purchase_orders` table yet).
+
+Verified: Pest 821 passed (4959
+assertions, 14 new), Pint PASS 841,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.33s,
+`migrate:fresh --seed` clean (109
+migrations), serve smoke ok (port 8052,
+welcome 200). Deliberate-failure proof:
+dropping the largest-line remainder
+failed the freight test (9.9999 ≠ 10.0);
+restoring passed all 14. **E7.1 / E7.4 /
+E7.5 / E7.9 (retry half) verified.**
+
+## 81. F7.2 — Purchase orders DONE (2 Dec 2026)
+
+Draft → approved → partially_received →
+received → closed (cancelled is terminal
+from draft / approved). Creation lands in
+`approved` or `pending_approval` under
+the new F2.9 `purchase_order` rule (the
+F6.5 pattern; the actions list is now
+six). The received status is DERIVED from
+the posted invoices linked to the order
+(`PurchaseOrderStatusService`) — the F7.1
+post action refreshes the linked order
+after posting. Conversion creates a DRAFT
+invoice through the F7.1 create action
+with only the remaining quantities, in
+the order's unit at the order's cost
+(precision-aware, floored; a remainder
+smaller than one unit step falls back to
+the base unit at the cost per base unit).
+`purchase_invoices.purchase_order_id`
+became a real FK (000109). Permissions
+reuse `purchase.view` / `purchase.manage`
+— no new keys.
+
+Verified: Pest 833 passed (5051
+assertions, 12 new), Pint PASS 860,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.53s,
+`migrate:fresh --seed` clean (112
+migrations), serve smoke ok (port 8053,
+welcome 200). Deliberate-failure proof:
+weakening `isConvertible()` failed the
+draft-refusal test; restoring passed it.
+**E7.2 lifecycle half verified (the
+payment half is F7.4's).**
+
+## 82. F7.3 — Receiving DONE (2 Dec 2026)
+
+A receipt is its own document: created
+from an order (draft → posted), it posts
+one `purchase_receipt` movement per line
+(the weighted-average update, F6.7). The
+cost per base unit comes from the order
+line, never the client. An order line now
+has two tracks — remaining-to-receive
+(ordered − received) and remaining-to-
+invoice (ordered − invoiced) — and the
+status follows the received track. The
+auto-receipt created by an invoice posting
+gained lines, so the received derivation
+counts it; an invoice posting moves only
+the UNRECEIVED portion of each line (the
+received-but-not-yet-invoiced quantity —
+an earlier invoice's auto-receipt must not
+be subtracted again; that bug was caught
+by the F7.2 partial-receiving test in the
+full suite and fixed). A receipt never
+posts a journal — the GL inventory moves
+when the invoice posts. The receipt show
+page prints F3.8 barcode labels from its
+lines. Permissions reuse `purchase.view`
+/ `purchase.manage`.
+
+Verified: Pest 842 passed (5126
+assertions, 9 new), Pint PASS 872,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.86s,
+`migrate:fresh --seed` clean (114
+migrations), serve smoke ok (port 8054,
+welcome 200). Deliberate-failure proof:
+weakening the draft guard failed the
+re-post test; restoring passed it.
+**E7.3 verified.**
+
+## 83. F7.4 — Supplier payments DONE (2 Dec 2026)
+
+No new payment action: the F5.6 engine
+records supplier payments, and F7.4
+registers the `purchase_invoice`
+allocatable document (resolver + lister)
+it allocates against — POSTED invoices
+only (a draft has no payable). The
+payment form lists the supplier's
+outstanding purchase invoices with an
+amount per invoice; the invoice show
+page opens it pre-filled ("pay supplier").
+Full / partial / credit payments, supplier
+advances (no allocations → Dr supplier
+advances), splits across methods, and
+overpayments as explicit unapplied
+credit all run through the existing
+engine + the F4.8 matrix. The supplier
+statement and aging now list purchase
+invoices (via the lister). No migration.
+
+Verified: Pest 853 passed (5170
+assertions, 11 new), Pint PASS 874,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.92s,
+`migrate:fresh --seed` clean (114
+migrations), serve smoke ok (port 8055,
+welcome 200). Deliberate-failure proof:
+weakening the resolver to drafts only
+failed the full-payment test; restoring
+passed it. **E7.2 fully verified now
+(lifecycle half F7.2 + payment half
+here).**
+
+## 84. F7.5 — Purchase returns DONE (2 Dec 2026)
+
+A purchase return is its own document
+(draft → posted), linked to a posted
+invoice by default; a no-invoice return
+needs the business setting
+`return_policy = allow_unlinked` plus a
+reason. The lines take the original
+invoice line's cost (the goods leave at
+the cost they entered at) and reverse
+the tax pro-rata; a no-invoice return
+takes the current average cost. The
+returnable quantity is the received
+quantity minus earlier posted returns,
+capped per key AND per invoice line.
+The disposition decides where the
+goods go: restock / damaged out of the
+warehouse, quarantine into the
+quarantine warehouse (a `transfer_in`
+movement) — and all three reduce the
+payable. Posting writes one negative
+`purchase_return` movement per line and
+one balanced journal (Dr payables / Cr
+inventory / Cr VAT input, the tax leg
+only when positive). The F7.4 resolver
+and the invoice show page now net the
+payable off returns. No cash refund —
+that is the F7.7 RMA Credited flow.
+
+Verified: Pest 864 passed (5207
+assertions, 11 new), Pint PASS 889,
+PHPStan OK L6, ESLint 11 warnings
+(baseline), Prettier clean, vue-tsc
+clean, Vitest 24 passed, build 3.69s,
+`migrate:fresh --seed` clean (116
+migrations — 2 new), serve smoke ok
+(port 8056, welcome 200).
+Deliberate-failure proof: weakening
+the returnable cap failed the
+beyond-received test; restoring passed
+it. **E7.6 verified.**
+
+## 85. F7.6 — Last purchase price & supplier price intelligence DONE (2 Dec 2026)
+
+Every price point is a POSTED invoice
+line's `cost_snapshot` (landed cost per
+base unit). The invoice form shows per
+line: the last price from this supplier
+(with date), the last from any supplier,
+the lowest in the last 12 months, and
+the average cost — with a warning when
+the change reaches the business
+threshold (a setting, default 5%).
+The product page has a "Supplier
+prices" tab: the per-supplier history
+table, a sparkline (inline SVG, no
+library), verified quotes beside the
+invoice prices, and the substitute /
+compatible suggestions (F3.11). After
+an invoice is posted, the show page
+prompts on the flagged lines with the
+selling price that keeps the target
+margin, and updating it goes through
+the price action (so the price history
+records it). A comparison report
+(product/category filter) shows the
+lowest verified quote beside the
+lowest invoice price, with a CSV
+export. A price in another currency is
+listed, never compared.
+
+Verified: Pest 871 passed (5259
+assertions, 7 new), Pint PASS 898,
+PHPStan OK L6, ESLint 12 warnings
+(11 baseline + one new snake_case-prop
+warning of the same pre-existing kind),
+Prettier clean, vue-tsc clean, Vitest
+24 passed, build 3.69s,
+`migrate:fresh --seed` clean (118
+migrations — 2 new), serve smoke ok
+(port 8057, welcome 200).
+Deliberate-failure proof: removing the
+posted-only filter failed the
+draft-exclusion test; restoring passed
+it. **E7.7 verified.**
+
+## 86. F7.7 — Supplier RMA DONE (2 Dec 2026)
+
+A defective / warranty return to a
+supplier is its own document
+(`RMA-`): draft → logged → sent →
+(replaced | credited | repaired |
+rejected) → closed. Logging moves the
+defective goods to the quarantine
+warehouse (no journal — the value only
+changes location). Replaced stocks the
+replacement in at the original cost
+(a like-for-like exchange, no journal)
+and the defective goods leave
+quarantine. Credited writes a real
+supplier credit note (`CRN-`) + the
+journal (Dr payables / Cr inventory),
+and the payable falls in the F7.4
+resolver. Repaired returns the goods to
+sellable. Rejected takes a disposition:
+write-off or return-to-customer (the
+journal Dr `inventory_adjustment` / Cr
+inventory) or sell-as-is (back to
+sellable). The warranty check refuses
+logging past `warranty_until` unless
+explicitly marked out-of-warranty with
+a reason. Each line links to a POSTED
+purchase invoice line (the cost is that
+line's `cost_snapshot`, the cap is the
+F7.5 returnable rule — a draft RMA
+reserves nothing, a logged RMA claims
+the goods). The index lists the open
+RMAs with their age in days and a
+per-supplier summary. The Phase 10
+open-RMA alert is not here.
+
+Verified: Pest 879 passed (5309
+assertions, 8 new), Pint PASS 919,
+PHPStan OK L6, ESLint 12 warnings
+(baseline, unchanged), Prettier clean,
+vue-tsc clean, Vitest 24 passed, build
+4.05s, `migrate:fresh --seed` clean
+(121 migrations — 3 new), serve smoke
+ok (port 8058, welcome 200).
+Deliberate-failure proof: removing the
+returnable cap failed the
+beyond-received test; restoring passed
+it. **E7.8 verified.**
+
+## 87. F7.8 — Suggested purchase list DONE (2 Dec 2026)
+
+The suggested purchase list is
+computed live — never stored, so it
+can never go stale. For each active
+product, the on-hand is the sum of the
+sellable warehouses only (quarantine /
+damaged / in-transit goods cannot be
+sold). Two reasons to suggest: below
+minimum stock (the quantity is the
+reorder quantity when set, else the
+shortfall) and fast-moving (the daily
+velocity is the `sale_issue` base
+quantity of the last 30 days / 30; the
+item is suggested when the projected
+run-out is ≤ 7 days, with a month's
+cover). When both apply, the larger
+quantity wins and both reasons are
+shown. The page groups the suggestions
+by default supplier; one click per
+group creates the order through the
+F7.2 create action (creation lands in
+`approved` or `pending_approval` —
+the F7.2 rule), with the last purchase
+cost from any supplier (F7.6) or
+0.0000 when no purchase exists yet.
+Products without a default supplier
+are listed under "no supplier" with a
+supplier select. The staff may adjust
+the quantities before clicking.
+
+One shared fix rode along: the
+movement writer now stamps
+`created_at` (the ledger's date
+column — the model disables
+timestamps, so the writer must set
+it) and `created_at` joined the
+`StockMovement` Fillable list. The
+F7.8 velocity window reads that
+column.
+
+Verified: Pest 885 passed (5337
+assertions, 6 new), Pint PASS 922,
+PHPStan OK L6, ESLint 12 warnings
+(baseline, unchanged), Prettier clean,
+vue-tsc clean, Vitest 24 passed, build
+3.28s, `migrate:fresh --seed` clean
+(121 migrations — none new), serve
+smoke ok (port 8059, welcome 200).
+Deliberate-failure proof: weakening
+the below-minimum check to `<=`
+failed the at-minimum test; restoring
+passed it.
+
+## 88. F7.9 — Journals DONE (2 Dec 2026) — Phase 7 COMPLETE
+
+F7.9 is the verification feature: every
+purchasing journal already posts
+through the F4.4 PostingService, and
+F7.9 proves the whole set is correct
+and complete. The Phase 7 gate is
+proven by two tests: the payables
+sub-ledger (every posted invoice's
+total − allocated − returned −
+credited) equals the Payables GL
+balance through invoices (one with
+freight), a partial payment, a return
+and an RMA credit — 360 → 260 → 210 →
+182.5000 on both sides at every step;
+and the quarantine warehouse balance
+equals the open RMA lines' base
+quantities (3.000 = 3.000). A cash
+purchase is an invoice plus an
+immediate full payment — the payables
+GL is 0 and the cash account is down
+by the invoice total. A post refused
+inside its transaction leaves no
+receipt, no movements, no journal, and
+the invoice still draft. A duplicate
+post with a different key is refused
+and the one journal stands.
+
+Verified: Pest 890 passed (5358
+assertions, 5 new), Pint PASS 923,
+PHPStan OK L6, ESLint 12 warnings
+(baseline, unchanged), Prettier clean,
+vue-tsc clean, Vitest 24 passed, build
+3.69s, `migrate:fresh --seed` clean
+(121 migrations — none new), serve
+smoke ok (port 8060, welcome 200).
+Deliberate-failure proof: zeroing the
+credit journal's payables leg failed
+the sub-ledger == GL test; restoring
+passed it. **E7.9 fully verified**
+(retry half at F7.1, rollback half
+here). **Phase 7 gate conditions met:
+payables sub-ledger == Payables GL;
+quarantine stock reconciles.**
+
+Phase 7 is now complete (F7.1–F7.9
+all Done). All E7 cases verified:
+E7.1, E7.2, E7.3, E7.4, E7.5, E7.6,
+E7.7, E7.8, E7.9.
+
+## 89. Phase 7 gate decisions + Phase 8 instructions (Hady, 2 Dec 2026 ~12:59 EET)
+
+1. **Phase 7 gate: APPROVED once the Phase 7 CI run passes green on real MySQL 8.4.** The gate conditions are already proven locally (PROJECT_STATUS §88): payables sub-ledger == Payables GL; quarantine stock reconciles. The CI run is the real-MySQL 8.4 confirmation.
+2. **F7.8 Appendix E gap — CONFIRMED closed.** F7.8 has no dedicated Appendix E case (the E7 list runs E7.1–E7.7, E7.8 RMA, E7.9 — no suggested-purchase case). The Phase 0 gate decision (1 Dec 2026) approved closing the 4 gaps (F7.8, F11.5, F11.6, F12.14) via dedicated tests at implementation time. F7.8's dedicated test is `tests/Feature/Purchasing/SuggestedPurchaseTest.php` (6 tests: below-minimum with the reorder quantity, at-minimum not suggested, fast-moving run-out under/over 7 days, quarantine excluded from on-hand, one draft order per supplier with the last purchase cost, cashier forbidden + unsuggested item refused) — all passing as part of Pest 885. The FEATURE_LEDGER F7.8 acceptance cell now records it.
+3. **Proceed to Phase 8 (Sales, POS, orders & deposits, returns)** immediately after the Phase 7 push/CI verification, strictly one F-ID at a time starting with **F8.1** (Pricing/tax engine — server-authoritative).
+4. Phase 0 scope rules stay active for Phase 8: integrate cable-roll cutting (F6.12) cleanly into sales/POS lines (F8.2 / F8.3); build basic warranty cards/claims (F8.15) as active pilot scope; include a simple printed delivery/dispatch slip (Q22), while keeping full delivery/dispatch management (F8.14) and advanced promotion execution (F8.13) deferred to Phase 16 per ADR-013.

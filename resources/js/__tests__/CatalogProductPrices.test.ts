@@ -83,6 +83,20 @@ function mountShow(prices: PriceRow[], suggested: Record<string, string> = {}) {
             duplicate_candidates: [],
             relationships: [],
             relationshipTypes: ["substitute", "complement", "accessory", "compatible", "upgrade"],
+            suppliers: [],
+            supplier_prices: {
+                summary: {
+                    last_from_supplier: null,
+                    last_from_any: null,
+                    lowest_12m: null,
+                    average_cost: null,
+                    threshold: "5.00",
+                },
+                history: [],
+                quotes: [],
+                sparkline: [],
+                substitutes: [],
+            },
         },
     });
 }

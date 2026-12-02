@@ -59,6 +59,17 @@ use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Policies\InternalTransferPolicy;
 use App\Modules\Payments\Policies\PaymentMethodPolicy;
 use App\Modules\Payments\Policies\PaymentPolicy;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
+use App\Modules\Purchasing\Models\PurchaseOrder;
+use App\Modules\Purchasing\Models\PurchaseReceipt;
+use App\Modules\Purchasing\Models\PurchaseReturn;
+use App\Modules\Purchasing\Models\SupplierRma;
+use App\Modules\Purchasing\Policies\PurchaseInvoicePolicy;
+use App\Modules\Purchasing\Policies\PurchaseOrderPolicy;
+use App\Modules\Purchasing\Policies\PurchaseReceiptPolicy;
+use App\Modules\Purchasing\Policies\PurchaseReturnPolicy;
+use App\Modules\Purchasing\Policies\SupplierRmaPolicy;
+use App\Modules\Purchasing\Services\RegisterPurchaseInvoiceAllocatable;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use App\Shared\LinkedRecords\Resolvers\CashAccountLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\CashAccountMovementLinkedRecords;
@@ -120,6 +131,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Payment::class, PaymentPolicy::class);
         Gate::policy(InternalTransfer::class, InternalTransferPolicy::class);
         Gate::policy(Warehouse::class, WarehousePolicy::class);
+        Gate::policy(PurchaseInvoice::class, PurchaseInvoicePolicy::class);
+        Gate::policy(PurchaseOrder::class, PurchaseOrderPolicy::class);
+        Gate::policy(PurchaseReceipt::class, PurchaseReceiptPolicy::class);
+        Gate::policy(PurchaseReturn::class, PurchaseReturnPolicy::class);
+        Gate::policy(SupplierRma::class, SupplierRmaPolicy::class);
+
+        // The F5.6 payment engine allocates
+        // supplier payments against posted
+        // purchase invoices (F7.4).
+        app(RegisterPurchaseInvoiceAllocatable::class)->register();
 
         // Linked-records resolvers (F5.10): one per record type.
         // New types (invoice, stock, cheque, attachment) register

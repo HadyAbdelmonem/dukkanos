@@ -46,3 +46,7 @@ require __DIR__.'/../app/Modules/Payments/Routes/web.php';
 // Inventory routes (F6.1): warehouses.
 // They live in the module (app/Modules/Inventory/Routes/web.php).
 require __DIR__.'/../app/Modules/Inventory/Routes/web.php';
+
+// Purchasing routes (F7.1): purchase invoices.
+// They live in the module (app/Modules/Purchasing/Routes/web.php).
+require __DIR__.'/../app/Modules/Purchasing/Routes/web.php';

@@ -46,7 +46,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $reversal_id
  * @property int|null $created_by
  */
-#[Fillable(['business_id', 'warehouse_id', 'product_id', 'variant_id', 'cable_roll_id', 'movement_type', 'source_type', 'source_id', 'source_number', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_cost', 'is_provisional_cost', 'reversal_id', 'created_by'])]
+#[Fillable(['business_id', 'warehouse_id', 'product_id', 'variant_id', 'cable_roll_id', 'movement_type', 'source_type', 'source_id', 'source_number', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_cost', 'is_provisional_cost', 'reversal_id', 'created_by', 'created_at'])]
 final class StockMovement extends Model
 {
     use BelongsToBusiness;
@@ -63,6 +63,8 @@ final class StockMovement extends Model
     public const TYPE_SALES_RETURN = 'sales_return';
 
     public const TYPE_PURCHASE_RETURN = 'purchase_return';
+
+    public const TYPE_RMA_DISPOSAL = 'rma_disposal';
 
     public const TYPE_ADJUSTMENT_IN = 'adjustment_in';
 
@@ -90,6 +92,7 @@ final class StockMovement extends Model
         self::TYPE_SALE_ISSUE,
         self::TYPE_SALES_RETURN,
         self::TYPE_PURCHASE_RETURN,
+        self::TYPE_RMA_DISPOSAL,
         self::TYPE_ADJUSTMENT_IN,
         self::TYPE_ADJUSTMENT_OUT,
         self::TYPE_TRANSFER_OUT,

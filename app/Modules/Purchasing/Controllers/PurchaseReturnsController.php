@@ -1,0 +1,287 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Purchasing\Controllers;
+
+use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Actions\CreatePurchaseReturnAction;
+use App\Modules\Purchasing\Actions\PostPurchaseReturnAction;
+use App\Modules\Purchasing\Actions\UpdatePurchaseReturnAction;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
+use App\Modules\Purchasing\Models\PurchaseReturn;
+use App\Modules\Purchasing\Requests\StorePurchaseReturnRequest;
+use App\Modules\Purchasing\Requests\UpdatePurchaseReturnRequest;
+use App\Modules\Purchasing\Services\PurchaseReturnLineBuilder;
+use App\Shared\Audit\AuditLogger;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Purchase returns (F7.5): created from a
+ * posted invoice (or without one, when the
+ * business setting allows it), draft →
+ * posted. The controller is thin: it
+ * resolves the business + the return
+ * in-business, gates on the policy, and
+ * hands the work to the Actions.
+ */
+final class PurchaseReturnsController
+{
+    use ResolvesBusiness;
+
+    public function index(int $business, Request $request): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [PurchaseReturn::class, $businessModel]);
+
+        $returns = PurchaseReturn::query()
+            ->where('business_id', $businessModel->getKey())
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->with('supplier:id,name', 'invoice:id,document_number')
+            ->orderByDesc('id')
+            ->paginate(15);
+
+        return Inertia::render('Business/Purchasing/Returns', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'returns' => $returns,
+            'canManage' => Gate::allows('create', [PurchaseReturn::class, $businessModel]),
+        ]);
+    }
+
+    public function create(int $business, Request $request): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('create', [PurchaseReturn::class, $businessModel]);
+
+        $invoice = null;
+
+        if (is_numeric($request->query('purchase_invoice_id'))) {
+            $invoice = PurchaseInvoice::query()
+                ->where('business_id', $businessModel->getKey())
+                ->with(['lines.product:id,name_ar,sku', 'lines.variant:id,name_ar', 'lines.unit:id,name_ar'])
+                ->findOrFail((int) $request->query('purchase_invoice_id'));
+        }
+
+        return Inertia::render('Business/Purchasing/ReturnForm', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'purchaseReturn' => null,
+            'invoice' => $invoice,
+            'returnable' => $invoice !== null
+                ? array_map(fn ($value): string => (string) $value, app(PurchaseReturnLineBuilder::class)->returnableByKey($invoice))
+                : [],
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
+            'warehouses' => Warehouse::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name', 'warehouse_type as type'])
+                ->all(),
+            'products' => Product::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name_ar', 'sku'])
+                ->all(),
+            'productUnits' => $this->productUnits($businessModel->getKey()),
+        ]);
+    }
+
+    public function store(StorePurchaseReturnRequest $request, int $business): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('create', [PurchaseReturn::class, $businessModel]);
+
+        $invoice = null;
+
+        if (is_numeric($request->query('purchase_invoice_id'))) {
+            $invoice = PurchaseInvoice::query()
+                ->where('business_id', $businessModel->getKey())
+                ->findOrFail((int) $request->query('purchase_invoice_id'));
+        }
+
+        $purchaseReturn = app(CreatePurchaseReturnAction::class)(
+            $businessModel, $invoice, $request->validated(), $request->user(),
+        );
+
+        return redirect()
+            ->route('businesses.purchasing.returns.show', [
+                'business' => $businessModel->getKey(),
+                'purchaseReturn' => $purchaseReturn->getKey(),
+            ])
+            ->with('success', __('purchasing.return_created'));
+    }
+
+    public function show(int $business, int $purchaseReturn): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $purchaseReturn);
+
+        Gate::authorize('view', $returnModel);
+
+        $returnModel->load([
+            'supplier:id,name',
+            'invoice:id,document_number',
+            'warehouse:id,name',
+            'quarantineWarehouse:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name_ar',
+            'lines.unit:id,name_ar',
+        ]);
+
+        return Inertia::render('Business/Purchasing/ReturnShow', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'purchaseReturn' => $returnModel,
+            'canManage' => Gate::allows('update', $returnModel),
+        ]);
+    }
+
+    public function edit(int $business, int $purchaseReturn): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $purchaseReturn);
+
+        Gate::authorize('update', $returnModel);
+
+        if (! $returnModel->isDraft()) {
+            abort(403, __('purchasing.return_not_draft'));
+        }
+
+        $returnModel->load([
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name_ar',
+            'lines.unit:id,name_ar',
+        ]);
+
+        return Inertia::render('Business/Purchasing/ReturnForm', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'purchaseReturn' => $returnModel,
+            'invoice' => $returnModel->invoice,
+            'returnable' => [],
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
+            'warehouses' => Warehouse::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name', 'warehouse_type as type'])
+                ->all(),
+            'products' => Product::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name_ar', 'sku'])
+                ->all(),
+            'productUnits' => $this->productUnits($businessModel->getKey()),
+        ]);
+    }
+
+    public function update(UpdatePurchaseReturnRequest $request, int $business, int $purchaseReturn): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $purchaseReturn);
+
+        Gate::authorize('update', $returnModel);
+
+        $returnModel = app(UpdatePurchaseReturnAction::class)(
+            $businessModel, $returnModel, $request->validated(), $request->user(),
+        );
+
+        return redirect()
+            ->route('businesses.purchasing.returns.show', [
+                'business' => $businessModel->getKey(),
+                'purchaseReturn' => $returnModel->getKey(),
+            ])
+            ->with('success', __('purchasing.return_updated'));
+    }
+
+    public function destroy(int $business, int $purchaseReturn): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $purchaseReturn);
+
+        Gate::authorize('delete', $returnModel);
+
+        if (! $returnModel->isDraft()) {
+            abort(403, __('purchasing.return_not_draft'));
+        }
+
+        $documentNumber = $returnModel->document_number;
+
+        $returnModel->lines()->delete();
+        $returnModel->delete();
+
+        AuditLogger::record('purchasing.return_deleted', $returnModel, [
+            'document_number' => $documentNumber,
+        ], $this->user(), $businessModel->getKey());
+
+        return redirect()
+            ->route('businesses.purchasing.returns.index', [
+                'business' => $businessModel->getKey(),
+            ])
+            ->with('success', __('purchasing.return_deleted'));
+    }
+
+    public function post(int $business, int $purchaseReturn): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $purchaseReturn);
+
+        Gate::authorize('post', $returnModel);
+
+        $returnModel = app(PostPurchaseReturnAction::class)($businessModel, $returnModel, $this->user());
+
+        return redirect()
+            ->route('businesses.purchasing.returns.show', [
+                'business' => $businessModel->getKey(),
+                'purchaseReturn' => $returnModel->getKey(),
+            ])
+            ->with('success', __('purchasing.return_posted'));
+    }
+
+    private function returnInBusiness(int $businessId, int $returnId): PurchaseReturn
+    {
+        return PurchaseReturn::query()
+            ->where('business_id', $businessId)
+            ->findOrFail($returnId);
+    }
+
+    /**
+     * @return list<array{product_id: int, unit_id: int, unit_name: string, unit_role: string, conversion_factor: string}>
+     */
+    private function productUnits(int $businessId): array
+    {
+        return ProductUnit::query()
+            ->whereHas('product', fn ($query) => $query->where('business_id', $businessId))
+            ->with('unit:id,name_ar')
+            ->orderBy('product_id')
+            ->orderBy('id')
+            ->get(['product_id', 'unit_id', 'unit_role', 'conversion_factor'])
+            ->map(fn (ProductUnit $row): array => [
+                'product_id' => (int) $row->product_id,
+                'unit_id' => (int) $row->unit_id,
+                'unit_name' => $row->unit->name_ar,
+                'unit_role' => (string) $row->unit_role,
+                'conversion_factor' => (string) $row->conversion_factor,
+            ])
+            ->all();
+    }
+}

@@ -10,6 +10,7 @@ return [
     'deactivate' => 'Deactivate',
     'activate' => 'Activate',
     'filter' => 'Filter',
+    'export' => 'Export',
     'all' => 'All',
     'default' => 'Default',
     'previous' => 'Previous',

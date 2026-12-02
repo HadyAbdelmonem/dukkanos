@@ -24,6 +24,9 @@ use App\Modules\Catalog\Requests\UpdateProductRequest;
 use App\Modules\Catalog\Support\DuplicateDetector;
 use App\Modules\Catalog\Support\PriceResolver;
 use App\Modules\Catalog\Support\RelatedProductsService;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\SupplierPrice;
+use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -239,6 +242,12 @@ final class ProductController extends Controller
                 'supplier_name' => $c->supplier_name,
             ])->all(),
             'duplicate_candidates' => $this->duplicateCandidates($product),
+            'supplier_prices' => $this->supplierPrices($business, $product),
+            'suppliers' => Supplier::query()
+                ->where('business_id', $business->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
             'images' => $images->map(fn ($img) => [
                 'id' => $img->getKey(),
                 'original_name' => $img->original_name,
@@ -247,6 +256,70 @@ final class ProductController extends Controller
                 'created_at' => $img->created_at->format('Y-m-d H:i'),
             ])->all(),
         ]);
+    }
+
+    /**
+     * The F7.6 "Supplier prices" tab: the
+     * posted invoice history (newest
+     * first, with the currency per point),
+     * the four summary numbers, the
+     * staff-entered quotes, the sparkline
+     * points, and the substitute /
+     * compatible suggestions (F3.11).
+     *
+     * @return array{summary: array{last_from_supplier: array{cost: string, date: string, currency: string, document_number: string}|null, last_from_any: array{cost: string, date: string, currency: string, document_number: string}|null, lowest_12m: string|null, average_cost: string|null, threshold: string}, history: list<array{cost: string, date: string, currency: string, supplier_id: int, supplier_name: string, document_number: string, base_quantity: string, invoice_id: int}>, quotes: list<array{id: int, supplier_id: int, supplier_name: string, price: string, currency: string, verified: bool, valid_from: string|null, valid_until: string|null}>, sparkline: list<array{date: string, cost: string}>, substitutes: list<array{id: int, name_ar: string, type: string}>}
+     */
+    private function supplierPrices(Business $business, Product $product): array
+    {
+        $intelligence = app(PurchasePriceIntelligenceService::class);
+        $history = $intelligence->history($business, (int) $product->getKey(), null, null);
+        $summary = $intelligence->summary($business, (int) $product->getKey(), null, null);
+
+        $quotes = SupplierPrice::query()
+            ->where('business_id', $business->getKey())
+            ->where('product_id', $product->getKey())
+            ->with('supplier:id,name')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn (SupplierPrice $quote): array => [
+                'id' => (int) $quote->getKey(),
+                'supplier_id' => (int) $quote->supplier_id,
+                'supplier_name' => $quote->supplier !== null ? $quote->supplier->name : '',
+                'price' => (string) $quote->price,
+                'currency' => $quote->currency,
+                'verified' => (bool) $quote->verified,
+                'valid_from' => $quote->valid_from !== null ? $quote->valid_from->toDateString() : null,
+                'valid_until' => $quote->valid_until !== null ? $quote->valid_until->toDateString() : null,
+            ])
+            ->all();
+
+        $sparkline = array_map(
+            fn (array $point): array => ['date' => $point['date'], 'cost' => $point['cost']],
+            array_reverse(array_filter($history, fn (array $point): bool => $point['currency'] === $business->base_currency)),
+        );
+
+        $relatedService = app(RelatedProductsService::class);
+        $substitutes = $relatedService->forProduct($product)
+            ->filter(fn ($relation): bool => in_array($relation->type, [ProductRelationship::TYPE_SUBSTITUTE, ProductRelationship::TYPE_COMPATIBLE], true))
+            ->map(function ($relation) use ($relatedService, $product): array {
+                $other = $relatedService->otherSide($relation, $product);
+
+                return [
+                    'id' => (int) $other->getKey(),
+                    'name_ar' => $other->name_ar,
+                    'type' => $relation->type,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return [
+            'summary' => $summary,
+            'history' => $history,
+            'quotes' => $quotes,
+            'sparkline' => $sparkline,
+            'substitutes' => $substitutes,
+        ];
     }
 
     public function edit(int $business, int $product): Response

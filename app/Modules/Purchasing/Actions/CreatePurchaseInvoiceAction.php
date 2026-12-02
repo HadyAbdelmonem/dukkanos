@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Purchasing\Actions;
+
+use App\Actions\Action;
+use App\Modules\Business\Models\Business;
+use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
+use App\Modules\Purchasing\Models\PurchaseOrder;
+use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
+use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
+use App\Shared\Audit\AuditLogger;
+use App\Shared\Sequences\DocumentNumberService;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Creates a DRAFT purchase invoice (F7.1).
+ * The document number comes from the F1.5
+ * sequence (`PI-0001`…); every amount on
+ * the draft is computed by the calculator —
+ * the client never supplies a total.
+ *
+ * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
+ */
+final class CreatePurchaseInvoiceAction extends Action
+{
+    public function __construct(
+        private readonly PurchaseInvoiceLineResolver $resolver,
+        private readonly PurchaseInvoiceCalculator $calculator,
+    ) {}
+
+    protected function handle(mixed ...$args): mixed
+    {
+        /** @var Business $business */
+        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
+        /** @var User $actor */
+        [$business, $data, $actor] = $args;
+
+        $businessId = (int) $business->getKey();
+
+        $supplier = Supplier::query()
+            ->where('business_id', $businessId)
+            ->find((int) $data['supplier_id']);
+
+        if ($supplier === null) {
+            throw ValidationException::withMessages([
+                'supplier_id' => trans('purchasing.supplier_foreign'),
+            ]);
+        }
+
+        if ($supplier->isBlocked()) {
+            throw ValidationException::withMessages([
+                'supplier_id' => trans('purchasing.supplier_blocked'),
+            ]);
+        }
+
+        $warehouseId = ($data['warehouse_id'] ?? null) !== null ? (int) $data['warehouse_id'] : null;
+
+        if ($warehouseId !== null) {
+            $warehouse = Warehouse::query()
+                ->where('business_id', $businessId)
+                ->find($warehouseId);
+
+            if ($warehouse === null) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => trans('purchasing.warehouse_foreign'),
+                ]);
+            }
+        }
+
+        $branchId = ($data['branch_id'] ?? null) !== null ? (int) $data['branch_id'] : null;
+
+        if ($branchId !== null && ! $business->branches()->whereKey($branchId)->exists()) {
+            throw ValidationException::withMessages([
+                'branch_id' => trans('purchasing.branch_foreign'),
+            ]);
+        }
+
+        if ($data['lines'] === []) {
+            throw ValidationException::withMessages([
+                'lines' => trans('purchasing.lines_empty'),
+            ]);
+        }
+
+        $freightAmount = (string) ($data['freight_amount'] ?? '0');
+        $freightAllocation = (string) ($data['freight_allocation'] ?? PurchaseInvoice::FREIGHT_BY_VALUE);
+        $invoiceDiscount = (string) ($data['discount_amount'] ?? '0');
+        $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? false);
+
+        if ((float) $freightAmount < 0) {
+            throw ValidationException::withMessages([
+                'freight_amount' => trans('purchasing.freight_negative'),
+            ]);
+        }
+
+        if (! in_array($freightAllocation, PurchaseInvoice::FREIGHT_ALLOCATIONS, true)) {
+            throw ValidationException::withMessages([
+                'freight_allocation' => trans('purchasing.freight_allocation_unknown'),
+            ]);
+        }
+
+        if ((float) $invoiceDiscount < 0) {
+            throw ValidationException::withMessages([
+                'discount_amount' => trans('purchasing.discount_negative'),
+            ]);
+        }
+
+        // F7.2: a linked order must belong to
+        // this business.
+        if (($data['purchase_order_id'] ?? null) !== null) {
+            $linkedOrder = PurchaseOrder::query()
+                ->where('business_id', $businessId)
+                ->find((int) $data['purchase_order_id']);
+
+            if ($linkedOrder === null) {
+                throw ValidationException::withMessages([
+                    'purchase_order_id' => trans('purchasing.order_foreign'),
+                ]);
+            }
+        }
+
+        $resolved = $this->resolver->resolve($business, $data['lines']);
+
+        $netSum = BigDecimal::zero();
+
+        foreach ($resolved as $line) {
+            $netSum = $netSum->plus(
+                BigDecimal::of($line['unit_quantity'])
+                    ->multipliedBy($line['unit_cost'])
+                    ->minus($line['discount_amount'])
+            );
+        }
+
+        if (BigDecimal::of($invoiceDiscount)->isGreaterThan($netSum)) {
+            throw ValidationException::withMessages([
+                'discount_amount' => trans('purchasing.discount_exceeds_total'),
+            ]);
+        }
+
+        $computed = $this->calculator->compute(
+            $business,
+            $resolved,
+            $freightAmount,
+            $freightAllocation,
+            $invoiceDiscount,
+            $isTaxInclusive,
+            CarbonImmutable::today(),
+        );
+
+        $documentNumber = app(DocumentNumberService::class)->next(
+            $businessId, $branchId, 'purchase_invoice', 'PI-', 4,
+        );
+
+        $currency = $business->settings !== null && $business->settings->currency !== ''
+            ? $business->settings->currency
+            : 'EGP';
+
+        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed, $documentNumber, $currency): PurchaseInvoice {
+            $invoice = PurchaseInvoice::create([
+                'business_id' => $businessId,
+                'branch_id' => $branchId,
+                'supplier_id' => $supplier->getKey(),
+                'warehouse_id' => $warehouseId,
+                'purchase_order_id' => ($data['purchase_order_id'] ?? null) !== null ? (int) $data['purchase_order_id'] : null,
+                'document_number' => $documentNumber,
+                'status' => PurchaseInvoice::STATUS_DRAFT,
+                'freight_amount' => $freightAmount,
+                'freight_allocation' => $freightAllocation,
+                'discount_amount' => $invoiceDiscount,
+                'is_tax_inclusive' => $isTaxInclusive,
+                'total_amount' => $computed['total'],
+                'currency' => $currency,
+                'exchange_rate' => '1.00000000',
+                'idempotency_key' => null,
+                'request_hash' => null,
+                'created_by' => $actor->getKey(),
+                'posted_at' => null,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            foreach ($computed['lines'] as $line) {
+                $invoice->lines()->create([
+                    'product_id' => $line['product']->getKey(),
+                    'variant_id' => $line['variant_id'],
+                    'unit_id' => $line['unit_id'],
+                    'unit_quantity' => $line['unit_quantity'],
+                    'conversion_factor_snapshot' => $line['conversion_factor'],
+                    'base_quantity' => $line['base_quantity'],
+                    'unit_cost' => $line['unit_cost'],
+                    'discount_amount' => $line['discount_amount'],
+                    'allocated_discount_amount' => $line['allocated_discount_amount'],
+                    'allocated_freight_amount' => $line['allocated_freight_amount'],
+                    'tax_amount' => $line['tax_amount'],
+                    'line_total' => $line['line_total'],
+                    'cost_snapshot' => $line['cost_snapshot'],
+                ]);
+            }
+
+            AuditLogger::record('purchasing.invoice_created', $invoice, [
+                'document_number' => $documentNumber,
+                'total_amount' => $computed['total'],
+            ], $actor, $businessId);
+
+            return $invoice;
+        });
+    }
+}

@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Purchasing\Policies;
+
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Services\PermissionService;
+use App\Modules\Identity\Models\User;
+use App\Modules\Purchasing\Models\PurchaseReceipt;
+
+/**
+ * Purchase receipt policy (F7.3). Reads gate
+ * on `purchase.view`, writes (create / edit /
+ * post / delete draft) on `purchase.manage`
+ * — tenant scope, no per-record scoping.
+ */
+final class PurchaseReceiptPolicy
+{
+    public function __construct(
+        private readonly PermissionService $permissions,
+    ) {}
+
+    public function viewAny(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'purchase.view');
+    }
+
+    public function view(User $user, PurchaseReceipt $receipt): bool
+    {
+        return $this->permissions->userCan($user, $receipt->business, 'purchase.view');
+    }
+
+    public function create(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'purchase.manage');
+    }
+
+    public function update(User $user, PurchaseReceipt $receipt): bool
+    {
+        return $this->permissions->userCan($user, $receipt->business, 'purchase.manage');
+    }
+
+    public function post(User $user, PurchaseReceipt $receipt): bool
+    {
+        return $this->permissions->userCan($user, $receipt->business, 'purchase.manage');
+    }
+
+    public function delete(User $user, PurchaseReceipt $receipt): bool
+    {
+        return $this->permissions->userCan($user, $receipt->business, 'purchase.manage');
+    }
+}

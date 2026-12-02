@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $shortage_policy
  * @property string $rounding_mode
  * @property string|null $approval_threshold_amount
+ * @property string|null $price_change_threshold_percent The F7.6 price-change threshold (%), at which a purchase-price change is flagged.
  * @property string|null $first_warehouse_name First-run wizard (F2.8):
  *                                             intended name of the first warehouse, seeded by F6 when the
  *                                             business has no warehouse yet.
@@ -40,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $tax_inclusive
  * @property array<string, mixed>|null $scale_barcode_config
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -83,6 +84,7 @@ final class BusinessSettings extends Model
         return [
             'negative_stock_allowed' => 'boolean',
             'approval_threshold_amount' => 'decimal:4',
+            'price_change_threshold_percent' => 'decimal:2',
             'vat_enabled' => 'boolean',
             'tax_inclusive' => 'boolean',
             'scale_barcode_config' => 'array',
