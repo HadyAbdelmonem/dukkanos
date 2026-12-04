@@ -80,6 +80,28 @@ it('normalizes an Egyptian phone on creation', function () {
         ->and($customer->addresses)->toHaveCount(1);
 });
 
+it('defaults a new customer to 7 credit days, keeps an explicit 0, and follows the business setting (F9.6 patch)', function () {
+    [$business, $owner] = customersBusiness();
+    actingAs($owner);
+
+    // No terms given: the 7-day business default.
+    $noTerms = customerPayload(['name' => 'No Terms', 'phone' => '01011111111']);
+    unset($noTerms['payment_terms_days']);
+    post(customersUrl($business->getKey()), $noTerms)->assertRedirect();
+    expect(Customer::query()->where('business_id', $business->getKey())->where('name', 'No Terms')->firstOrFail()->payment_terms_days)->toBe(7);
+
+    // An explicit 0 stays 0 (cash terms) — only a missing value defaults.
+    post(customersUrl($business->getKey()), customerPayload(['name' => 'Cash Terms', 'phone' => '01022222222', 'payment_terms_days' => 0]))->assertRedirect();
+    expect(Customer::query()->where('business_id', $business->getKey())->where('name', 'Cash Terms')->firstOrFail()->payment_terms_days)->toBe(0);
+
+    // The setting moves the default for the next customer.
+    $business->settings()->update(['default_payment_terms_days' => 14]);
+    $fourteen = customerPayload(['name' => 'Fourteen Days', 'phone' => '01033333333']);
+    unset($fourteen['payment_terms_days']);
+    post(customersUrl($business->getKey()), $fourteen)->assertRedirect();
+    expect(Customer::query()->where('business_id', $business->getKey())->where('name', 'Fourteen Days')->firstOrFail()->payment_terms_days)->toBe(14);
+});
+
 it('refuses an invalid phone and a duplicate phone in the same business', function () {
     [$business, $owner] = customersBusiness();
     actingAs($owner);

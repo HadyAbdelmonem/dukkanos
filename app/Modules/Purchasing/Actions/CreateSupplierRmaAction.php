@@ -12,6 +12,7 @@ use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierRma;
 use App\Modules\Purchasing\Services\SupplierRmaLineBuilder;
+use App\Modules\Sales\Services\SalesReturnReferenceResolver;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ final class CreateSupplierRmaAction extends Action
 
         $built = $this->builder->build($business, $invoice, $data['lines']);
 
-        return DB::transaction(function () use ($businessId, $supplier, $warehouse, $invoice, $data, $actor, $built): SupplierRma {
+        return DB::transaction(function () use ($business, $businessId, $supplier, $warehouse, $invoice, $data, $actor, $built): SupplierRma {
             $rma = SupplierRma::create([
                 'business_id' => $businessId,
                 'supplier_id' => $supplier->getKey(),
@@ -81,6 +82,7 @@ final class CreateSupplierRmaAction extends Action
                 'status' => SupplierRma::STATUS_DRAFT,
                 'reason' => $data['reason'] ?? null,
                 'customer_return_reference' => $data['customer_return_reference'] ?? null,
+                'sales_return_id' => app(SalesReturnReferenceResolver::class)->resolveId($business, $data['customer_return_reference'] ?? null),
                 'warranty_until' => $data['warranty_until'] ?? null,
                 'created_by' => $actor->getKey(),
             ]);

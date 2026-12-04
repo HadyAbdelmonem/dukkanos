@@ -50,3 +50,7 @@ require __DIR__.'/../app/Modules/Inventory/Routes/web.php';
 // Purchasing routes (F7.1): purchase invoices.
 // They live in the module (app/Modules/Purchasing/Routes/web.php).
 require __DIR__.'/../app/Modules/Purchasing/Routes/web.php';
+
+// Sales routes (F8.1): pricing preview.
+// They live in the module (app/Modules/Sales/Routes/web.php).
+require __DIR__.'/../app/Modules/Sales/Routes/web.php';

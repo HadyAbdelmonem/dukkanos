@@ -41,9 +41,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $reverses_payment_id
  * @property int|null $reversed_by_id
  * @property int|null $refunds_payment_id
+ * @property int|null $sales_return_id
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'notes', 'created_by', 'approved_by'])]
+#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'sales_return_id', 'notes', 'created_by', 'approved_by'])]
 final class Payment extends Model
 {
     use BelongsToBusiness;

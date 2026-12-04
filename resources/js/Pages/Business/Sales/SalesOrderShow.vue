@@ -1,0 +1,615 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from "vue";
+import { useForm } from "@inertiajs/vue3";
+import AppLayout from "../../../Layouts/AppLayout.vue";
+
+// Sales order show page (F8.8): the
+// lines with their fulfilled + remaining
+// quantities, the confirm button, the
+// deposit form + the deposits table (the
+// advance, what was applied, refunded,
+// forfeited, and what remains), the
+// fulfillment form (per-line quantities
+// defaulting to the remainder, the
+// warehouse, the cable-roll picker), the
+// cancel form (reason + the explicit
+// refund account/method + the deposit
+// policy), and the fulfillment invoices.
+type OrderLine = {
+    id: number;
+    product_id: number;
+    product: { id: number; name_ar: string; sku: string } | null;
+    variant: { id: number; name: string } | null;
+    unit: { id: number; name_ar: string } | null;
+    unit_quantity: string;
+    fulfilled_quantity: string;
+    awaiting_arrival: boolean;
+    unit_price: string;
+    discount_percent: string;
+    tax_amount: string;
+    line_total: string;
+};
+
+type DepositRow = {
+    id: number;
+    status: string;
+    applied_amount: string;
+    refunded_amount: string;
+    forfeited_amount: string;
+    payment: { id: number; document_number: string; total_amount: string; status: string } | null;
+    refund_payment: { id: number; document_number: string } | null;
+    forfeit_journal_entry: { id: number; document_number: string } | null;
+};
+
+type Roll = { id: number; roll_code: string; remaining_length_m: string };
+
+const props = defineProps<{
+    business: { id: number; name: string };
+    order: {
+        id: number;
+        document_number: string;
+        status: string;
+        discount_amount: string;
+        is_tax_inclusive: boolean;
+        subtotal_amount: string;
+        tax_amount: string;
+        total_amount: string;
+        currency: string;
+        notes: string | null;
+        confirmed_at: string | null;
+        cancelled_at: string | null;
+        cancel_reason: string | null;
+        customer: { id: number; name: string; code: string; phone: string | null } | null;
+        branch: { id: number; name_ar: string } | null;
+        salesperson: { id: number; name: string } | null;
+        warehouse: { id: number; name: string } | null;
+        quotation: { id: number; document_number: string } | null;
+        lines: OrderLine[];
+        deposits: DepositRow[];
+    };
+    invoices: {
+        id: number;
+        document_number: string;
+        status: string;
+        total_amount: string;
+        posted_at: string | null;
+    }[];
+    depositPolicy: string | null;
+    depositFeePercent: string | null;
+    canManage: boolean;
+    canConfirm: boolean;
+    canFulfill: boolean;
+    canDeposit: boolean;
+    canCancel: boolean;
+    canDelete: boolean;
+    warehouses: { id: number; name: string }[];
+    paymentMethods: { id: number; name_ar: string; name_en: string }[];
+    cashAccounts: { id: number; name_ar: string; name_en: string; type: string }[];
+}>();
+
+function remainingOf(line: OrderLine): number {
+    return Number(line.unit_quantity) - Number(line.fulfilled_quantity);
+}
+
+function depositRemainder(deposit: DepositRow): string {
+    const remainder =
+        Number(deposit.payment?.total_amount ?? 0) -
+        Number(deposit.applied_amount) -
+        Number(deposit.refunded_amount) -
+        Number(deposit.forfeited_amount);
+    return remainder.toFixed(4);
+}
+
+const orderOpen = computed(
+    () =>
+        props.order.status === "draft" ||
+        props.order.status === "confirmed" ||
+        props.order.status === "partially_fulfilled",
+);
+
+const fulfillableLines = computed(() => props.order.lines.filter((line) => remainingOf(line) > 0));
+
+const confirmForm = useForm({});
+const deleteForm = useForm({});
+
+const depositForm = useForm({
+    payment_method_id: props.paymentMethods[0]?.id ?? 0,
+    cash_account_id: props.cashAccounts[0]?.id ?? 0,
+    amount: "",
+    notes: "",
+    idempotency_key: crypto.randomUUID(),
+});
+
+function confirmOrder(): void {
+    confirmForm.post(`/businesses/${props.business.id}/sales/orders/${props.order.id}/confirm`);
+}
+
+function recordDeposit(): void {
+    depositForm.post(`/businesses/${props.business.id}/sales/orders/${props.order.id}/deposit`);
+}
+
+function destroy(): void {
+    deleteForm.delete(`/businesses/${props.business.id}/sales/orders/${props.order.id}`);
+}
+
+// The fulfillment form: one row per
+// line that still has a remainder,
+// defaulting to the full remainder. The
+// idempotency key is generated once per
+// page load, so a double submit (or a
+// retried request) returns the same
+// invoice instead of fulfilling twice.
+const fulfillForm = useForm({
+    warehouse_id: props.order.warehouse?.id ?? null,
+    idempotency_key: crypto.randomUUID(),
+    approval: null as { approver_email: string; approver_password: string; reason: string } | null,
+    lines: fulfillableLines.value.map((line) => ({
+        sales_order_line_id: line.id,
+        unit_quantity: String(remainingOf(line)),
+        cable_roll_id: null as number | null,
+    })),
+});
+
+const fulfillApprovalForm = ref({ approver_email: "", approver_password: "", reason: "" });
+
+const fulfillNeedsApproval = computed(() => fulfillForm.errors.approval !== undefined);
+
+const rolls = reactive<Record<number, Roll[]>>({});
+
+async function fetchRolls(index: number): Promise<void> {
+    const line = fulfillForm.lines[index];
+    if (line === undefined) {
+        rolls[index] = [];
+        return;
+    }
+    const orderLine = props.order.lines.find(
+        (candidate) => candidate.id === line.sales_order_line_id,
+    );
+    if (orderLine === undefined) {
+        rolls[index] = [];
+        return;
+    }
+    const params = new URLSearchParams({ product_id: String(orderLine.product_id) });
+    if (fulfillForm.warehouse_id !== null) {
+        params.set("warehouse_id", String(fulfillForm.warehouse_id));
+    }
+    try {
+        const response = await fetch(
+            `/businesses/${props.business.id}/sales/cable-rolls?${params.toString()}`,
+            { headers: { Accept: "application/json" } },
+        );
+        if (response.ok) {
+            rolls[index] = ((await response.json()) as { rolls: Roll[] }).rolls;
+        } else {
+            rolls[index] = [];
+        }
+    } catch {
+        rolls[index] = [];
+    }
+}
+
+function rollsFor(index: number): Roll[] {
+    return rolls[index] ?? [];
+}
+
+function fulfill(): void {
+    fulfillForm.approval = fulfillNeedsApproval.value ? { ...fulfillApprovalForm.value } : null;
+    fulfillForm.post(`/businesses/${props.business.id}/sales/orders/${props.order.id}/fulfill`);
+}
+
+void fulfillForm.lines.forEach((_line, index) => void fetchRolls(index));
+
+// The cancel form: the reason is
+// audited; the refund account + method
+// are the explicit cash-out route for
+// the unapplied deposit remainder.
+const cancelForm = useForm({
+    reason: "",
+    refund_cash_account_id: null as number | null,
+    refund_payment_method_id: null as number | null,
+});
+
+function cancel(): void {
+    cancelForm.post(`/businesses/${props.business.id}/sales/orders/${props.order.id}/cancel`);
+}
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex max-w-4xl flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold">
+                    {{ props.order.document_number }}
+                </h1>
+                <span class="rounded border px-2 py-1">
+                    {{ $t(`sales.${props.order.status}`) }}
+                </span>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <p>{{ $t("sales.customer") }}: {{ props.order.customer?.name }}</p>
+                <p v-if="props.order.branch">
+                    {{ $t("sales.branch") }}: {{ props.order.branch.name_ar }}
+                </p>
+                <p v-if="props.order.salesperson">
+                    {{ $t("sales.salesperson") }}: {{ props.order.salesperson.name }}
+                </p>
+                <p v-if="props.order.warehouse">
+                    {{ $t("sales.warehouse") }}: {{ props.order.warehouse.name }}
+                </p>
+                <p v-if="props.order.quotation">
+                    {{ $t("sales.quotation") }}:
+                    <a
+                        :href="`/businesses/${props.business.id}/sales/quotations/${props.order.quotation.id}`"
+                        class="text-cyan-700 underline"
+                    >
+                        {{ props.order.quotation.document_number }}
+                    </a>
+                </p>
+                <p>
+                    {{ $t("sales.subtotal") }}: {{ props.order.subtotal_amount }}
+                    {{ props.order.currency }}
+                </p>
+                <p>
+                    {{ $t("sales.tax") }}: {{ props.order.tax_amount }}
+                    {{ props.order.currency }}
+                </p>
+                <p>
+                    {{ $t("sales.total") }}: {{ props.order.total_amount }}
+                    {{ props.order.currency }}
+                </p>
+                <p v-if="props.order.confirmed_at">
+                    {{ $t("sales.order_confirmed_at") }}: {{ props.order.confirmed_at }}
+                </p>
+                <p v-if="props.order.cancelled_at">
+                    {{ $t("sales.order_cancelled_at") }}: {{ props.order.cancelled_at }}
+                    <span v-if="props.order.cancel_reason">— {{ props.order.cancel_reason }}</span>
+                </p>
+                <p v-if="props.order.notes">{{ $t("sales.notes") }}: {{ props.order.notes }}</p>
+            </div>
+
+            <table class="w-full border">
+                <thead>
+                    <tr class="bg-slate-100">
+                        <th class="border p-2 text-start">{{ $t("sales.product") }}</th>
+                        <th class="border p-2 text-start">{{ $t("sales.quantity") }}</th>
+                        <th class="border p-2 text-start">{{ $t("sales.fulfilled") }}</th>
+                        <th class="border p-2 text-start">{{ $t("sales.remaining") }}</th>
+                        <th class="border p-2 text-start">{{ $t("sales.unit_price") }}</th>
+                        <th class="border p-2 text-start">{{ $t("sales.tax") }}</th>
+                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="line in props.order.lines" :key="line.id">
+                        <td class="border p-2">
+                            {{ line.product?.name_ar }}
+                            <span v-if="line.variant">— {{ line.variant.name }}</span>
+                            <span v-if="line.unit">({{ line.unit.name_ar }})</span>
+                            <span
+                                v-if="line.awaiting_arrival"
+                                class="rounded bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800"
+                            >
+                                {{ $t("sales.awaiting_arrival") }}
+                            </span>
+                        </td>
+                        <td class="border p-2">{{ line.unit_quantity }}</td>
+                        <td class="border p-2">{{ line.fulfilled_quantity }}</td>
+                        <td class="border p-2">{{ remainingOf(line) }}</td>
+                        <td class="border p-2">{{ line.unit_price }}</td>
+                        <td class="border p-2">{{ line.tax_amount }}</td>
+                        <td class="border p-2">{{ line.line_total }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="flex flex-wrap gap-2">
+                <a
+                    :href="`/businesses/${props.business.id}/sales/orders/${props.order.id}/print`"
+                    target="_blank"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.order_print") }}
+                </a>
+                <a
+                    v-if="props.canManage && props.order.status === 'draft'"
+                    :href="`/businesses/${props.business.id}/sales/orders/${props.order.id}/edit`"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.edit") }}
+                </a>
+                <button
+                    v-if="props.canConfirm && props.order.status === 'draft'"
+                    type="button"
+                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    @click="confirmOrder"
+                >
+                    {{ $t("sales.order_confirm") }}
+                </button>
+                <button
+                    v-if="props.canDelete && props.order.status === 'draft'"
+                    type="button"
+                    class="rounded border px-4 py-2 text-red-700"
+                    @click="destroy"
+                >
+                    {{ $t("app.actions.delete") }}
+                </button>
+            </div>
+
+            <form
+                v-if="props.canDeposit && orderOpen"
+                class="flex flex-col gap-3 rounded border p-3"
+                @submit.prevent="recordDeposit"
+            >
+                <h2 class="font-bold">{{ $t("sales.order_deposit") }}</h2>
+                <div class="flex flex-wrap gap-2">
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.payment_method") }}
+                        <select v-model="depositForm.payment_method_id" class="rounded border p-2">
+                            <option
+                                v-for="method in props.paymentMethods"
+                                :key="method.id"
+                                :value="method.id"
+                            >
+                                {{ method.name_ar }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.cash_account") }}
+                        <select v-model="depositForm.cash_account_id" class="rounded border p-2">
+                            <option
+                                v-for="account in props.cashAccounts"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.name_ar }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.amount") }}
+                        <input
+                            v-model="depositForm.amount"
+                            type="text"
+                            inputmode="decimal"
+                            required
+                            class="w-28 rounded border p-2"
+                        />
+                    </label>
+                </div>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.notes") }}
+                    <textarea v-model="depositForm.notes" class="rounded border p-2" rows="2" />
+                </label>
+                <p v-if="depositForm.errors.amount" class="text-sm text-red-700">
+                    {{ depositForm.errors.amount }}
+                </p>
+                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                    {{ $t("sales.order_deposit_record") }}
+                </button>
+            </form>
+
+            <div v-if="props.order.deposits.length > 0" class="flex flex-col gap-2">
+                <h2 class="text-lg font-bold">{{ $t("sales.order_deposits") }}</h2>
+                <table class="w-full border">
+                    <thead>
+                        <tr class="bg-slate-100">
+                            <th class="border p-2 text-start">{{ $t("sales.payment") }}</th>
+                            <th class="border p-2 text-start">{{ $t("sales.amount") }}</th>
+                            <th class="border p-2 text-start">{{ $t("sales.deposit_applied") }}</th>
+                            <th class="border p-2 text-start">
+                                {{ $t("sales.deposit_refunded") }}
+                            </th>
+                            <th class="border p-2 text-start">
+                                {{ $t("sales.deposit_forfeited") }}
+                            </th>
+                            <th class="border p-2 text-start">
+                                {{ $t("sales.deposit_remainder") }}
+                            </th>
+                            <th class="border p-2 text-start">{{ $t("sales.status") }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="deposit in props.order.deposits" :key="deposit.id">
+                            <td class="border p-2">{{ deposit.payment?.document_number }}</td>
+                            <td class="border p-2">{{ deposit.payment?.total_amount }}</td>
+                            <td class="border p-2">{{ deposit.applied_amount }}</td>
+                            <td class="border p-2">
+                                {{ deposit.refunded_amount }}
+                                <span v-if="deposit.refund_payment">
+                                    ({{ deposit.refund_payment.document_number }})
+                                </span>
+                            </td>
+                            <td class="border p-2">
+                                {{ deposit.forfeited_amount }}
+                                <span v-if="deposit.forfeit_journal_entry">
+                                    ({{ deposit.forfeit_journal_entry.document_number }})
+                                </span>
+                            </td>
+                            <td class="border p-2">{{ depositRemainder(deposit) }}</td>
+                            <td class="border p-2">{{ $t(`sales.${deposit.status}`) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <form
+                v-if="props.canFulfill && orderOpen && fulfillableLines.length > 0"
+                class="flex flex-col gap-3 rounded border p-3"
+                @submit.prevent="fulfill"
+            >
+                <h2 class="font-bold">{{ $t("sales.order_fulfill") }}</h2>
+                <label class="flex items-center gap-2 text-sm">
+                    {{ $t("sales.warehouse") }}
+                    <select v-model="fulfillForm.warehouse_id" class="rounded border p-2">
+                        <option :value="null">—</option>
+                        <option
+                            v-for="warehouse in props.warehouses"
+                            :key="warehouse.id"
+                            :value="warehouse.id"
+                        >
+                            {{ warehouse.name }}
+                        </option>
+                    </select>
+                </label>
+                <div
+                    v-for="(line, index) in fulfillForm.lines"
+                    :key="line.sales_order_line_id"
+                    class="flex flex-wrap items-center gap-2 rounded border p-3"
+                >
+                    <span class="text-sm">
+                        {{
+                            props.order.lines.find(
+                                (candidate) => candidate.id === line.sales_order_line_id,
+                            )?.product?.name_ar
+                        }}
+                    </span>
+                    <input
+                        v-model="line.unit_quantity"
+                        type="text"
+                        inputmode="decimal"
+                        :placeholder="$t('sales.quantity')"
+                        class="w-20 rounded border p-2"
+                    />
+                    <label class="flex items-center gap-1 text-sm text-slate-600">
+                        {{ $t("sales.cable_roll") }}
+                        <select
+                            v-model="line.cable_roll_id"
+                            class="rounded border p-2"
+                            @focus="fetchRolls(index)"
+                        >
+                            <option :value="null">—</option>
+                            <option v-for="roll in rollsFor(index)" :key="roll.id" :value="roll.id">
+                                {{ roll.roll_code }} ({{ roll.remaining_length_m }})
+                            </option>
+                        </select>
+                    </label>
+                </div>
+                <div v-if="fulfillNeedsApproval" class="flex flex-col gap-3">
+                    <p class="text-sm text-slate-600">
+                        {{ $t("sales.price_approval_required") }}
+                    </p>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.price_approval_approver") }}
+                        <input
+                            v-model="fulfillApprovalForm.approver_email"
+                            type="email"
+                            required
+                            class="rounded border px-3 py-2"
+                        />
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.price_approval_password") }}
+                        <input
+                            v-model="fulfillApprovalForm.approver_password"
+                            type="password"
+                            required
+                            autocomplete="off"
+                            class="rounded border px-3 py-2"
+                        />
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.price_approval_reason") }}
+                        <input
+                            v-model="fulfillApprovalForm.reason"
+                            type="text"
+                            required
+                            class="rounded border px-3 py-2"
+                        />
+                    </label>
+                    <p v-if="fulfillForm.errors.approval" class="text-sm text-red-700">
+                        {{ fulfillForm.errors.approval }}
+                    </p>
+                </div>
+                <p v-if="fulfillForm.errors.lines" class="text-sm text-red-700">
+                    {{ fulfillForm.errors.lines }}
+                </p>
+                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                    {{ $t("sales.order_fulfill") }}
+                </button>
+            </form>
+
+            <div v-if="props.invoices.length > 0" class="flex flex-col gap-2">
+                <h2 class="text-lg font-bold">{{ $t("sales.invoices") }}</h2>
+                <p v-for="invoice in props.invoices" :key="invoice.id" class="text-sm">
+                    <a
+                        :href="`/businesses/${props.business.id}/sales/invoices/${invoice.id}`"
+                        class="text-cyan-700 underline"
+                    >
+                        {{ invoice.document_number }}
+                    </a>
+                    · {{ $t(`sales.${invoice.status}`) }} · {{ invoice.total_amount }}
+                </p>
+            </div>
+
+            <form
+                v-if="props.canCancel && orderOpen"
+                class="flex flex-col gap-3 rounded border p-3"
+                @submit.prevent="cancel"
+            >
+                <h2 class="font-bold">{{ $t("sales.order_cancel") }}</h2>
+                <p class="text-sm text-slate-600">
+                    {{ $t("business.deposit_policy") }}:
+                    {{
+                        props.depositPolicy !== null
+                            ? $t(`business.deposit_${props.depositPolicy}`)
+                            : "—"
+                    }}
+                    <span v-if="props.depositFeePercent !== null">
+                        · {{ $t("business.deposit_fee_percent") }}: {{ props.depositFeePercent }}%
+                    </span>
+                </p>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.order_cancel_reason") }}
+                    <textarea
+                        v-model="cancelForm.reason"
+                        required
+                        class="rounded border p-2"
+                        rows="2"
+                    />
+                </label>
+                <div class="flex flex-wrap gap-2">
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.refund_payment_method") }}
+                        <select
+                            v-model="cancelForm.refund_payment_method_id"
+                            class="rounded border p-2"
+                        >
+                            <option :value="null">—</option>
+                            <option
+                                v-for="method in props.paymentMethods"
+                                :key="method.id"
+                                :value="method.id"
+                            >
+                                {{ method.name_ar }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.refund_cash_account") }}
+                        <select
+                            v-model="cancelForm.refund_cash_account_id"
+                            class="rounded border p-2"
+                        >
+                            <option :value="null">—</option>
+                            <option
+                                v-for="account in props.cashAccounts"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.name_ar }}
+                            </option>
+                        </select>
+                    </label>
+                </div>
+                <p v-if="cancelForm.errors.reason" class="text-sm text-red-700">
+                    {{ cancelForm.errors.reason }}
+                </p>
+                <button type="submit" class="self-start rounded border px-4 py-2 text-red-700">
+                    {{ $t("sales.order_cancel") }}
+                </button>
+            </form>
+        </div>
+    </AppLayout>
+</template>

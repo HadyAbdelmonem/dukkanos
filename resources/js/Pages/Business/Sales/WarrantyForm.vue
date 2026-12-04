@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import { useForm } from "@inertiajs/vue3";
+import AppLayout from "../../../Layouts/AppLayout.vue";
+
+// Warranty form (F8.15): register a card
+// from a posted invoice line. Pick the
+// invoice, then one of its lines (the lines
+// come from the server with the product and
+// the existing warranty count); the customer
+// and the product come from the line, never
+// from the form. The coverage start defaults
+// to the invoice date and the end to a year
+// later — both editable.
+type InvoiceLineRow = {
+    id: number;
+    product: { id: number; name_ar: string; sku: string | null } | null;
+    variant: { id: number; name: string } | null;
+    unit: { id: number; name_ar: string } | null;
+    unit_quantity: string;
+    warranties_count: number;
+};
+
+const props = defineProps<{
+    business: { id: number; name: string };
+    warranty: null;
+    invoices: {
+        id: number;
+        document_number: string;
+        customer_name: string | null;
+        posted_at: string | null;
+    }[];
+}>();
+
+const selectedInvoiceId = ref<number | null>(null);
+const invoiceLines = ref<InvoiceLineRow[]>([]);
+const linesError = ref<string | null>(null);
+
+const form = useForm({
+    sales_invoice_line_id: 0,
+    serial_number: "",
+    lot_number: "",
+    coverage_start_date: "",
+    coverage_end_date: "",
+    terms: "",
+});
+
+async function fetchLines(invoiceId: number): Promise<void> {
+    linesError.value = null;
+    invoiceLines.value = [];
+    form.sales_invoice_line_id = 0;
+    try {
+        const response = await fetch(
+            `/businesses/${props.business.id}/sales/invoices/${invoiceId}/warranty-lines`,
+            { headers: { Accept: "application/json" } },
+        );
+        if (!response.ok) throw new Error("fetch failed");
+        const data = (await response.json()) as { lines: InvoiceLineRow[] };
+        invoiceLines.value = data.lines;
+    } catch {
+        linesError.value = "error";
+    }
+}
+
+function onInvoiceChange(event: Event): void {
+    const id = Number((event.target as HTMLSelectElement).value);
+    selectedInvoiceId.value = id === 0 ? null : id;
+    if (selectedInvoiceId.value !== null) {
+        const invoice = props.invoices.find((row) => row.id === selectedInvoiceId.value);
+        if (invoice?.posted_at) {
+            form.coverage_start_date = invoice.posted_at;
+            const end = new Date(invoice.posted_at);
+            end.setFullYear(end.getFullYear() + 1);
+            form.coverage_end_date = end.toISOString().slice(0, 10);
+        }
+        void fetchLines(selectedInvoiceId.value);
+    }
+}
+
+function submit(): void {
+    form.post(`/businesses/${props.business.id}/sales/warranties`);
+}
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("warranty.register") }}</h1>
+
+            <form class="flex flex-col gap-4 rounded border p-4" @submit.prevent="submit">
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.invoice") }}
+                    <select class="rounded border p-2" @change="onInvoiceChange">
+                        <option value="0">{{ $t("warranty.choose_invoice") }}</option>
+                        <option
+                            v-for="invoice in props.invoices"
+                            :key="invoice.id"
+                            :value="invoice.id"
+                        >
+                            {{ invoice.document_number }} — {{ invoice.customer_name ?? "" }}
+                        </option>
+                    </select>
+                </label>
+
+                <label v-if="selectedInvoiceId !== null" class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.choose_line") }}
+                    <select v-model.number="form.sales_invoice_line_id" class="rounded border p-2">
+                        <option value="0">{{ $t("warranty.choose_line") }}</option>
+                        <option v-for="line in invoiceLines" :key="line.id" :value="line.id">
+                            {{ line.product?.name_ar }} — {{ line.unit_quantity }}
+                            {{ line.unit?.name_ar ?? "" }}
+                            <template v-if="line.warranties_count > 0">
+                                ({{ line.warranties_count }})
+                            </template>
+                        </option>
+                    </select>
+                </label>
+                <p v-if="linesError !== null" class="text-sm text-red-600">{{ linesError }}</p>
+
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.serial_number") }}
+                    <input v-model="form.serial_number" type="text" class="rounded border p-2" />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.lot_number") }}
+                    <input v-model="form.lot_number" type="text" class="rounded border p-2" />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.coverage_start_date") }}
+                    <input
+                        v-model="form.coverage_start_date"
+                        type="date"
+                        class="rounded border p-2"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.coverage_end_date") }}
+                    <input
+                        v-model="form.coverage_end_date"
+                        type="date"
+                        class="rounded border p-2"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.terms") }}
+                    <textarea v-model="form.terms" class="rounded border p-2" rows="3"></textarea>
+                </label>
+
+                <div v-if="form.errors.sales_invoice_line_id" class="text-sm text-red-600">
+                    {{ form.errors.sales_invoice_line_id }}
+                </div>
+                <div v-if="form.errors.serial_number" class="text-sm text-red-600">
+                    {{ form.errors.serial_number }}
+                </div>
+                <div v-if="form.errors.coverage_end_date" class="text-sm text-red-600">
+                    {{ form.errors.coverage_end_date }}
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="form.processing || form.sales_invoice_line_id === 0"
+                    class="rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                >
+                    {{ $t("warranty.register") }}
+                </button>
+            </form>
+        </div>
+    </AppLayout>
+</template>

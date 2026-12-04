@@ -62,6 +62,14 @@ final class StockMovement extends Model
 
     public const TYPE_SALES_RETURN = 'sales_return';
 
+    /**
+     * The stock that comes back when a posted
+     * sales invoice is cancelled (F8.10): the
+     * mirror of `sale_issue`, a positive
+     * inflow at the line's cost snapshot.
+     */
+    public const TYPE_SALE_REVERSAL = 'sale_reversal';
+
     public const TYPE_PURCHASE_RETURN = 'purchase_return';
 
     public const TYPE_RMA_DISPOSAL = 'rma_disposal';
@@ -91,6 +99,7 @@ final class StockMovement extends Model
         self::TYPE_PURCHASE_RECEIPT,
         self::TYPE_SALE_ISSUE,
         self::TYPE_SALES_RETURN,
+        self::TYPE_SALE_REVERSAL,
         self::TYPE_PURCHASE_RETURN,
         self::TYPE_RMA_DISPOSAL,
         self::TYPE_ADJUSTMENT_IN,

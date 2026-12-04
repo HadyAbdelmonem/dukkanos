@@ -1,0 +1,521 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
+import AppLayout from "../../../Layouts/AppLayout.vue";
+
+// Quotation form (F8.7): one form for a
+// create and a draft/sent edit. Lines are
+// dynamic rows; the unit select lists the
+// chosen product's units (the base unit is
+// the default), the variant select its
+// variants. All amounts are recomputed on
+// the server — the form never sends a
+// price, a tax amount, or a total; the
+// F8.1 pricing preview below is display
+// only. No warehouse (a quotation holds
+// no stock), no cable rolls (the roll is
+// picked at invoice time), no last-price
+// apply (a quotation is priced from the
+// list).
+type LineInput = {
+    product_id: number;
+    variant_id: number | null;
+    unit_id: number | null;
+    unit_quantity: string;
+    discount_percent: string;
+    is_tax_inclusive: boolean | null;
+};
+
+type StoredLine = {
+    product_id: number;
+    variant_id: number | null;
+    unit_id: number | null;
+    unit_quantity: string;
+    discount_percent: string;
+    is_tax_inclusive: boolean;
+    product: { id: number; name_ar: string; sku: string } | null;
+    variant: { id: number; name: string } | null;
+    unit: { id: number; name_ar: string } | null;
+};
+
+type PreviewLine = {
+    product_id: number;
+    variant_id: number | null;
+    unit_id: number;
+    unit_quantity: string;
+    unit_price: string;
+    line_total: string;
+    tax: string;
+};
+
+type PriceViolation = {
+    type: string;
+    line_index: number;
+    product_name: string;
+    effective_price?: string;
+    average_cost?: string;
+    discount_percent?: string;
+    limit?: string;
+};
+
+type Preview = {
+    lines: PreviewLine[];
+    gross_total: string;
+    line_discount_total: string;
+    invoice_discount_total: string;
+    net_total: string;
+    tax_total: string;
+    total: string;
+    warnings: PriceViolation[];
+    violations: PriceViolation[];
+};
+
+const props = defineProps<{
+    business: { id: number; name: string };
+    quotation: {
+        id: number;
+        customer_id: number;
+        branch_id: number | null;
+        salesperson_id: number | null;
+        valid_until: string | null;
+        discount_amount: string;
+        is_tax_inclusive: boolean;
+        notes: string | null;
+        lines: StoredLine[];
+    } | null;
+    customers: { id: number; name: string; code: string; is_walk_in: boolean }[];
+    branches: { id: number; name_ar: string }[];
+    salespeople: { id: number; name: string }[];
+    products: { id: number; name_ar: string; sku: string }[];
+    productUnits: {
+        product_id: number;
+        unit_id: number;
+        unit_name: string;
+        unit_role: string;
+        conversion_factor: string;
+    }[];
+    productVariants: { id: number; product_id: number; name: string }[];
+}>();
+
+const form = useForm({
+    customer_id: props.quotation?.customer_id ?? props.customers[0]?.id ?? 0,
+    branch_id: props.quotation?.branch_id ?? null,
+    salesperson_id: props.quotation?.salesperson_id ?? null,
+    valid_until: props.quotation?.valid_until ?? "",
+    invoice_discount_amount: props.quotation?.discount_amount ?? "0",
+    is_tax_inclusive: props.quotation?.is_tax_inclusive ?? false,
+    notes: props.quotation?.notes ?? "",
+    approval: null as { approver_email: string; approver_password: string; reason: string } | null,
+    lines: (props.quotation !== null
+        ? props.quotation.lines.map((line) => ({
+              product_id: line.product_id,
+              variant_id: line.variant_id,
+              unit_id: line.unit_id,
+              unit_quantity: line.unit_quantity,
+              discount_percent: line.discount_percent,
+              is_tax_inclusive: line.is_tax_inclusive,
+          }))
+        : [
+              {
+                  product_id: 0,
+                  variant_id: null,
+                  unit_id: null,
+                  unit_quantity: "1",
+                  discount_percent: "0",
+                  is_tax_inclusive: null,
+              },
+          ]) as LineInput[],
+});
+
+function unitsFor(productId: number) {
+    return props.productUnits.filter((unit) => unit.product_id === productId);
+}
+
+function variantsFor(productId: number) {
+    return props.productVariants.filter((variant) => variant.product_id === productId);
+}
+
+function baseUnitOf(productId: number) {
+    const units = unitsFor(productId);
+    return units.find((unit) => unit.unit_role === "base") ?? units[0];
+}
+
+function onProductChange(index: number): void {
+    const line = form.lines[index];
+    if (line === undefined) {
+        return;
+    }
+    line.variant_id = null;
+    line.unit_id = baseUnitOf(line.product_id)?.unit_id ?? null;
+}
+
+function addLine(): void {
+    form.lines.push({
+        product_id: 0,
+        variant_id: null,
+        unit_id: null,
+        unit_quantity: "1",
+        discount_percent: "0",
+        is_tax_inclusive: null,
+    });
+}
+
+function removeLine(index: number): void {
+    if (form.lines.length > 1) {
+        form.lines.splice(index, 1);
+    }
+}
+
+// The pricing preview (F8.1): display
+// only, debounced after every change. A
+// line without a unit cannot be priced,
+// so the preview waits for one. No
+// warehouse is sent — a quotation holds
+// no stock, so the below-cost check is
+// skipped; the floor and discount-limit
+// rules still apply.
+const preview = ref<Preview | null>(null);
+const previewError = ref<string | null>(null);
+const previewErrorText = ref<string | null>(null);
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
+
+function csrfToken(): string {
+    const match = document.cookie.split("; ").find((part) => part.startsWith("XSRF-TOKEN="));
+    return match !== undefined ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : "";
+}
+
+async function fetchPreview(): Promise<void> {
+    if (
+        form.lines.length === 0 ||
+        form.lines.some((line) => line.product_id === 0 || line.unit_id === null)
+    ) {
+        preview.value = null;
+        previewError.value = null;
+        return;
+    }
+    try {
+        const response = await fetch(`/businesses/${props.business.id}/sales/pricing/preview`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-XSRF-TOKEN": csrfToken(),
+            },
+            body: JSON.stringify({
+                customer_id: form.customer_id,
+                lines: form.lines.map((line) => ({
+                    product_id: line.product_id,
+                    variant_id: line.variant_id,
+                    unit_id: line.unit_id,
+                    unit_quantity: line.unit_quantity,
+                    discount_percent: line.discount_percent,
+                    is_tax_inclusive: line.is_tax_inclusive,
+                })),
+                invoice_discount_amount: form.invoice_discount_amount,
+                is_tax_inclusive: form.is_tax_inclusive,
+            }),
+        });
+        if (response.ok) {
+            preview.value = (await response.json()) as Preview;
+            previewError.value = null;
+            previewErrorText.value = null;
+        } else {
+            preview.value = null;
+            previewErrorText.value = await firstError(response);
+        }
+    } catch {
+        preview.value = null;
+        previewError.value = "sales.scan_error";
+    }
+}
+
+// The server's first validation message
+// (a price-floor refusal) instead of the
+// generic scan error.
+async function firstError(response: Response): Promise<string> {
+    try {
+        const data = (await response.json()) as { errors?: Record<string, string[]> };
+        const first = data.errors !== undefined ? Object.values(data.errors).flat()[0] : undefined;
+        return first ?? trans("sales.scan_error");
+    } catch {
+        return trans("sales.scan_error");
+    }
+}
+
+function schedulePreview(): void {
+    if (previewTimer !== null) {
+        clearTimeout(previewTimer);
+    }
+    previewTimer = setTimeout(() => void fetchPreview(), 400);
+}
+
+watch(
+    [
+        () => form.lines,
+        () => form.customer_id,
+        () => form.invoice_discount_amount,
+        () => form.is_tax_inclusive,
+    ],
+    () => schedulePreview(),
+    { deep: true },
+);
+
+const estimatedTotal = computed(() => preview.value?.total ?? "—");
+
+// Price protection (F8.7 decision 10): a
+// preview violation needs a manager's
+// login + reason before the quotation
+// saves. An approval covers one save only.
+const approvalOpen = ref(false);
+const approvalForm = ref({ approver_email: "", approver_password: "", reason: "" });
+
+function submitApproval(): void {
+    form.approval = { ...approvalForm.value };
+    approvalOpen.value = false;
+    submit();
+}
+
+function submit(): void {
+    if (preview.value !== null && preview.value.violations.length > 0 && form.approval === null) {
+        approvalOpen.value = true;
+        return;
+    }
+    if (props.quotation !== null) {
+        form.put(`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}`);
+    } else {
+        form.post(`/businesses/${props.business.id}/sales/quotations`);
+    }
+}
+
+void fetchPreview();
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex max-w-4xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">
+                {{ props.quotation !== null ? $t("sales.edit") : $t("sales.quotation") }}
+            </h1>
+
+            <form class="flex flex-col gap-4" @submit.prevent="submit">
+                <select v-model="form.customer_id" class="rounded border p-2">
+                    <option
+                        v-for="customer in props.customers"
+                        :key="customer.id"
+                        :value="customer.id"
+                    >
+                        {{ customer.name }} ({{ customer.code }})
+                    </option>
+                </select>
+
+                <div class="flex flex-wrap gap-2">
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.branch") }}
+                        <select v-model="form.branch_id" class="rounded border p-2">
+                            <option :value="null">—</option>
+                            <option
+                                v-for="branch in props.branches"
+                                :key="branch.id"
+                                :value="branch.id"
+                            >
+                                {{ branch.name_ar }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.salesperson") }}
+                        <select v-model="form.salesperson_id" class="rounded border p-2">
+                            <option :value="null">—</option>
+                            <option
+                                v-for="person in props.salespeople"
+                                :key="person.id"
+                                :value="person.id"
+                            >
+                                {{ person.name }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.quotation_valid_until") }}
+                        <input
+                            v-model="form.valid_until"
+                            type="date"
+                            required
+                            class="rounded border p-2"
+                        />
+                    </label>
+                </div>
+
+                <div
+                    v-for="(line, index) in form.lines"
+                    :key="index"
+                    class="flex flex-wrap items-center gap-2 rounded border p-3"
+                >
+                    <select
+                        v-model="line.product_id"
+                        class="rounded border p-2"
+                        @change="onProductChange(index)"
+                    >
+                        <option :value="0">—</option>
+                        <option
+                            v-for="product in props.products"
+                            :key="product.id"
+                            :value="product.id"
+                        >
+                            {{ product.name_ar }} ({{ product.sku }})
+                        </option>
+                    </select>
+                    <select v-model="line.variant_id" class="rounded border p-2">
+                        <option :value="null">—</option>
+                        <option
+                            v-for="variant in variantsFor(line.product_id)"
+                            :key="variant.id"
+                            :value="variant.id"
+                        >
+                            {{ variant.name }}
+                        </option>
+                    </select>
+                    <select v-model="line.unit_id" class="rounded border p-2">
+                        <option :value="null">—</option>
+                        <option
+                            v-for="unit in unitsFor(line.product_id)"
+                            :key="unit.unit_id"
+                            :value="unit.unit_id"
+                        >
+                            {{ unit.unit_name }}
+                        </option>
+                    </select>
+                    <input
+                        v-model="line.unit_quantity"
+                        type="text"
+                        inputmode="decimal"
+                        :placeholder="$t('sales.quantity')"
+                        class="w-20 rounded border p-2"
+                    />
+                    <label class="flex items-center gap-1 text-sm">
+                        {{ $t("sales.line_discount") }}
+                        <input
+                            v-model="line.discount_percent"
+                            type="text"
+                            inputmode="decimal"
+                            class="w-16 rounded border p-2"
+                        />
+                    </label>
+                    <label class="flex items-center gap-1 text-sm">
+                        <input v-model="line.is_tax_inclusive" type="checkbox" />
+                        {{ $t("sales.tax_inclusive") }}
+                    </label>
+                    <span v-if="preview?.lines[index]" class="text-sm text-slate-600">
+                        {{ preview.lines[index].unit_price }} ·
+                        {{ preview.lines[index].line_total }}
+                    </span>
+                    <button type="button" @click="removeLine(index)">✕</button>
+                </div>
+                <button type="button" class="self-start rounded border px-3 py-1" @click="addLine">
+                    + {{ $t("app.actions.add_line") }}
+                </button>
+
+                <label class="flex items-center gap-2">
+                    {{ $t("sales.invoice_discount") }}
+                    <input
+                        v-model="form.invoice_discount_amount"
+                        type="text"
+                        inputmode="decimal"
+                        class="w-28 rounded border p-2"
+                    />
+                </label>
+                <label class="flex items-center gap-2">
+                    <input v-model="form.is_tax_inclusive" type="checkbox" />
+                    {{ $t("sales.tax_inclusive") }}
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.notes") }}
+                    <textarea v-model="form.notes" class="rounded border p-2" rows="2" />
+                </label>
+
+                <p v-if="preview" class="text-sm">
+                    {{ $t("sales.pricing_preview") }}: {{ $t("sales.subtotal") }}
+                    {{ preview?.net_total ?? "—" }} · {{ $t("sales.tax") }}
+                    {{ preview?.tax_total ?? "—" }} ·
+                    <strong>{{ $t("sales.total") }}: {{ estimatedTotal }}</strong>
+                </p>
+                <p v-if="previewErrorText" class="text-sm text-red-700">{{ previewErrorText }}</p>
+                <p v-else-if="previewError" class="text-sm text-red-700">{{ $t(previewError) }}</p>
+                <p
+                    v-for="warning in preview?.warnings ?? []"
+                    :key="`warn-${warning.line_index}`"
+                    class="rounded bg-yellow-100 px-2 py-1 text-sm text-yellow-800"
+                >
+                    {{ $t("sales.below_cost_warning") }} — {{ warning.product_name }}
+                </p>
+                <p
+                    v-if="preview !== null && preview.violations.length > 0"
+                    class="rounded bg-red-100 px-2 py-1 text-sm text-red-800"
+                >
+                    {{ $t("sales.price_approval_required") }}
+                </p>
+
+                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                    {{ $t("app.save") }}
+                </button>
+
+                <div
+                    v-if="approvalOpen"
+                    class="fixed inset-0 flex items-center justify-center bg-black/40 p-4"
+                >
+                    <div class="flex w-full max-w-md flex-col gap-4 rounded bg-white p-6">
+                        <h2 class="text-xl font-bold">{{ $t("sales.price_approval_title") }}</h2>
+                        <p class="text-sm text-slate-600">
+                            {{ $t("sales.price_approval_required") }}
+                        </p>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.price_approval_approver") }}
+                            <input
+                                v-model="approvalForm.approver_email"
+                                type="email"
+                                required
+                                class="rounded border px-3 py-2"
+                            />
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.price_approval_password") }}
+                            <input
+                                v-model="approvalForm.approver_password"
+                                type="password"
+                                required
+                                autocomplete="off"
+                                class="rounded border px-3 py-2"
+                            />
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.price_approval_reason") }}
+                            <input
+                                v-model="approvalForm.reason"
+                                type="text"
+                                required
+                                class="rounded border px-3 py-2"
+                            />
+                        </label>
+                        <div class="flex gap-2">
+                            <button
+                                type="button"
+                                class="rounded bg-cyan-700 px-4 py-2 text-white"
+                                @click="submitApproval"
+                            >
+                                {{ $t("sales.price_approval_apply") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded border px-4 py-2"
+                                @click="approvalOpen = false"
+                            >
+                                {{ $t("app.actions.cancel") }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </AppLayout>
+</template>

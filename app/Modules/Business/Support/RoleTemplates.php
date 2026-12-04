@@ -157,6 +157,130 @@ final class RoleTemplates
                 'scope' => 'cash_account',
                 'description' => 'Reverse a payment (enforced at F5.6).',
             ],
+            // Cash sessions (F9.2): opening, closing and handing
+            // over a physical drawer. The review/approve step is
+            // the reconcile permission, not this one.
+            'cash_session.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Open, close and hand over cash sessions.',
+            ],
+            // Expenses (F9.3): view covers the list and the show
+            // page; manage covers create, pay, cancel, attach and
+            // the recurring templates. Cashiers see expenses but
+            // never create or pay them.
+            'expenses.view' => [
+                'scope' => 'tenant',
+                'description' => 'View expenses and recurring expense templates.',
+            ],
+            'expenses.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, pay and cancel expenses; manage recurring expense templates (enforced at F9.3).',
+            ],
+            // Owner transactions (F9.4): owner money moves only
+            // by the owner. View is owner + accountant (read-only
+            // for the books); manage is owner-only.
+            'owner_transactions.view' => [
+                'scope' => 'tenant',
+                'description' => 'View other income, owner drawings and capital injections.',
+            ],
+            'owner_transactions.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Record and reverse other income, owner drawings and capital injections (enforced at F9.4).',
+            ],
+            // Cheques (F9.5): view covers the list, the show page
+            // and the due-date calendar; manage covers recording
+            // and every status transition. Cashiers see cheques
+            // but never record or transition them.
+            'cheques.view' => [
+                'scope' => 'tenant',
+                'description' => 'View cheques and the due-date calendar.',
+            ],
+            'cheques.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Record cheques and run their lifecycle transitions (enforced at F9.5).',
+            ],
+            // Collections (F9.6): view covers the worklist, the
+            // customer detail and the reports; manage covers
+            // promises, notes and reminders. Cashiers see the
+            // worklist but never record a promise, note or
+            // reminder.
+            'collections.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the collections worklist, customer detail and reports.',
+            ],
+            'collections.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Record promises, notes and reminders (enforced at F9.6).',
+            ],
+            // Custody & advances (F9.7): view covers the
+            // per-employee balances, the statements and the
+            // custody/advance lists; manage covers issuing,
+            // settling, returning, repaying and charging
+            // shortages. Cashiers see the statements but never
+            // move custody or advance money.
+            'custody.view' => [
+                'scope' => 'tenant',
+                'description' => 'View employee custody, advances and statements.',
+            ],
+            'custody.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Issue, settle, return and repay custody and advances, and charge shortages (enforced at F9.7).',
+            ],
+            // Day close (F9.8): view covers the history and the
+            // per-account summaries; lock covers creating /
+            // refreshing a close, recording actuals and locking the
+            // day; post_backdated is the owner-only override that
+            // lets a backdated posting land on a locked day.
+            'day_close.view' => [
+                'scope' => 'tenant',
+                'description' => 'View day closes and their per-account summaries.',
+            ],
+            'day_close.lock' => [
+                'scope' => 'tenant',
+                'description' => 'Create and refresh day closes, record actuals and lock days (enforced at F9.8).',
+            ],
+            'day_close.post_backdated' => [
+                'scope' => 'tenant',
+                'description' => 'Post backdated journals and movements on a locked day (owner only, audited; enforced at F9.8).',
+            ],
+            // Dashboard (F10.1): view covers the whole executive
+            // dashboard; the profit and balance sections keep their
+            // own gates (sales.view_profit, cash_account.view_balances).
+            'dashboard.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the executive & account-level dashboard.',
+            ],
+            // Report library (F10.2): view covers the library and
+            // every runner; profit reports and cost columns keep
+            // their own gate (sales.view_profit).
+            'reports.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the operational & financial report library.',
+            ],
+            // Alert center (F10.5): view covers the center and
+            // the shared unread count; manage covers rule
+            // editing and manual evaluation. Which alerts a
+            // viewer actually receives is decided per rule by
+            // the rule's own permission (AlertRuleRegistry).
+            'alerts.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the alert center and its unread count.',
+            ],
+            'alerts.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage alert rules and run a manual evaluation.',
+            ],
+            // Owner digest (F10.7): view covers the digest
+            // history and detail pages; manage covers
+            // recipient schedules and manual sends.
+            'digest.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the owner digest history and details.',
+            ],
+            'digest.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage digest recipients and send a digest now.',
+            ],
             'cash_account.reverse_transfer' => [
                 'scope' => 'cash_account',
                 'description' => 'Reverse an internal transfer (enforced at F5.8).',
@@ -241,6 +365,46 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Create, edit and post purchase invoices (enforced at F7.1).',
             ],
+            'sales.view' => [
+                'scope' => 'tenant',
+                'description' => 'Preview sales pricing (enforced at F8.1).',
+            ],
+            'sales.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit, post and check out sales invoices (enforced at F8.2).',
+            ],
+            'sales.approve_price' => [
+                'scope' => 'tenant',
+                'description' => 'Approve a sale above the discount limit or below cost (enforced at F8.5).',
+            ],
+            'sales.approve_credit' => [
+                'scope' => 'tenant',
+                'description' => 'Approve a credit sale above the customer limit or with an overdue balance (enforced at F8.6).',
+            ],
+            'sales.cancel_order' => [
+                'scope' => 'tenant',
+                'description' => 'Cancel a sales order and settle its deposits (enforced at F8.8).',
+            ],
+            'sales.cancel_invoice' => [
+                'scope' => 'tenant',
+                'description' => 'Cancel a posted sales invoice via reversal (enforced at F8.10).',
+            ],
+            'sales.return_unlinked' => [
+                'scope' => 'tenant',
+                'description' => 'Create a sales return with no invoice (enforced at F8.9).',
+            ],
+            'sales.view_profit' => [
+                'scope' => 'tenant',
+                'description' => 'See invoice/line profit and cost (enforced at F8.11).',
+            ],
+            'sales.view_warranty' => [
+                'scope' => 'tenant',
+                'description' => 'View warranty cards and claims (enforced at F8.15).',
+            ],
+            'sales.manage_warranty' => [
+                'scope' => 'tenant',
+                'description' => 'Register, edit and void warranty cards; file claims and change claim status (enforced at F8.15).',
+            ],
             'product.view' => [
                 'scope' => 'tenant',
                 'description' => 'View product details.',
@@ -322,12 +486,39 @@ final class RoleTemplates
                 'cash_account.transfer',
                 'cash_account.approve_transfer',
                 'cash_account.export_statement',
+                'cash_session.manage',
+                'expenses.view',
+                'expenses.manage',
+                'cheques.view',
+                'cheques.manage',
+                'collections.view',
+                'collections.manage',
+                'custody.view',
+                'custody.manage',
+                'day_close.view',
+                'day_close.lock',
+                'dashboard.view',
+                'reports.view',
+                'alerts.view',
+                'alerts.manage',
+                'digest.view',
+                'digest.manage',
                 'warehouse.view',
                 'warehouse.manage',
                 'stock.view',
                 'stock.manage',
                 'purchase.view',
                 'purchase.manage',
+                'sales.view',
+                'sales.manage',
+                'sales.approve_price',
+                'sales.approve_credit',
+                'sales.cancel_order',
+                'sales.cancel_invoice',
+                'sales.return_unlinked',
+                'sales.view_profit',
+                'sales.view_warranty',
+                'sales.manage_warranty',
                 'payment_method.edit_settings',
                 'catalog.view',
                 'catalog.import',
@@ -358,8 +549,20 @@ final class RoleTemplates
                 'cash_account.view_balances',
                 'cash_account.create_receipt',
                 'cash_account.create_payment',
+                'cash_session.manage',
+                'expenses.view',
+                'cheques.view',
+                'collections.view',
+                'custody.view',
+                'day_close.view',
+                'dashboard.view',
+                'reports.view',
+                'alerts.view',
                 'catalog.view',
                 'product.view',
+                'sales.view',
+                'sales.manage',
+                'sales.view_warranty',
             ],
             self::TEMPLATE_ACCOUNTANT => [
                 'business.view',
@@ -374,12 +577,30 @@ final class RoleTemplates
                 'cash_account.reverse_transfer',
                 'cash_account.reconcile',
                 'cash_account.export_statement',
+                'expenses.view',
+                'expenses.manage',
+                'owner_transactions.view',
+                'cheques.view',
+                'cheques.manage',
+                'collections.view',
+                'collections.manage',
+                'custody.view',
+                'custody.manage',
+                'day_close.view',
+                'day_close.lock',
+                'dashboard.view',
+                'reports.view',
+                'alerts.view',
+                'digest.view',
                 'warehouse.view',
                 'warehouse.manage',
                 'stock.view',
                 'stock.manage',
                 'purchase.view',
                 'purchase.manage',
+                'sales.view',
+                'sales.view_profit',
+                'sales.view_warranty',
                 'catalog.view',
                 'tax.manage',
                 'accounting.manage',
@@ -391,6 +612,7 @@ final class RoleTemplates
             self::TEMPLATE_WAREHOUSE => [
                 'business.view',
                 'branch.view',
+                'alerts.view',
                 'catalog.view',
                 'catalog.print_labels',
                 'catalog.scale_manage',

@@ -110,9 +110,16 @@ final class UnitConversionService
 
     private function assertPrecision(ProductUnit $row, string $unitQuantity): void
     {
-        $decimals = str_contains($unitQuantity, '.')
-            ? strlen(substr($unitQuantity, (int) strpos($unitQuantity, '.') + 1))
-            : 0;
+        // Count the decimals of the VALUE, not
+        // the string: '2.000' is two pieces, not
+        // a three-decimal quantity (a stored
+        // DECIMAL(18,3) always renders as x.000,
+        // and a re-validation of a stored line
+        // must not refuse it — F8.2).
+        $fraction = str_contains($unitQuantity, '.')
+            ? rtrim(substr($unitQuantity, (int) strpos($unitQuantity, '.') + 1), '0')
+            : '';
+        $decimals = strlen($fraction);
 
         if ($decimals > $row->unit->precision) {
             throw new InvalidArgumentException(

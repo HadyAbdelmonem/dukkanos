@@ -7,6 +7,8 @@ namespace App\Modules\Purchasing\Models;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\Cheque;
+use App\Modules\Business\Models\ChequeAllocation;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
@@ -16,6 +18,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Database\Factories\PurchaseInvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -153,8 +156,12 @@ final class PurchaseInvoice extends Model
     /**
      * The amount already allocated to this
      * invoice by payments (F5.6 allocations
-     * with allocatable_type `purchase_invoice`).
-     * The outstanding payable is
+     * with allocatable_type `purchase_invoice`)
+     * and by cheques (F9.5): an issued cheque
+     * allocates at issue, and a received cheque
+     * endorsed to this supplier allocates at
+     * endorsement. A cancelled issued cheque
+     * reverses its rows. The outstanding payable is
      * total_amount − allocatedAmount().
      */
     public function allocatedAmount(): string
@@ -165,7 +172,18 @@ final class PurchaseInvoice extends Model
             ->where('status', 'active')
             ->sum('allocated_amount');
 
-        return BigDecimal::of((string) $sum)->toScale(4, RoundingMode::HalfUp)->__toString();
+        $chequeSum = ChequeAllocation::query()
+            ->join('cheques', 'cheque_allocations.cheque_id', '=', 'cheques.id')
+            ->where('cheque_allocations.allocatable_type', 'purchase_invoice')
+            ->where('cheque_allocations.allocatable_id', (string) $this->getKey())
+            ->where('cheque_allocations.status', ChequeAllocation::STATUS_ACTIVE)
+            ->where(function (Builder $query) {
+                $query->where('cheques.direction', Cheque::DIRECTION_ISSUED)
+                    ->orWhere('cheques.status', Cheque::STATUS_ENDORSED);
+            })
+            ->sum('cheque_allocations.allocated_amount');
+
+        return BigDecimal::of((string) $sum)->plus(BigDecimal::of((string) $chequeSum))->toScale(4, RoundingMode::HalfUp)->__toString();
     }
 
     /**
@@ -201,6 +219,27 @@ final class PurchaseInvoice extends Model
             ->sum('purchase_return_lines.line_total');
 
         return BigDecimal::of((string) $sum)->toScale(4, RoundingMode::HalfUp)->__toString();
+    }
+
+    /**
+     * The outstanding payable: the total less what payments
+     * allocated to it, less what posted returns took off, and
+     * less what supplier credit notes credited (F7.5, F7.7).
+     * A cancelled-by-reversal invoice owes nothing (F7.9):
+     * its payable was reversed in full.
+     */
+    public function outstandingAmount(): string
+    {
+        if ($this->status === self::STATUS_CANCELLED_BY_REVERSAL) {
+            return '0.0000';
+        }
+
+        return BigDecimal::of((string) $this->total_amount)
+            ->minus(BigDecimal::of($this->allocatedAmount()))
+            ->minus(BigDecimal::of($this->returnedAmount()))
+            ->minus(BigDecimal::of($this->creditedAmount()))
+            ->toScale(4, RoundingMode::HalfUp)
+            ->__toString();
     }
 
     /**

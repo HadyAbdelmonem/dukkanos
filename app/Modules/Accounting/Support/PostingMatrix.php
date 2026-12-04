@@ -75,7 +75,7 @@ final class PostingMatrix
 
         // Sales returns and refunds.
         $add('sales_return', 'credit', 'sales_returns', 'receivables', 'مردود مبيعات آجل', 'Credit sales return');
-        foreach (['cash', 'bank', 'card_clearing'] as $method) {
+        foreach (['cash', 'bank', 'instapay', 'vodafone_cash', 'wallet', 'card_clearing'] as $method) {
             $add('sales_return', $method, 'sales_returns', $m[$method], 'مردود مبيعات', 'Sales return');
         }
         foreach (['cash', 'bank', 'card_clearing'] as $method) {
@@ -99,6 +99,23 @@ final class PostingMatrix
         // Expenses and fees (fees are separately expensed).
         foreach (['cash', 'bank', 'instapay', 'wallet'] as $method) {
             $add('expense', $method, 'expenses', $m[$method], 'مصروف', 'Expense');
+        }
+        // Settling an accrued expense (F9.3): Dr the expense
+        // payable / Cr the paying account. Same method set as
+        // the bare `expense` rows — vodafone_cash, card clearing
+        // and custody cannot pay an expense in v1.
+        foreach (['cash', 'bank', 'instapay', 'wallet'] as $method) {
+            $add('expense_payment', $method, 'expense_payables', $m[$method], 'سداد مصروف', 'Expense payment');
+        }
+        // Owner transactions (F9.4): a drawing debits owner
+        // drawings 3200 / Cr the paying account; a capital
+        // injection debits the receiving account / Cr owner
+        // capital 3100. Same method set as the expense rows.
+        // Other income has no row here — its credit account is
+        // user-selected, so it posts with explicit legs.
+        foreach (['cash', 'bank', 'instapay', 'wallet'] as $method) {
+            $add('owner_drawing', $method, 'owner_drawings', $m[$method], 'مسحوبات المالك', 'Owner drawing');
+            $add('capital_injection', $method, $m[$method], 'owner_capital', 'ضخ رأس مال', 'Capital injection');
         }
         // Fees are separately expensed (F4.8) — from any account
         // type, not only cash/bank: a transfer fee (F5.8) can be
@@ -126,6 +143,10 @@ final class PostingMatrix
         }
         $add('customer_advance_settlement', null, 'customer_advances', 'receivables', 'تسوية دفعة عميل', 'Customer advance settlement');
         foreach (['cash', 'bank', 'instapay', 'vodafone_cash', 'wallet'] as $method) {
+            $add('advance_refund', $method, 'customer_advances', $m[$method], 'رد دفعة مقدمة من عميل', 'Customer advance refund');
+        }
+        $add('deposit_forfeit', null, 'customer_advances', 'other_income', 'مصادرة دفعة مقدمة', 'Forfeited customer deposit');
+        foreach (['cash', 'bank', 'instapay', 'vodafone_cash', 'wallet'] as $method) {
             $add('supplier_advance', $method, 'supplier_advances', $m[$method], 'دفعة مقدمة لمورد', 'Supplier advance');
         }
         $add('supplier_advance_settlement', null, 'payables', 'supplier_advances', 'تسوية دفعة مورد', 'Supplier advance settlement');
@@ -136,14 +157,30 @@ final class PostingMatrix
         $add('cheque_bounced', null, 'receivables', 'cheques_under_collection', 'ارتداد شيك', 'Cheque bounced');
         $add('cheque_issued', null, 'payables', 'cheques_payable', 'إصدار شيك', 'Cheque issued');
         $add('cheque_payable_cleared', null, 'cheques_payable', 'bank', 'صرف شيك مستحق', 'Cheque payable cleared');
+        // Endorsing a received cheque to a supplier (F9.5): the
+        // cheque settles our payable. Returning a cheque to the
+        // customer or cancelling a received one reverses the
+        // receipt (same legs as the bounce, no fee). Cancelling
+        // an issued cheque restores the payable.
+        $add('cheque_endorsed', null, 'payables', 'cheques_under_collection', 'تظهير شيك لمورد', 'Cheque endorsed to supplier');
+        $add('cheque_returned', null, 'receivables', 'cheques_under_collection', 'إرجاع شيك', 'Cheque returned');
+        $add('cheque_cancelled', null, 'receivables', 'cheques_under_collection', 'إلغاء شيك مستلم', 'Cheque received cancelled');
+        $add('cheque_payable_cancelled', null, 'cheques_payable', 'payables', 'إلغاء شيك مصدر', 'Cheque issued cancelled');
 
         // Custody and employee advances.
         foreach (['cash', 'bank'] as $method) {
             $add('custody_given', $method, 'custody', $m[$method], 'عهدة موظف', 'Custody given');
         }
+        foreach (['cash', 'bank'] as $method) {
+            $add('custody_returned', $method, $m[$method], 'custody', 'رد عهدة موظف', 'Custody returned');
+        }
         $add('custody_settled', null, 'expenses', 'custody', 'تسوية عهدة', 'Custody settlement');
         $add('employee_advance', 'cash', 'employee_receivables', $m['cash'], 'سلفة موظف', 'Employee advance');
+        $add('employee_advance_repaid', 'cash', $m['cash'], 'employee_receivables', 'سداد سلفة موظف', 'Employee advance repaid');
         $add('employee_advance_settled', null, 'expenses', 'employee_receivables', 'تسوية سلفة موظف', 'Employee advance settlement');
+        // A stock-count loss charged to an employee (F9.7): the
+        // loss moves off the business and onto the employee.
+        $add('stock_shortage_employee', null, 'employee_receivables', 'inventory_adjustment', 'تحميل عجز جرد على موظف', 'Stock shortage charged to employee');
 
         // Card clearing settles to the bank.
         $add('card_settlement', null, 'bank', 'card_clearing', 'تسوية البطاقات', 'Card settlement');
@@ -154,6 +191,16 @@ final class PostingMatrix
             $add('reconciliation_shortage', $method, 'cash_reconciliation', $m[$method], 'تسوية عجز مطابقة', 'Reconciliation shortage');
             $add('reconciliation_overage', $method, $m[$method], 'cash_reconciliation', 'تسوية زيادة مطابقة', 'Reconciliation overage');
         }
+
+        // Cash-session variance (F9.2, E9.2): sessions are
+        // cashbox-only, so the method is always cash. A shortage
+        // is Dr 5410 / Cr the cashbox, or Dr employee receivables
+        // / Cr the cashbox when the shortage policy charges the
+        // employee; an overage is the reverse of the business-loss
+        // shortage.
+        $add('cash_session_shortage', 'cash', 'cash_reconciliation', $m['cash'], 'تسوية عجز جلسة نقدية', 'Cash session shortage');
+        $add('cash_session_shortage_employee', 'cash', 'employee_receivables', $m['cash'], 'تحميل عجز جلسة على موظف', 'Cash session shortage charged to employee');
+        $add('cash_session_overage', 'cash', $m['cash'], 'cash_reconciliation', 'تسوية زيادة جلسة نقدية', 'Cash session overage');
 
         return $rows;
     }
@@ -235,7 +282,8 @@ final class PostingMatrix
             'internal_transfer_receive', 'customer_advance',
             'customer_advance_settlement', 'supplier_advance', 'supplier_advance_settlement',
             'cheque_received', 'cheque_cleared', 'cheque_bounced', 'cheque_issued',
-            'cheque_payable_cleared', 'custody_given', 'custody_settled', 'card_settlement', 'fee',
+            'cheque_payable_cleared', 'cheque_endorsed', 'cheque_returned',
+            'cheque_cancelled', 'cheque_payable_cancelled', 'custody_given', 'custody_returned', 'custody_settled', 'employee_advance_repaid', 'stock_shortage_employee', 'card_settlement', 'fee',
             'reconciliation_shortage', 'reconciliation_overage',
         ];
 

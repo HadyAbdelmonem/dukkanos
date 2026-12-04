@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Business\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Business\Models\Branch;
+use App\Modules\Business\Requests\ShowReportRequest;
+use App\Modules\Business\Services\PermissionService;
+use App\Modules\Business\Services\ReportService;
+use App\Modules\Business\Support\ReportRegistry;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The F10.2 report library: one index (the registry, filtered
+ * by permission) and one generic runner page. The controller
+ * resolves the business, checks `reports.view` (+
+ * `sales.view_profit` for profit runners), validates the period
+ * in the business timezone and hands the computation to
+ * ReportService — no money logic lives here.
+ */
+final class ReportController extends Controller
+{
+    use ResolvesBusiness;
+
+    public function __construct(
+        private readonly PermissionService $permissions,
+        private readonly ReportService $reports,
+    ) {}
+
+    public function index(int $business): Response|JsonResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        abort_unless($this->permissions->userCan($this->user(), $businessModel, 'reports.view'), 403);
+
+        $props = [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'reports' => ReportRegistry::visibleFor($this->user(), $businessModel, $this->permissions),
+        ];
+
+        if (request()->wantsJson()) {
+            return response()->json($props);
+        }
+
+        return Inertia::render('Business/Reports/Index', $props);
+    }
+
+    public function show(int $business, string $report, ShowReportRequest $request): Response|JsonResponse|RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        abort_unless($this->permissions->userCan($this->user(), $businessModel, 'reports.view'), 403);
+
+        $definition = ReportRegistry::find($report);
+        abort_if($definition === null, 404);
+
+        // Link reports already exist as pages — the library is
+        // their index, so send the viewer straight there.
+        if ($definition['kind'] === 'link') {
+            return redirect('/businesses/'.$businessModel->getKey().$definition['url']);
+        }
+
+        abort_if($definition['kind'] !== 'runner', 404);
+
+        if (($definition['profit'] ?? false) === true) {
+            abort_unless($this->permissions->userCan($this->user(), $businessModel, 'sales.view_profit'), 403);
+        }
+
+        $tz = $businessModel->timezone ?: 'Africa/Cairo';
+        $today = CarbonImmutable::now($tz)->toDateString();
+        $monthStart = CarbonImmutable::now($tz)->startOfMonth()->toDateString();
+
+        /** @var array{from?: string|null, to?: string|null, branch_id?: int|null} $validated */
+        $validated = $request->validated();
+
+        $from = $validated['from'] ?? $monthStart;
+        $to = $validated['to'] ?? $today;
+        $branchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
+
+        // Calendar-date rules, judged in the business timezone
+        // (the F10.1 pattern: from <= to, neither after today).
+        if ($from > $to || $to > $today) {
+            throw ValidationException::withMessages([
+                'to' => trans('reports.invalid_period'),
+            ]);
+        }
+
+        if ($branchId !== null) {
+            $exists = Branch::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('id', $branchId)
+                ->exists();
+
+            abort_unless($exists, 422);
+        }
+
+        $data = $this->reports->run($businessModel, $report, $from, $to, $branchId, $this->user());
+
+        $props = [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'branches' => Branch::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('id')
+                ->get(['id', 'name_ar'])
+                ->map(fn (Branch $branch) => ['id' => (int) $branch->getKey(), 'name_ar' => (string) $branch->name_ar])
+                ->all(),
+            'report' => $data,
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json($props);
+        }
+
+        return Inertia::render('Business/Reports/Show', $props);
+    }
+}

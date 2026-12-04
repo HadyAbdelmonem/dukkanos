@@ -2,10 +2,11 @@
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
-// The cash-account ledger (F5.7): movements
-// in posting order with the running balance
-// per row. The balance is computed in the
-// query order, never stored.
+// The cash-account ledger (F5.7, statement columns F9.1):
+// movements in posting order with the running balance per row.
+// The balance is computed in the query order, never stored.
+// Invoice columns are null when the movement is not a receipt
+// allocated to exactly one invoice.
 interface MovementRow {
     id: number;
     movement_number: string;
@@ -20,6 +21,13 @@ interface MovementRow {
     transaction_at: string;
     posting_status: string;
     running_balance: string;
+    source_document_date: string;
+    invoice_number: string | null;
+    invoice_total: string | null;
+    invoice_paid_so_far: string | null;
+    invoice_remaining: string | null;
+    counterparty_name: string | null;
+    employee_name: string | null;
 }
 
 const props = defineProps<{
@@ -74,6 +82,42 @@ const props = defineProps<{
                         {{ movement.source_number ?? movement.source_type }}
                         ·
                         {{ $t(`payments.${movement.posting_status}`) }}
+                    </p>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ $t("cash_account_movements.source_document_date") }}:
+                        {{ movement.source_document_date }}
+                        ·
+                        {{ $t("cash_account_movements.method") }}:
+                        {{ movement.method_code ?? "—" }}
+                        <span v-if="movement.external_reference">
+                            ·
+                            {{ $t("cash_account_movements.reference") }}:
+                            {{ movement.external_reference }}
+                        </span>
+                    </p>
+                    <p
+                        v-if="movement.counterparty_name || movement.employee_name"
+                        class="mt-1 text-sm text-slate-500"
+                    >
+                        <span v-if="movement.counterparty_name">
+                            {{ $t("cash_account_movements.counterparty") }}:
+                            {{ movement.counterparty_name }}
+                        </span>
+                        <span v-if="movement.employee_name">
+                            ·
+                            {{ $t("cash_account_movements.employee") }}:
+                            {{ movement.employee_name }}
+                        </span>
+                    </p>
+                    <p v-if="movement.invoice_total !== null" class="mt-1 text-sm text-slate-500">
+                        {{ $t("cash_account_movements.invoice_total") }}:
+                        {{ movement.invoice_total }} {{ movement.currency }}
+                        ·
+                        {{ $t("cash_account_movements.invoice_paid_so_far") }}:
+                        {{ movement.invoice_paid_so_far }} {{ movement.currency }}
+                        ·
+                        {{ $t("cash_account_movements.invoice_remaining") }}:
+                        {{ movement.invoice_remaining }} {{ movement.currency }}
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
                         {{ $t("cash_account_movements.running_balance") }}:

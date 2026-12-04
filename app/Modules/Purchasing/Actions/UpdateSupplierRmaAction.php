@@ -11,6 +11,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierRma;
 use App\Modules\Purchasing\Services\SupplierRmaLineBuilder;
+use App\Modules\Sales\Services\SalesReturnReferenceResolver;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -66,7 +67,7 @@ final class UpdateSupplierRmaAction extends Action
             }
         }
 
-        return DB::transaction(function () use ($rma, $data, $actor, $businessId, $built): SupplierRma {
+        return DB::transaction(function () use ($business, $rma, $data, $actor, $businessId, $built): SupplierRma {
             $rma->update([
                 'warehouse_id' => array_key_exists('warehouse_id', $data) && $data['warehouse_id'] !== null
                     ? (int) $data['warehouse_id']
@@ -75,6 +76,9 @@ final class UpdateSupplierRmaAction extends Action
                 'customer_return_reference' => array_key_exists('customer_return_reference', $data)
                     ? $data['customer_return_reference']
                     : $rma->customer_return_reference,
+                'sales_return_id' => array_key_exists('customer_return_reference', $data)
+                    ? app(SalesReturnReferenceResolver::class)->resolveId($business, $data['customer_return_reference'])
+                    : $rma->sales_return_id,
                 'warranty_until' => array_key_exists('warranty_until', $data) ? $data['warranty_until'] : $rma->warranty_until,
             ]);
 

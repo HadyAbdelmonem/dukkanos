@@ -11,6 +11,7 @@ use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -52,6 +53,110 @@ final class ApprovalService
         }
 
         return bccomp($amount, (string) $rule->threshold_amount, 4) >= 0;
+    }
+
+    /**
+     * Has an approved request for this action
+     * on this record? The post action uses it
+     * to honour an approval granted at the
+     * draft's creation (F8.5).
+     */
+    public function hasApprovedRequest(Business $business, string $action, Model $approvable): bool
+    {
+        return ApprovalRequest::query()
+            ->where('business_id', $business->getKey())
+            ->where('action', $action)
+            ->where('approvable_type', $approvable::class)
+            ->where('approvable_id', $approvable->getKey())
+            ->where('status', ApprovalRequest::STATUS_APPROVED)
+            ->exists();
+    }
+
+    /**
+     * Verify an inline approval payload (the F8.5/F8.6 POS pattern:
+     * the manager types their own email + password + a reason at
+     * the moment of the sale, and the server verifies them). A
+     * missing payload returns null (the caller decides whether
+     * one is needed); any failure throws 422 and nothing is
+     * written. The approver must be an ACTIVE member of this
+     * business, the password must match, they must hold the
+     * named permission, and they must not be the maker. 2FA for
+     * the approver is NOT verified here (the approver is not
+     * starting a session); that is F12.9 scope.
+     *
+     * @param  array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null  $approval
+     */
+    public function verifyApprover(Business $business, User $maker, ?array $approval, string $permission): ?User
+    {
+        if ($approval === null) {
+            return null;
+        }
+
+        $email = trim((string) ($approval['approver_email'] ?? ''));
+        $password = (string) ($approval['approver_password'] ?? '');
+        $reason = trim((string) ($approval['reason'] ?? ''));
+
+        if ($email === '' || $password === '' || $reason === '') {
+            throw ValidationException::withMessages([
+                'approval' => trans('sales.approval_incomplete'),
+            ]);
+        }
+
+        /** @var User|null $approver */
+        $approver = User::query()->where('email', $email)->first();
+
+        if ($approver === null || ! Hash::check($password, (string) $approver->password)) {
+            throw ValidationException::withMessages([
+                'approval' => trans('sales.approval_denied'),
+            ]);
+        }
+
+        if ((int) $approver->getKey() === (int) $maker->getKey()) {
+            throw ValidationException::withMessages([
+                'approval' => trans('sales.approval_self'),
+            ]);
+        }
+
+        if (! $this->permissions->userCan($approver, $business, $permission)) {
+            throw ValidationException::withMessages([
+                'approval' => trans('sales.approval_denied'),
+            ]);
+        }
+
+        return $approver;
+    }
+
+    /**
+     * Record an approved inline approval on a record: an F2.9
+     * request created and immediately decided as approved by
+     * the verified approver, with the reason. The approvable
+     * must already exist.
+     */
+    public function recordOverride(
+        Business $business,
+        User $maker,
+        User $approver,
+        Model $approvable,
+        string $action,
+        string $amount,
+        string $reason,
+        string $permission,
+    ): void {
+        $request = $this->requestApproval(
+            $business,
+            $maker,
+            $action,
+            $approvable,
+            $amount,
+        );
+
+        $this->decide(
+            $request,
+            $approver,
+            'approved',
+            $reason,
+            $permission,
+        );
     }
 
     public function requestApproval(

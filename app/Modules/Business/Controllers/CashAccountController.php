@@ -10,10 +10,15 @@ use App\Modules\Business\Actions\UpdateCashAccountAction;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Business\Models\CashReconciliation;
 use App\Modules\Business\Requests\StoreCashAccountRequest;
 use App\Modules\Business\Requests\UpdateCashAccountRequest;
 use App\Modules\Business\Services\PermissionService;
 use App\Shared\LinkedRecords\LinkedRecordsService;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -40,7 +45,7 @@ final class CashAccountController
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
@@ -62,30 +67,138 @@ final class CashAccountController
             ->values()
             ->all();
 
+        // F9.1: the center shows the period's flows per account.
+        // The period defaults to the current month (Africa/Cairo);
+        // an unparseable date falls back to the month bound instead
+        // of 500ing a read page.
+        [$dateFrom, $dateTo] = $this->periodBounds($request);
+
+        $lastReconciliations = CashReconciliation::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', CashReconciliation::STATUS_COMPLETED)
+            ->whereIn('cash_account_id', $visibleIds)
+            ->orderByDesc('reconciliation_date')
+            ->get(['cash_account_id', 'reconciliation_date'])
+            ->mapWithKeys(fn (CashReconciliation $row) => [$row->cash_account_id => $row->reconciliation_date->toDateString()])
+            ->all();
+
+        $periodFlows = CashAccountMovement::query()
+            ->where('business_id', $business->getKey())
+            ->whereIn('cash_account_id', $visibleIds)
+            ->whereIn('posting_status', [CashAccountMovement::STATUS_POSTED, CashAccountMovement::STATUS_REVERSED])
+            ->whereBetween('transaction_at', [$dateFrom->startOfDay(), $dateTo->endOfDay()])
+            ->selectRaw('cash_account_id, direction, SUM(signed_amount) as total')
+            ->groupBy('cash_account_id', 'direction')
+            ->get()
+            ->groupBy('cash_account_id');
+
         $rows = CashAccount::query()
             ->whereIn('id', $visibleIds)
             ->orderBy('id')
             ->paginate(15)
             ->withQueryString();
 
-        $rows->getCollection()->transform(fn (CashAccount $account) => [
-            'id' => $account->getKey(),
-            'name_ar' => $account->name_ar,
-            'name_en' => $account->name_en,
-            'type' => $account->type,
-            'currency' => $account->currency,
-            'status' => $account->status,
-            'masked_identifier' => $account->masked_identifier,
-            'balance' => $this->permissions->userCan(
+        $rows->getCollection()->transform(function (CashAccount $account) use ($user, $business, $periodFlows, $lastReconciliations) {
+            $canViewBalances = $this->permissions->userCan(
                 $user, $business, 'cash_account.view_balances', branchId: $account->branch_id, cashAccountId: $account->getKey()
-            ) ? $account->opening_balance : null,
-        ]);
+            );
+
+            $flows = $periodFlows->get($account->getKey(), collect());
+            $inflowRow = $flows->firstWhere('direction', CashAccountMovement::DIRECTION_IN);
+            $outflowRow = $flows->firstWhere('direction', CashAccountMovement::DIRECTION_OUT);
+            // A DB SUM returns an unscaled number ('114'); the
+            // overview always shows 4dp money strings.
+            $inflows = $inflowRow !== null ? (string) BigDecimal::of($inflowRow->total)->toScale(4) : '0.0000';
+            // Outflows are stored as negative signed amounts; the
+            // overview shows the outflow magnitude as positive.
+            $outflows = $outflowRow !== null
+                ? (string) BigDecimal::of($outflowRow->total)->negated()->toScale(4)
+                : '0.0000';
+
+            return [
+                'id' => $account->getKey(),
+                'name_ar' => $account->name_ar,
+                'name_en' => $account->name_en,
+                'type' => $account->type,
+                'currency' => $account->currency,
+                'status' => $account->status,
+                'masked_identifier' => $account->masked_identifier,
+                // F9.1: the opening balance is its own column; the
+                // expected balance is opening + all posted/reversed
+                // movements, never the opening alone.
+                'opening_balance' => $canViewBalances ? $account->opening_balance : null,
+                'period_inflows' => $canViewBalances ? $inflows : null,
+                'period_outflows' => $canViewBalances ? $outflows : null,
+                'expected_balance' => $canViewBalances ? CashAccountMovement::balanceFor($account) : null,
+                'last_reconciliation_date' => $lastReconciliations[$account->getKey()] ?? null,
+            ];
+        });
+
+        // Accounts are never collapsed into one opaque number:
+        // a combined total exists only when every visible account
+        // shares one currency. Sums use BigDecimal, never floats.
+        $currencies = $rows->getCollection()->pluck('currency')->unique()->values()->all();
+        $totals = null;
+        if (count($currencies) === 1 && $rows->getCollection()->every(fn (array $row) => $row['expected_balance'] !== null)) {
+            $sum = function (string $key) use ($rows): string {
+                $total = BigDecimal::zero();
+
+                foreach ($rows->getCollection() as $row) {
+                    $total = $total->plus(BigDecimal::of($row[$key]));
+                }
+
+                return (string) $total->toScale(4);
+            };
+
+            $totals = [
+                'currency' => $currencies[0],
+                'opening_balance' => $sum('opening_balance'),
+                'period_inflows' => $sum('period_inflows'),
+                'period_outflows' => $sum('period_outflows'),
+                'expected_balance' => $sum('expected_balance'),
+            ];
+        }
 
         return Inertia::render('Business/CashAccounts/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'accounts' => $rows,
+            'period' => ['from' => $dateFrom->toDateString(), 'to' => $dateTo->toDateString()],
+            'totals' => $totals,
             'canManage' => $this->permissions->userCan($this->user(), $business, 'cash_account.manage'),
         ]);
+    }
+
+    /**
+     * The period bounds for the overview: the requested dates, or
+     * the current month (Africa/Cairo) when absent or unparseable.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    private function periodBounds(Request $request): array
+    {
+        $now = CarbonImmutable::now('Africa/Cairo');
+
+        try {
+            $from = $request->query('date_from') !== null
+                ? CarbonImmutable::parse($request->query('date_from'), 'Africa/Cairo')->startOfDay()
+                : $now->startOfMonth();
+        } catch (InvalidFormatException) {
+            $from = $now->startOfMonth();
+        }
+
+        try {
+            $to = $request->query('date_to') !== null
+                ? CarbonImmutable::parse($request->query('date_to'), 'Africa/Cairo')->endOfDay()
+                : $now->endOfMonth();
+        } catch (InvalidFormatException) {
+            $to = $now->endOfMonth();
+        }
+
+        if ($to->lessThan($from)) {
+            [$from, $to] = [$to->startOfDay(), $from->endOfDay()];
+        }
+
+        return [$from, $to];
     }
 
     public function create(int $business): Response

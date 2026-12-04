@@ -16,9 +16,22 @@ interface SettingsRow {
     fiscal_year_start: string;
     negative_stock_allowed: boolean;
     return_policy: string;
+    sales_return_policy: string;
     shortage_policy: string;
+    cash_session_blind_close: boolean;
     rounding_mode: string;
     approval_threshold_amount: string | null;
+    below_cost_policy: string;
+    discount_limits: Record<string, string>;
+    credit_policy: string;
+    overdue_block_threshold: string;
+    default_payment_terms_days: number;
+    fraud_high_discount_percent: number;
+    fraud_cash_variance_amount: string;
+    fraud_after_hours_start: string;
+    fraud_after_hours_end: string;
+    deposit_policy: string;
+    deposit_fee_percent: string;
 }
 
 const props = defineProps<{
@@ -27,6 +40,9 @@ const props = defineProps<{
     returnPolicies: string[];
     shortagePolicies: string[];
     roundingModes: string[];
+    belowCostPolicies: string[];
+    creditPolicies: string[];
+    depositPolicies: string[];
 }>();
 
 const form = useForm({
@@ -35,9 +51,25 @@ const form = useForm({
     fiscal_year_start: props.settings.fiscal_year_start,
     negative_stock_allowed: props.settings.negative_stock_allowed,
     return_policy: props.settings.return_policy,
+    sales_return_policy: props.settings.sales_return_policy,
     shortage_policy: props.settings.shortage_policy,
+    cash_session_blind_close: props.settings.cash_session_blind_close,
     rounding_mode: props.settings.rounding_mode,
     approval_threshold_amount: props.settings.approval_threshold_amount ?? "",
+    below_cost_policy: props.settings.below_cost_policy,
+    discount_limits: {
+        cashier: props.settings.discount_limits.cashier ?? "5",
+        manager: props.settings.discount_limits.manager ?? "20",
+    },
+    credit_policy: props.settings.credit_policy,
+    overdue_block_threshold: props.settings.overdue_block_threshold,
+    default_payment_terms_days: props.settings.default_payment_terms_days,
+    fraud_high_discount_percent: props.settings.fraud_high_discount_percent,
+    fraud_cash_variance_amount: props.settings.fraud_cash_variance_amount,
+    fraud_after_hours_start: props.settings.fraud_after_hours_start,
+    fraud_after_hours_end: props.settings.fraud_after_hours_end,
+    deposit_policy: props.settings.deposit_policy,
+    deposit_fee_percent: props.settings.deposit_fee_percent,
 });
 
 function submit(): void {
@@ -146,6 +178,264 @@ function submit(): void {
                 </div>
 
                 <div>
+                    <label
+                        for="sales_return_policy"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.sales_return_policy") }}
+                    </label>
+                    <select
+                        id="sales_return_policy"
+                        v-model="form.sales_return_policy"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option
+                            v-for="policy in props.returnPolicies"
+                            :key="policy"
+                            :value="policy"
+                        >
+                            {{ $t(`business.return_${policy}`) }}
+                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="below_cost_policy" class="block text-sm font-medium text-slate-700">
+                        {{ $t("business.below_cost_policy") }}
+                    </label>
+                    <select
+                        id="below_cost_policy"
+                        v-model="form.below_cost_policy"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option
+                            v-for="policy in props.belowCostPolicies"
+                            :key="policy"
+                            :value="policy"
+                        >
+                            {{ $t(`business.below_cost_${policy}`) }}
+                        </option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label
+                            for="discount_limit_cashier"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("business.discount_limit_cashier") }}
+                        </label>
+                        <input
+                            id="discount_limit_cashier"
+                            v-model="form.discount_limits.cashier"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label
+                            for="discount_limit_manager"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("business.discount_limit_manager") }}
+                        </label>
+                        <input
+                            id="discount_limit_manager"
+                            v-model="form.discount_limits.manager"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+
+                <div>
+                    <label for="credit_policy" class="block text-sm font-medium text-slate-700">
+                        {{ $t("business.credit_policy") }}
+                    </label>
+                    <select
+                        id="credit_policy"
+                        v-model="form.credit_policy"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option
+                            v-for="policy in props.creditPolicies"
+                            :key="policy"
+                            :value="policy"
+                        >
+                            {{ $t(`business.credit_${policy}`) }}
+                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label
+                        for="overdue_block_threshold"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.overdue_block_threshold") }}
+                    </label>
+                    <input
+                        id="overdue_block_threshold"
+                        v-model="form.overdue_block_threshold"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+
+                <div>
+                    <label
+                        for="default_payment_terms_days"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.default_payment_terms_days") }}
+                    </label>
+                    <input
+                        id="default_payment_terms_days"
+                        v-model="form.default_payment_terms_days"
+                        type="number"
+                        min="0"
+                        max="3650"
+                        step="1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p
+                        v-if="form.errors.default_payment_terms_days"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ form.errors.default_payment_terms_days }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="fraud_high_discount_percent"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.fraud_high_discount_percent") }}
+                    </label>
+                    <input
+                        id="fraud_high_discount_percent"
+                        v-model="form.fraud_high_discount_percent"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p
+                        v-if="form.errors.fraud_high_discount_percent"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ form.errors.fraud_high_discount_percent }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="fraud_cash_variance_amount"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.fraud_cash_variance_amount") }}
+                    </label>
+                    <input
+                        id="fraud_cash_variance_amount"
+                        v-model="form.fraud_cash_variance_amount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p
+                        v-if="form.errors.fraud_cash_variance_amount"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ form.errors.fraud_cash_variance_amount }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="fraud_after_hours_start"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.fraud_after_hours_start") }}
+                    </label>
+                    <input
+                        id="fraud_after_hours_start"
+                        v-model="form.fraud_after_hours_start"
+                        type="time"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.fraud_after_hours_start" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.fraud_after_hours_start }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="fraud_after_hours_end"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.fraud_after_hours_end") }}
+                    </label>
+                    <input
+                        id="fraud_after_hours_end"
+                        v-model="form.fraud_after_hours_end"
+                        type="time"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.fraud_after_hours_end" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.fraud_after_hours_end }}
+                    </p>
+                </div>
+
+                <div>
+                    <label for="deposit_policy" class="block text-sm font-medium text-slate-700">
+                        {{ $t("business.deposit_policy") }}
+                    </label>
+                    <select
+                        id="deposit_policy"
+                        v-model="form.deposit_policy"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option
+                            v-for="policy in props.depositPolicies"
+                            :key="policy"
+                            :value="policy"
+                        >
+                            {{ $t(`business.deposit_${policy}`) }}
+                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label
+                        for="deposit_fee_percent"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.deposit_fee_percent") }}
+                    </label>
+                    <input
+                        id="deposit_fee_percent"
+                        v-model="form.deposit_fee_percent"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+
+                <div>
                     <label for="shortage_policy" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.shortage_policy") }}
                     </label>
@@ -165,6 +455,21 @@ function submit(): void {
                     <p class="mt-1 text-xs text-slate-500">
                         {{ $t("business.shortage_warning") }}
                     </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <input
+                        id="cash_session_blind_close"
+                        v-model="form.cash_session_blind_close"
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-slate-300"
+                    />
+                    <label
+                        for="cash_session_blind_close"
+                        class="text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.cash_session_blind_close") }}
+                    </label>
                 </div>
 
                 <div>

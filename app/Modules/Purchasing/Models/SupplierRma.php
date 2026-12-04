@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Sales\Models\SalesReturn;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string|null $reason
  * @property string|null $customer_return_reference
+ * @property int|null $sales_return_id
  * @property Carbon|null $warranty_until
  * @property bool $out_of_warranty
  * @property string|null $out_of_warranty_reason
@@ -47,7 +49,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $closed_at
  * @property int|null $created_by
  */
-#[Fillable(['business_id', 'supplier_id', 'warehouse_id', 'quarantine_warehouse_id', 'document_number', 'status', 'reason', 'customer_return_reference', 'warranty_until', 'out_of_warranty', 'out_of_warranty_reason', 'rejected_disposition', 'logged_at', 'sent_at', 'resolved_at', 'closed_at', 'created_by'])]
+#[Fillable(['business_id', 'supplier_id', 'warehouse_id', 'quarantine_warehouse_id', 'document_number', 'status', 'reason', 'customer_return_reference', 'sales_return_id', 'warranty_until', 'out_of_warranty', 'out_of_warranty_reason', 'rejected_disposition', 'logged_at', 'sent_at', 'resolved_at', 'closed_at', 'created_by'])]
 final class SupplierRma extends Model
 {
     use BelongsToBusiness;
@@ -140,6 +142,12 @@ final class SupplierRma extends Model
     public function quarantineWarehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class, 'quarantine_warehouse_id');
+    }
+
+    /** @return BelongsTo<SalesReturn, $this> */
+    public function salesReturn(): BelongsTo
+    {
+        return $this->belongsTo(SalesReturn::class);
     }
 
     /** @return BelongsTo<User, $this> */

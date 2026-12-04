@@ -45,6 +45,7 @@ final class CreateBusinessAction extends Action
         ]);
 
         app(SeedBusinessRoles::class)->for($business);
+        app(SeedDefaultAlertRulesAction::class)($business);
         app(SeedDefaultPriceList::class)->for($business);
         app(EnsureWalkInCustomerAction::class)($business);
         app(SeedDefaultPaymentMethodsAction::class)($business);

@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.3",
         "brick/math": "^1.0",
+        "mpdf/mpdf": "^8.3",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",

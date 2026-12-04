@@ -46,6 +46,20 @@ it('updates settings and syncs currency and timezone to the business row', funct
     ]);
 });
 
+it('stores the default credit terms for new customers (F9.6 patch)', function () {
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
+
+    // The migration default is 7 days.
+    expect($business->settings()->firstOrFail()->default_payment_terms_days)->toBe(7);
+
+    patch("/businesses/{$business->getKey()}/settings", [
+        'default_payment_terms_days' => 14,
+    ])->assertRedirect();
+
+    expect($business->settings()->firstOrFail()->default_payment_terms_days)->toBe(14);
+});
+
 it('keeps the approval threshold null when untouched', function () {
     $user = actingAsOwner();
     $business = createBusinessFor($user);

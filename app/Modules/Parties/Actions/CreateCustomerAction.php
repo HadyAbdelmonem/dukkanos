@@ -111,7 +111,10 @@ final class CreateCustomerAction extends Action
                 'phone' => $phone,
                 'tax_id' => $data['tax_id'] ?? null,
                 'credit_limit' => (string) ($data['credit_limit'] ?? '0'),
-                'payment_terms_days' => (int) ($data['payment_terms_days'] ?? 0),
+                // No explicit terms: the business default (7 days
+                // unless changed in settings). An explicit 0 stays 0
+                // (cash terms) — only a missing/null value defaults.
+                'payment_terms_days' => (int) ($data['payment_terms_days'] ?? $business->settings->default_payment_terms_days ?? 7),
                 'default_price_list_id' => $priceListId,
                 'status' => $data['status'] ?? Customer::STATUS_ACTIVE,
                 'notes' => $data['notes'] ?? null,

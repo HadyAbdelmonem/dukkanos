@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Modules\Business\Actions\SeedDefaultAlertRulesAction;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Services\SeedBusinessRoles;
@@ -45,6 +46,7 @@ class BusinessFactory extends Factory
             ]);
 
             app(SeedBusinessRoles::class)->for($business);
+            app(SeedDefaultAlertRulesAction::class)($business);
             app(SeedDefaultPriceList::class)->for($business);
         });
     }

@@ -1,0 +1,296 @@
+<script setup lang="ts">
+// Generic report runner page (F10.2): columns, rows and totals
+// all come from ReportService. Every value is a pre-formatted
+// string (money 4dp, quantities 3dp); a null cell means "hidden
+// by permission" and renders as a dash, never as zero.
+import { onUnmounted, ref } from "vue";
+import { useForm } from "@inertiajs/vue3";
+import AppLayout from "../../../Layouts/AppLayout.vue";
+
+interface ReportColumn {
+    key: string;
+    label: string;
+}
+
+interface ReportData {
+    id: string;
+    basis: string;
+    currency: string;
+    from: string;
+    to: string;
+    branch_id: number | null;
+    columns: ReportColumn[];
+    rows: Record<string, string | number | null>[];
+    totals: Record<string, string | null>;
+    note: string | null;
+}
+
+const props = defineProps<{
+    business: { id: number; name: string };
+    branches: { id: number; name_ar: string }[];
+    report: ReportData;
+}>();
+
+const filterForm = useForm<{
+    from: string;
+    to: string;
+    branch_id: string;
+}>({
+    from: props.report.from,
+    to: props.report.to,
+    branch_id: props.report.branch_id === null ? "" : String(props.report.branch_id),
+});
+
+const applyFilter = (): void => {
+    filterForm.get(`/businesses/${props.business.id}/reports/${props.report.id}`, {
+        preserveState: false,
+    });
+};
+
+const cellText = (value: string | number | null | undefined): string =>
+    value === null || value === undefined ? "—" : String(value);
+
+// Report export (F10.4): request a CSV/XLSX/PDF of the same
+// rows shown here. Small exports come back ready; large ones
+// return 202 and this card polls the status URL until ready.
+interface ReportExport {
+    id: number;
+    report_id: string;
+    format: string;
+    status: string;
+    row_count: number | null;
+    expires_at: string;
+    download_url: string | null;
+    status_url: string;
+}
+
+const exportFormat = ref("csv");
+const exporting = ref(false);
+const exported = ref<ReportExport | null>(null);
+const exportError = ref<string | null>(null);
+let exportTimer: ReturnType<typeof setTimeout> | null = null;
+
+// Stop polling when the page is left mid-export.
+onUnmounted(() => {
+    if (exportTimer !== null) {
+        clearTimeout(exportTimer);
+    }
+});
+
+function csrfToken(): string {
+    const match = document.cookie.split("; ").find((part) => part.startsWith("XSRF-TOKEN="));
+    return match !== undefined ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : "";
+}
+
+async function pollExport(statusUrl: string): Promise<void> {
+    try {
+        const response = await fetch(statusUrl, { headers: { Accept: "application/json" } });
+        if (!response.ok) {
+            exportError.value = response.statusText;
+            exporting.value = false;
+            return;
+        }
+        const payload = (await response.json()) as { export: ReportExport };
+        exported.value = payload.export;
+        if (payload.export.status === "processing" || payload.export.status === "pending") {
+            exportTimer = setTimeout(() => void pollExport(statusUrl), 2000);
+        } else {
+            exporting.value = false;
+        }
+    } catch {
+        exportError.value = "failed";
+        exporting.value = false;
+    }
+}
+
+async function requestExport(): Promise<void> {
+    exporting.value = true;
+    exportError.value = null;
+    exported.value = null;
+    try {
+        const response = await fetch(
+            `/businesses/${props.business.id}/reports/${props.report.id}/exports`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-XSRF-TOKEN": csrfToken(),
+                },
+                body: JSON.stringify({
+                    format: exportFormat.value,
+                    from: filterForm.from,
+                    to: filterForm.to,
+                    branch_id: filterForm.branch_id === "" ? null : Number(filterForm.branch_id),
+                }),
+            },
+        );
+        if (!response.ok) {
+            exportError.value = response.statusText;
+            exporting.value = false;
+            return;
+        }
+        const payload = (await response.json()) as { export: ReportExport };
+        exported.value = payload.export;
+        if (payload.export.status === "processing" || payload.export.status === "pending") {
+            void pollExport(payload.export.status_url);
+        } else {
+            exporting.value = false;
+        }
+    } catch {
+        exportError.value = "failed";
+        exporting.value = false;
+    }
+}
+</script>
+
+<template>
+    <AppLayout :title="$t(`reports.title_${report.id}`)">
+        <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h1 class="text-2xl font-bold">{{ $t(`reports.title_${report.id}`) }}</h1>
+                <span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                    {{ $t("reports.basis") }}: {{ $t(`reports.basis_${report.basis}`) }} ·
+                    {{ report.currency }}
+                </span>
+            </div>
+
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-3 shadow-sm"
+                @submit.prevent="applyFilter"
+            >
+                <label class="flex flex-col text-sm">
+                    {{ $t("reports.from") }}
+                    <input v-model="filterForm.from" type="date" class="rounded border px-2 py-1" />
+                </label>
+                <label class="flex flex-col text-sm">
+                    {{ $t("reports.to") }}
+                    <input v-model="filterForm.to" type="date" class="rounded border px-2 py-1" />
+                </label>
+                <label class="flex flex-col text-sm">
+                    {{ $t("reports.branch") }}
+                    <select v-model="filterForm.branch_id" class="rounded border px-2 py-1">
+                        <option value="">{{ $t("reports.all_branches") }}</option>
+                        <option
+                            v-for="branch in branches"
+                            :key="branch.id"
+                            :value="String(branch.id)"
+                        >
+                            {{ branch.name_ar }}
+                        </option>
+                    </select>
+                </label>
+                <button type="submit" class="rounded bg-slate-900 px-4 py-1.5 text-white">
+                    {{ $t("reports.filter") }}
+                </button>
+            </form>
+
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-3 shadow-sm"
+                @submit.prevent="requestExport"
+            >
+                <label class="flex flex-col text-sm">
+                    {{ $t("reports.export_format") }}
+                    <select v-model="exportFormat" class="rounded border px-2 py-1">
+                        <option value="csv">{{ $t("reports.export_csv") }}</option>
+                        <option value="xlsx">{{ $t("reports.export_xlsx") }}</option>
+                        <option value="pdf">{{ $t("reports.export_pdf") }}</option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    :disabled="exporting"
+                    class="rounded bg-slate-900 px-4 py-1.5 text-white disabled:opacity-50"
+                >
+                    {{ $t("reports.export_request") }}
+                </button>
+                <span v-if="exporting" class="text-sm text-slate-500">
+                    {{ $t("reports.export_processing") }}
+                </span>
+                <a
+                    v-if="
+                        exported !== null &&
+                        exported.status === 'ready' &&
+                        exported.download_url !== null
+                    "
+                    :href="exported.download_url"
+                    class="text-sm font-medium text-sky-700 underline"
+                >
+                    {{ $t("reports.export_download") }}
+                </a>
+                <span
+                    v-if="exported !== null && exported.status === 'failed'"
+                    class="text-sm text-red-600"
+                >
+                    {{ $t("reports.export_failed") }}
+                </span>
+                <span v-if="exportError !== null" class="text-sm text-red-600">{{
+                    exportError
+                }}</span>
+            </form>
+
+            <p v-if="report.note" class="text-sm text-slate-500">{{ report.note }}</p>
+
+            <div
+                v-if="report.rows.length === 0"
+                class="rounded-lg border bg-white p-6 text-center text-slate-500 shadow-sm"
+            >
+                {{ $t("reports.no_rows") }}
+            </div>
+
+            <div v-else class="overflow-x-auto rounded-lg border bg-white shadow-sm">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b bg-slate-50 text-start">
+                            <th
+                                v-for="column in report.columns"
+                                :key="column.key"
+                                class="px-3 py-2 font-semibold"
+                            >
+                                {{ column.label }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(row, index) in report.rows" :key="index" class="border-b">
+                            <td
+                                v-for="column in report.columns"
+                                :key="column.key"
+                                class="px-3 py-2"
+                            >
+                                <a
+                                    v-if="
+                                        column.key === 'name' &&
+                                        typeof row.url === 'string' &&
+                                        row.url !== ''
+                                    "
+                                    :href="row.url"
+                                    class="font-medium text-sky-700 underline"
+                                >
+                                    {{ cellText(row[column.key]) }}
+                                </a>
+                                <span v-else>{{ cellText(row[column.key]) }}</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot v-if="Object.keys(report.totals).length > 0">
+                        <tr class="border-t-2 bg-slate-50 font-semibold">
+                            <td
+                                v-for="column in report.columns"
+                                :key="column.key"
+                                class="px-3 py-2"
+                            >
+                                <template v-if="column.key === report.columns[0].key">{{
+                                    $t("reports.totals")
+                                }}</template>
+                                <template v-else-if="column.key in report.totals">
+                                    {{ cellText(report.totals[column.key]) }}
+                                </template>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </AppLayout>
+</template>

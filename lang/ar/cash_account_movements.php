@@ -43,4 +43,12 @@ return [
         'approved_adjustment' => 'تسوية معتمدة',
         'transfer_fee' => 'رسوم تحويل',
     ],
+    'source_document_date' => 'تاريخ المستند',
+    'invoice_total' => 'إجمالي الفاتورة',
+    'invoice_paid_so_far' => 'المسدد حتى الآن',
+    'invoice_remaining' => 'المتبقي من الفاتورة',
+    'counterparty' => 'الطرف',
+    'employee' => 'الموظف',
+    'reference' => 'المرجع',
+    'method' => 'الطريقة',
 ];

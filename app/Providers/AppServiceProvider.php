@@ -70,6 +70,19 @@ use App\Modules\Purchasing\Policies\PurchaseReceiptPolicy;
 use App\Modules\Purchasing\Policies\PurchaseReturnPolicy;
 use App\Modules\Purchasing\Policies\SupplierRmaPolicy;
 use App\Modules\Purchasing\Services\RegisterPurchaseInvoiceAllocatable;
+use App\Modules\Sales\Models\Quotation;
+use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesOrder;
+use App\Modules\Sales\Models\SalesReturn;
+use App\Modules\Sales\Models\Warranty;
+use App\Modules\Sales\Policies\QuotationPolicy;
+use App\Modules\Sales\Policies\SalesInvoicePolicy;
+use App\Modules\Sales\Policies\SalesOrderPolicy;
+use App\Modules\Sales\Policies\SalesPricingPolicy;
+use App\Modules\Sales\Policies\SalesReturnPolicy;
+use App\Modules\Sales\Policies\WarrantyPolicy;
+use App\Modules\Sales\Services\RegisterSalesInvoiceAllocatable;
+use App\Modules\Sales\Services\SalesPricingService;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use App\Shared\LinkedRecords\Resolvers\CashAccountLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\CashAccountMovementLinkedRecords;
@@ -78,6 +91,7 @@ use App\Shared\LinkedRecords\Resolvers\InternalTransferLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\JournalEntryLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PartyLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PaymentLinkedRecords;
+use App\Shared\LinkedRecords\Resolvers\SalesInvoiceLinkedRecords;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -136,11 +150,22 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PurchaseReceipt::class, PurchaseReceiptPolicy::class);
         Gate::policy(PurchaseReturn::class, PurchaseReturnPolicy::class);
         Gate::policy(SupplierRma::class, SupplierRmaPolicy::class);
+        Gate::policy(SalesPricingService::class, SalesPricingPolicy::class);
+        Gate::policy(SalesInvoice::class, SalesInvoicePolicy::class);
+        Gate::policy(Quotation::class, QuotationPolicy::class);
+        Gate::policy(SalesOrder::class, SalesOrderPolicy::class);
+        Gate::policy(SalesReturn::class, SalesReturnPolicy::class);
+        Gate::policy(Warranty::class, WarrantyPolicy::class);
 
         // The F5.6 payment engine allocates
         // supplier payments against posted
         // purchase invoices (F7.4).
         app(RegisterPurchaseInvoiceAllocatable::class)->register();
+
+        // The F5.6 payment engine allocates
+        // customer receipts against posted
+        // sales invoices (F8.2).
+        app(RegisterSalesInvoiceAllocatable::class)->register();
 
         // Linked-records resolvers (F5.10): one per record type.
         // New types (invoice, stock, cheque, attachment) register
@@ -153,5 +178,6 @@ class AppServiceProvider extends ServiceProvider
         LinkedRecordsRegistry::register('customer', fn (Business $business, User $user, int|string $id): ?array => PartyLinkedRecords::resolveFor($business, $user, 'customer', $id));
         LinkedRecordsRegistry::register('supplier', fn (Business $business, User $user, int|string $id): ?array => PartyLinkedRecords::resolveFor($business, $user, 'supplier', $id));
         LinkedRecordsRegistry::register('cash_reconciliation', CashReconciliationLinkedRecords::resolve(...));
+        LinkedRecordsRegistry::register('sales_invoice', SalesInvoiceLinkedRecords::resolve(...));
     }
 }

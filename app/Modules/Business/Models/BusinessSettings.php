@@ -26,7 +26,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $fiscal_year_start
  * @property bool $negative_stock_allowed
  * @property string $return_policy
+ * @property string $sales_return_policy
  * @property string $shortage_policy
+ * @property bool $cash_session_blind_close
  * @property string $rounding_mode
  * @property string|null $approval_threshold_amount
  * @property string|null $price_change_threshold_percent The F7.6 price-change threshold (%), at which a purchase-price change is flagged.
@@ -40,8 +42,36 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $default_tax_class
  * @property bool $tax_inclusive
  * @property array<string, mixed>|null $scale_barcode_config
+ * @property int|null $collection_block_overdue_days The F9.6 days
+ *                                                   dimension of the credit block: when set, a credit
+ *                                                   sale is refused (or needs a manager override) when
+ *                                                   the customer's oldest overdue invoice is older
+ *                                                   than this many days. Null disables the rule.
+ * @property string|null $employee_custody_limit The F9.7
+ *                                               per-employee custody issue limit. Null = no limit.
+ * @property string|null $employee_advance_limit The F9.7
+ *                                               per-employee advance issue limit. Null = no limit.
+ * @property int $old_custody_alert_days The F9.7 age in days
+ *                                       after which an open custody counts as old (default 30).
+ * @property int $default_payment_terms_days The F9.6 patch default
+ *                                           credit terms (days) for a new customer created
+ *                                           without explicit terms (default 7).
+ * @property int $fraud_high_discount_percent The F10.6 discount
+ *                                            percent at or above which a posted invoice line
+ *                                            counts as a high discount in the anti-fraud
+ *                                            reports (default 20).
+ * @property string $fraud_cash_variance_amount The F10.6 absolute
+ *                                              cash-session variance at or above which a
+ *                                              locked session is listed in the anti-fraud
+ *                                              reports (default 50.0000).
+ * @property string $fraud_after_hours_start The F10.6 start of the
+ *                                           business day ('HH:MM', default '08:00'); money
+ *                                           documents created before it are after-hours.
+ * @property string $fraud_after_hours_end The F10.6 end of the
+ *                                         business day ('HH:MM', default '22:00'); money
+ *                                         documents created at or after it are after-hours.
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'shortage_policy', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'collection_block_overdue_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -54,6 +84,51 @@ final class BusinessSettings extends Model
     public const RETURN_ALLOW_UNLINKED = 'allow_unlinked';
 
     public const RETURN_POLICIES = [self::RETURN_LINKED_ONLY, self::RETURN_ALLOW_UNLINKED];
+
+    public const BELOW_COST_ALLOW = 'allow';
+
+    public const BELOW_COST_WARN = 'warn';
+
+    public const BELOW_COST_BLOCK = 'block';
+
+    public const BELOW_COST_APPROVAL = 'approval';
+
+    public const BELOW_COST_POLICIES = [
+        self::BELOW_COST_ALLOW,
+        self::BELOW_COST_WARN,
+        self::BELOW_COST_BLOCK,
+        self::BELOW_COST_APPROVAL,
+    ];
+
+    /** The default discount limits per role template (F8.5). */
+    public const DEFAULT_DISCOUNT_LIMITS = ['cashier' => '5', 'manager' => '20'];
+
+    public const CREDIT_ALLOW = 'allow';
+
+    public const CREDIT_WARN = 'warn';
+
+    public const CREDIT_BLOCK = 'block';
+
+    public const CREDIT_APPROVAL = 'approval';
+
+    public const CREDIT_POLICIES = [
+        self::CREDIT_ALLOW,
+        self::CREDIT_WARN,
+        self::CREDIT_BLOCK,
+        self::CREDIT_APPROVAL,
+    ];
+
+    public const DEPOSIT_REFUND = 'refund';
+
+    public const DEPOSIT_FORFEIT = 'forfeit';
+
+    public const DEPOSIT_FEE = 'fee';
+
+    public const DEPOSIT_POLICIES = [
+        self::DEPOSIT_REFUND,
+        self::DEPOSIT_FORFEIT,
+        self::DEPOSIT_FEE,
+    ];
 
     public const SHORTAGE_BUSINESS_LOSS = 'business_loss';
 
@@ -83,12 +158,25 @@ final class BusinessSettings extends Model
     {
         return [
             'negative_stock_allowed' => 'boolean',
+            'cash_session_blind_close' => 'boolean',
             'approval_threshold_amount' => 'decimal:4',
             'price_change_threshold_percent' => 'decimal:2',
             'vat_enabled' => 'boolean',
             'tax_inclusive' => 'boolean',
             'scale_barcode_config' => 'array',
             'duplicate_reference_block' => 'boolean',
+            'discount_limits' => 'array',
+            'overdue_block_threshold' => 'decimal:4',
+            'collection_block_overdue_days' => 'integer',
+            'employee_custody_limit' => 'decimal:4',
+            'employee_advance_limit' => 'decimal:4',
+            'old_custody_alert_days' => 'integer',
+            'default_payment_terms_days' => 'integer',
+            'fraud_high_discount_percent' => 'integer',
+            'fraud_cash_variance_amount' => 'decimal:4',
+            'fraud_after_hours_start' => 'string',
+            'fraud_after_hours_end' => 'string',
+            'deposit_fee_percent' => 'decimal:2',
         ];
     }
 

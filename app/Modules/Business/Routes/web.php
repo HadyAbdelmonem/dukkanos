@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Business\Controllers\AlertController;
 use App\Modules\Business\Controllers\ApprovalRuleController;
 use App\Modules\Business\Controllers\AttachmentController;
 use App\Modules\Business\Controllers\AuditLogController;
@@ -13,8 +14,20 @@ use App\Modules\Business\Controllers\BusinessSettingsController;
 use App\Modules\Business\Controllers\CashAccountController;
 use App\Modules\Business\Controllers\CashAccountMovementsController;
 use App\Modules\Business\Controllers\CashReconciliationsController;
+use App\Modules\Business\Controllers\CashSessionsController;
+use App\Modules\Business\Controllers\CashTransactionsSearchController;
+use App\Modules\Business\Controllers\ChequesController;
+use App\Modules\Business\Controllers\CustodyController;
+use App\Modules\Business\Controllers\DashboardController;
+use App\Modules\Business\Controllers\DayCloseController;
+use App\Modules\Business\Controllers\DigestController;
+use App\Modules\Business\Controllers\ExpensesController;
 use App\Modules\Business\Controllers\InviteController;
 use App\Modules\Business\Controllers\LinkedRecordsController;
+use App\Modules\Business\Controllers\OwnerTransactionsController;
+use App\Modules\Business\Controllers\RecurringExpensesController;
+use App\Modules\Business\Controllers\ReportController;
+use App\Modules\Business\Controllers\ReportExportController;
 use App\Modules\Business\Controllers\RoleController;
 use App\Modules\Business\Controllers\SetupWizardController;
 use Illuminate\Support\Facades\Route;
@@ -122,6 +135,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.cash-accounts.status');
     Route::get('/businesses/{business}/cash-accounts/{account}/movements', [CashAccountMovementsController::class, 'index'])
         ->name('businesses.cash-accounts.movements');
+    Route::get('/businesses/{business}/cash/search', [CashTransactionsSearchController::class, 'index'])
+        ->name('businesses.cash.search');
     Route::get('/businesses/{business}/cash-accounts/{account}/reconciliations', [CashReconciliationsController::class, 'index'])
         ->name('businesses.cash-accounts.reconciliations.index');
     Route::get('/businesses/{business}/cash-accounts/{account}/reconciliations/create', [CashReconciliationsController::class, 'create'])
@@ -134,6 +149,178 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.cash-accounts.reconciliations.approve');
     Route::post('/businesses/{business}/cash-accounts/{account}/reconciliations/{reconciliation}/match', [CashReconciliationsController::class, 'match'])
         ->name('businesses.cash-accounts.reconciliations.match');
+    Route::get('/businesses/{business}/cash-accounts/{account}/sessions', [CashSessionsController::class, 'index'])
+        ->name('businesses.cash-accounts.sessions.index');
+    Route::get('/businesses/{business}/cash-accounts/{account}/sessions/create', [CashSessionsController::class, 'create'])
+        ->name('businesses.cash-accounts.sessions.create');
+    Route::post('/businesses/{business}/cash-accounts/{account}/sessions', [CashSessionsController::class, 'store'])
+        ->name('businesses.cash-accounts.sessions.store');
+    Route::get('/businesses/{business}/cash-accounts/{account}/sessions/{session}', [CashSessionsController::class, 'show'])
+        ->name('businesses.cash-accounts.sessions.show');
+    Route::get('/businesses/{business}/cash-accounts/{account}/sessions/{session}/close', [CashSessionsController::class, 'closeForm'])
+        ->name('businesses.cash-accounts.sessions.close-form');
+    Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/close', [CashSessionsController::class, 'close'])
+        ->name('businesses.cash-accounts.sessions.close');
+    Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/review', [CashSessionsController::class, 'review'])
+        ->name('businesses.cash-accounts.sessions.review');
+    Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/handover', [CashSessionsController::class, 'handover'])
+        ->name('businesses.cash-accounts.sessions.handover');
+    Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/handovers/{handover}/confirm', [CashSessionsController::class, 'confirmHandover'])
+        ->name('businesses.cash-accounts.sessions.handovers.confirm');
+    Route::get('/businesses/{business}/expenses', [ExpensesController::class, 'index'])
+        ->name('businesses.expenses.index');
+    Route::get('/businesses/{business}/expenses/create', [ExpensesController::class, 'create'])
+        ->name('businesses.expenses.create');
+    Route::post('/businesses/{business}/expenses', [ExpensesController::class, 'store'])
+        ->name('businesses.expenses.store');
+    Route::get('/businesses/{business}/expenses/{expense}', [ExpensesController::class, 'show'])
+        ->name('businesses.expenses.show');
+    Route::post('/businesses/{business}/expenses/{expense}/pay', [ExpensesController::class, 'pay'])
+        ->name('businesses.expenses.pay');
+    Route::post('/businesses/{business}/expenses/{expense}/cancel', [ExpensesController::class, 'cancel'])
+        ->name('businesses.expenses.cancel');
+    Route::post('/businesses/{business}/expenses/{expense}/attachments', [ExpensesController::class, 'attach'])
+        ->name('businesses.expenses.attachments.store');
+    Route::get('/businesses/{business}/owner-transactions', [OwnerTransactionsController::class, 'index'])
+        ->name('businesses.owner-transactions.index');
+    Route::get('/businesses/{business}/owner-transactions/create', [OwnerTransactionsController::class, 'create'])
+        ->name('businesses.owner-transactions.create');
+    Route::post('/businesses/{business}/owner-transactions', [OwnerTransactionsController::class, 'store'])
+        ->name('businesses.owner-transactions.store');
+    Route::get('/businesses/{business}/owner-transactions/{record}', [OwnerTransactionsController::class, 'show'])
+        ->name('businesses.owner-transactions.show');
+    Route::post('/businesses/{business}/owner-transactions/{record}/reverse', [OwnerTransactionsController::class, 'reverse'])
+        ->name('businesses.owner-transactions.reverse');
+    Route::post('/businesses/{business}/owner-transactions/{record}/attachments', [OwnerTransactionsController::class, 'attach'])
+        ->name('businesses.owner-transactions.attachments.store');
+    Route::get('/businesses/{business}/cheques', [ChequesController::class, 'index'])
+        ->name('businesses.cheques.index');
+    Route::get('/businesses/{business}/cheques/create', [ChequesController::class, 'create'])
+        ->name('businesses.cheques.create');
+    Route::post('/businesses/{business}/cheques', [ChequesController::class, 'store'])
+        ->name('businesses.cheques.store');
+    Route::get('/businesses/{business}/cheques/{cheque}', [ChequesController::class, 'show'])
+        ->name('businesses.cheques.show');
+    Route::post('/businesses/{business}/cheques/{cheque}/deposit', [ChequesController::class, 'deposit'])
+        ->name('businesses.cheques.deposit');
+    Route::post('/businesses/{business}/cheques/{cheque}/collect', [ChequesController::class, 'collect'])
+        ->name('businesses.cheques.collect');
+    Route::post('/businesses/{business}/cheques/{cheque}/bounce', [ChequesController::class, 'bounce'])
+        ->name('businesses.cheques.bounce');
+    Route::post('/businesses/{business}/cheques/{cheque}/return', [ChequesController::class, 'returnCheque'])
+        ->name('businesses.cheques.return');
+    Route::post('/businesses/{business}/cheques/{cheque}/endorse', [ChequesController::class, 'endorse'])
+        ->name('businesses.cheques.endorse');
+    Route::post('/businesses/{business}/cheques/{cheque}/cancel', [ChequesController::class, 'cancel'])
+        ->name('businesses.cheques.cancel');
+    Route::post('/businesses/{business}/cheques/{cheque}/clear', [ChequesController::class, 'clear'])
+        ->name('businesses.cheques.clear');
+    Route::post('/businesses/{business}/cheques/{cheque}/attachments', [ChequesController::class, 'attach'])
+        ->name('businesses.cheques.attachments.store');
+    // Employee custody & advances (F9.7): the employee
+    // statement route is registered BEFORE the custody show
+    // route so "employees" is never read as a custody id.
+    Route::get('/businesses/{business}/custody', [CustodyController::class, 'index'])
+        ->name('businesses.custody.index');
+    Route::get('/businesses/{business}/custody/employees/{user}', [CustodyController::class, 'employee'])
+        ->name('businesses.custody.employee');
+    Route::get('/businesses/{business}/custody/{custody}', [CustodyController::class, 'show'])
+        ->name('businesses.custody.show');
+    Route::post('/businesses/{business}/custody', [CustodyController::class, 'store'])
+        ->name('businesses.custody.store');
+    Route::post('/businesses/{business}/custody/{custody}/settle', [CustodyController::class, 'settle'])
+        ->name('businesses.custody.settle');
+    Route::post('/businesses/{business}/custody/{custody}/return', [CustodyController::class, 'returnCustody'])
+        ->name('businesses.custody.return');
+    Route::post('/businesses/{business}/advances', [CustodyController::class, 'storeAdvance'])
+        ->name('businesses.advances.store');
+    Route::post('/businesses/{business}/advances/{advance}/repay', [CustodyController::class, 'repayAdvance'])
+        ->name('businesses.advances.repay');
+    // End-of-day close (F9.8): the history, the per-account
+    // summary with drill-down, the actuals, the lock, the
+    // printable A4 and the CSV export.
+    Route::get('/businesses/{business}/day-closes', [DayCloseController::class, 'index'])
+        ->name('businesses.day-closes.index');
+    Route::post('/businesses/{business}/day-closes', [DayCloseController::class, 'store'])
+        ->name('businesses.day-closes.store');
+    Route::get('/businesses/{business}/day-closes/{close}', [DayCloseController::class, 'show'])
+        ->name('businesses.day-closes.show');
+    Route::patch('/businesses/{business}/day-closes/{close}/actuals', [DayCloseController::class, 'recordActuals'])
+        ->name('businesses.day-closes.actuals');
+    Route::post('/businesses/{business}/day-closes/{close}/lock', [DayCloseController::class, 'lock'])
+        ->name('businesses.day-closes.lock');
+    Route::get('/businesses/{business}/day-closes/{close}/print', [DayCloseController::class, 'print'])
+        ->name('businesses.day-closes.print');
+    Route::get('/businesses/{business}/day-closes/{close}/export', [DayCloseController::class, 'export'])
+        ->name('businesses.day-closes.export');
+    // Executive & account-level dashboard (F10.1): one read-only
+    // page over the source ledgers.
+    Route::get('/businesses/{business}/dashboard', [DashboardController::class, 'show'])
+        ->name('businesses.dashboard.show');
+    // Operational & financial report library (F10.2): an index
+    // plus one generic runner page per report.
+    Route::get('/businesses/{business}/reports', [ReportController::class, 'index'])
+        ->name('businesses.reports.index');
+    Route::get('/businesses/{business}/reports/{report}', [ReportController::class, 'show'])
+        ->name('businesses.reports.show');
+    // Report exports (F10.4, E10.9): CSV/XLSX/PDF of a runner
+    // report; large ones queue, downloads re-authorize.
+    Route::post('/businesses/{business}/reports/{report}/exports', [ReportExportController::class, 'store'])
+        ->name('businesses.reports.exports.store');
+    Route::get('/businesses/{business}/report-exports/{export}', [ReportExportController::class, 'show'])
+        ->name('businesses.report-exports.show');
+    Route::get('/businesses/{business}/report-exports/{export}/download', [ReportExportController::class, 'download'])
+        ->name('businesses.report-exports.download');
+    // Alert center (F10.5, E10.6): the in-app list, read
+    // state, rule management, per-user subscriptions and
+    // manual evaluation. Rules come before the {alert} id
+    // so /alerts/rules is never read as an alert id.
+    Route::get('/businesses/{business}/alerts', [AlertController::class, 'index'])
+        ->name('businesses.alerts.index');
+    Route::post('/businesses/{business}/alerts/read-all', [AlertController::class, 'readAll'])
+        ->name('businesses.alerts.read-all');
+    Route::post('/businesses/{business}/alerts/{alert}/read', [AlertController::class, 'read'])
+        ->name('businesses.alerts.read');
+    Route::get('/businesses/{business}/alerts/rules', [AlertController::class, 'rules'])
+        ->name('businesses.alerts.rules');
+    Route::patch('/businesses/{business}/alerts/rules/{rule}', [AlertController::class, 'updateRule'])
+        ->name('businesses.alerts.rules.update');
+    Route::post('/businesses/{business}/alerts/evaluate', [AlertController::class, 'evaluate'])
+        ->name('businesses.alerts.evaluate');
+    Route::post('/businesses/{business}/alerts/subscriptions/{rule}', [AlertController::class, 'toggleSubscription'])
+        ->name('businesses.alerts.subscriptions.toggle');
+    // Owner digest (F10.7): history, detail, manual send,
+    // and per-recipient schedules.
+    Route::get('/businesses/{business}/digests', [DigestController::class, 'index'])
+        ->name('businesses.digests.index');
+    Route::get('/businesses/{business}/digests/{delivery}', [DigestController::class, 'show'])
+        ->name('businesses.digests.show');
+    Route::post('/businesses/{business}/digests/send-now', [DigestController::class, 'sendNow'])
+        ->name('businesses.digests.send-now');
+    Route::post('/businesses/{business}/digests/recipients', [DigestController::class, 'storeRecipient'])
+        ->name('businesses.digests.recipients.store');
+    Route::patch('/businesses/{business}/digests/recipients/{recipient}', [DigestController::class, 'updateRecipient'])
+        ->name('businesses.digests.recipients.update');
+    Route::delete('/businesses/{business}/digests/recipients/{recipient}', [DigestController::class, 'destroyRecipient'])
+        ->name('businesses.digests.recipients.destroy');
+    Route::get('/businesses/{business}/shortage-charges/create', [CustodyController::class, 'createCharge'])
+        ->name('businesses.shortage-charges.create');
+    Route::post('/businesses/{business}/shortage-charges', [CustodyController::class, 'storeCharge'])
+        ->name('businesses.shortage-charges.store');
+    Route::get('/businesses/{business}/recurring-expenses', [RecurringExpensesController::class, 'index'])
+        ->name('businesses.recurring-expenses.index');
+    Route::get('/businesses/{business}/recurring-expenses/create', [RecurringExpensesController::class, 'create'])
+        ->name('businesses.recurring-expenses.create');
+    Route::post('/businesses/{business}/recurring-expenses', [RecurringExpensesController::class, 'store'])
+        ->name('businesses.recurring-expenses.store');
+    Route::get('/businesses/{business}/recurring-expenses/{recurring}', [RecurringExpensesController::class, 'show'])
+        ->name('businesses.recurring-expenses.show');
+    Route::get('/businesses/{business}/recurring-expenses/{recurring}/edit', [RecurringExpensesController::class, 'edit'])
+        ->name('businesses.recurring-expenses.edit');
+    Route::patch('/businesses/{business}/recurring-expenses/{recurring}', [RecurringExpensesController::class, 'update'])
+        ->name('businesses.recurring-expenses.update');
+    Route::post('/businesses/{business}/recurring-expenses/{recurring}/status', [RecurringExpensesController::class, 'setStatus'])
+        ->name('businesses.recurring-expenses.status');
     Route::get('/businesses/{business}/linked-records/{type}/{id}', [LinkedRecordsController::class, 'show'])
         ->name('businesses.linked-records.show');
     Route::get('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'index'])

@@ -2,6 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Business\Models\Alert;
+use App\Modules\Business\Models\AlertRecipient;
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Services\PermissionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -54,6 +58,46 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            // Unread alert count for the current business (F10.5):
+            // 0 when there is no business in the route, no user,
+            // or the user cannot view alerts — the count never
+            // leaks the existence of alerts they cannot see.
+            // Lazily resolved so non-business pages pay nothing.
+            'alertsUnreadCount' => fn () => $this->unreadAlertCount($request),
         ];
+    }
+
+    private function unreadAlertCount(Request $request): int
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            return 0;
+        }
+
+        $businessId = $request->route('business');
+
+        if (! is_numeric($businessId)) {
+            return 0;
+        }
+
+        $business = Business::query()->find((int) $businessId);
+
+        if ($business === null) {
+            return 0;
+        }
+
+        if (! app(PermissionService::class)->userCan($user, $business, 'alerts.view')) {
+            return 0;
+        }
+
+        return AlertRecipient::query()
+            ->whereHas('alert', fn ($query) => $query
+                ->where('business_id', $business->getKey())
+                ->where('status', Alert::STATUS_OPEN)
+                ->notUnsubscribed((int) $business->getKey(), (int) $user->getKey()))
+            ->where('user_id', $user->getKey())
+            ->whereNull('read_at')
+            ->count();
     }
 }

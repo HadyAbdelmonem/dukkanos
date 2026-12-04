@@ -43,4 +43,12 @@ return [
         'approved_adjustment' => 'Approved adjustment',
         'transfer_fee' => 'Transfer fee',
     ],
+    'source_document_date' => 'Document date',
+    'invoice_total' => 'Invoice total',
+    'invoice_paid_so_far' => 'Paid so far',
+    'invoice_remaining' => 'Invoice remaining',
+    'counterparty' => 'Counterparty',
+    'employee' => 'Employee',
+    'reference' => 'Reference',
+    'method' => 'Method',
 ];

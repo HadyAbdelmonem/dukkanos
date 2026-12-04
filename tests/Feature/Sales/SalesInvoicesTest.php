@@ -1,0 +1,769 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Accounting\Actions\CloseAccountingPeriodAction;
+use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
+use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
+use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
+use App\Modules\Accounting\Models\AccountingPeriod;
+use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Business\Support\RoleTemplates;
+use App\Modules\Catalog\Actions\CreateCableRollAction;
+use App\Modules\Catalog\Models\CableRoll;
+use App\Modules\Catalog\Models\PriceList;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Catalog\Models\TaxRate;
+use App\Modules\Catalog\Models\Unit;
+use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Actions\RecordStockMovementAction;
+use App\Modules\Inventory\Models\StockBalance;
+use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Customer;
+use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PaymentMethod;
+use App\Modules\Sales\Actions\UpdateSalesInvoiceAction;
+use App\Modules\Sales\Models\SalesInvoice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+uses(RefreshDatabase::class);
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\deleteJson;
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
+
+/**
+ * The F8.2 POS setup (same business):
+ * a standard-class product priced 10.00
+ * a piece in the seeded Retail list, 100
+ * pieces on hand at 6.00 average cost, a
+ * 14% tax rate, cash/instapay/vodafone
+ * accounts, the default payment methods,
+ * a regular customer and a meter product.
+ *
+ * @return array{0: Business, 1: User, 2: Product, 3: Unit, 4: Unit, 5: Warehouse, 6: Customer, 7: Product, 8: Unit}
+ */
+function invBusiness(): array
+{
+    [$product, $piece, $carton] = conversionProduct();
+    $business = $product->business;
+    $owner = auth()->user();
+
+    $product->update(['tax_class' => 'standard', 'barcode' => '6221234567890']);
+
+    TaxRate::create([
+        'business_id' => $business->getKey(),
+        'name' => 'ضريبة 14%',
+        'rate' => '14',
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+    ]);
+
+    $retail = PriceList::query()
+        ->where('business_id', $business->getKey())
+        ->where('name', 'Retail')
+        ->firstOrFail();
+
+    createProductPrice([
+        'business_id' => $business->getKey(),
+        'product_id' => $product->getKey(),
+        'unit_id' => $piece->getKey(),
+        'price_list_id' => $retail->getKey(),
+        'price' => '10.0000',
+    ]);
+
+    app(SeedDefaultChartOfAccountsAction::class)($business, $owner);
+    app(SeedDefaultAccountMappingsAction::class)($business, $owner);
+    app(GenerateFiscalYearPeriodsAction::class)($business, 2026, $owner);
+
+    $branch = createBranch(['business_id' => $business->getKey()]);
+    $warehouse = Warehouse::factory()->create([
+        'business_id' => $business->getKey(),
+        'branch_id' => $branch->getKey(),
+    ]);
+
+    app(RecordStockMovementAction::class)($business, [
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'product_id' => (int) $product->getKey(),
+        'movement_type' => StockMovement::TYPE_PURCHASE_RECEIPT,
+        'source_type' => 'purchase_receipt',
+        'source_number' => 'PUR-0001',
+        'unit_quantity' => '100.000',
+        'unit_cost' => '6.0000',
+    ], $owner);
+
+    app(SeedDefaultPaymentMethodsAction::class)($business);
+
+    CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_CASHBOX]);
+    CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_INSTAPAY]);
+    CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_VODAFONE_CASH]);
+
+    $customer = Customer::factory()->create(['business_id' => $business->getKey()]);
+
+    [$meterProduct, $meter] = invMeterProduct($business, $retail);
+
+    return [$business, $owner, $product, $piece, $carton, $warehouse, $customer, $meterProduct, $meter];
+}
+
+/** @return array{0: Product, 1: Unit} */
+function invMeterProduct(Business $business, PriceList $list): array
+{
+    $product = createProduct(['business_id' => $business->getKey(), 'tax_class' => 'standard']);
+    $unit = createUnit(['business_id' => $business->getKey(), 'name_ar' => 'متر '.$product->getKey(), 'precision' => 3]);
+    assignUnit($product, $unit, 'base', '1');
+
+    createProductPrice([
+        'business_id' => $business->getKey(),
+        'product_id' => $product->getKey(),
+        'unit_id' => $unit->getKey(),
+        'price_list_id' => $list->getKey(),
+        'price' => '12.0000',
+    ]);
+
+    return [$product, $unit];
+}
+
+function invCashbox(Business $business): CashAccount
+{
+    return CashAccount::query()
+        ->where('business_id', $business->getKey())
+        ->where('type', CashAccount::TYPE_CASHBOX)
+        ->firstOrFail();
+}
+
+function invAccount(Business $business, string $type): CashAccount
+{
+    return CashAccount::query()
+        ->where('business_id', $business->getKey())
+        ->where('type', $type)
+        ->firstOrFail();
+}
+
+function invMethod(Business $business, string $code): PaymentMethod
+{
+    return PaymentMethod::query()
+        ->where('business_id', $business->getKey())
+        ->where('code', $code)
+        ->firstOrFail();
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function invDraftPayload(Business $business, Warehouse $warehouse, Customer $customer, Product $product, Unit $unit, array $overrides = []): array
+{
+    return array_merge([
+        'customer_id' => (int) $customer->getKey(),
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $unit->getKey(),
+            'unit_quantity' => '2',
+        ]],
+    ], $overrides);
+}
+
+/**
+ * @param  array<int, array{payment_method_id: int, cash_account_id?: int, amount: string, external_reference?: string|null}>  $splits
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function invCheckoutPayload(array $splits, array $overrides = []): array
+{
+    return array_merge([
+        'idempotency_key' => (string) Str::uuid(),
+        'splits' => $splits,
+    ], $overrides);
+}
+
+/** @param array<string, mixed> $payload */
+function invCreateDraft(Business $business, array $payload): int
+{
+    $response = postJson("/businesses/{$business->getKey()}/sales/invoices", $payload);
+    $response->assertCreated();
+
+    return (int) $response->json('invoice.id');
+}
+
+function invOnHand(Business $business, Warehouse $warehouse, Product $product): string
+{
+    $balance = StockBalance::balanceFor(
+        (int) $business->getKey(), (int) $warehouse->getKey(), (int) $product->getKey(), null,
+    );
+
+    return (string) $balance->on_hand;
+}
+
+it('creates a standalone draft with notes and a salesperson, and redirects to the invoice', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    get("/businesses/{$business->getKey()}/sales/invoices/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesInvoiceForm')
+            ->where('invoice', null)
+            ->has('customers')
+            ->has('salespeople'));
+
+    $response = post("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'salesperson_id' => (int) $owner->getKey(),
+        'notes' => 'فاتورة آجلة للعميل',
+    ]));
+    $response->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->orderByDesc('id')->firstOrFail();
+    $response->assertRedirect("/businesses/{$business->getKey()}/sales/invoices/{$invoice->getKey()}");
+
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_DRAFT)
+        ->and($invoice->document_number)->toStartWith('INV-')
+        ->and((int) $invoice->salesperson_id)->toBe((int) $owner->getKey())
+        ->and($invoice->notes)->toBe('فاتورة آجلة للعميل')
+        ->and($invoice->total_amount)->toBe('22.8000');
+
+    // The show page carries the salesperson
+    // and the notes (F8.3 UI).
+    get("/businesses/{$business->getKey()}/sales/invoices/{$invoice->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesInvoiceShow')
+            ->where('invoice.salesperson.name', $owner->name)
+            ->where('invoice.notes', 'فاتورة آجلة للعميل'));
+});
+
+it('edits a draft notes, salesperson and lines and re-prices it, and keeps the salesperson when the POS updates it', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $salesperson = createUser();
+    addMemberWithRole($salesperson, $business, RoleTemplates::TEMPLATE_CASHIER);
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'salesperson_id' => (int) $owner->getKey(),
+        'notes' => 'قبل التعديل',
+    ]));
+
+    // The draft edit form renders with the
+    // stored invoice (F8.3).
+    get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/edit")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesInvoiceForm')
+            ->where('invoice.id', $draftId)
+            ->where('invoice.salesperson_id', (int) $owner->getKey()));
+
+    putJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'salesperson_id' => (int) $salesperson->getKey(),
+        'notes' => 'بعد التعديل',
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '1',
+        ]],
+    ]))->assertOk();
+
+    // 1 × 10.00 = 10.00 net, 14% VAT 1.40,
+    // total 11.40 — re-priced by the engine.
+    $draft = SalesInvoice::query()->findOrFail($draftId);
+    expect($draft->status)->toBe(SalesInvoice::STATUS_DRAFT)
+        ->and((int) $draft->salesperson_id)->toBe((int) $salesperson->getKey())
+        ->and($draft->notes)->toBe('بعد التعديل')
+        ->and($draft->total_amount)->toBe('11.4000');
+
+    // A POS-style update (no salesperson
+    // field) keeps the draft's salesperson.
+    putJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}", invDraftPayload($business, $warehouse, $customer, $product, $piece))
+        ->assertOk();
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->salesperson_id)->toBe((int) $salesperson->getKey());
+});
+
+it('checks out a standalone draft with split payments (E8.5)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    // The checkout posts + pays in one
+    // transaction (F8.2 design): a draft
+    // goes straight to checkout. A
+    // separately-posted invoice is paid via
+    // the Payments module (F5.6), not via
+    // checkout with a new key — that is a
+    // post_conflict by design.
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'salesperson_id' => (int) $owner->getKey(),
+    ]));
+
+    $cashbox = invCashbox($business);
+    $instapay = invAccount($business, CashAccount::TYPE_INSTAPAY);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/checkout", invCheckoutPayload([
+        ['payment_method_id' => (int) invMethod($business, 'cash')->getKey(), 'cash_account_id' => (int) $cashbox->getKey(), 'amount' => '10.0000'],
+        ['payment_method_id' => (int) invMethod($business, 'instapay')->getKey(), 'cash_account_id' => (int) $instapay->getKey(), 'amount' => '12.8000', 'external_reference' => 'TXN-1'],
+    ]))->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->outstandingAmount())->toBe('0.0000')
+        ->and(invOnHand($business, $warehouse, $product))->toBe('98.000');
+
+    $payment = Payment::query()->where('business_id', $business->getKey())->firstOrFail();
+    expect($payment->total_amount)->toBe('22.8000')
+        ->and($payment->splits()->count())->toBe(2);
+
+    $cashMovement = CashAccountMovement::query()
+        ->where('business_id', $business->getKey())
+        ->where('source_type', 'payment')
+        ->where('source_id', $payment->getKey())
+        ->where('cash_account_id', $cashbox->getKey())
+        ->firstOrFail();
+    $instaMovement = CashAccountMovement::query()
+        ->where('business_id', $business->getKey())
+        ->where('source_type', 'payment')
+        ->where('source_id', $payment->getKey())
+        ->where('cash_account_id', $instapay->getKey())
+        ->firstOrFail();
+    expect((string) $cashMovement->signed_amount)->toBe('10.0000')
+        ->and((string) $instaMovement->signed_amount)->toBe('12.8000');
+});
+
+it('checks out partially and leaves the exact outstanding (E8.5)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/checkout", invCheckoutPayload([
+        ['payment_method_id' => (int) invMethod($business, 'cash')->getKey(), 'cash_account_id' => (int) invCashbox($business)->getKey(), 'amount' => '10.0000'],
+    ]))->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->allocatedAmount())->toBe('10.0000')
+        ->and($invoice->outstandingAmount())->toBe('12.8000');
+});
+
+it('posts a credit sale with no splits and the full outstanding (E8.5)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/checkout", invCheckoutPayload([]))
+        ->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->outstandingAmount())->toBe('22.8000');
+    expect(Payment::query()->where('business_id', $business->getKey())->count())->toBe(0);
+});
+
+it('records change due without posting it as a payment (E8.5)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+    $cashbox = invCashbox($business);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/checkout", invCheckoutPayload([
+        ['payment_method_id' => (int) invMethod($business, 'cash')->getKey(), 'cash_account_id' => (int) $cashbox->getKey(), 'amount' => '22.8000'],
+    ], ['cash_tendered' => '100.0000']))->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    expect($invoice->cash_tendered)->toBe('100.0000')
+        ->and($invoice->change_due)->toBe('77.2000');
+
+    $payment = Payment::query()->where('business_id', $business->getKey())->firstOrFail();
+    $movement = CashAccountMovement::query()
+        ->where('business_id', $business->getKey())
+        ->where('source_type', 'payment')
+        ->where('source_id', $payment->getKey())
+        ->firstOrFail();
+    expect((string) $movement->signed_amount)->toBe('22.8000');
+});
+
+it('numbers drafts sequentially per branch', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $first = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+    $second = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+
+    // Numbers are allocated at creation
+    // (F8.3 plan adjustment §1): two
+    // creates on the same branch sequence.
+    expect(SalesInvoice::query()->findOrFail($first)->document_number)->toBe('INV-0001')
+        ->and(SalesInvoice::query()->findOrFail($second)->document_number)->toBe('INV-0002');
+
+    // Another branch has its own sequence.
+    $otherBranch = createBranch(['business_id' => $business->getKey()]);
+    $third = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'branch_id' => (int) $otherBranch->getKey(),
+    ]));
+
+    expect(SalesInvoice::query()->findOrFail($third)->document_number)->toBe('INV-0001');
+});
+
+it('replays a post with the same key and refuses a different key', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+    $key = (string) Str::uuid();
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/post", ['idempotency_key' => $key])
+        ->assertStatus(302);
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/post", ['idempotency_key' => $key])
+        ->assertStatus(302);
+
+    expect(JournalEntry::query()->where('business_id', $business->getKey())->where('source_type', 'sales_invoice')->where('source_id', $draftId)->count())->toBe(1);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/post", ['idempotency_key' => (string) Str::uuid()])
+        ->assertStatus(422);
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->status)->toBe(SalesInvoice::STATUS_POSTED);
+});
+
+it('refuses any edit of a posted invoice at the action layer and over HTTP (E8.16)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'notes' => 'الأصلية',
+    ]));
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/post", ['idempotency_key' => (string) Str::uuid()])
+        ->assertStatus(302);
+
+    // The draft-only guard refuses the edit.
+    // Over HTTP the policy answers first
+    // (403 — a posted invoice is not
+    // editable); the action layer refuses
+    // with sales.not_draft (422) when
+    // called directly.
+    putJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'notes' => 'معدّلة',
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '1',
+        ]],
+    ]))->assertForbidden();
+
+    $failed = false;
+
+    try {
+        app(UpdateSalesInvoiceAction::class)(
+            $business,
+            SalesInvoice::query()->findOrFail($draftId),
+            invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+                'notes' => 'معدّلة',
+            ]),
+            $owner,
+        );
+    } catch (ValidationException $exception) {
+        $failed = true;
+        expect($exception->errors())->toHaveKey('invoice')
+            ->and($exception->errors()['invoice'][0])->toBe(trans('sales.not_draft'));
+    }
+
+    expect($failed)->toBeTrue();
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    expect($invoice->notes)->toBe('الأصلية')
+        ->and($invoice->total_amount)->toBe('22.8000')
+        ->and($invoice->lines()->count())->toBe(1);
+
+    // The edit form refuses a posted invoice
+    // too (the policy requires a draft).
+    get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/edit")->assertForbidden();
+});
+
+it('refuses to delete an invoice (E8.16)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+
+    // No delete route exists at all.
+    deleteJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}")->assertStatus(405);
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->status)->toBe(SalesInvoice::STATUS_DRAFT);
+});
+
+it('refuses to post into the closed current period (E8.16)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+
+    // The journal date is always today, so
+    // the closed-period proof closes the
+    // period containing today (F8.3 plan
+    // adjustment §3).
+    $period = AccountingPeriod::query()
+        ->where('business_id', $business->getKey())
+        ->whereDate('period_start', '<=', now()->toDateString())
+        ->whereDate('period_end', '>=', now()->toDateString())
+        ->firstOrFail();
+    app(CloseAccountingPeriodAction::class)($period, $owner);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/post", ['idempotency_key' => (string) Str::uuid()])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('period');
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->status)->toBe(SalesInvoice::STATUS_DRAFT);
+    expect(JournalEntry::query()->where('business_id', $business->getKey())->where('source_type', 'sales_invoice')->count())->toBe(0);
+});
+
+it('refuses a salesperson from another business and a suspended member', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $outsider = createUser();
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'salesperson_id' => (int) $outsider->getKey(),
+    ]))->assertStatus(422)->assertJsonValidationErrors('salesperson_id');
+
+    $suspended = createUser();
+    $member = addMemberWithRole($suspended, $business, RoleTemplates::TEMPLATE_CASHIER);
+    $member->update(['status' => BusinessMember::STATUS_SUSPENDED]);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'salesperson_id' => (int) $suspended->getKey(),
+    ]))->assertStatus(422)->assertJsonValidationErrors('salesperson_id');
+
+    expect(SalesInvoice::query()->where('business_id', $business->getKey())->count())->toBe(0);
+});
+
+it('lists and filters invoices by number, salesperson, branch, date and outstanding', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer, $meterProduct, $meter] = invBusiness();
+
+    $otherBranch = createBranch(['business_id' => $business->getKey()]);
+
+    // The partial is created first (business
+    // sequence INV-0001); the draft lives on
+    // the other branch (its own INV-0001);
+    // the paid invoice is the business
+    // sequence's INV-0002. Both checkouts
+    // stay on the business sequence — a
+    // payment on the second branch would hit
+    // the same per-branch collision on the
+    // payments table (recorded residual:
+    // payments + purchase documents share
+    // it), and the branch filter here is
+    // about invoices, not payments.
+    $partialId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$partialId}/checkout", invCheckoutPayload([
+        ['payment_method_id' => (int) invMethod($business, 'cash')->getKey(), 'cash_account_id' => (int) invCashbox($business)->getKey(), 'amount' => '10.0000'],
+    ]))->assertStatus(302);
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'branch_id' => (int) $otherBranch->getKey(),
+        'salesperson_id' => (int) $owner->getKey(),
+        'notes' => 'مسودة',
+    ]));
+    $draft = SalesInvoice::query()->findOrFail($draftId);
+
+    $paidId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+    postJson("/businesses/{$business->getKey()}/sales/invoices/{$paidId}/checkout", invCheckoutPayload([
+        ['payment_method_id' => (int) invMethod($business, 'cash')->getKey(), 'cash_account_id' => (int) invCashbox($business)->getKey(), 'amount' => '22.8000'],
+    ]))->assertStatus(302);
+
+    $list = "/businesses/{$business->getKey()}/sales/invoices";
+
+    get($list)->assertOk()->assertInertia(fn ($page) => $page->has('invoices.data', 3));
+
+    // INV-0002 is unique (only the
+    // business-level sequence has one);
+    // INV-0001 exists on two branches now
+    // (per-branch numbering, migration
+    // 000126), so it matches two rows.
+    $paid = SalesInvoice::query()->findOrFail($paidId);
+
+    get($list.'?q='.$paid->document_number)
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $paidId)
+            ->where('invoices.data.0.outstanding_amount', '0.0000'));
+
+    get($list.'?q='.$draft->document_number)
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 2));
+
+    get($list.'?salesperson_id='.(int) $owner->getKey())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $draftId)
+            ->where('invoices.data.0.salesperson.name', $owner->name)
+            ->where('invoices.data.0.notes', 'مسودة')
+            ->where('invoices.data.0.outstanding_amount', '22.8000'));
+
+    get($list.'?branch_id='.(int) $otherBranch->getKey())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 1)->where('invoices.data.0.id', $draftId));
+
+    get($list.'?status=posted')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 2));
+
+    // Outstanding = POSTED invoices with a
+    // remaining balance (owner decision,
+    // 2 Dec 2026): the posted partial only.
+    // The draft is excluded even though its
+    // full total is unpaid, and the fully
+    // paid one is out.
+    get($list.'?outstanding=yes')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $partialId)
+            ->where('invoices.data.0.outstanding_amount', '12.8000'));
+
+    get($list.'?date_from='.now()->toDateString())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 3));
+
+    get($list.'?date_to='.now()->subDay()->toDateString())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 0));
+
+    // A filter value from another business
+    // returns nothing — it never leaks
+    // existence (F2.3 pattern). The actor
+    // stays this business's owner; only the
+    // filter values are foreign.
+    $otherOwner = actingAsOwner();
+    $otherBusiness = createBusinessFor($otherOwner);
+    $otherCustomer = Customer::factory()->create(['business_id' => $otherBusiness->getKey()]);
+    actingAs($owner);
+
+    get($list.'?salesperson_id='.(int) $otherOwner->getKey())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 0));
+
+    get($list.'?customer_id='.(int) $otherCustomer->getKey())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 0));
+});
+
+it('renders a variant line with its real name on the show page', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $retail = PriceList::query()
+        ->where('business_id', $business->getKey())
+        ->where('name', 'Retail')
+        ->firstOrFail();
+
+    $variant = ProductVariant::factory()->create([
+        'product_id' => $product->getKey(),
+        'sku' => 'V-RED',
+        'name' => 'أحمر',
+    ]);
+    createProductPrice([
+        'business_id' => $business->getKey(),
+        'product_id' => $product->getKey(),
+        'variant_id' => $variant->getKey(),
+        'unit_id' => $piece->getKey(),
+        'price_list_id' => $retail->getKey(),
+        'price' => '10.0000',
+    ]);
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'variant_id' => (int) $variant->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '1',
+        ]],
+    ]));
+
+    // product_variants has no name_ar
+    // column: selecting it returns the
+    // literal 'name_ar' on SQLite and 1054
+    // on MySQL — the show page must read
+    // the real `name`.
+    get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('invoice.lines.0.variant.name', 'أحمر'));
+});
+
+it('lists cuttable cable rolls for the form picker', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer, $meterProduct, $meter] = invBusiness();
+
+    app(RecordStockMovementAction::class)($business, [
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'product_id' => (int) $meterProduct->getKey(),
+        'movement_type' => StockMovement::TYPE_PURCHASE_RECEIPT,
+        'source_type' => 'purchase_receipt',
+        'source_number' => 'PUR-0002',
+        'unit_quantity' => '100.000',
+        'unit_cost' => '5.0000',
+    ], $owner);
+
+    $roll = app(CreateCableRollAction::class)($business, $meterProduct, [
+        'original_length_m' => '100',
+        'total_cost' => '500.0000',
+        'warehouse_id' => (int) $warehouse->getKey(),
+    ], $owner);
+
+    $otherWarehouse = Warehouse::factory()->create([
+        'business_id' => $business->getKey(),
+    ]);
+    $otherRoll = app(CreateCableRollAction::class)($business, $meterProduct, [
+        'original_length_m' => '50',
+        'total_cost' => '250.0000',
+        'warehouse_id' => (int) $otherWarehouse->getKey(),
+    ], $owner);
+
+    $spent = app(CreateCableRollAction::class)($business, $meterProduct, [
+        'original_length_m' => '10',
+        'total_cost' => '50.0000',
+        'warehouse_id' => (int) $warehouse->getKey(),
+    ], $owner);
+    $spent->update(['status' => CableRoll::STATUS_DEPLETED, 'remaining_length_m' => '0']);
+
+    $base = "/businesses/{$business->getKey()}/sales/cable-rolls?product_id=".(int) $meterProduct->getKey();
+
+    getJson($base.'&warehouse_id='.(int) $warehouse->getKey())
+        ->assertOk()
+        ->assertJsonPath('rolls.0.id', $roll->getKey())
+        ->assertJsonPath('rolls.0.roll_code', $roll->roll_code)
+        ->assertJsonCount(1, 'rolls');
+
+    // Without a warehouse, both warehouses'
+    // cuttable rolls come back.
+    getJson($base)
+        ->assertOk()
+        ->assertJsonCount(2, 'rolls');
+
+    getJson("/businesses/{$business->getKey()}/sales/cable-rolls")
+        ->assertOk()
+        ->assertJsonPath('rolls', []);
+});
+
+it('lets a cashier use the form and forbids a warehouse user', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
+
+    $cashier = createUser();
+    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER);
+    actingAs($cashier);
+
+    get("/businesses/{$business->getKey()}/sales/invoices/create")->assertOk();
+    get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/edit")->assertOk();
+
+    $warehouseUser = createUser();
+    addMemberWithRole($warehouseUser, $business, RoleTemplates::TEMPLATE_WAREHOUSE);
+    actingAs($warehouseUser);
+
+    get("/businesses/{$business->getKey()}/sales/invoices/create")->assertForbidden();
+    get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/edit")->assertForbidden();
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece))
+        ->assertForbidden();
+});

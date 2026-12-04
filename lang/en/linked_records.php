@@ -13,6 +13,9 @@ return [
     'customer' => 'Customer',
     'supplier' => 'Supplier',
     'cash_reconciliation' => 'Cash reconciliation',
+    'sales_invoice' => 'Sales invoice',
+    'stock_movement' => 'Stock movement',
+
     'statement' => 'Statement',
     'document' => 'Document',
     'source' => 'Source',

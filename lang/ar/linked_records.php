@@ -13,6 +13,9 @@ return [
     'customer' => 'عميل',
     'supplier' => 'مورد',
     'cash_reconciliation' => 'مطابقة نقدية',
+    'sales_invoice' => 'فاتورة مبيعات',
+    'stock_movement' => 'حركة مخزون',
+
     'statement' => 'كشف حساب',
     'document' => 'مستند',
     'source' => 'مصدر',

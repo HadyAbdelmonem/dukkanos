@@ -1,0 +1,524 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Controllers;
+
+use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Parties\Models\Customer;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PaymentAllocation;
+use App\Modules\Sales\Actions\CancelSalesInvoiceAction;
+use App\Modules\Sales\Actions\CheckoutSaleAction;
+use App\Modules\Sales\Actions\CopyAndCancelSalesInvoiceAction;
+use App\Modules\Sales\Actions\CreateSalesInvoiceAction;
+use App\Modules\Sales\Actions\PostSalesInvoiceAction;
+use App\Modules\Sales\Actions\UpdateSalesInvoiceAction;
+use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesInvoiceLine;
+use App\Modules\Sales\Requests\CancelSalesInvoiceRequest;
+use App\Modules\Sales\Requests\CheckoutSalesInvoiceRequest;
+use App\Modules\Sales\Requests\PostSalesInvoiceRequest;
+use App\Modules\Sales\Requests\StoreSalesInvoiceRequest;
+use App\Modules\Sales\Requests\UpdateSalesInvoiceRequest;
+use App\Modules\Sales\Services\CreditControlService;
+use App\Modules\Sales\Services\SalesProfitService;
+use App\Shared\LinkedRecords\LinkedRecordsRegistry;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Sales invoices (F8.2/F8.3): the draft cart,
+ * its checkout, and its detail with the
+ * Payments and Cash/Account Movements tabs
+ * (F5.10 drill-down). The list (F8.3) has
+ * server-side, tenant-scoped filters and an
+ * outstanding column; the standalone form
+ * (create + draft edit) lives beside the POS.
+ */
+final class SalesInvoicesController
+{
+    use ResolvesBusiness;
+
+    public function index(int $business, Request $request): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [SalesInvoice::class, $businessModel]);
+
+        $businessId = (int) $businessModel->getKey();
+
+        $invoices = SalesInvoice::query()
+            ->where('business_id', $businessId)
+            ->when($request->query('customer_id'), fn ($query, $customerId) => $query->where('customer_id', (int) $customerId))
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('q'), fn ($query, $q) => $query->where('document_number', 'like', '%'.$q.'%'))
+            ->when($request->query('salesperson_id'), fn ($query, $salespersonId) => $query->where('salesperson_id', (int) $salespersonId))
+            ->when($request->query('branch_id'), fn ($query, $branchId) => $query->where('branch_id', (int) $branchId))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            // Posted-date range (F10.1, E10.4): the dashboard's
+            // sales tile is accrual by posted_at, so its drill-down
+            // filters on the posting date, not the creation date —
+            // a backdated invoice belongs to the day it was posted,
+            // not the day its draft was created.
+            ->when($request->query('posted_from'), fn ($query, $from) => $query->whereDate('posted_at', '>=', $from))
+            ->when($request->query('posted_to'), fn ($query, $to) => $query->whereDate('posted_at', '<=', $to))
+            // Outstanding = POSTED invoices with a
+            // remaining balance: total less the
+            // active allocations (the same
+            // arithmetic as
+            // SalesInvoice::outstandingAmount()).
+            // Drafts are excluded even when their
+            // full total is unpaid — they are
+            // unconfirmed carts, not unpaid
+            // customer balances (owner decision,
+            // 2 Dec 2026).
+            ->when($request->query('outstanding') === 'yes', fn ($query) => $query
+                ->where('status', SalesInvoice::STATUS_POSTED)
+                ->whereRaw(
+                    "(total_amount - COALESCE((SELECT SUM(allocated_amount) FROM payment_allocations WHERE allocatable_type = 'sales_invoice' AND allocatable_id = CAST(sales_invoices.id AS CHAR) AND status = 'active'), 0)) > 0",
+                ))
+            ->with(['customer:id,name,code', 'salesperson:id,name', 'branch:id,name_ar'])
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        // F8.11: the invoice profit for the
+        // page, batched (two whereIn queries,
+        // not N+1). The mapped invoice carries
+        // a 'profit' key only for permitted
+        // viewers — a null and an absent key
+        // must not be confused (a draft
+        // legitimately has no profit).
+        $canViewProfit = Gate::allows('viewProfit', [SalesInvoice::class, $businessModel]);
+
+        $profits = $canViewProfit
+            ? app(SalesProfitService::class)->forInvoices($businessModel, $invoices->getCollection())
+            : [];
+
+        $invoices = $invoices->through(fn (SalesInvoice $invoice) => [
+            'id' => $invoice->getKey(),
+            'document_number' => $invoice->document_number,
+            'status' => $invoice->status,
+            'total_amount' => $invoice->total_amount,
+            'outstanding_amount' => $invoice->outstandingAmount(),
+            ...($canViewProfit ? ['profit' => $profits[(int) $invoice->getKey()] ?? null] : []),
+            'notes' => $invoice->notes,
+            'customer' => $invoice->customer !== null ? [
+                'id' => $invoice->customer->getKey(),
+                'name' => $invoice->customer->name,
+                'code' => $invoice->customer->code,
+            ] : null,
+            'salesperson' => $invoice->salesperson !== null ? [
+                'id' => $invoice->salesperson->getKey(),
+                'name' => $invoice->salesperson->name,
+            ] : null,
+            'branch' => $invoice->branch !== null ? [
+                'id' => $invoice->branch->getKey(),
+                'name_ar' => $invoice->branch->name_ar,
+            ] : null,
+            'created_at' => $invoice->created_at?->toDateTimeString(),
+        ]);
+
+        return Inertia::render('Business/Sales/SalesInvoices', [
+            'business' => ['id' => $businessId, 'name' => $businessModel->name],
+            'invoices' => $invoices,
+            'filters' => [
+                'q' => $request->query('q'),
+                'customer_id' => $request->query('customer_id'),
+                'status' => $request->query('status'),
+                'salesperson_id' => $request->query('salesperson_id'),
+                'branch_id' => $request->query('branch_id'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'posted_from' => $request->query('posted_from'),
+                'posted_to' => $request->query('posted_to'),
+                'outstanding' => $request->query('outstanding'),
+            ],
+            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
+            'salespeople' => $this->salespeople($businessId),
+            'canManage' => Gate::allows('create', [SalesInvoice::class, $businessModel]),
+            'canViewProfit' => $canViewProfit,
+        ]);
+    }
+
+    public function create(int $business): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('create', [SalesInvoice::class, $businessModel]);
+
+        return Inertia::render('Business/Sales/SalesInvoiceForm', array_merge(
+            [
+                'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+                'invoice' => null,
+            ],
+            $this->formOptions($businessModel),
+        ));
+    }
+
+    public function edit(int $business, int $invoice): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        // The policy requires a draft + the
+        // sales.manage permission, so a posted
+        // invoice refuses the form here too.
+        Gate::authorize('update', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        $invoiceModel->load([
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+            'lines.cableRoll:id,roll_code',
+        ]);
+
+        return Inertia::render('Business/Sales/SalesInvoiceForm', array_merge(
+            [
+                'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+                'invoice' => $invoiceModel,
+            ],
+            $this->formOptions($businessModel),
+        ));
+    }
+
+    public function store(StoreSalesInvoiceRequest $request, int $business): RedirectResponse|JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('create', [SalesInvoice::class, $businessModel]);
+
+        $invoice = app(CreateSalesInvoiceAction::class)(
+            $businessModel, $request->validated(), $request->user(),
+        );
+
+        // The POS saves the cart with a plain
+        // fetch (no navigation) — it gets the
+        // draft back as JSON. A non-JSON submit
+        // comes from the standalone form, which
+        // lands on the created invoice.
+        if ($request->wantsJson()) {
+            return response()->json(['invoice' => $invoice->fresh()], 201);
+        }
+
+        return redirect()
+            ->route('businesses.sales.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $invoice->getKey(),
+            ])
+            ->with('success', __('sales.created'));
+    }
+
+    public function show(int $business, int $invoice): Response
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('view', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        $invoiceModel->load([
+            'customer:id,name,code,is_walk_in,credit_limit,payment_terms_days',
+            'warehouse:id,name',
+            'branch:id,name_ar',
+            'salesperson:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+            'lines.cableRoll:id,roll_code',
+        ]);
+
+        // F8.11: profit is permission-gated.
+        // Without sales.view_profit the cost
+        // snapshot must not reach the page
+        // props at all — the lines are hidden
+        // before serialization.
+        $canViewProfit = Gate::allows('viewProfit', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        if (! $canViewProfit) {
+            $invoiceModel->lines->each(fn (SalesInvoiceLine $line) => $line->makeHidden('cost_snapshot'));
+        }
+
+        $allocationIds = PaymentAllocation::query()
+            ->where('allocatable_type', 'sales_invoice')
+            ->where('allocatable_id', (string) $invoiceModel->getKey())
+            ->where('status', 'active')
+            ->pluck('payment_id');
+
+        $payments = Payment::query()
+            ->where('business_id', $businessModel->getKey())
+            ->whereIn('id', $allocationIds)
+            ->with(['splits.method:id,code,name_ar', 'splits.account:id,name_ar,name_en,type'])
+            ->orderBy('id')
+            ->get();
+
+        $stockMovements = StockMovement::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('source_type', 'sales_invoice')
+            ->where('source_id', $invoiceModel->getKey())
+            ->with(['product:id,name_ar', 'warehouse:id,name'])
+            ->orderBy('id')
+            ->get();
+
+        $accountMovements = CashAccountMovement::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('source_type', 'payment')
+            ->whereIn('source_id', $allocationIds)
+            ->with(['account:id,name_ar,name_en,type'])
+            ->orderBy('id')
+            ->get();
+
+        return Inertia::render('Business/Sales/SalesInvoiceShow', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'invoice' => $invoiceModel,
+            'journalEntry' => $invoiceModel->journalEntry(),
+            'reversalJournalEntry' => $invoiceModel->isCancelled() ? $invoiceModel->reversalJournalEntry : null,
+            'cancelledBy' => $invoiceModel->isCancelled() ? $invoiceModel->cancelledBy : null,
+            'copiedFrom' => $invoiceModel->copied_from_invoice_id !== null ? $invoiceModel->copiedFrom : null,
+            'allocatedAmount' => $invoiceModel->allocatedAmount(),
+            'outstandingAmount' => $invoiceModel->outstandingAmount(),
+            'payments' => $payments,
+            'stockMovements' => $stockMovements,
+            'accountMovements' => $accountMovements,
+            'linkedRecords' => LinkedRecordsRegistry::resolve($businessModel, request()->user(), 'sales_invoice', $invoiceModel->getKey()),
+            'canManage' => Gate::allows('update', [SalesInvoice::class, $businessModel, $invoiceModel]),
+            'canPost' => Gate::allows('post', [SalesInvoice::class, $businessModel, $invoiceModel]),
+            'canCancel' => Gate::allows('cancel', [SalesInvoice::class, $businessModel, $invoiceModel]),
+            // F8.11: the invoice/line profit
+            // (null for drafts and cancelled
+            // invoices, and for viewers without
+            // sales.view_profit).
+            'profit' => $canViewProfit ? app(SalesProfitService::class)->forInvoice($businessModel, $invoiceModel) : null,
+            // F8.6: the credit that posting this
+            // draft would create (display only —
+            // the post action re-checks). Null
+            // once posted: the credit exists.
+            'credit' => $invoiceModel->isDraft() && $invoiceModel->customer !== null
+                ? app(CreditControlService::class)->creditPosition(
+                    $businessModel,
+                    $invoiceModel->customer,
+                    (string) $invoiceModel->total_amount,
+                    CarbonImmutable::today(),
+                )
+                : null,
+        ]);
+    }
+
+    public function update(UpdateSalesInvoiceRequest $request, int $business, int $invoice): RedirectResponse|JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('update', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        $updated = app(UpdateSalesInvoiceAction::class)(
+            $businessModel, $invoiceModel, $request->validated(), $request->user(),
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['invoice' => $updated]);
+        }
+
+        return redirect()
+            ->route('businesses.sales.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $invoiceModel->getKey(),
+            ])
+            ->with('success', __('sales.updated'));
+    }
+
+    public function post(PostSalesInvoiceRequest $request, int $business, int $invoice): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('post', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        app(PostSalesInvoiceAction::class)(
+            $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(), $request->validated('approval'),
+        );
+
+        return redirect()
+            ->route('businesses.sales.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $invoiceModel->getKey(),
+            ])
+            ->with('success', __('sales.posted_message'));
+    }
+
+    public function checkout(CheckoutSalesInvoiceRequest $request, int $business, int $invoice): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('post', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        app(CheckoutSaleAction::class)(
+            $businessModel, $invoiceModel, $request->validated(), $request->user(),
+        );
+
+        return redirect()
+            ->route('businesses.sales.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $invoiceModel->getKey(),
+            ])
+            ->with('success', __('sales.checkout_message'));
+    }
+
+    public function cancel(CancelSalesInvoiceRequest $request, int $business, int $invoice): RedirectResponse|JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('cancel', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        $cancelled = app(CancelSalesInvoiceAction::class)(
+            $businessModel, $invoiceModel, ['reason' => $request->validated('cancel_reason')], $request->user(),
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['invoice' => $cancelled]);
+        }
+
+        return redirect()
+            ->route('businesses.sales.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $invoiceModel->getKey(),
+            ])
+            ->with('success', __('sales.invoice_cancelled'));
+    }
+
+    public function copyAndCancel(CancelSalesInvoiceRequest $request, int $business, int $invoice): RedirectResponse|JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('cancel', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        ['copy' => $copy, 'cancelled' => $cancelled] = app(CopyAndCancelSalesInvoiceAction::class)(
+            $businessModel, $invoiceModel, ['reason' => $request->validated('cancel_reason')], $request->user(),
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['copy' => $copy, 'invoice' => $cancelled], 201);
+        }
+
+        return redirect()
+            ->route('businesses.sales.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $copy->getKey(),
+            ])
+            ->with('success', __('sales.invoice_copied_cancelled'));
+    }
+
+    /**
+     * The selects the standalone form needs
+     * (F8.3): active customers, warehouses,
+     * branches, salespeople, active products
+     * with their units and variants.
+     *
+     * @return array<string, mixed>
+     */
+    private function formOptions(Business $businessModel): array
+    {
+        $businessId = (int) $businessModel->getKey();
+
+        return [
+            'customers' => Customer::query()
+                ->where('business_id', $businessId)
+                ->where('status', Customer::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name', 'code', 'is_walk_in'])
+                ->all(),
+            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
+            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
+            'salespeople' => $this->salespeople($businessId),
+            'products' => Product::query()
+                ->where('business_id', $businessId)
+                ->where('status', Product::STATUS_ACTIVE)
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar', 'sku'])
+                ->all(),
+            'productUnits' => $this->productUnits($businessId),
+            'productVariants' => ProductVariant::query()
+                ->whereHas('product', fn ($query) => $query->where('business_id', $businessId))
+                ->where('is_active', true)
+                ->orderBy('product_id')
+                ->orderBy('id')
+                ->get(['id', 'product_id', 'name'])
+                ->map(fn (ProductVariant $variant): array => [
+                    'id' => (int) $variant->getKey(),
+                    'product_id' => (int) $variant->product_id,
+                    'name' => $variant->name,
+                ])
+                ->all(),
+        ];
+    }
+
+    /**
+     * The users who may be the salesperson:
+     * active members of the business (F2.4).
+     *
+     * @return array<int, array{id: int, name: string}>
+     */
+    private function salespeople(int $businessId): array
+    {
+        return BusinessMember::query()
+            ->where('business_id', $businessId)
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->with('user:id,name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (BusinessMember $member): array => [
+                'id' => (int) $member->user_id,
+                'name' => $member->user->name,
+            ])
+            ->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function productUnits(int $businessId): array
+    {
+        return ProductUnit::query()
+            ->whereHas('product', fn ($query) => $query->where('business_id', $businessId))
+            ->with('unit:id,name_ar')
+            ->orderBy('product_id')
+            ->orderBy('id')
+            ->get(['product_id', 'unit_id', 'unit_role', 'conversion_factor'])
+            ->map(fn (ProductUnit $row): array => [
+                'product_id' => (int) $row->product_id,
+                'unit_id' => (int) $row->unit_id,
+                'unit_name' => $row->unit->name_ar,
+                'unit_role' => (string) $row->unit_role,
+                'conversion_factor' => (string) $row->conversion_factor,
+            ])
+            ->all();
+    }
+
+    private function invoiceInBusiness(int $businessId, int $invoiceId): SalesInvoice
+    {
+        return SalesInvoice::query()
+            ->where('business_id', $businessId)
+            ->findOrFail($invoiceId);
+    }
+}

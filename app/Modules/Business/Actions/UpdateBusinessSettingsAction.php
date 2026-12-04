@@ -29,6 +29,16 @@ final class UpdateBusinessSettingsAction extends Action
         /** @var BusinessSettings $settings */
         $settings = $business->settings()->firstOrFail();
 
+        // A partial discount-limits map merges
+        // into the stored one instead of wiping
+        // the keys it does not mention (F8.5).
+        if (array_key_exists('discount_limits', $data) && is_array($data['discount_limits'])) {
+            $data['discount_limits'] = array_merge(
+                $settings->discount_limits ?? BusinessSettings::DEFAULT_DISCOUNT_LIMITS,
+                $data['discount_limits'],
+            );
+        }
+
         $changes = [];
 
         foreach ($data as $field => $value) {

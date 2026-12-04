@@ -8,6 +8,7 @@ use App\Actions\Action;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Business\Services\DayCloseService;
 use App\Modules\Identity\Models\User;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
@@ -69,6 +70,18 @@ final class RecordCashMovementAction extends Action
                 'currency' => trans('cash_account_movements.currency_mismatch'),
             ]);
         }
+
+        // The day-lock guard (F9.8, D6): a movement dated on a locked
+        // day needs day_close.post_backdated. It runs at the top of
+        // handle() — inside the base Action's transaction — so an
+        // override audit commits with the movement, while a refusal
+        // audit rolls back with the refused movement (the codebase's
+        // refusal rule; the override is the E9.13 evidence).
+        app(DayCloseService::class)->assertNotLockedOrAllowed(
+            $business,
+            $meta['transaction_at'] ?? CarbonImmutable::now(),
+            $actor,
+        );
 
         $signed = $direction === CashAccountMovement::DIRECTION_IN
             ? (string) $value->toScale(4)

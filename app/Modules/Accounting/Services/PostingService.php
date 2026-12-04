@@ -9,6 +9,7 @@ use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Support\AccountingPeriodResolver;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Services\DayCloseService;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
@@ -51,6 +52,13 @@ final class PostingService
         ?int $branchId,
         User $actor,
     ): JournalEntry {
+        // The day-lock guard (F9.8, D6): a journal dated on a locked
+        // day needs day_close.post_backdated. It runs before this
+        // method's own transaction, so the override audit survives;
+        // a refusal throws a 422 (its audit attempt rolls back with
+        // the refused posting — the codebase's refusal rule).
+        app(DayCloseService::class)->assertNotLockedOrAllowed($business, $at, $actor);
+
         $payloadHash = $this->payloadHash(
             $sourceType, $sourceId, $documentNumber, $currency,
             $exchangeRate, $at, $branchId, $lines,

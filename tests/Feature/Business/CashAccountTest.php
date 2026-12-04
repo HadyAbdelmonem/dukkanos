@@ -40,8 +40,10 @@ it('lists only the drawers a cashier may view (E2.5/E2.6)', function () {
             ->component('Business/CashAccounts/Index')
             ->where('accounts.data', fn ($rows) => count($rows) === 1 && $rows[0]['id'] === $drawer1->getKey())
             // sqlite returns the decimal as int 0, MySQL as the
-            // string "0.0000" — compare numerically.
-            ->where('accounts.data.0.balance', fn ($value) => (float) $value === 0.0));
+            // string "0.0000" — compare numerically. (F9.1 renamed
+            // the old `balance` field — it held the opening balance
+            // — to `expected_balance`, the real balance.)
+            ->where('accounts.data.0.expected_balance', fn ($value) => (float) $value === 0.0));
 });
 
 it('denies a cashier the other drawer’s detail and hides its balance (E2.6)', function () {
