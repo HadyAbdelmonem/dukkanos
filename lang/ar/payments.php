@@ -18,6 +18,8 @@ return [
     'unapplied_amount' => 'رصيد غير مطبق',
     'outstanding_amount' => 'المتبقي',
     'splits' => 'التقسيم',
+    'attachments' => 'المرفقات',
+    'upload_attachment' => 'إرفاق مستند',
     'allocations' => 'التوزيعات',
     'status' => 'الحالة',
     'notes' => 'ملاحظات',
@@ -53,4 +55,6 @@ return [
     'duplicate_reference_blocked' => 'المرجع مكرر وسياسة النشاط تمنع التكرار.',
     'movement_unsupported' => 'هذا النوع من الدفعات غير مدعوم بعد.',
     'account_type_unsupported' => 'نوع الحساب هذا لا يدعم الدفعات.',
+    'method_unsupported' => 'نوع حساب النقدية هذا غير مدعوم في الترحيل.',
+    'cash_account_foreign' => 'حساب النقدية غير موجود في هذا النشاط.',
 ];

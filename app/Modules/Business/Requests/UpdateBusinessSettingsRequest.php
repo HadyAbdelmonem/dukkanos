@@ -51,6 +51,9 @@ final class UpdateBusinessSettingsRequest extends FormRequest
             'fraud_cash_variance_amount' => ['sometimes', 'numeric', 'min:0'],
             'fraud_after_hours_start' => ['sometimes', 'string', 'date_format:H:i'],
             'fraud_after_hours_end' => ['sometimes', 'string', 'date_format:H:i'],
+            'print_footer_text' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'data_retention_years' => ['sometimes', 'integer', 'min:1', 'max:10'],
+            'print_logo' => ['sometimes', 'nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'rounding_mode' => ['sometimes', 'string', Rule::in(BusinessSettings::ROUNDING_MODES)],
             'approval_threshold_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
         ];

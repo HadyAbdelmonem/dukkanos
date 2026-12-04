@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Modules\Accounting\Controllers\AccountingPeriodsController;
 use App\Modules\Accounting\Controllers\AccountMappingsController;
 use App\Modules\Accounting\Controllers\ChartOfAccountsController;
+use App\Modules\Accounting\Controllers\FixedAssetsController;
 use App\Modules\Accounting\Controllers\JournalEntriesController;
 use App\Modules\Accounting\Controllers\ManualJournalsController;
 use App\Modules\Accounting\Controllers\OpeningBalancesController;
 use App\Modules\Accounting\Controllers\PostingMatrixController;
+use App\Modules\Accounting\Controllers\ReconciliationController;
 use Illuminate\Support\Facades\Route;
 
 // Accounting (Phase 4). All routes are tenant
@@ -48,6 +50,27 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.accounting.periods.close');
     Route::patch('/businesses/{business}/accounting/periods/{period}/reopen', [AccountingPeriodsController::class, 'reopen'])
         ->name('businesses.accounting.periods.reopen');
+    Route::post('/businesses/{business}/accounting/periods/{period}/year-end-close', [AccountingPeriodsController::class, 'yearEndClose'])
+        ->name('businesses.accounting.periods.year-end-close');
+
+    // Reconciliation center (F11.3): read-only tie-out of
+    // every sub-ledger against its GL control account.
+    Route::get('/businesses/{business}/accounting/reconciliation', [ReconciliationController::class, 'index'])
+        ->name('businesses.accounting.reconciliation.index');
+
+    // Fixed assets & depreciation (F11.5).
+    Route::get('/businesses/{business}/accounting/fixed-assets', [FixedAssetsController::class, 'index'])
+        ->name('businesses.accounting.fixed-assets.index');
+    Route::get('/businesses/{business}/accounting/fixed-assets/create', [FixedAssetsController::class, 'create'])
+        ->name('businesses.accounting.fixed-assets.create');
+    Route::post('/businesses/{business}/accounting/fixed-assets', [FixedAssetsController::class, 'store'])
+        ->name('businesses.accounting.fixed-assets.store');
+    Route::get('/businesses/{business}/accounting/fixed-assets/{asset}', [FixedAssetsController::class, 'show'])
+        ->name('businesses.accounting.fixed-assets.show');
+    Route::post('/businesses/{business}/accounting/fixed-assets/run-depreciation', [FixedAssetsController::class, 'runDepreciation'])
+        ->name('businesses.accounting.fixed-assets.run-depreciation');
+    Route::post('/businesses/{business}/accounting/fixed-assets/{asset}/dispose', [FixedAssetsController::class, 'dispose'])
+        ->name('businesses.accounting.fixed-assets.dispose');
 
     // Manual journals & reversal (F4.5).
     Route::get('/businesses/{business}/accounting/journals', [JournalEntriesController::class, 'index'])
@@ -70,4 +93,12 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.accounting.opening-balances.create');
     Route::post('/businesses/{business}/accounting/opening-balances', [OpeningBalancesController::class, 'store'])
         ->name('businesses.accounting.opening-balances.store');
+
+    // Opening balances CSV import wizard (F12.8).
+    Route::get('/businesses/{business}/accounting/opening-balances/import', [OpeningBalancesController::class, 'import'])
+        ->name('businesses.accounting.opening-balances.import');
+    Route::post('/businesses/{business}/accounting/opening-balances/import/preview', [OpeningBalancesController::class, 'preview'])
+        ->name('businesses.accounting.opening-balances.import.preview');
+    Route::post('/businesses/{business}/accounting/opening-balances/import/confirm', [OpeningBalancesController::class, 'confirm'])
+        ->name('businesses.accounting.opening-balances.import.confirm');
 });

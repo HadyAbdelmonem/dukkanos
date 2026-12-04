@@ -12,6 +12,7 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentAllocation;
+use App\Modules\Tax\Models\WithholdingDeduction;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -63,13 +64,13 @@ final class PaymentPostingService
         };
     }
 
-    public function postForPayment(Business $business, Payment $payment, User $actor, CarbonImmutable $at): JournalEntry
+    public function postForPayment(Business $business, Payment $payment, User $actor, CarbonImmutable $at, ?WithholdingDeduction $deduction = null): JournalEntry
     {
         $movement = $this->movementFor($payment);
 
         return app(MatrixPostingService::class)->postMultiLine(
             $business,
-            $this->linesFor($payment, $movement),
+            $this->linesFor($payment, $movement, $deduction),
             $payment->currency,
             $payment->exchange_rate,
             $at,
@@ -95,7 +96,7 @@ final class PaymentPostingService
             'role' => $line['role'],
             'side' => $line['side'] === 'debit' ? 'credit' : 'debit',
             'amount' => $line['amount'],
-        ], $this->linesFor($original, $movement));
+        ], $this->linesFor($original, $movement, $original->withholdingDeduction));
 
         return app(MatrixPostingService::class)->postMultiLine(
             $business,
@@ -111,8 +112,10 @@ final class PaymentPostingService
         );
     }
 
-    /** @return array<int, array{role: string, side: string, amount: string}> */
-    public function linesFor(Payment $payment, string $movement): array
+    /**
+     * @return array<int, array{role: string, side: string, amount: string}>
+     */
+    public function linesFor(Payment $payment, string $movement, ?WithholdingDeduction $deduction = null): array
     {
         $payment->loadMissing(['splits.account', 'splits.method']);
 
@@ -152,6 +155,23 @@ final class PaymentPostingService
                 'role' => $cashRole,
                 'side' => $movement === 'customer_receipt' ? 'debit' : 'credit',
                 'amount' => (string) BigDecimal::of($split->amount)->toScale(4),
+            ];
+        }
+
+        if ($deduction !== null) {
+            // F13.2: the withheld part never moves cash — it is
+            // a liability to the ETA (a supplier payment) or a
+            // tax credit (a customer receipt). The cash splits
+            // already carry the net amount, so the journal
+            // balances: Dr payables (full) = Cr cash (net) + Cr
+            // withholding; Dr cash (net) + Dr withholding =
+            // Cr receivables (full).
+            $lines[] = [
+                'role' => $deduction->direction === WithholdingDeduction::DIRECTION_PAYABLE
+                    ? 'withholding_tax_payable'
+                    : 'withholding_tax_receivable',
+                'side' => $deduction->direction === WithholdingDeduction::DIRECTION_PAYABLE ? 'credit' : 'debit',
+                'amount' => (string) BigDecimal::of($deduction->withheld_amount)->toScale(4),
             ];
         }
 

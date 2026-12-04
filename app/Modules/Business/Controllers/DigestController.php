@@ -119,6 +119,11 @@ final class DigestController extends Controller
         $this->authorizeManage($businessModel);
         $this->authorizeView($businessModel);
 
+        // A sandbox business has no owner digest to send (F12.7, E12.6).
+        if ((bool) $businessModel->is_sandbox) {
+            return response()->json(['message' => trans('digest.sandbox_refused')], 422);
+        }
+
         $validated = $request->validate([
             'frequency' => ['sometimes', 'string', 'in:'.implode(',', DigestRecipient::FREQUENCIES)],
         ]);

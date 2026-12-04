@@ -17,6 +17,8 @@ use App\Modules\Payments\Models\PaymentAllocation;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesReturn;
 use App\Modules\Sales\Models\SalesReturnLine;
+use App\Modules\Tax\Actions\ReverseStampDutyAction;
+use App\Modules\Tax\Models\StampDutyAssessment;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Concurrency\DeadlockRetry;
 use Brick\Math\BigDecimal;
@@ -339,6 +341,25 @@ final class CancelSalesInvoiceAction extends Action
                         $journalLines,
                         $invoice->branch_id,
                         $actor,
+                    );
+                }
+
+                // F13.3: the stamp duty assessed on this invoice
+                // reverses with it (a pending assessment only — a
+                // remitted one keeps its money already paid).
+                $assessment = StampDutyAssessment::query()
+                    ->where('business_id', $businessId)
+                    ->where('document_type', 'sales_invoice')
+                    ->where('document_id', $invoice->getKey())
+                    ->where('status', StampDutyAssessment::STATUS_PENDING)
+                    ->first();
+
+                if ($assessment !== null) {
+                    app(ReverseStampDutyAction::class)(
+                        $business,
+                        $assessment,
+                        $actor,
+                        $invoice->branch_id,
                     );
                 }
 

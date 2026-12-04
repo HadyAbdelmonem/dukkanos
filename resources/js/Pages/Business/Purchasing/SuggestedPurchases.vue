@@ -2,6 +2,7 @@
 import { computed, reactive } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EstimateBadge from "../../../Components/EstimateBadge.vue";
 
 // Suggested purchase list (F7.8):
 // the live suggestions grouped by
@@ -70,7 +71,10 @@ function createOrder(key: string): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-5xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("purchasing.suggested_purchases") }}</h1>
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-2xl font-bold">{{ $t("purchasing.suggested_purchases") }}</h1>
+                <EstimateBadge :reason="$t('estimates.suggested_live')" />
+            </div>
 
             <div v-if="props.suggestions.length === 0" class="rounded border p-4">
                 {{ $t("purchasing.no_suggestions") }}

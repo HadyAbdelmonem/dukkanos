@@ -20,6 +20,7 @@ use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Services\CreditControlService;
 use App\Modules\Sales\Services\PriceApprovalService;
 use App\Modules\Sales\Services\SalesPricingService;
+use App\Modules\Tax\Actions\AssessStampDutyAction;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Concurrency\DeadlockRetry;
 use Brick\Math\BigDecimal;
@@ -417,6 +418,22 @@ final class PostSalesInvoiceAction extends Action
                     'total_amount' => $computed['total'],
                     'journal_entry_id' => $journal->getKey(),
                 ], $actor, $businessId);
+
+                // F13.3: the stamp duty on the invoice is assessed
+                // in the same transaction — a rule in force and a
+                // total at or above its minimum create the
+                // assessment and its journal; otherwise the
+                // invoice posts normally with no assessment.
+                app(AssessStampDutyAction::class)(
+                    $business,
+                    'sales_invoice',
+                    (int) $invoice->getKey(),
+                    BigDecimal::of((string) $computed['total']),
+                    CarbonImmutable::now(),
+                    $actor,
+                    $invoice->branch_id,
+                    null,
+                );
 
                 return $invoice->fresh();
             });

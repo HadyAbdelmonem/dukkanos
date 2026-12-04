@@ -42,4 +42,14 @@ final class CustomerPolicy
     {
         return $this->manage($user, $business);
     }
+
+    public function exportData(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'parties.export_customer_data');
+    }
+
+    public function anonymize(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'parties.anonymize_customer');
+    }
 }

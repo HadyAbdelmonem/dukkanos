@@ -198,6 +198,7 @@ final class CreatePurchaseInvoiceAction extends Action
                     'allocated_discount_amount' => $line['allocated_discount_amount'],
                     'allocated_freight_amount' => $line['allocated_freight_amount'],
                     'tax_amount' => $line['tax_amount'],
+                    'tax_class' => $line['tax_class'],
                     'line_total' => $line['line_total'],
                     'cost_snapshot' => $line['cost_snapshot'],
                 ]);

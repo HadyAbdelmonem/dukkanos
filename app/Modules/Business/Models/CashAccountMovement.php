@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One money event on one cash account (F5.7).
@@ -88,6 +89,10 @@ final class CashAccountMovement extends Model
         'employee_advance_repayment',
         'approved_adjustment',
         'transfer_fee',
+        'asset_purchase',
+        'asset_disposal',
+        'withholding_remittance',
+        'stamp_duty_remittance',
     ];
 
     /** @var array<string, string> */
@@ -118,6 +123,12 @@ final class CashAccountMovement extends Model
     public function method(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class, 'payment_method_id');
+    }
+
+    /** @return HasOne<BankStatementMatch, $this> */
+    public function bankStatementMatch(): HasOne
+    {
+        return $this->hasOne(BankStatementMatch::class, 'cash_account_movement_id');
     }
 
     /**

@@ -37,8 +37,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $opening_balance
  * @property array<int, string>|null $tags
  * @property bool $is_walk_in
+ * @property int|null $merged_into_customer_id
+ * @property bool $marketing_consent
  */
-#[Fillable(['business_id', 'group_id', 'code', 'name', 'phone', 'tax_id', 'credit_limit', 'payment_terms_days', 'default_price_list_id', 'status', 'notes', 'opening_balance', 'tags', 'is_walk_in'])]
+#[Fillable(['business_id', 'group_id', 'code', 'name', 'phone', 'tax_id', 'credit_limit', 'payment_terms_days', 'default_price_list_id', 'status', 'notes', 'opening_balance', 'tags', 'is_walk_in', 'merged_into_customer_id', 'marketing_consent'])]
 final class Customer extends Model
 {
     use BelongsToBusiness;
@@ -49,6 +51,9 @@ final class Customer extends Model
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_BLOCKED = 'blocked';
+
+    /** A duplicate merged into another customer (F12.8). Archived, never deleted. */
+    public const STATUS_ARCHIVED = 'archived';
 
     protected static function newFactory(): CustomerFactory
     {
@@ -84,6 +89,17 @@ final class Customer extends Model
         return $this->status === self::STATUS_BLOCKED;
     }
 
+    public function isArchived(): bool
+    {
+        return $this->status === self::STATUS_ARCHIVED;
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'merged_into_customer_id');
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -92,6 +108,7 @@ final class Customer extends Model
             'opening_balance' => 'decimal:4',
             'tags' => 'array',
             'is_walk_in' => 'boolean',
+            'marketing_consent' => 'boolean',
         ];
     }
 }

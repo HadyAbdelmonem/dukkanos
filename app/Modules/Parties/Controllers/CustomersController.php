@@ -8,18 +8,23 @@ use App\Http\Controllers\Controller;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\PriceList;
+use App\Modules\Parties\Actions\AnonymizeCustomerAction;
+use App\Modules\Parties\Actions\BulkUpdateCustomersAction;
 use App\Modules\Parties\Actions\CreateCustomerAction;
 use App\Modules\Parties\Actions\UpdateCustomerAction;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\CustomerGroup;
 use App\Modules\Parties\Requests\StoreCustomerRequest;
 use App\Modules\Parties\Requests\UpdateCustomerRequest;
+use App\Modules\Parties\Services\CustomerDataExportService;
+use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Customers (F5.1): list, create, edit and
@@ -112,6 +117,13 @@ final class CustomersController extends Controller
         $customer = $this->resolveCustomer($business->getKey(), $customer);
         Gate::authorize('view', [Customer::class, $business]);
 
+        // Access log (F12.10, PDPL): the full-record view is the
+        // sensitive access. The audit row carries the actor and the
+        // customer id only — no personal data.
+        AuditLogger::record('parties.customer_accessed', $customer, [
+            'customer_id' => (int) $customer->getKey(),
+        ], request()->user(), (int) $business->getKey());
+
         $customer->load(['group', 'contacts', 'addresses', 'defaultPriceList']);
 
         $openingEntry = JournalEntry::query()
@@ -123,12 +135,53 @@ final class CustomersController extends Controller
         return Inertia::render('Parties/Customers/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'customer' => $this->customerData($customer),
+            'canExportData' => Gate::allows('exportData', [Customer::class, $business]),
+            'canAnonymize' => Gate::allows('anonymize', [Customer::class, $business]),
             'openingEntry' => $openingEntry === null ? null : [
                 'id' => $openingEntry->getKey(),
                 'document_number' => $openingEntry->document_number,
             ],
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'customer', $customer->getKey()),
         ]);
+    }
+
+    public function export(int $business, int $customer): StreamedResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        $customerModel = $this->resolveCustomer($businessModel->getKey(), $customer);
+        Gate::authorize('exportData', [Customer::class, $businessModel]);
+
+        $data = app(CustomerDataExportService::class)->export($customerModel);
+
+        AuditLogger::record('parties.customer_data_exported', $customerModel, [
+            'customer_id' => (int) $customerModel->getKey(),
+        ], request()->user(), (int) $businessModel->getKey());
+
+        $filename = "customer-{$customerModel->getKey()}-data.json";
+
+        return response()->streamDownload(
+            fn () => print (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+            $filename,
+            ['Content-Type' => 'application/json'],
+        );
+    }
+
+    public function anonymize(int $business, int $customer): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        $customerModel = $this->resolveCustomer($businessModel->getKey(), $customer);
+        Gate::authorize('anonymize', [Customer::class, $businessModel]);
+
+        app(AnonymizeCustomerAction::class)($businessModel, $customerModel, request()->user());
+
+        return redirect()
+            ->route('businesses.parties.customers.show', [
+                'business' => $businessModel->getKey(),
+                'customer' => $customerModel->getKey(),
+            ])
+            ->with('success', __('parties.customer_anonymized'));
     }
 
     public function edit(int $business, int $customer): Response
@@ -150,6 +203,41 @@ final class CustomersController extends Controller
             'groups' => $this->groupOptions($business->getKey()),
             'priceLists' => $this->priceListOptions($business->getKey()),
         ]);
+    }
+
+    public function bulkUpdate(int $business, Request $request): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('update', [Customer::class, $businessModel]);
+
+        $validated = $request->validate([
+            'customer_ids' => ['required', 'array', 'min:1'],
+            'customer_ids.*' => ['integer'],
+            'group_id' => ['sometimes', 'nullable', 'integer'],
+            'credit_limit' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'payment_terms_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:365'],
+            'status' => ['sometimes', 'nullable', 'string', 'in:active,blocked'],
+        ]);
+
+        $changes = array_filter(
+            [
+                'group_id' => $validated['group_id'] ?? null,
+                'credit_limit' => isset($validated['credit_limit']) ? (string) $validated['credit_limit'] : null,
+                'payment_terms_days' => $validated['payment_terms_days'] ?? null,
+                'status' => $validated['status'] ?? null,
+            ],
+            fn ($value): bool => $value !== null,
+        );
+
+        $updated = app(BulkUpdateCustomersAction::class)(
+            $businessModel,
+            array_map('intval', $validated['customer_ids']),
+            $changes,
+            $request->user(),
+        );
+
+        return redirect()->route('businesses.parties.customers.index', $businessModel)
+            ->with('success', trans('parties.bulk_updated', ['count' => $updated]));
     }
 
     public function update(int $business, int $customer, UpdateCustomerRequest $request): RedirectResponse
@@ -229,6 +317,9 @@ final class CustomersController extends Controller
             'opening_balance' => $customer->opening_balance,
             'tags' => $customer->tags,
             'is_walk_in' => $customer->is_walk_in,
+            'merged_into_customer_id' => $customer->merged_into_customer_id,
+            'merged_into_name' => $customer->mergedInto?->name,
+            'marketing_consent' => $customer->marketing_consent,
             'contacts' => $customer->contacts->map(fn ($c) => [
                 'id' => $c->getKey(),
                 'name' => $c->name,

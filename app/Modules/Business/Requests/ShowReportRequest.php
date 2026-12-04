@@ -22,6 +22,8 @@ final class ShowReportRequest extends FormRequest
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'branch_id' => ['nullable', 'integer', 'min:1'],
+            // General-ledger account filter (F11.1 drill-down).
+            'account_id' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

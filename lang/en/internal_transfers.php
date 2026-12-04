@@ -13,6 +13,8 @@ return [
     'fee_amount' => 'Fee',
     'in_transit' => 'In-transit transfer',
     'approve' => 'Approve',
+    'attachments' => 'Attachments',
+    'upload_attachment' => 'Attach a document',
     'dispatch' => 'Dispatch',
     'confirm_receipt' => 'Confirm receipt',
     'reverse' => 'Reverse transfer',

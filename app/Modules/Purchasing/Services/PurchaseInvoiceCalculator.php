@@ -41,7 +41,7 @@ final class PurchaseInvoiceCalculator
 
     /**
      * @param  list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string}>  $lines
-     * @return array{lines: list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, allocated_discount_amount: string, allocated_freight_amount: string, tax_amount: string, line_total: string, cost_snapshot: string}>, inventory_value: string, tax_total: string, total: string}
+     * @return array{lines: list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, allocated_discount_amount: string, allocated_freight_amount: string, tax_amount: string, tax_class: string, line_total: string, cost_snapshot: string}>, inventory_value: string, tax_total: string, total: string}
      */
     public function compute(
         Business $business,
@@ -122,6 +122,7 @@ final class PurchaseInvoiceCalculator
                 'allocated_discount_amount' => (string) $discountShares[$index]->toScale(4, RoundingMode::HalfUp),
                 'allocated_freight_amount' => (string) $freight->toScale(4, RoundingMode::HalfUp),
                 'tax_amount' => (string) $tax->toScale(4, RoundingMode::HalfUp),
+                'tax_class' => (string) $breakdown['tax_class'],
                 'line_total' => (string) $lineTotal,
                 'cost_snapshot' => (string) $costSnapshot,
             ];

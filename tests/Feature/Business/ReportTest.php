@@ -812,11 +812,15 @@ it('lists the library with unavailable reports greyed, and enforces access', fun
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(57)
+    expect($index)->toHaveCount(65)
         ->and(collect($index)->where('kind', 'unavailable')->pluck('id')->sort()->values()->all())
-        ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage', 'unmatched_statement_items'])
+        ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage'])
         ->and(collect($index)->where('kind', 'link')->pluck('id')->sort()->values()->all())
-        ->toBe(['account_statement', 'fraud_duplicate_references', 'movements_by_document']);
+        ->toBe(['account_statement', 'fraud_duplicate_references', 'movements_by_document'])
+        // The three tax reports (F13.5) are in the library for
+        // the owner (tax.manage) and hidden from the cashier.
+        ->and(collect($index)->where('group', 'tax')->pluck('id')->sort()->values()->all())
+        ->toBe(['tax_form_41', 'tax_stamp_duty', 'tax_vat_return']);
 
     actingAs($cashier);
     $cashierIndex = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');

@@ -56,6 +56,7 @@ const props = defineProps<{
     copiedFrom: { id: number; document_number: string } | null;
     allocatedAmount: string;
     outstandingAmount: string;
+    whatsappUrl: string | null;
     payments: {
         id: number;
         document_number: string | null;
@@ -317,6 +318,39 @@ function copyAndCancel(): void {
                     {{ $t("sales.cash_tendered") }}: {{ props.invoice.cash_tendered }} ·
                     {{ $t("sales.change_due") }}: {{ props.invoice.change_due }}
                 </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <a
+                    :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/print`"
+                    target="_blank"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.invoice_print") }}
+                </a>
+                <a
+                    v-if="props.invoice.status === 'posted'"
+                    :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/receipt`"
+                    target="_blank"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.receipt_print") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/pdf`"
+                    target="_blank"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.invoice_pdf") }}
+                </a>
+                <a
+                    v-if="props.whatsappUrl !== null"
+                    :href="props.whatsappUrl"
+                    target="_blank"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.invoice_share_whatsapp") }}
+                </a>
             </div>
 
             <div class="flex gap-2">

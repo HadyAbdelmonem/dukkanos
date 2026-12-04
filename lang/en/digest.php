@@ -68,4 +68,5 @@ return [
         'exceptions' => 'Top exceptions:',
         'exception_row' => '  - :user: :score points',
     ],
+    'sandbox_refused' => 'Training data is never sent as an owner digest.',
 ];

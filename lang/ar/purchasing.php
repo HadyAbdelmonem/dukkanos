@@ -23,6 +23,7 @@ return [
     'discount_amount' => 'خصم الفاتورة',
     'is_tax_inclusive' => 'الأسعار شاملة الضريبة',
     'total_amount' => 'الإجمالي',
+    'total' => 'الإجمالي',
     'inventory_value' => 'قيمة المخزون',
     'tax_total' => 'إجمالي الضريبة',
     'outstanding' => 'المتبقي',

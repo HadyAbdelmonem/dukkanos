@@ -31,6 +31,17 @@ final class AttachmentPolicy
         return $this->permissions->userCan($user, $business, 'attachments.upload');
     }
 
+    /**
+     * Whether the user may delete attachments of this business
+     * at all (F12.4: the per-record pages need the answer
+     * before any row exists, to decide whether to show the
+     * delete button).
+     */
+    public function deleteAny(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'attachments.delete');
+    }
+
     public function delete(User $user, Attachment $attachment): bool
     {
         $business = Business::query()->findOrFail($attachment->business_id);

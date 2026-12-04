@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * A tenant business (F2.3). One business = one tenant; every
@@ -30,8 +31,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $base_currency
  * @property string $timezone
  * @property string $status
+ * @property bool $is_sandbox
+ * @property Carbon|null $restore_lock_at
  */
-#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status'])]
+#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'is_sandbox', 'restore_lock_at'])]
 final class Business extends Model
 {
     /** @use HasFactory<BusinessFactory> */
@@ -52,6 +55,15 @@ final class Business extends Model
     protected static function newFactory(): BusinessFactory
     {
         return BusinessFactory::new();
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'is_sandbox' => 'boolean',
+            'restore_lock_at' => 'datetime',
+        ];
     }
 
     /** @return HasMany<BusinessMember, $this> */

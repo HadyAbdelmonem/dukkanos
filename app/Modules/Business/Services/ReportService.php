@@ -7,8 +7,10 @@ namespace App\Modules\Business\Services;
 use App\Models\AuditLog;
 use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Accounting\Models\JournalEntryLine;
+use App\Modules\Accounting\Services\FinancialStatementService;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\ApprovalRequest;
+use App\Modules\Business\Models\BankStatementItem;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
@@ -50,6 +52,7 @@ use App\Modules\Sales\Models\WarrantyClaim;
 use App\Modules\Sales\Services\LastSalePriceService;
 use App\Modules\Sales\Services\PriceApprovalService;
 use App\Modules\Sales\Services\SalesProfitService;
+use App\Modules\Tax\Services\TaxReportService;
 use App\Shared\Tenancy\TenantScope;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -78,12 +81,14 @@ final class ReportService
         private readonly SalesProfitService $profits,
         private readonly LastSalePriceService $lastPrices,
         private readonly PermissionService $permissions,
+        private readonly FinancialStatementService $statements,
+        private readonly TaxReportService $tax,
     ) {}
 
     /**
      * @return array{id: string, basis: string, currency: string, from: string, to: string, branch_id: int|null, columns: list<array{key: string, label: string}>, rows: list<array<string, mixed>>, totals: array<string, string>, note: string|null}
      */
-    public function run(Business $business, string $reportId, string $from, string $to, ?int $branchId, User $viewer): array
+    public function run(Business $business, string $reportId, string $from, string $to, ?int $branchId, User $viewer, ?int $accountId = null): array
     {
         $definition = ReportRegistry::find($reportId);
 
@@ -131,6 +136,12 @@ final class ReportService
             'negative_accounts' => $this->negativeAccounts($business, $viewer),
             'warranty_claims' => $this->warrantyClaims($business, $start, $end, $branchId),
             'gl_reconciliation' => $this->glReconciliation($business),
+            'unmatched_statement_items' => $this->unmatchedStatementItems($business, $from, $to, $start, $end, $branchId),
+            'trial_balance' => $this->statements->trialBalance($business, $start, $end, $branchId, $from, $to),
+            'general_ledger' => $this->statements->generalLedger($business, $start, $end, $branchId, $accountId),
+            'income_statement' => $this->statements->incomeStatement($business, $start, $end, $branchId),
+            'balance_sheet' => $this->statements->balanceSheet($business, $end, $branchId),
+            'cash_flow' => $this->statements->cashFlow($business, $start, $end, $branchId),
             'fraud_cancelled_invoices' => $this->fraudCancelledInvoices($business, $start, $end, $branchId),
             'fraud_discounts_by_cashier' => $this->fraudDiscountsByCashier($business, $start, $end, $branchId),
             'fraud_price_overrides' => $this->fraudPriceOverrides($business, $start, $end, $branchId),
@@ -145,6 +156,12 @@ final class ReportService
             'fraud_archived_products' => $this->fraudArchivedProducts($business, $start, $end),
             'fraud_failed_logins' => $this->fraudFailedLogins($business, $start, $end),
             'fraud_suspicion_scores' => $this->fraudSuspicionScores($business, $start, $end, $branchId, $canProfit),
+            // Tax reports (F13.5): gated on `tax.manage` by
+            // the registry flag and the export controller —
+            // never on `reports.view`.
+            'tax_vat_return' => $this->tax->vatReturn($business, $start, $end),
+            'tax_form_41' => $this->tax->form41($business, $start, $end),
+            'tax_stamp_duty' => $this->tax->stampDuty($business, $start, $end),
             default => throw new InvalidArgumentException("Unknown report: {$reportId}"),
         };
 
@@ -2020,6 +2037,97 @@ final class ReportService
             'rows' => $rows,
             'totals' => ['variance' => $this->str($totalVariance->toScale(4, RoundingMode::HalfUp))],
             'note' => (string) trans('reports.note_gl_reconciliation'),
+        ];
+    }
+
+    /**
+     * Unmatched statement items (F11.4): statement lines with no
+     * ledger movement, plus posted movements on bank/wallet accounts
+     * with no statement match, in the period. Cashbox is excluded —
+     * its reconciliation is the count workflow (F5.9), not a bank
+     * statement. Statement lines overlap the period by the
+     * STATEMENT's period; movements fall in the Cairo-day range.
+     *
+     * @return array{columns: list<array{key: string, label: string}>, rows: list<array<string, mixed>>, totals: array<string, string>, note: string|null}
+     */
+    private function unmatchedStatementItems(Business $business, string $from, string $to, CarbonImmutable $start, CarbonImmutable $end, ?int $branchId): array
+    {
+        $rows = [];
+        $lineTotal = BigDecimal::zero();
+        $movementTotal = BigDecimal::zero();
+
+        /** @var Collection<int, BankStatementItem> $lines */
+        $lines = BankStatementItem::query()
+            ->whereHas('statement', fn ($query) => $query
+                ->where('business_id', $business->getKey())
+                ->where('period_from', '<=', $to)
+                ->where('period_to', '>=', $from))
+            ->whereDoesntHave('match')
+            ->with('statement.cashAccount')
+            ->orderBy('occurred_on')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($lines as $line) {
+            $account = $line->statement->cashAccount;
+            if ($branchId !== null && (int) $account->branch_id !== $branchId) {
+                continue;
+            }
+            $amount = BigDecimal::of($line->amount);
+            $lineTotal = $lineTotal->plus($amount);
+            $rows[] = [
+                'kind' => (string) trans('reports.unmatched_kind_statement_line'),
+                'account' => (string) $account->name_ar,
+                'date' => $line->occurred_on->toDateString(),
+                'reference' => $line->reference ?? '—',
+                'amount' => $this->str($amount),
+                'url' => route('businesses.cash-accounts.statements.show', [$business, $account, $line->statement]),
+            ];
+        }
+
+        $statementAccountTypes = [
+            CashAccount::TYPE_BANK,
+            CashAccount::TYPE_INSTAPAY,
+            CashAccount::TYPE_VODAFONE_CASH,
+            CashAccount::TYPE_WALLET,
+            CashAccount::TYPE_CARD_CLEARING,
+        ];
+
+        /** @var Collection<int, CashAccountMovement> $movements */
+        $movements = CashAccountMovement::query()
+            ->where('business_id', $business->getKey())
+            ->where('posting_status', CashAccountMovement::STATUS_POSTED)
+            ->where('transaction_at', '>=', $start)
+            ->where('transaction_at', '<', $end)
+            ->whereDoesntHave('bankStatementMatch')
+            ->whereHas('account', fn ($query) => $query->whereIn('type', $statementAccountTypes))
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->with('account')
+            ->orderBy('transaction_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($movements as $movement) {
+            $amount = BigDecimal::of($movement->signed_amount);
+            $movementTotal = $movementTotal->plus($amount);
+            $rows[] = [
+                'kind' => (string) trans('reports.unmatched_kind_movement'),
+                'account' => (string) $movement->account->name_ar,
+                'date' => $movement->transaction_at->toDateString(),
+                'reference' => $movement->external_reference ?? $movement->movement_number,
+                'amount' => $this->str($amount),
+                'url' => route('businesses.cash-accounts.movements', [$business, $movement->account]),
+            ];
+        }
+
+        return [
+            'columns' => $this->columns(['kind', 'account', 'date', 'reference', 'amount']),
+            'rows' => $rows,
+            'totals' => [
+                'statement_lines' => $this->str($lineTotal),
+                'movements' => $this->str($movementTotal),
+            ],
+            'note' => (string) trans('reports.note_unmatched_statement_items'),
         ];
     }
 

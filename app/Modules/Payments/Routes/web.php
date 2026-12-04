@@ -37,6 +37,10 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.payments.reverse');
     Route::post('/businesses/{business}/payments/{payment}/allocate', [PaymentsController::class, 'allocate'])
         ->name('businesses.payments.allocate');
+    Route::post('/businesses/{business}/payments/{payment}/attachments', [PaymentsController::class, 'attach'])
+        ->name('businesses.payments.attachments.store');
+    Route::delete('/businesses/{business}/payments/{payment}/attachments/{attachment}', [PaymentsController::class, 'destroyAttachment'])
+        ->name('businesses.payments.attachments.destroy');
 
     // Internal transfers (F5.8). All routes are tenant
     // scoped via the `tenant` middleware.
@@ -56,4 +60,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.internal-transfers.confirm-receipt');
     Route::post('/businesses/{business}/internal-transfers/{transfer}/reverse', [InternalTransfersController::class, 'reverse'])
         ->name('businesses.internal-transfers.reverse');
+    Route::post('/businesses/{business}/internal-transfers/{transfer}/attachments', [InternalTransfersController::class, 'attach'])
+        ->name('businesses.internal-transfers.attachments.store');
+    Route::delete('/businesses/{business}/internal-transfers/{transfer}/attachments/{attachment}', [InternalTransfersController::class, 'destroyAttachment'])
+        ->name('businesses.internal-transfers.attachments.destroy');
 });

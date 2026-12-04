@@ -11,12 +11,14 @@ use App\Shared\Audit\AuditLogger;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Reopens a closed accounting period (F4.3): an
- * explicit, audited act — otherwise a mistaken
- * close would be unrecoverable before the F9
- * period close adds its final lock. Reopening
- * never rewrites history; it only allows new
- * postings. Reopening an open period is refused.
+ * Reopens a closed accounting period (F4.3, reason
+ * added by F11.2/E11.6): an explicit, audited act —
+ * otherwise a mistaken close would be unrecoverable
+ * before the F9 period close adds its final lock.
+ * Reopening never rewrites history; it only allows
+ * new postings. Reopening an open period is refused.
+ * The reason is mandatory and stored in the audit
+ * row, so a reopen is always explainable.
  */
 final class ReopenAccountingPeriodAction extends Action
 {
@@ -24,7 +26,7 @@ final class ReopenAccountingPeriodAction extends Action
     {
         /** @var AccountingPeriod $period */
         /** @var User $actor */
-        [$period, $actor] = $args;
+        [$period, $reason, $actor] = $args;
 
         if ($period->isOpen()) {
             throw ValidationException::withMessages([
@@ -37,6 +39,7 @@ final class ReopenAccountingPeriodAction extends Action
         AuditLogger::record('accounting.period_reopened', $period, [
             'fiscal_year' => $period->fiscal_year,
             'period_start' => $period->period_start->toDateString(),
+            'reason' => $reason,
         ], $actor, $period->business_id);
 
         return $period->refresh();

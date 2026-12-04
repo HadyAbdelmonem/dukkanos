@@ -86,6 +86,10 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.rmas.send');
     Route::post('/businesses/{business}/purchasing/rmas/{rma}/resolve', [SupplierRmasController::class, 'resolve'])
         ->name('businesses.purchasing.rmas.resolve');
+    Route::post('/businesses/{business}/purchasing/rmas/{rma}/attachments', [SupplierRmasController::class, 'attach'])
+        ->name('businesses.purchasing.rmas.attachments.store');
+    Route::delete('/businesses/{business}/purchasing/rmas/{rma}/attachments/{attachment}', [SupplierRmasController::class, 'destroyAttachment'])
+        ->name('businesses.purchasing.rmas.attachments.destroy');
     Route::post('/businesses/{business}/purchasing/rmas/{rma}/close', [SupplierRmasController::class, 'close'])
         ->name('businesses.purchasing.rmas.close');
 

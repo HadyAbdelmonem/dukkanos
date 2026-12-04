@@ -185,6 +185,7 @@ final class CreateSalesInvoiceAction extends Action
                     'discount_amount' => $line['line_discount'],
                     'allocated_discount_amount' => $line['allocated_invoice_discount'],
                     'tax_amount' => $line['tax'],
+                    'tax_class' => $line['tax_class'],
                     'line_total' => $line['line_total'],
                     'cost_snapshot' => '0.0000',
                     'is_tax_inclusive' => $line['is_tax_inclusive'],

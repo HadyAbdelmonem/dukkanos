@@ -9,6 +9,8 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Update a business's settings (F2.3). The settings row is the single
@@ -37,6 +39,23 @@ final class UpdateBusinessSettingsAction extends Action
                 $settings->discount_limits ?? BusinessSettings::DEFAULT_DISCOUNT_LIMITS,
                 $data['discount_limits'],
             );
+        }
+
+        // F12.2: a logo upload arrives as an UploadedFile — it is
+        // stored on the public disk and only its path reaches the
+        // settings row (the old file is deleted on replace).
+        if (array_key_exists('print_logo', $data)) {
+            $file = $data['print_logo'];
+            unset($data['print_logo']);
+
+            if ($file instanceof UploadedFile) {
+                $old = $settings->print_logo_path;
+                $data['print_logo_path'] = $file->store("business-logos/{$business->getKey()}", 'public');
+
+                if (is_string($old) && $old !== '') {
+                    Storage::disk('public')->delete($old);
+                }
+            }
         }
 
         $changes = [];

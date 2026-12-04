@@ -293,13 +293,25 @@ final class RoleTemplates
                 'scope' => 'cash_account',
                 'description' => 'Export a cash account statement (enforced at F5.9).',
             ],
+            // Bank statements (F11.4): import a bank/wallet
+            // statement and match its lines to ledger movements.
+            'bank_statement.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Import bank/wallet statements and match their lines to ledger movements (enforced at F11.4).',
+            ],
+            // Fixed assets (F11.5): the asset register, monthly
+            // straight-line depreciation, and disposal.
+            'fixed_assets.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the fixed-asset register and depreciation schedules (enforced at F11.5).',
+            ],
+            'fixed_assets.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Register, depreciate and dispose of fixed assets (enforced at F11.5).',
+            ],
             'payment_method.edit_settings' => [
                 'scope' => 'tenant',
                 'description' => 'Edit payment-method settings (enforced at F5.5).',
-            ],
-            'backup.manage' => [
-                'scope' => 'tenant',
-                'description' => 'Manage backup settings (enforced at F12.11).',
             ],
             'catalog.view' => [
                 'scope' => 'tenant',
@@ -336,6 +348,30 @@ final class RoleTemplates
             'parties.manage' => [
                 'scope' => 'tenant',
                 'description' => 'Manage customers and suppliers (enforced at F5.1).',
+            ],
+            'parties.export_customer_data' => [
+                'scope' => 'tenant',
+                'description' => 'Export a customer\'s personal data on request (enforced at F12.10).',
+            ],
+            'parties.anonymize_customer' => [
+                'scope' => 'tenant',
+                'description' => 'Anonymize a customer on request (enforced at F12.10, owner only).',
+            ],
+            'backup.view' => [
+                'scope' => 'tenant',
+                'description' => 'View the backup center and history (enforced at F12.11).',
+            ],
+            'backup.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Run, pause and manage backups (enforced at F12.11).',
+            ],
+            'support.report' => [
+                'scope' => 'tenant',
+                'description' => 'File an in-app bug report (enforced at F12.14).',
+            ],
+            'support.manage' => [
+                'scope' => 'tenant',
+                'description' => 'View the support queue, change report statuses and attest pilot checklist items (enforced at F12.14).',
             ],
             'cash_account.manage' => [
                 'scope' => 'tenant',
@@ -486,6 +522,13 @@ final class RoleTemplates
                 'cash_account.transfer',
                 'cash_account.approve_transfer',
                 'cash_account.export_statement',
+                'bank_statement.manage',
+                'fixed_assets.view',
+                'fixed_assets.manage',
+                'backup.view',
+                'backup.manage',
+                'support.report',
+                'support.manage',
                 'cash_session.manage',
                 'expenses.view',
                 'expenses.manage',
@@ -529,6 +572,7 @@ final class RoleTemplates
                 'tax.manage',
                 'accounting.manage',
                 'parties.manage',
+                'parties.export_customer_data',
                 'cash_account.manage',
                 'product.view',
                 'product.create',
@@ -563,6 +607,7 @@ final class RoleTemplates
                 'sales.view',
                 'sales.manage',
                 'sales.view_warranty',
+                'support.report',
             ],
             self::TEMPLATE_ACCOUNTANT => [
                 'business.view',
@@ -577,6 +622,9 @@ final class RoleTemplates
                 'cash_account.reverse_transfer',
                 'cash_account.reconcile',
                 'cash_account.export_statement',
+                'bank_statement.manage',
+                'fixed_assets.view',
+                'fixed_assets.manage',
                 'expenses.view',
                 'expenses.manage',
                 'owner_transactions.view',
@@ -605,9 +653,11 @@ final class RoleTemplates
                 'tax.manage',
                 'accounting.manage',
                 'parties.manage',
+                'parties.export_customer_data',
                 'cash_account.manage',
                 'product.view',
                 'price_history.view',
+                'support.report',
             ],
             self::TEMPLATE_WAREHOUSE => [
                 'business.view',
@@ -620,6 +670,7 @@ final class RoleTemplates
                 'product.view',
                 'warehouse.view',
                 'stock.view',
+                'support.report',
             ],
         ];
     }

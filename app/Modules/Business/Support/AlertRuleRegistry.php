@@ -15,10 +15,10 @@ use App\Modules\Business\Models\Alert;
  * evaluator only ever fires rules listed here.
  *
  * A rule whose condition cannot be computed from v1 data
- * (`backup_missed` — backups are F12.11) is registered
- * with `available => false` and a reason: it shows greyed
- * on the rules page and the evaluator skips it. It is
- * never faked.
+ * A rule with `available => false` and a reason shows greyed on the
+ * rules page and the evaluator skips it. It is never faked.
+ * (`backup_missed` was such a rule until F12.11 built backups; it
+ * is available now.)
  *
  * @return list<array{key: string, severity: string, thresholds: array<string, int>, permission: string, entity_type: string, available: bool, unavailable_reason: string|null}>
  */
@@ -160,8 +160,8 @@ final class AlertRuleRegistry
                 'thresholds' => [],
                 'permission' => 'backup.manage',
                 'entity_type' => 'backup',
-                'available' => false,
-                'unavailable_reason' => 'requires F12.11 backups',
+                'available' => true,
+                'unavailable_reason' => null,
             ],
         ];
     }

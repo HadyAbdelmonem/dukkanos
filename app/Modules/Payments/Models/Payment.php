@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Models;
 
+use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
+use App\Modules\Tax\Models\WithholdingDeduction;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Database\Factories\PaymentFactory;
@@ -13,6 +15,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Payment / receipt header (F5.6). One row
@@ -88,6 +92,18 @@ final class Payment extends Model
     public function allocations(): HasMany
     {
         return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /** @return HasOne<WithholdingDeduction, $this> */
+    public function withholdingDeduction(): HasOne
+    {
+        return $this->hasOne(WithholdingDeduction::class);
+    }
+
+    /** @return MorphMany<Attachment, $this> */
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 
     /** The explicit unapplied credit: total − active allocations. */

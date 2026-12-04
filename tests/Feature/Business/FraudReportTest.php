@@ -311,9 +311,9 @@ it('lists the library with the fraud group, voided lines greyed, and enforces ac
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(57)
+    expect($index)->toHaveCount(65)
         ->and(collect($index)->where('kind', 'unavailable')->pluck('id')->sort()->values()->all())
-        ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage', 'unmatched_statement_items'])
+        ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage'])
         ->and(collect($index)->where('group', 'anti_fraud')->pluck('id')->sort()->values()->all())
         ->toBe([
             'fraud_after_hours', 'fraud_archived_products', 'fraud_below_cost_sales',

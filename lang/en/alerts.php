@@ -66,6 +66,6 @@ return [
         'large_discount' => 'Large discount: :number — :percent% off',
         'below_cost_sale' => 'Below-cost sale: :number',
         'cash_variance' => 'Cash / account variance: :number — variance :variance',
-        'backup_missed' => 'Missed backup',
+        'backup_missed' => 'A backup was missed — latest successful backup :gap minutes ago',
     ],
 ];

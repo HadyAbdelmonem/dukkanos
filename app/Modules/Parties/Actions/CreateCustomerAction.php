@@ -68,7 +68,7 @@ final class CreateCustomerAction extends Action
             ]);
         }
 
-        if ($phone !== null && Customer::query()->where('business_id', $businessId)->where('phone', $phone)->exists()) {
+        if ($phone !== null && Customer::query()->where('business_id', $businessId)->where('phone', $phone)->where('status', '!=', Customer::STATUS_ARCHIVED)->exists()) {
             throw ValidationException::withMessages([
                 'phone' => trans('parties.phone_duplicate'),
             ]);
@@ -121,6 +121,7 @@ final class CreateCustomerAction extends Action
                 'opening_balance' => (string) $opening->toScale(4),
                 'tags' => $data['tags'] ?? null,
                 'is_walk_in' => false,
+                'marketing_consent' => (bool) ($data['marketing_consent'] ?? false),
             ]);
 
             foreach ($contacts as $contact) {

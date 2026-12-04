@@ -39,13 +39,15 @@ it('seeds the default template twice without duplicates', function () {
 
     $accounts = ChartOfAccount::query()->where('business_id', $business->getKey())->get();
 
-    expect($accounts)->toHaveCount(51)
+    expect($accounts)->toHaveCount(66)
         ->and($accounts->where('code', '1000')->first()->account_type)->toBe('asset')
+        ->and($accounts->where('code', '3400')->first()->account_type)->toBe('equity')
+        ->and($accounts->where('code', '3400')->first()->normal_balance)->toBe('credit')
         ->and($accounts->where('code', '4200')->first()->normal_balance)->toBe('debit')
         ->and($accounts->where('code', '3200')->first()->normal_balance)->toBe('debit')
         ->and($accounts->where('code', '4400')->first()->normal_balance)->toBe('credit')
         ->and($accounts->where('code', '5400')->first()->account_type)->toBe('expense')
-        ->and($accounts->where('is_system', true))->toHaveCount(51)
+        ->and($accounts->where('is_system', true))->toHaveCount(66)
         ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'accounting.chart_seeded')->count())->toBe(1);
 });
 
@@ -54,7 +56,7 @@ it('seeds only the missing accounts when some already exist', function () {
 
     $created = app(SeedDefaultChartOfAccountsAction::class)($business, $owner);
 
-    expect($created)->toHaveCount(51);
+    expect($created)->toHaveCount(66);
 
     // Delete one template row and seed again: only
     // that row comes back.
@@ -64,7 +66,7 @@ it('seeds only the missing accounts when some already exist', function () {
 
     expect($created)->toHaveCount(1)
         ->and($created[0]->code)->toBe('5400')
-        ->and(ChartOfAccount::query()->where('business_id', $business->getKey())->count())->toBe(51);
+        ->and(ChartOfAccount::query()->where('business_id', $business->getKey())->count())->toBe(66);
 });
 
 it('creates a custom account and refuses a duplicate code in the same business', function () {
@@ -187,7 +189,7 @@ it('refuses to deactivate a parent with an active child, then allows it once the
 
     expect(ChartOfAccount::query()->where('business_id', $business->getKey())->where('is_active', true)->count())->toBe(0)
         ->and($assets->fresh()->is_active)->toBeFalse()
-        ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'accounting.chart_deactivated')->count())->toBe(51);
+        ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'accounting.chart_deactivated')->count())->toBe(66);
 
     // Reactivate.
     patch(chartUrl($business->getKey()).'/'.$assets->getKey().'/active', ['is_active' => true])->assertRedirect();
@@ -226,7 +228,7 @@ it('shows the chart with parents before children', function () {
     get(chartUrl($business->getKey()))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('accounts', 51)
+            ->has('accounts', 66)
             ->where('accounts.0.code', '1000')
             ->where('accounts.1.code', '1100'));
 });

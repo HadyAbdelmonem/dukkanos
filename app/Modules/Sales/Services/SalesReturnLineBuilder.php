@@ -44,7 +44,7 @@ use Illuminate\Validation\ValidationException;
  * current average cost).
  *
  * @param  list<array{sales_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>  $lines
- * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, line_total: string, value_amount: string, cost_amount: string, sales_invoice_line_id: int|null}>, total: string, subtotal: string, tax: string}
+ * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, tax_class: string|null, line_total: string, value_amount: string, cost_amount: string, sales_invoice_line_id: int|null}>, total: string, subtotal: string, tax: string}
  */
 final class SalesReturnLineBuilder
 {
@@ -54,7 +54,7 @@ final class SalesReturnLineBuilder
 
     /**
      * @param  list<array{sales_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>  $lines
-     * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, line_total: string, value_amount: string, cost_amount: string, sales_invoice_line_id: int|null}>, total: string, subtotal: string, tax: string}
+     * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, tax_class: string|null, line_total: string, value_amount: string, cost_amount: string, sales_invoice_line_id: int|null}>, total: string, subtotal: string, tax: string}
      */
     public function build(Business $business, ?SalesInvoice $invoice, int $warehouseId, string $disposition, array $lines): array
     {
@@ -165,6 +165,7 @@ final class SalesReturnLineBuilder
                 'base_quantity' => $line['base_quantity'],
                 'cost_snapshot' => $cost->toScale(4)->__toString(),
                 'tax_amount' => $taxScaled->__toString(),
+                'tax_class' => $invoiceLine === null || $invoiceLine->tax_class === null ? $line['product']->tax_class : $invoiceLine->tax_class,
                 'line_total' => $lineTotal->__toString(),
                 // The net value is the line total
                 // less the reversed tax; the cost

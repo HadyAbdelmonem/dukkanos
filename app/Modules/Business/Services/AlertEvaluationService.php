@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Alert;
 use App\Modules\Business\Models\AlertRecipient;
 use App\Modules\Business\Models\AlertRule;
 use App\Modules\Business\Models\AlertSubscription;
+use App\Modules\Business\Models\BackupPoint;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashSession;
@@ -805,5 +806,62 @@ final class AlertEvaluationService
         }
 
         return $out;
+    }
+
+    /**
+     * A missed or failed backup in the last 24 hours, or 3 consecutive
+     * failures (F12.11, E12.10). One match per business: the dedup
+     * key is the business itself, so the alert stays open until the
+     * next successful point resolves it.
+     *
+     * @return list<AlertMatch>
+     */
+    private function evaluateBackupMissed(Business $business, AlertRule $rule): array
+    {
+        $base = (int) $business->getKey();
+
+        if ($business->settings === null || ! (bool) $business->settings->backups_enabled) {
+            return [];
+        }
+
+        $since = CarbonImmutable::now()->subHours(24);
+
+        $bad = BackupPoint::query()
+            ->where('business_id', $base)
+            ->whereIn('status', [BackupPoint::STATUS_MISSED, BackupPoint::STATUS_FAILED])
+            ->where('intended_at', '>=', $since->toDateTimeString())
+            ->orderBy('intended_at', 'desc')
+            ->first();
+
+        $consecutive = BackupPoint::query()
+            ->where('business_id', $base)
+            ->orderBy('intended_at', 'desc')
+            ->limit(3)
+            ->get(['status'])
+            ->filter(fn ($point): bool => in_array($point->status, [BackupPoint::STATUS_MISSED, BackupPoint::STATUS_FAILED], true))
+            ->count();
+
+        if ($bad === null && $consecutive < 3) {
+            return [];
+        }
+
+        $latest = BackupPoint::query()
+            ->where('business_id', $base)
+            ->where('status', BackupPoint::STATUS_SUCCEEDED)
+            ->orderBy('intended_at', 'desc')
+            ->first();
+
+        $gap = $latest === null
+            ? '—'
+            : (string) (int) abs(CarbonImmutable::now()->diffInMinutes($latest->intended_at));
+
+        return [[
+            'entity_type' => 'backup',
+            'entity_id' => $base,
+            'title_key' => 'alerts.titles.backup_missed',
+            'title_params' => ['gap' => $gap],
+            'url' => '/businesses/'.$base.'/backups',
+            'meta' => ['gap_minutes' => $gap],
+        ]];
     }
 }

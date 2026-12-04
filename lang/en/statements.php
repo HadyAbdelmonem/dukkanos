@@ -26,6 +26,8 @@ return [
     'bucket_days_61_90' => '61–90 days',
     'bucket_days_90_plus' => '90+ days',
     'print' => 'Print / Save as PDF',
+    'share_whatsapp' => 'Share on WhatsApp',
+    'statement_pdf' => 'Download PDF',
     'approve' => 'Approve',
     'match' => 'Match',
     'statement_reference' => 'Statement reference',

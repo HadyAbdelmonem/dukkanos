@@ -245,7 +245,7 @@ function submit(): void {
                             class="text-red-700 underline"
                             @click="form.lines.splice(index, 1)"
                         >
-                            {{ $t("app.remove") }}
+                            {{ $t("app.actions.remove") }}
                         </button>
                     </div>
                 </div>

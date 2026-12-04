@@ -64,7 +64,27 @@ class HandleInertiaRequests extends Middleware
             // leaks the existence of alerts they cannot see.
             // Lazily resolved so non-business pages pay nothing.
             'alertsUnreadCount' => fn () => $this->unreadAlertCount($request),
+            // Training mode (F12.7, E12.6): true when the page is
+            // inside a sandbox business, so the shell can mark every
+            // page clearly. False when there is no business in the
+            // route — the flag never leaks a business's existence to
+            // a non-member (the business is only loaded, never
+            // listed, and the route itself 404s for outsiders).
+            'sandboxBusiness' => fn () => $this->isSandboxBusiness($request),
         ];
+    }
+
+    private function isSandboxBusiness(Request $request): bool
+    {
+        $businessId = $request->route('business');
+
+        if (! is_numeric($businessId)) {
+            return false;
+        }
+
+        $business = Business::query()->find((int) $businessId);
+
+        return $business !== null && (bool) $business->is_sandbox;
     }
 
     private function unreadAlertCount(Request $request): int

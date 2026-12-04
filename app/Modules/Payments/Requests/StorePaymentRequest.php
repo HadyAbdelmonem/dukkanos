@@ -36,6 +36,15 @@ final class StorePaymentRequest extends FormRequest
             'allocations.*.allocatable_type' => ['required', 'string', 'max:64'],
             'allocations.*.allocatable_id' => ['required'],
             'allocations.*.allocated_amount' => ['required', 'numeric', 'gt:0'],
+            // F13.2: the optional withholding block — the rule to
+            // apply and an optional base override (the base
+            // defaults to the allocations-derived net, excluding
+            // VAT). Validated here; the action refuses unsupported
+            // combinations (a foreign currency, several splits, a
+            // wrong direction, a rule out of force).
+            'withholding' => ['nullable', 'array'],
+            'withholding.rule_id' => ['nullable', 'integer', 'min:1', 'exists:withholding_rules,id'],
+            'withholding.base_amount' => ['nullable', 'numeric', 'gt:0'],
         ];
     }
 }

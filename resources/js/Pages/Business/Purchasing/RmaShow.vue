@@ -39,6 +39,7 @@ const props = defineProps<{
     };
     attachments: { id: number; original_name: string; size: number; created_at: string }[];
     canManage: boolean;
+    canDelete: boolean;
 }>();
 
 const resolveForm = useForm({ outcome: "replaced", disposition: "write_off" });
@@ -57,6 +58,23 @@ function resolve(): void {
 
 function close(): void {
     useForm({}).post(`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/close`);
+}
+
+const uploadForm = useForm({
+    file: null as File | null,
+});
+
+function upload(): void {
+    uploadForm.post(
+        `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/attachments`,
+        { forceFormData: true },
+    );
+}
+
+function deleteAttachment(attachmentId: number): void {
+    useForm({}).delete(
+        `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/attachments/${attachmentId}`,
+    );
 }
 </script>
 
@@ -115,11 +133,38 @@ function close(): void {
             <div v-if="props.attachments.length > 0">
                 <h2 class="font-bold">{{ $t("attachments.title") }}</h2>
                 <ul>
-                    <li v-for="attachment in props.attachments" :key="attachment.id">
+                    <li
+                        v-for="attachment in props.attachments"
+                        :key="attachment.id"
+                        class="flex items-center gap-2"
+                    >
                         {{ attachment.original_name }}
+                        <button
+                            v-if="props.canDelete"
+                            type="button"
+                            class="text-red-700 underline"
+                            @click="deleteAttachment(attachment.id)"
+                        >
+                            ✕
+                        </button>
                     </li>
                 </ul>
             </div>
+
+            <form v-if="props.canManage" class="flex gap-2" @submit.prevent="upload">
+                <input
+                    type="file"
+                    @change="
+                        (event) => {
+                            const target = event.target as HTMLInputElement;
+                            uploadForm.file = target.files?.[0] ?? null;
+                        }
+                    "
+                />
+                <button type="submit" class="rounded border px-3 py-1">
+                    {{ $t("purchasing.upload_attachment") }}
+                </button>
+            </form>
 
             <div v-if="props.canManage" class="flex flex-wrap gap-2">
                 <button

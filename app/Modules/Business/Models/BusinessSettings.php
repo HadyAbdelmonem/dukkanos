@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Settings for one business (F2.3). One row per business; the single
@@ -70,8 +71,48 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $fraud_after_hours_end The F10.6 end of the
  *                                         business day ('HH:MM', default '22:00'); money
  *                                         documents created at or after it are after-hours.
+ * @property string|null $print_footer_text The F12.2 footer text
+ *                                          printed at the bottom of invoices and receipts.
+ * @property string|null $print_logo_path The F12.2 logo file path
+ *                                        (public disk) shown in the A4 invoice header.
+ * @property int $data_retention_years The F12.10 retention period
+ *                                     (years) for accounting records
+ *                                     and the personal data inside
+ *                                     them (default 5).
+ * @property bool $backups_enabled The F12.11 hourly-backup switch
+ *                                 (default true).
+ * @property Carbon|null $backups_paused_at The
+ *                                          moment
+ *                                          backups
+ *                                          were
+ *                                          paused.
+ * @property int $backup_retention_hourly The F12.11 hourly retention
+ *                                        (default 24).
+ * @property int $backup_retention_daily The F12.11 daily retention
+ *                                       (default 30).
+ * @property int $backup_retention_monthly The F12.11 monthly retention
+ *                                         (default 12).
+ * @property string|null $drive_approval_ref The F12.12 Drive
+ *                                           release-gate approval
+ *                                           reference (Google's
+ *                                           written approval).
+ * @property Carbon|null $drive_approval_recorded_at When the
+ *                                                   approval
+ *                                                   reference was
+ *                                                   recorded.
+ * @property string|null $support_contact_name The F12.14 support
+ *                                             contact name shown on
+ *                                             the support center.
+ * @property string|null $support_contact_phone The F12.14 support
+ *                                              contact phone.
+ * @property string|null $accountant_reviewer The F12.14 accountant
+ *                                            reviewer named for the
+ *                                            Phase 4/11/12 sign-offs.
+ * @property array<string, array{attested_at: string, user_id: int}>|null $pilot_attestations The F12.14 pilot
+ *                                                                                            checklist attestations
+ *                                                                                            by item id.
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'collection_block_overdue_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'collection_block_overdue_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block', 'print_footer_text', 'print_logo_path', 'data_retention_years', 'backups_enabled', 'backups_paused_at', 'backup_retention_hourly', 'backup_retention_daily', 'backup_retention_monthly', 'drive_approval_ref', 'drive_approval_recorded_at', 'support_contact_name', 'support_contact_phone', 'accountant_reviewer', 'pilot_attestations'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -176,6 +217,16 @@ final class BusinessSettings extends Model
             'fraud_cash_variance_amount' => 'decimal:4',
             'fraud_after_hours_start' => 'string',
             'fraud_after_hours_end' => 'string',
+            'print_footer_text' => 'string',
+            'print_logo_path' => 'string',
+            'data_retention_years' => 'integer',
+            'backups_enabled' => 'boolean',
+            'backups_paused_at' => 'datetime',
+            'backup_retention_hourly' => 'integer',
+            'backup_retention_daily' => 'integer',
+            'backup_retention_monthly' => 'integer',
+            'drive_approval_recorded_at' => 'datetime',
+            'pilot_attestations' => 'array',
             'deposit_fee_percent' => 'decimal:2',
         ];
     }

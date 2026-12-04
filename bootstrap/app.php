@@ -2,7 +2,9 @@
 
 use App\Http\Middleware\EnsureTwoFactorSatisfied;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RequestId;
 use App\Http\Middleware\ResolveTenantContext;
+use App\Http\Middleware\SecureHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -25,10 +27,18 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ResolveTenantContext::class,
         ]);
 
+        $middleware->web(prepend: [
+            // The request id first (F12.13): everything after it —
+            // including the log processor — can read it.
+            RequestId::class,
+        ]);
+
         $middleware->web(append: [
             // SetLocale runs first so Inertia shares the right locale/dir.
             SetLocale::class,
             HandleInertiaRequests::class,
+            // Secure response headers on every web response (F12.9).
+            SecureHeaders::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -38,6 +38,7 @@ final class CreateBusinessAction extends Action
             'base_currency' => 'EGP',
             'timezone' => 'Africa/Cairo',
             'status' => Business::STATUS_ACTIVE,
+            'is_sandbox' => (bool) ($data['is_sandbox'] ?? false),
         ]);
 
         BusinessSettings::create([

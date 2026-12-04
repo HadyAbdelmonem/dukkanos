@@ -26,12 +26,15 @@ interface SettingsRow {
     credit_policy: string;
     overdue_block_threshold: string;
     default_payment_terms_days: number;
+    data_retention_years: number;
     fraud_high_discount_percent: number;
     fraud_cash_variance_amount: string;
     fraud_after_hours_start: string;
     fraud_after_hours_end: string;
     deposit_policy: string;
     deposit_fee_percent: string;
+    print_footer_text: string | null;
+    print_logo_url: string | null;
 }
 
 const props = defineProps<{
@@ -64,13 +67,21 @@ const form = useForm({
     credit_policy: props.settings.credit_policy,
     overdue_block_threshold: props.settings.overdue_block_threshold,
     default_payment_terms_days: props.settings.default_payment_terms_days,
+    data_retention_years: props.settings.data_retention_years,
     fraud_high_discount_percent: props.settings.fraud_high_discount_percent,
     fraud_cash_variance_amount: props.settings.fraud_cash_variance_amount,
     fraud_after_hours_start: props.settings.fraud_after_hours_start,
     fraud_after_hours_end: props.settings.fraud_after_hours_end,
     deposit_policy: props.settings.deposit_policy,
     deposit_fee_percent: props.settings.deposit_fee_percent,
+    print_footer_text: props.settings.print_footer_text ?? "",
+    print_logo: null as File | null,
 });
+
+function onLogoChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    form.print_logo = input.files?.[0] ?? null;
+}
 
 function submit(): void {
     form.patch(`/businesses/${props.business.id}/settings`);
@@ -317,6 +328,27 @@ function submit(): void {
 
                 <div>
                     <label
+                        for="data_retention_years"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.data_retention_years") }}
+                    </label>
+                    <input
+                        id="data_retention_years"
+                        v-model="form.data_retention_years"
+                        type="number"
+                        min="1"
+                        max="10"
+                        step="1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.data_retention_years" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.data_retention_years }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
                         for="fraud_high_discount_percent"
                         class="block text-sm font-medium text-slate-700"
                     >
@@ -510,6 +542,54 @@ function submit(): void {
                         class="mt-1 text-sm text-red-600"
                     >
                         {{ form.errors.approval_threshold_amount }}
+                    </p>
+                </div>
+
+                <h2 class="text-lg font-semibold text-slate-900">
+                    {{ $t("business.print_section") }}
+                </h2>
+
+                <div>
+                    <label for="print_footer_text" class="block text-sm font-medium text-slate-700">
+                        {{ $t("business.print_footer_text") }}
+                    </label>
+                    <input
+                        id="print_footer_text"
+                        v-model="form.print_footer_text"
+                        type="text"
+                        maxlength="500"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p class="mt-1 text-xs text-slate-500">
+                        {{ $t("business.print_footer_hint") }}
+                    </p>
+                    <p v-if="form.errors.print_footer_text" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.print_footer_text }}
+                    </p>
+                </div>
+
+                <div>
+                    <label for="print_logo" class="block text-sm font-medium text-slate-700">
+                        {{ $t("business.print_logo") }}
+                    </label>
+                    <img
+                        v-if="props.settings.print_logo_url"
+                        :src="props.settings.print_logo_url"
+                        alt=""
+                        class="mt-2 max-h-16"
+                    />
+                    <input
+                        id="print_logo"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        @change="onLogoChange"
+                    />
+                    <p class="mt-1 text-xs text-slate-500">
+                        {{ $t("business.print_logo_hint") }}
+                    </p>
+                    <p v-if="form.errors.print_logo" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.print_logo }}
                     </p>
                 </div>
 

@@ -53,6 +53,12 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.invoices.edit');
     Route::get('/businesses/{business}/sales/invoices/{invoice}', [SalesInvoicesController::class, 'show'])
         ->name('businesses.sales.invoices.show');
+    Route::get('/businesses/{business}/sales/invoices/{invoice}/print', [SalesInvoicesController::class, 'print'])
+        ->name('businesses.sales.invoices.print');
+    Route::get('/businesses/{business}/sales/invoices/{invoice}/receipt', [SalesInvoicesController::class, 'receipt'])
+        ->name('businesses.sales.invoices.receipt');
+    Route::get('/businesses/{business}/sales/invoices/{invoice}/pdf', [SalesInvoicesController::class, 'pdf'])
+        ->name('businesses.sales.invoices.pdf');
     Route::put('/businesses/{business}/sales/invoices/{invoice}', [SalesInvoicesController::class, 'update'])
         ->name('businesses.sales.invoices.update');
     Route::post('/businesses/{business}/sales/invoices/{invoice}/post', [SalesInvoicesController::class, 'post'])
@@ -98,6 +104,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.quotations.convert-to-order');
     Route::get('/businesses/{business}/sales/quotations/{quotation}/print', [SalesQuotationsController::class, 'print'])
         ->name('businesses.sales.quotations.print');
+    Route::get('/businesses/{business}/sales/quotations/{quotation}/pdf', [SalesQuotationsController::class, 'pdf'])
+        ->name('businesses.sales.quotations.pdf');
     Route::delete('/businesses/{business}/sales/quotations/{quotation}', [SalesQuotationsController::class, 'destroy'])
         ->name('businesses.sales.quotations.destroy');
 

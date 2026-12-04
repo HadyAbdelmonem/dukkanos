@@ -6,8 +6,11 @@ namespace App\Modules\Payments\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Requests\AttachmentUploadRequest;
+use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Payments\Actions\AllocateUnappliedCreditAction;
 use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Actions\ReversePaymentAction;
@@ -15,6 +18,7 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Requests\StorePaymentRequest;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
+use App\Modules\Tax\Models\WithholdingRule;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
@@ -107,6 +111,21 @@ final class PaymentsController extends Controller
                 'allocatable_id' => is_numeric($prefillId) ? (int) $prefillId : null,
             ],
             'allocatableDocuments' => $documents,
+            'withholdingRules' => WithholdingRule::query()
+                ->where('business_id', $business->getKey())
+                ->where('is_active', true)
+                ->orderBy('category')
+                ->orderByDesc('effective_from')
+                ->get(['id', 'category', 'rate', 'effective_from', 'effective_to', 'minimum_amount'])
+                ->map(fn (WithholdingRule $rule): array => [
+                    'id' => $rule->getKey(),
+                    'category' => $rule->category,
+                    'rate' => (string) $rule->rate,
+                    'effective_from' => $rule->effective_from->format('Y-m-d'),
+                    'effective_to' => $rule->effective_to?->format('Y-m-d'),
+                    'minimum_amount' => (string) $rule->minimum_amount,
+                ])
+                ->all(),
         ]);
     }
 
@@ -136,6 +155,7 @@ final class PaymentsController extends Controller
             $data['allocations'],
             $data['idempotency_key'],
             $request->user(),
+            $data['withholding'] ?? null,
         );
 
         return redirect()
@@ -156,7 +176,53 @@ final class PaymentsController extends Controller
             'payment' => $this->paymentData($payment),
             'canReverse' => Gate::allows('reverse', [Payment::class, $business, $payment]),
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'payment', $payment->getKey()),
+            // F12.4: the attachments section (upload gated on
+            // attachments.upload, delete on attachments.delete).
+            'attachments' => $payment->attachments()->with('uploader:id,name')->orderByDesc('id')->get(['id', 'original_name', 'size', 'created_at', 'uploaded_by'])->all(),
+            'canUpload' => Gate::allows('upload', [Attachment::class, $business]),
+            'canDelete' => Gate::allows('deleteAny', [Attachment::class, $business]),
         ]);
+    }
+
+    /**
+     * Attach a file to a payment (F12.4): the receipt photo,
+     * the bank slip, the transfer confirmation. Payments are
+     * immutable (no `update` gate), so the upload permission
+     * is the control; the payment itself must be viewable
+     * (checked in `paymentFor`'s tenant scope + the view
+     * gate below).
+     */
+    public function attach(AttachmentUploadRequest $request, int $business, int $payment): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $payment = $this->paymentFor($business, $payment);
+
+        Gate::authorize('view', [Payment::class, $business, $payment]);
+        Gate::authorize('upload', [Attachment::class, $business]);
+
+        app(AttachmentService::class)->store($business, $payment, $request->file('file'), $request->user());
+
+        return redirect()->route('businesses.payments.show', [$business, $payment]);
+    }
+
+    public function destroyAttachment(int $business, int $payment, int $attachment): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $payment = $this->paymentFor($business, $payment);
+
+        Gate::authorize('view', [Payment::class, $business, $payment]);
+
+        $row = Attachment::query()
+            ->where('business_id', $business->getKey())
+            ->where('attachable_type', Payment::class)
+            ->where('attachable_id', $payment->getKey())
+            ->findOrFail($attachment);
+
+        Gate::authorize('delete', $row);
+
+        app(AttachmentService::class)->delete($row, request()->user());
+
+        return redirect()->route('businesses.payments.show', [$business, $payment]);
     }
 
     public function reverse(int $business, int $payment): RedirectResponse

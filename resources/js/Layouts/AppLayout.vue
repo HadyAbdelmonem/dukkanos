@@ -3,6 +3,7 @@ import { router, usePage } from "@inertiajs/vue3";
 import { computed, watch } from "vue";
 import { Globe, LogOut } from "lucide-vue-next";
 import Toast from "../components/ui/Toast.vue";
+import ConnectivityBanner from "../Components/ConnectivityBanner.vue";
 import { useToast } from "../composables/useToast";
 
 // Application shell layout (F1.4). Header with the locale switcher, main
@@ -21,11 +22,13 @@ const page = usePage<{
     dir: string;
     auth: { user: AuthUser | null };
     flash: { success?: string | null; error?: string | null };
+    sandboxBusiness: boolean;
 }>();
 
 const locale = computed(() => page.props.locale ?? "ar");
 const otherLocale = computed(() => (locale.value === "ar" ? "en" : "ar"));
 const user = computed(() => page.props.auth?.user ?? null);
+const sandboxBusiness = computed(() => page.props.sandboxBusiness ?? false);
 
 const { show } = useToast();
 
@@ -49,6 +52,14 @@ function logout(): void {
 
 <template>
     <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+        <ConnectivityBanner />
+        <div
+            v-if="sandboxBusiness"
+            class="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white"
+            role="alert"
+        >
+            {{ $t("onboarding.sandbox_banner") }}
+        </div>
         <header class="border-b border-slate-200 bg-white">
             <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
                 <a href="/" class="text-lg font-bold tracking-tight">
@@ -104,6 +115,12 @@ function logout(): void {
                         class="text-sm font-medium text-slate-700 hover:text-slate-900"
                     >
                         {{ $t("auth.login") }}
+                    </a>
+                    <a
+                        href="/help/manual"
+                        class="text-sm font-medium text-slate-700 hover:text-slate-900"
+                    >
+                        {{ $t("onboarding.help_link") }}
                     </a>
                     <button
                         type="button"

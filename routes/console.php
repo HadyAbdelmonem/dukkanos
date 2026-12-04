@@ -19,3 +19,19 @@ Schedule::command('alerts:evaluate')->hourly();
 // recipient is due only in their scheduled hour, and a
 // period is never sent twice (delivery row).
 Schedule::command('digest:send')->hourly();
+
+// Hourly backups (F12.11, E12.9–E12.11): one recoverable restore
+// point per hour per enabled tenant, with catch-up for missed hours.
+Schedule::command('backups:run')->hourly();
+
+// Monthly depreciation (F11.5, D9): on the 1st of each month
+// the previous month's straight-line depreciation is posted
+// for every business. The run is idempotent (a month is never
+// depreciated twice), so a missed or doubled run is harmless.
+Schedule::command('assets:depreciate')->monthlyOn(1, '02:00');
+
+// E-invoice retries (F13.4, E13.5): submitted-but-not-cleared
+// ETA submissions are retried hourly with their stored
+// payload. The run is idempotent, so a missed or doubled
+// run is harmless.
+Schedule::command('einvoice:retry-submissions')->hourly();

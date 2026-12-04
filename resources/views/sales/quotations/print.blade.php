@@ -65,8 +65,10 @@
             <p>{{ __('sales.notes') }}: {{ $quotation->notes }}</p>
         @endif
 
-        <div class="no-print">
-            <button type="button" onclick="window.print()">{{ __('sales.quotation_print') }}</button>
-        </div>
+        @unless($pdf ?? false)
+            <div class="no-print">
+                <button type="button" onclick="window.print()">{{ __('sales.quotation_print') }}</button>
+            </div>
+        @endunless
     </body>
 </html>

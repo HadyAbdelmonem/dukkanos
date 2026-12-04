@@ -26,6 +26,8 @@ return [
     'bucket_days_61_90' => '61–90 يوم',
     'bucket_days_90_plus' => 'أكثر من 90 يوم',
     'print' => 'طباعة / حفظ PDF',
+    'share_whatsapp' => 'مشاركة واتساب',
+    'statement_pdf' => 'تنزيل PDF',
     'approve' => 'اعتماد',
     'match' => 'مطابقة',
     'statement_reference' => 'مرجع الكشف',

@@ -38,7 +38,7 @@ use Illuminate\Validation\ValidationException;
  * negative-stock rule is the backstop).
  *
  * @param  list<array{purchase_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>  $lines
- * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, line_total: string, purchase_invoice_line_id: int|null}>, total: string}
+ * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, tax_class: string|null, line_total: string, purchase_invoice_line_id: int|null}>, total: string}
  */
 final class PurchaseReturnLineBuilder
 {
@@ -48,7 +48,7 @@ final class PurchaseReturnLineBuilder
 
     /**
      * @param  list<array{purchase_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>  $lines
-     * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, line_total: string, purchase_invoice_line_id: int|null}>, total: string}
+     * @return array{lines: list<array{product_id: int, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor_snapshot: string, base_quantity: string, cost_snapshot: string, tax_amount: string, tax_class: string|null, line_total: string, purchase_invoice_line_id: int|null}>, total: string}
      */
     public function build(Business $business, ?PurchaseInvoice $invoice, int $warehouseId, array $lines): array
     {
@@ -157,6 +157,7 @@ final class PurchaseReturnLineBuilder
                 'base_quantity' => $line['base_quantity'],
                 'cost_snapshot' => $cost->toScale(4)->__toString(),
                 'tax_amount' => $tax->toScale(2)->__toString(),
+                'tax_class' => $invoiceLine === null || $invoiceLine->tax_class === null ? $line['product']->tax_class : $invoiceLine->tax_class,
                 'line_total' => $lineTotal->__toString(),
                 'purchase_invoice_line_id' => $invoiceLineId,
             ];

@@ -109,12 +109,13 @@ it('closes and reopens a period, refusing the redundant transitions', function (
     patch(periodsUrl($business->getKey()).'/'.$january->getKey().'/close')
         ->assertSessionHasErrors('status');
 
-    patch(periodsUrl($business->getKey()).'/'.$january->getKey().'/reopen')->assertRedirect();
+    patch(periodsUrl($business->getKey()).'/'.$january->getKey().'/reopen', ['reason' => 'Closed by mistake'])
+        ->assertRedirect();
 
     expect($january->fresh()->status)->toBe('open')
         ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'accounting.period_reopened')->count())->toBe(1);
 
-    patch(periodsUrl($business->getKey()).'/'.$january->getKey().'/reopen')
+    patch(periodsUrl($business->getKey()).'/'.$january->getKey().'/reopen', ['reason' => 'Again'])
         ->assertSessionHasErrors('status');
 });
 

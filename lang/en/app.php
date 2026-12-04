@@ -6,6 +6,7 @@ return [
     'create' => 'Create',
     'save' => 'Save',
     'edit' => 'Edit',
+    'delete' => 'Delete',
     'inactive' => 'inactive',
     'deactivate' => 'Deactivate',
     'activate' => 'Activate',
@@ -19,6 +20,9 @@ return [
     'debit' => 'Debit',
     'credit' => 'Credit',
     'notes' => 'Notes',
+    'currency' => 'Currency',
+    'branch' => 'Branch',
+    'none' => 'None',
 
     'nav' => [
         'home' => 'Home',
@@ -31,6 +35,7 @@ return [
     'actions' => [
         'save' => 'Save',
         'remove' => 'Remove',
+        'delete' => 'Delete',
         'add_line' => 'Add line',
         'cancel' => 'Cancel',
         'reverse' => 'Reverse',
@@ -45,6 +50,8 @@ return [
         'retry' => 'Retry',
         'loading' => 'Loading…',
         'search' => 'Search',
+        'show' => 'View',
+        'filter' => 'Filter',
         'language' => 'Language',
         'switch_to_arabic' => 'العربية',
         'switch_to_english' => 'English',

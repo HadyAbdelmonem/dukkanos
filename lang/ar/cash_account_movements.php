@@ -42,6 +42,8 @@ return [
         'employee_custody_return' => 'إرجاع عهدة',
         'approved_adjustment' => 'تسوية معتمدة',
         'transfer_fee' => 'رسوم تحويل',
+        'asset_purchase' => 'شراء أصل ثابت',
+        'asset_disposal' => 'بيع أصل ثابت',
     ],
     'source_document_date' => 'تاريخ المستند',
     'invoice_total' => 'إجمالي الفاتورة',

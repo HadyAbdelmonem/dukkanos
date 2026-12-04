@@ -3,9 +3,21 @@
 // all come from ReportService. Every value is a pre-formatted
 // string (money 4dp, quantities 3dp); a null cell means "hidden
 // by permission" and renders as a dash, never as zero.
+//
+// Financial statements (F11.1) add a `kind` on each row:
+// 'account' | 'line' (plain rows), 'section' (bold group
+// header) and 'total' (bold subtotal row). Rows may carry a
+// `url` — linked from the `name` column, or from the `entry`
+// column on general-ledger rows.
 import { onUnmounted, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EstimateBadge from "../../../Components/EstimateBadge.vue";
+
+interface EstimateData {
+    total: number;
+    by_type: Record<string, number>;
+}
 
 interface ReportColumn {
     key: string;
@@ -29,6 +41,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     branches: { id: number; name_ar: string }[];
     report: ReportData;
+    estimates: EstimateData;
 }>();
 
 const filterForm = useForm<{
@@ -149,6 +162,16 @@ async function requestExport(): Promise<void> {
         <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h1 class="text-2xl font-bold">{{ $t(`reports.title_${report.id}`) }}</h1>
+                <EstimateBadge
+                    v-if="props.estimates.total > 0"
+                    :reason="
+                        props.estimates.total === 1
+                            ? $t('estimates.drafts_in_period_one')
+                            : $t('estimates.drafts_in_period', {
+                                  count: String(props.estimates.total),
+                              })
+                    "
+                />
                 <span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                     {{ $t("reports.basis") }}: {{ $t(`reports.basis_${report.basis}`) }} ·
                     {{ report.currency }}
@@ -252,7 +275,15 @@ async function requestExport(): Promise<void> {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="(row, index) in report.rows" :key="index" class="border-b">
+                        <tr
+                            v-for="(row, index) in report.rows"
+                            :key="index"
+                            :class="{
+                                'border-b': row.kind !== 'section',
+                                'bg-slate-100 font-bold': row.kind === 'section',
+                                'border-t-2 bg-slate-50 font-bold': row.kind === 'total',
+                            }"
+                        >
                             <td
                                 v-for="column in report.columns"
                                 :key="column.key"
@@ -260,7 +291,7 @@ async function requestExport(): Promise<void> {
                             >
                                 <a
                                     v-if="
-                                        column.key === 'name' &&
+                                        (column.key === 'name' || column.key === 'entry') &&
                                         typeof row.url === 'string' &&
                                         row.url !== ''
                                     "

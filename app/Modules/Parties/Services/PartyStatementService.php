@@ -51,7 +51,11 @@ final class PartyStatementService
         foreach (AllocatableDocumentRegistry::listForParty($business, $partyType, $partyId) as $document) {
             $issued = CarbonImmutable::parse($document['issued_at']);
 
-            if ($issued->lt($from) || $issued->gt($to)) {
+            // The range is calendar dates (callers pass dates,
+            // e.g. ?to=2026-12-02). Comparing timestamps would
+            // drop every document issued after midnight on the
+            // `to` day — found by F12.3's statement test.
+            if ($issued->toDateString() < $from->toDateString() || $issued->toDateString() > $to->toDateString()) {
                 continue;
             }
 

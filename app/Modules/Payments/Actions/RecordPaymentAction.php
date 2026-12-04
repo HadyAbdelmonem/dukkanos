@@ -17,6 +17,10 @@ use App\Modules\Payments\Models\PaymentAllocation;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Services\PaymentPostingService;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
+use App\Modules\Tax\Models\WithholdingDeduction;
+use App\Modules\Tax\Models\WithholdingRule;
+use App\Modules\Tax\Services\WithholdingCalculator;
+use App\Modules\Tax\Services\WithholdingRuleResolver;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
@@ -52,9 +56,10 @@ final class RecordPaymentAction extends Action
         /** @var Business $business */
         /** @var User $actor */
         [$business, $data, $splits, $allocations, $idempotencyKey, $actor] = $args;
+        $withholding = $args[6] ?? null;
         $businessId = (int) $business->getKey();
 
-        $hash = self::requestHash($businessId, $data, $splits, $allocations);
+        $hash = self::requestHash($businessId, $data, $splits, $allocations, $withholding);
 
         $existing = Payment::query()
             ->where('business_id', $businessId)
@@ -66,8 +71,8 @@ final class RecordPaymentAction extends Action
         }
 
         try {
-            return DB::transaction(function () use ($business, $businessId, $data, $splits, $allocations, $idempotencyKey, $hash, $actor): Payment {
-                return $this->create($business, $businessId, $data, $splits, $allocations, $idempotencyKey, $hash, $actor);
+            return DB::transaction(function () use ($business, $businessId, $data, $splits, $allocations, $idempotencyKey, $hash, $actor, $withholding): Payment {
+                return $this->create($business, $businessId, $data, $splits, $allocations, $idempotencyKey, $hash, $actor, $withholding);
             });
         } catch (QueryException $e) {
             // A racing worker inserted the same key first (the unique
@@ -99,10 +104,20 @@ final class RecordPaymentAction extends Action
      * @param  array<int, array<string, mixed>>  $splits
      * @param  array<int, array<string, mixed>>  $allocations
      */
-    public static function requestHash(int $businessId, array $data, array $splits, array $allocations): string
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $splits
+     * @param  array<int, array<string, mixed>>  $allocations
+     * @param  array{rule_id?: int, base_amount?: string|null}|null  $withholding
+     */
+    public static function requestHash(int $businessId, array $data, array $splits, array $allocations, ?array $withholding = null): string
     {
         $canonical = [
             'business_id' => $businessId,
+            'withholding' => $withholding === null ? null : [
+                'rule_id' => $withholding['rule_id'] ?? null,
+                'base_amount' => isset($withholding['base_amount']) ? (string) BigDecimal::of($withholding['base_amount'])->toScale(4) : null,
+            ],
             'payment_type' => $data['payment_type'],
             'party_type' => $data['party_type'] ?? null,
             'party_id' => $data['party_id'] ?? null,
@@ -132,7 +147,13 @@ final class RecordPaymentAction extends Action
      * @param  array<int, array<string, mixed>>  $splits
      * @param  array<int, array<string, mixed>>  $allocations
      */
-    private function create(Business $business, int $businessId, array $data, array $splits, array $allocations, string $idempotencyKey, string $hash, User $actor): Payment
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $splits
+     * @param  array<int, array<string, mixed>>  $allocations
+     * @param  array{rule_id?: int, base_amount?: string|null}|null  $withholding
+     */
+    private function create(Business $business, int $businessId, array $data, array $splits, array $allocations, string $idempotencyKey, string $hash, User $actor, ?array $withholding = null): Payment
     {
         $total = BigDecimal::of($data['total_amount']);
 
@@ -146,8 +167,16 @@ final class RecordPaymentAction extends Action
         $partyType = $data['party_type'] ?? null;
         $partyId = $data['party_id'] ?? null;
 
+        // F13.2: the withholding plan is resolved BEFORE the
+        // guards (the base needs the allocations), but the
+        // submitted splits still carry the FULL total — the
+        // reduction to the net cash happens after the guards
+        // pass, below.
+        $plan = $this->resolveWithholding($business, $data, $splits, $allocations, $total, $currency, $withholding);
+
         $this->guardParty($businessId, $partyType, $partyId);
         $this->guardSplits($businessId, $data, $splits, $total);
+        $splits = $this->applyWithholdingToSplits($splits, $plan);
         $this->guardAllocations($business, $partyType, $partyId, $currency, $allocations, $total);
 
         $hasDuplicateReference = $this->findDuplicateReference($businessId, $splits);
@@ -198,7 +227,26 @@ final class RecordPaymentAction extends Action
             ]);
         }
 
-        app(PaymentPostingService::class)->postForPayment($business, $payment, $actor, CarbonImmutable::now());
+        $deduction = null;
+
+        if ($plan !== null) {
+            $deduction = WithholdingDeduction::create([
+                'business_id' => $businessId,
+                'payment_id' => $payment->getKey(),
+                'rule_id' => $plan['rule']->getKey(),
+                'direction' => $plan['direction'],
+                'party_type' => $partyType,
+                'party_id' => $partyId,
+                'category' => $plan['rule']->category,
+                'rate' => $plan['rule']->rate,
+                'base_amount' => (string) $plan['base']->toScale(4),
+                'withheld_amount' => (string) $plan['withheld']->toScale(4),
+                'status' => WithholdingDeduction::STATUS_PENDING,
+                'period_start' => app(WithholdingCalculator::class)->quarterStart(CarbonImmutable::now())->format('Y-m-d'),
+            ]);
+        }
+
+        app(PaymentPostingService::class)->postForPayment($business, $payment, $actor, CarbonImmutable::now(), $deduction);
 
         // The ledger half (F5.7): one movement per split, in the same
         // transaction. A credit refund has no splits, so it writes no
@@ -207,11 +255,18 @@ final class RecordPaymentAction extends Action
         // collection, one without is an advance.
         $this->recordMovements($business, $payment, $actor);
 
-        AuditLogger::record('payments.recorded', $payment, [
+        $auditChanges = [
             'document_number' => $documentNumber,
             'payment_type' => $data['payment_type'],
             'total_amount' => (string) $total->toScale(4),
-        ], $actor, $businessId);
+        ];
+
+        if ($deduction !== null) {
+            $auditChanges['withholding_deduction_id'] = $deduction->getKey();
+            $auditChanges['withheld_amount'] = (string) $plan['withheld']->toScale(4);
+        }
+
+        AuditLogger::record('payments.recorded', $payment, $auditChanges, $actor, $businessId);
 
         return $payment;
     }
@@ -474,6 +529,108 @@ final class RecordPaymentAction extends Action
         }
 
         return false;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $allocations
+     * @return array<int, array<string, mixed>>
+     */
+    /**
+     * Resolves the withholding plan for a payment (F13.2), or
+     * null when no withholding applies. A payment below the
+     * rule's minimum records normally with no deduction; an
+     * unsupported combination is refused instead of guessed.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $splits
+     * @param  array<int, array<string, mixed>>  $allocations
+     * @param  array{rule_id?: int, base_amount?: string|null}|null  $withholding
+     * @return array{rule: WithholdingRule, direction: string, base: BigDecimal, withheld: BigDecimal}|null
+     */
+    private function resolveWithholding(Business $business, array $data, array $splits, array $allocations, BigDecimal $total, string $currency, ?array $withholding): ?array
+    {
+        if ($withholding === null || ($withholding['rule_id'] ?? null) === null) {
+            return null;
+        }
+
+        if ($currency !== $business->base_currency) {
+            throw ValidationException::withMessages([
+                'withholding' => trans('withholding.currency_foreign'),
+            ]);
+        }
+
+        if (count($splits) !== 1) {
+            throw ValidationException::withMessages([
+                'withholding' => trans('withholding.single_split_required'),
+            ]);
+        }
+
+        $direction = match ([$data['payment_type'], $data['party_type'] ?? null]) {
+            [Payment::TYPE_PAYMENT, 'supplier'] => WithholdingDeduction::DIRECTION_PAYABLE,
+            [Payment::TYPE_RECEIPT, 'customer'] => WithholdingDeduction::DIRECTION_RECEIVABLE,
+            default => throw ValidationException::withMessages([
+                'withholding' => trans('withholding.direction_unsupported'),
+            ]),
+        };
+
+        $rule = WithholdingRule::query()
+            ->where('business_id', $business->getKey())
+            ->where('id', $withholding['rule_id'])
+            ->first();
+
+        if ($rule === null || ! $rule->is_active) {
+            throw ValidationException::withMessages([
+                'withholding' => trans('withholding.rule_unknown'),
+            ]);
+        }
+
+        $now = CarbonImmutable::now();
+        $inForce = app(WithholdingRuleResolver::class)->ruleFor($business, $rule->category, $now);
+
+        if ($inForce === null || (int) $inForce->getKey() !== (int) $rule->getKey()) {
+            throw ValidationException::withMessages([
+                'withholding' => trans('withholding.rule_not_in_force'),
+            ]);
+        }
+
+        $calculator = app(WithholdingCalculator::class);
+        $base = $calculator->baseFor(
+            $business,
+            $this->mergedAllocations($allocations),
+            $total,
+            $withholding['base_amount'] ?? null,
+        );
+        $withheld = $calculator->withheld($base, $rule);
+
+        // Below the rule's minimum the law does not apply —
+        // the payment records normally, with no deduction.
+        if ($base->compareTo(BigDecimal::of($rule->minimum_amount)) <= 0 || $withheld->isZero()) {
+            return null;
+        }
+
+        if ($withheld->compareTo($total) >= 0) {
+            throw ValidationException::withMessages([
+                'withholding' => trans('withholding.withheld_exceeds_total'),
+            ]);
+        }
+
+        return ['rule' => $rule, 'direction' => $direction, 'base' => $base, 'withheld' => $withheld];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $splits
+     * @param  array{rule: WithholdingRule, direction: string, base: BigDecimal, withheld: BigDecimal}|null  $plan
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyWithholdingToSplits(array $splits, ?array $plan): array
+    {
+        if ($plan === null) {
+            return $splits;
+        }
+
+        $splits[0]['amount'] = (string) BigDecimal::of($splits[0]['amount'])->minus($plan['withheld'])->toScale(4);
+
+        return $splits;
     }
 
     /**

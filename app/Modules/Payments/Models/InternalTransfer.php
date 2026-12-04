@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Models;
 
+use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Shared\Tenancy\BelongsToBusiness;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * An internal transfer between two cash
@@ -85,5 +87,11 @@ final class InternalTransfer extends Model
     public function toAccount(): BelongsTo
     {
         return $this->belongsTo(CashAccount::class, 'to_account_id');
+    }
+
+    /** @return MorphMany<Attachment, $this> */
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 }

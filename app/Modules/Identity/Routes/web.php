@@ -26,12 +26,14 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
         ->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
-        ->name('password.email');
+        ->name('password.email')
+        ->middleware('throttle:password-reset');
 
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])
         ->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])
-        ->name('password.update');
+        ->name('password.update')
+        ->middleware('throttle:password-reset');
 });
 
 Route::middleware('auth')->group(function (): void {
@@ -44,7 +46,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/two-factor/enroll', [TwoFactorController::class, 'enroll'])
         ->name('two_factor.enroll');
     Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])
-        ->name('two_factor.confirm');
+        ->name('two_factor.confirm')
+        ->middleware('throttle:two-factor-confirm');
     Route::get('/two-factor/challenge', [TwoFactorController::class, 'challenge'])
         ->name('two_factor.challenge');
     Route::post('/two-factor/challenge', [TwoFactorController::class, 'verifyChallenge'])

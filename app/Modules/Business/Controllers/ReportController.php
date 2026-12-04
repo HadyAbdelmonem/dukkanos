@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Business\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Requests\ShowReportRequest;
+use App\Modules\Business\Services\EstimateService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Services\ReportService;
 use App\Modules\Business\Support\ReportRegistry;
@@ -32,6 +34,7 @@ final class ReportController extends Controller
     public function __construct(
         private readonly PermissionService $permissions,
         private readonly ReportService $reports,
+        private readonly EstimateService $estimates,
     ) {}
 
     public function index(int $business): Response|JsonResponse
@@ -75,12 +78,13 @@ final class ReportController extends Controller
         $today = CarbonImmutable::now($tz)->toDateString();
         $monthStart = CarbonImmutable::now($tz)->startOfMonth()->toDateString();
 
-        /** @var array{from?: string|null, to?: string|null, branch_id?: int|null} $validated */
+        /** @var array{from?: string|null, to?: string|null, branch_id?: int|null, account_id?: int|null} $validated */
         $validated = $request->validated();
 
         $from = $validated['from'] ?? $monthStart;
         $to = $validated['to'] ?? $today;
         $branchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
+        $accountId = isset($validated['account_id']) ? (int) $validated['account_id'] : null;
 
         // Calendar-date rules, judged in the business timezone
         // (the F10.1 pattern: from <= to, neither after today).
@@ -99,7 +103,26 @@ final class ReportController extends Controller
             abort_unless($exists, 422);
         }
 
-        $data = $this->reports->run($businessModel, $report, $from, $to, $branchId, $this->user());
+        if ($accountId !== null) {
+            $exists = ChartOfAccount::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('id', $accountId)
+                ->exists();
+
+            abort_unless($exists, 422);
+        }
+
+        $data = $this->reports->run($businessModel, $report, $from, $to, $branchId, $this->user(), $accountId);
+
+        // Estimate labelling (F11.6): period reports computed
+        // from posted journals are estimates while drafts dated
+        // inside the period are unposted. Point-in-time snapshots
+        // (aging, slow movers, variances) are exact as of their
+        // snapshot — a draft changes nothing until it posts —
+        // so they carry no badge.
+        $estimates = $definition['basis'] === ReportRegistry::BASIS_POINT_IN_TIME
+            ? ['total' => 0, 'by_type' => ['sales_invoice' => 0, 'purchase_invoice' => 0, 'sales_return' => 0, 'purchase_return' => 0]]
+            : $this->estimates->draftsInPeriod($businessModel, $from, $to, $branchId);
 
         $props = [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
@@ -110,6 +133,7 @@ final class ReportController extends Controller
                 ->map(fn (Branch $branch) => ['id' => (int) $branch->getKey(), 'name_ar' => (string) $branch->name_ar])
                 ->all(),
             'report' => $data,
+            'estimates' => $estimates,
         ];
 
         if ($request->wantsJson()) {

@@ -32,9 +32,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $base_quantity
  * @property string $cost_snapshot
  * @property string $tax_amount
+ * @property string|null $tax_class
  * @property string $line_total
  */
-#[Fillable(['purchase_return_id', 'purchase_invoice_line_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'cost_snapshot', 'tax_amount', 'line_total'])]
+#[Fillable(['purchase_return_id', 'purchase_invoice_line_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'cost_snapshot', 'tax_amount', 'tax_class', 'line_total'])]
 final class PurchaseReturnLine extends Model
 {
     /** @use HasFactory<PurchaseReturnLineFactory> */

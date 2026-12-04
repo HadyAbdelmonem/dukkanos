@@ -12,6 +12,7 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Models\CashReconciliation;
 use App\Modules\Business\Models\ReconciliationMatch;
+use App\Modules\Business\Services\DayCloseService;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Illuminate\Http\RedirectResponse;
@@ -103,10 +104,20 @@ final class CashReconciliationsController
 
         Gate::authorize('viewLedger', $accountModel);
 
+        // Point-in-time bound (F11.3, F10.3 residual):
+        // transaction_at is a UTC timestamp, so a plain
+        // whereDate would drop movements made after
+        // midnight UTC but still inside the Cairo
+        // reconciliation day. The end is the next local
+        // midnight in UTC (DST-safe, DayCloseService).
+        [, $end] = app(DayCloseService::class)->dayBounds(
+            $businessModel, $reconciliationModel->reconciliation_date->toDateString(),
+        );
+
         $movements = CashAccountMovement::query()
             ->where('business_id', $businessModel->getKey())
             ->where('cash_account_id', $accountModel->getKey())
-            ->whereDate('transaction_at', '<=', $reconciliationModel->reconciliation_date)
+            ->where('transaction_at', '<', $end)
             ->orderByDesc('id')
             ->limit(50)
             ->get();

@@ -6,6 +6,7 @@ return [
     'create' => 'إنشاء',
     'save' => 'حفظ',
     'edit' => 'تعديل',
+    'delete' => 'حذف',
     'inactive' => 'غير نشطة',
     'deactivate' => 'إلغاء التفعيل',
     'activate' => 'تفعيل',
@@ -19,6 +20,9 @@ return [
     'debit' => 'مدين',
     'credit' => 'دائن',
     'notes' => 'ملاحظات',
+    'currency' => 'العملة',
+    'branch' => 'الفرع',
+    'none' => 'بدون',
 
     'nav' => [
         'home' => 'الرئيسية',
@@ -31,6 +35,7 @@ return [
     'actions' => [
         'save' => 'حفظ',
         'remove' => 'إزالة',
+        'delete' => 'حذف',
         'add_line' => 'إضافة سطر',
         'cancel' => 'إلغاء',
         'reverse' => 'عكس',
@@ -45,6 +50,8 @@ return [
         'retry' => 'إعادة المحاولة',
         'loading' => 'جارٍ التحميل…',
         'search' => 'بحث',
+        'show' => 'عرض',
+        'filter' => 'تصفية',
         'language' => 'اللغة',
         'switch_to_arabic' => 'العربية',
         'switch_to_english' => 'English',

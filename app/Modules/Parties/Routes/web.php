@@ -23,10 +23,18 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.parties.customers.edit');
     Route::put('/businesses/{business}/parties/customers/{customer}', [CustomersController::class, 'update'])
         ->name('businesses.parties.customers.update');
+    Route::post('/businesses/{business}/parties/customers/bulk-update', [CustomersController::class, 'bulkUpdate'])
+        ->name('businesses.parties.customers.bulk-update');
+    Route::get('/businesses/{business}/parties/customers/{customer}/export', [CustomersController::class, 'export'])
+        ->name('businesses.parties.customers.export');
+    Route::post('/businesses/{business}/parties/customers/{customer}/anonymize', [CustomersController::class, 'anonymize'])
+        ->name('businesses.parties.customers.anonymize');
 
     // Statements and aging (F5.9).
     Route::get('/businesses/{business}/parties/{partyType}/{party}/statement', [PartyStatementsController::class, 'show'])
         ->name('businesses.parties.statement.show');
+    Route::get('/businesses/{business}/parties/{partyType}/{party}/statement/pdf', [PartyStatementsController::class, 'pdf'])
+        ->name('businesses.parties.statement.pdf');
     Route::get('/businesses/{business}/parties/{partyType}/aging', [PartyStatementsController::class, 'aging'])
         ->name('businesses.parties.aging.index');
 

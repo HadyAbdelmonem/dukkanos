@@ -13,6 +13,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentAllocation;
 use App\Modules\Payments\Services\PaymentPostingService;
+use App\Modules\Tax\Models\WithholdingDeduction;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Carbon\CarbonImmutable;
@@ -106,6 +107,15 @@ final class ReversePaymentAction extends Action
             // The journal posts first: the reversal lines are built from
             // the original's still-active allocations.
             app(PaymentPostingService::class)->postReversalForPayment($business, $payment, $reversal, $actor, CarbonImmutable::now());
+
+            // F13.2: the reversal flips the original's journal —
+            // including its withholding line — so the deduction is
+            // reversed with it (never edited or deleted).
+            $deduction = $payment->withholdingDeduction;
+
+            if ($deduction !== null && $deduction->status === WithholdingDeduction::STATUS_PENDING) {
+                $deduction->update(['status' => WithholdingDeduction::STATUS_REVERSED]);
+            }
 
             // The ledger half (F5.7): the reversal payment writes the
             // opposite movements, and the originals are marked reversed

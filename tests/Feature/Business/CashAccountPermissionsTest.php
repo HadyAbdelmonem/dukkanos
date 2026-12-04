@@ -30,7 +30,9 @@ it('grants the cash permissions to the documented templates', function () {
 
     expect($manager)
         ->toContain('cash_account.view', 'cash_account.view_balances', 'cash_account.view_ledger', 'cash_account.transfer', 'cash_account.approve_transfer')
-        ->and(array_intersect(['cash_account.reverse_payment', 'cash_account.reconcile', 'backup.manage'], $manager))->toBe([])
+        ->and(array_intersect(['cash_account.reverse_payment', 'cash_account.reconcile'], $manager))->toBe([])
+        // F12.11: the manager runs and pauses backups too.
+        ->and($manager)->toContain('backup.view', 'backup.manage')
         ->and($cashier)
         ->toContain('cash_account.view', 'cash_account.view_balances', 'cash_account.create_receipt', 'cash_account.create_payment')
         ->and(array_intersect(['cash_account.view_ledger', 'cash_account.transfer', 'cash_account.approve_transfer'], $cashier))->toBe([])

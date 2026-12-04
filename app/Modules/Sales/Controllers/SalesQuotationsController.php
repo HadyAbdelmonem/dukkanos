@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
@@ -33,6 +34,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Quotations (F8.7): the list (with
@@ -354,6 +356,41 @@ final class SalesQuotationsController extends Controller
             'business' => $businessModel,
             'quotation' => $quotationModel,
         ]);
+    }
+
+    /**
+     * The quotation as a PDF download (F12.3): the same
+     * print Blade rendered through mPDF, `$pdf = true`
+     * so the Print button is hidden.
+     */
+    public function pdf(int $business, int $quotation): BinaryFileResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $quotationModel = $this->quotationInBusiness((int) $businessModel->getKey(), $quotation);
+
+        Gate::authorize('view', [Quotation::class, $businessModel, $quotationModel]);
+
+        $quotationModel->load([
+            'customer:id,name,code,phone',
+            'branch:id,name_ar',
+            'salesperson:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+        ]);
+
+        $html = view('sales.quotations.print', [
+            'business' => $businessModel,
+            'quotation' => $quotationModel,
+            'pdf' => true,
+        ])->render();
+
+        $path = app(DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, $quotationModel->document_number.'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
     }
 
     public function destroy(int $business, int $quotation): RedirectResponse

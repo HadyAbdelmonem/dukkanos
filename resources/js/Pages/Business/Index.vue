@@ -14,6 +14,7 @@ interface BusinessRow {
     base_currency: string;
     timezone: string;
     status: string;
+    is_sandbox: boolean;
 }
 
 const props = defineProps<{
@@ -76,6 +77,12 @@ function confirmArchive(): void {
                         >
                             {{ business.name }}
                         </a>
+                        <span
+                            v-if="business.is_sandbox"
+                            class="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+                        >
+                            {{ $t("onboarding.sandbox_badge") }}
+                        </span>
                         <p class="mt-0.5 text-sm text-slate-500">
                             {{ $t(`business.activity_${business.activity_preset}`) }} ·
                             {{ business.base_currency }} · {{ business.timezone }} ·

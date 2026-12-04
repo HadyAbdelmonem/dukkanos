@@ -31,12 +31,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $discount_amount
  * @property string $allocated_discount_amount
  * @property string $tax_amount
+ * @property string|null $tax_class
  * @property string $line_total
  * @property string $cost_snapshot
  * @property bool $is_tax_inclusive
  * @property bool $use_last_price
  */
-#[Fillable(['sales_invoice_id', 'product_id', 'variant_id', 'unit_id', 'cable_roll_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_price', 'discount_percent', 'discount_amount', 'allocated_discount_amount', 'tax_amount', 'line_total', 'cost_snapshot', 'is_tax_inclusive', 'use_last_price'])]
+#[Fillable(['sales_invoice_id', 'product_id', 'variant_id', 'unit_id', 'cable_roll_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_price', 'discount_percent', 'discount_amount', 'allocated_discount_amount', 'tax_amount', 'tax_class', 'line_total', 'cost_snapshot', 'is_tax_inclusive', 'use_last_price'])]
 final class SalesInvoiceLine extends Model
 {
     /** @use HasFactory<SalesInvoiceLineFactory> */

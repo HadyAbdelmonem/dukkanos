@@ -50,6 +50,17 @@ final class SendDigestCommand extends Command
             $tz = $business->timezone ?: 'Africa/Cairo';
             $now = CarbonImmutable::now($tz);
 
+            // Sandbox businesses never receive an owner digest (F12.7,
+            // E12.6): their figures are training data, not the business.
+            if ((bool) $business->is_sandbox) {
+                $total['skipped'] += DigestRecipient::query()
+                    ->where('business_id', $business->getKey())
+                    ->where('enabled', true)
+                    ->count();
+
+                continue;
+            }
+
             $recipients = DigestRecipient::query()
                 ->where('business_id', $business->getKey())
                 ->where('enabled', true)

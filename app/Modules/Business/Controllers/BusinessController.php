@@ -7,6 +7,7 @@ namespace App\Modules\Business\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Actions\ArchiveBusinessAction;
 use App\Modules\Business\Actions\CreateBusinessAction;
+use App\Modules\Business\Actions\SeedDemoDataAction;
 use App\Modules\Business\Actions\UpdateBusinessAction;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\BranchSettings;
@@ -15,6 +16,8 @@ use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Requests\CreateBusinessRequest;
 use App\Modules\Business\Requests\UpdateBusinessRequest;
+use App\Modules\Business\Services\PermissionService;
+use App\Modules\Business\Services\SetupChecklistService;
 use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -100,6 +103,56 @@ final class BusinessController extends Controller
         ]);
     }
 
+    public function setup(int $business, SetupChecklistService $checklist): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        Gate::authorize('view', $businessModel);
+
+        $steps = $checklist->steps($businessModel);
+
+        return Inertia::render('Business/SetupChecklist', [
+            'business' => $this->businessData($businessModel),
+            'steps' => $steps,
+            'doneCount' => count(array_filter($steps, fn (array $step): bool => $step['done'])),
+            'totalCount' => count($steps),
+        ]);
+    }
+
+    public function seedDemoData(int $business): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        // Demo data is owner-only: it writes the chart, the periods,
+        // and posted documents.
+        if (! app(PermissionService::class)->isOwnerOf($this->user(), $businessModel)) {
+            abort(403);
+        }
+
+        app(SeedDemoDataAction::class)($businessModel, $this->user());
+
+        return redirect()->route('businesses.show', $businessModel)
+            ->with('success', trans('onboarding.demo_seeded'));
+    }
+
+    /**
+     * The privacy notice (F12.10, PDPL): what personal data the shop
+     * collects, why, the data-subject rights, and the retention
+     * period. The notice TEXT is pending legal review (E12.8) — the
+     * page says so until counsel has reviewed it.
+     */
+    public function privacy(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        Gate::authorize('view', $businessModel);
+
+        return Inertia::render('Business/PrivacyNotice', [
+            'business' => $this->businessData($businessModel),
+            'retentionYears' => (int) ($businessModel->settings->data_retention_years ?? 5),
+        ]);
+    }
+
     public function update(
         int $business,
         UpdateBusinessRequest $request,
@@ -139,6 +192,7 @@ final class BusinessController extends Controller
             'base_currency' => $business->base_currency,
             'timezone' => $business->timezone,
             'status' => $business->status,
+            'is_sandbox' => (bool) $business->is_sandbox,
         ];
 
         if ($withSettings && $business->settings !== null) {

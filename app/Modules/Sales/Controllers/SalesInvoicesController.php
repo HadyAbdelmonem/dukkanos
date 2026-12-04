@@ -8,6 +8,7 @@ use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
@@ -32,12 +33,15 @@ use App\Modules\Sales\Services\CreditControlService;
 use App\Modules\Sales\Services\SalesProfitService;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Sales invoices (F8.2/F8.3): the draft cart,
@@ -233,7 +237,7 @@ final class SalesInvoicesController
         Gate::authorize('view', [SalesInvoice::class, $businessModel, $invoiceModel]);
 
         $invoiceModel->load([
-            'customer:id,name,code,is_walk_in,credit_limit,payment_terms_days',
+            'customer:id,name,code,phone,is_walk_in,credit_limit,payment_terms_days',
             'warehouse:id,name',
             'branch:id,name_ar',
             'salesperson:id,name',
@@ -260,12 +264,7 @@ final class SalesInvoicesController
             ->where('status', 'active')
             ->pluck('payment_id');
 
-        $payments = Payment::query()
-            ->where('business_id', $businessModel->getKey())
-            ->whereIn('id', $allocationIds)
-            ->with(['splits.method:id,code,name_ar', 'splits.account:id,name_ar,name_en,type'])
-            ->orderBy('id')
-            ->get();
+        $payments = $this->paymentsFor($businessModel, $invoiceModel);
 
         $stockMovements = StockMovement::query()
             ->where('business_id', $businessModel->getKey())
@@ -296,6 +295,9 @@ final class SalesInvoicesController
             'stockMovements' => $stockMovements,
             'accountMovements' => $accountMovements,
             'linkedRecords' => LinkedRecordsRegistry::resolve($businessModel, request()->user(), 'sales_invoice', $invoiceModel->getKey()),
+            // F12.3: the WhatsApp click-to-send link
+            // (null when the customer has no phone).
+            'whatsappUrl' => $this->whatsappUrl($businessModel, $invoiceModel),
             'canManage' => Gate::allows('update', [SalesInvoice::class, $businessModel, $invoiceModel]),
             'canPost' => Gate::allows('post', [SalesInvoice::class, $businessModel, $invoiceModel]),
             'canCancel' => Gate::allows('cancel', [SalesInvoice::class, $businessModel, $invoiceModel]),
@@ -317,6 +319,163 @@ final class SalesInvoicesController
                 )
                 : null,
         ]);
+    }
+
+    public function print(int $business, int $invoice): View
+    {
+        [$businessModel, $invoiceModel] = $this->printData($business, $invoice);
+
+        return view('sales.invoices.print', $this->printViewData($businessModel, $invoiceModel));
+    }
+
+    /**
+     * The invoice as a PDF download (F12.3): the same A4
+     * print Blade rendered through mPDF. The Blade gets
+     * `$pdf = true` so the logo resolves to a disk path
+     * (mPDF cannot follow a relative URL) and the Print
+     * button is hidden.
+     */
+    public function pdf(int $business, int $invoice): BinaryFileResponse
+    {
+        [$businessModel, $invoiceModel] = $this->printData($business, $invoice);
+
+        $html = view('sales.invoices.print', array_merge(
+            $this->printViewData($businessModel, $invoiceModel),
+            ['pdf' => true],
+        ))->render();
+
+        $path = app(DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, $invoiceModel->document_number.'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
+    }
+
+    /**
+     * @return array{0: Business, 1: SalesInvoice}
+     */
+    private function printData(int $business, int $invoice): array
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('view', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        $invoiceModel->load([
+            'customer:id,name,code,is_walk_in,credit_limit,payment_terms_days',
+            'warehouse:id,name',
+            'branch:id,name_ar',
+            'salesperson:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+            'lines.cableRoll:id,roll_code',
+        ]);
+
+        return [$businessModel, $invoiceModel];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function printViewData(Business $businessModel, SalesInvoice $invoiceModel): array
+    {
+        return [
+            'business' => $businessModel,
+            'invoice' => $invoiceModel,
+            'payments' => $this->paymentsFor($businessModel, $invoiceModel),
+            'allocatedAmount' => $invoiceModel->allocatedAmount(),
+            'outstandingAmount' => $invoiceModel->outstandingAmount(),
+            'settings' => $businessModel->settings()->firstOrFail(),
+        ];
+    }
+
+    /**
+     * The WhatsApp click-to-send link (the F8.7 quotation
+     * pattern): the document number, the total and the
+     * outstanding, addressed to the customer's phone.
+     * Null when the customer has no phone. Click-to-send
+     * only — nothing is ever auto-sent.
+     */
+    private function whatsappUrl(Business $business, SalesInvoice $invoice): ?string
+    {
+        $customer = $invoice->customer;
+
+        if ($customer === null || trim((string) $customer->phone) === '') {
+            return null;
+        }
+
+        $phone = preg_replace('/[^0-9]/', '', (string) $customer->phone) ?? '';
+
+        if ($phone === '') {
+            return null;
+        }
+
+        $text = __('sales.invoice').' '.$invoice->document_number
+            .' — '.$business->name
+            .' — '.__('sales.total').': '.$invoice->total_amount.' '.$invoice->currency
+            .' — '.__('sales.outstanding').': '.$invoice->outstandingAmount().' '.$invoice->currency
+            .' — '.__('sales.status').': '.__('sales.'.$invoice->status);
+
+        return 'https://wa.me/'.$phone.'?text='.rawurlencode($text);
+    }
+
+    public function receipt(int $business, int $invoice): View
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness((int) $businessModel->getKey(), $invoice);
+
+        Gate::authorize('view', [SalesInvoice::class, $businessModel, $invoiceModel]);
+
+        // A draft has no payments and nothing to receipt.
+        if ($invoiceModel->isDraft()) {
+            abort(422, __('sales.receipt_draft_refused'));
+        }
+
+        $invoiceModel->load([
+            'customer:id,name,code,is_walk_in,credit_limit,payment_terms_days',
+            'warehouse:id,name',
+            'branch:id,name_ar',
+            'salesperson:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+            'lines.cableRoll:id,roll_code',
+        ]);
+
+        return view('sales.invoices.receipt', [
+            'business' => $businessModel,
+            'invoice' => $invoiceModel,
+            'payments' => $this->paymentsFor($businessModel, $invoiceModel),
+            'allocatedAmount' => $invoiceModel->allocatedAmount(),
+            'outstandingAmount' => $invoiceModel->outstandingAmount(),
+            'settings' => $businessModel->settings()->firstOrFail(),
+        ]);
+    }
+
+    /**
+     * Posted payments allocated to the invoice, with their splits
+     * (method + destination account incl. its masked identifier —
+     * the receipt shows split methods with masked account names).
+     *
+     * @return Collection<int, Payment>
+     */
+    private function paymentsFor(Business $businessModel, SalesInvoice $invoiceModel): Collection
+    {
+        $allocationIds = PaymentAllocation::query()
+            ->where('allocatable_type', 'sales_invoice')
+            ->where('allocatable_id', (string) $invoiceModel->getKey())
+            ->where('status', 'active')
+            ->pluck('payment_id');
+
+        return Payment::query()
+            ->where('business_id', $businessModel->getKey())
+            ->whereIn('id', $allocationIds)
+            ->with(['splits.method:id,code,name_ar', 'splits.account:id,name_ar,name_en,type,masked_identifier'])
+            ->orderBy('id')
+            ->get();
     }
 
     public function update(UpdateSalesInvoiceRequest $request, int $business, int $invoice): RedirectResponse|JsonResponse

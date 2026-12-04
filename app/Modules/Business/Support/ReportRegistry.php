@@ -34,6 +34,8 @@ final class ReportRegistry
 
     public const GROUP_ANTI_FRAUD = 'anti_fraud';
 
+    public const GROUP_TAX = 'tax';
+
     public const BASIS_ACCRUAL = 'accrual';
 
     public const BASIS_CASH = 'cash';
@@ -43,7 +45,7 @@ final class ReportRegistry
     public const BASIS_COMPARISON = 'comparison';
 
     /**
-     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool}>
+     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool}>
      */
     public static function definitions(): array
     {
@@ -94,11 +96,21 @@ final class ReportRegistry
             ['id' => 'warranty_claims', 'group' => self::GROUP_CONDITIONAL, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
             ['id' => 'delivery_performance', 'group' => self::GROUP_CONDITIONAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'unavailable', 'unavailable_reason' => 'reports.unavailable_delivery'],
             ['id' => 'promotion_usage', 'group' => self::GROUP_CONDITIONAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'unavailable', 'unavailable_reason' => 'reports.unavailable_promotion'],
-            ['id' => 'unmatched_statement_items', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'unavailable', 'unavailable_reason' => 'reports.unavailable_statement'],
+            ['id' => 'unmatched_statement_items', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
             // Sub-ledgers vs GL control accounts (F10.3, Phase 10
             // gate). Profit-gated as a whole: GL control balances
             // are management-level figures (plan D5).
             ['id' => 'gl_reconciliation', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner', 'profit' => true],
+            // Financial statements (F11.1). Profit-gated as a
+            // whole (plan D4): a balance sheet without the
+            // net-income line does not balance, and a trial
+            // balance with revenue/expense rows stripped does
+            // not show debits == credits.
+            ['id' => 'trial_balance', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
+            ['id' => 'general_ledger', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
+            ['id' => 'income_statement', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
+            ['id' => 'balance_sheet', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner', 'profit' => true],
+            ['id' => 'cash_flow', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_CASH, 'kind' => 'runner', 'profit' => true],
             // Anti-fraud & exception reports (F10.6). The
             // duplicate-reference report already exists under
             // payments — the library links to it instead of
@@ -120,10 +132,17 @@ final class ReportRegistry
             ['id' => 'fraud_failed_logins', 'group' => self::GROUP_ANTI_FRAUD, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
             ['id' => 'fraud_suspicion_scores', 'group' => self::GROUP_ANTI_FRAUD, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
             ['id' => 'fraud_voided_lines', 'group' => self::GROUP_ANTI_FRAUD, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'unavailable', 'unavailable_reason' => 'reports.unavailable_voided_lines'],
+            // Tax reports (F13.5): the VAT return, the Form 41
+            // withholding filing data and the stamp-duty
+            // remittance. Flagged `tax` — they are gated on
+            // `tax.manage`, never on `reports.view`.
+            ['id' => 'tax_vat_return', 'group' => self::GROUP_TAX, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'tax' => true],
+            ['id' => 'tax_form_41', 'group' => self::GROUP_TAX, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'tax' => true],
+            ['id' => 'tax_stamp_duty', 'group' => self::GROUP_TAX, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'tax' => true],
         ];
     }
 
-    /** @return array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool}|null */
+    /** @return array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool}|null */
     public static function find(string $id): ?array
     {
         foreach (self::definitions() as $definition) {
@@ -141,15 +160,17 @@ final class ReportRegistry
      * unavailable reports stay visible, greyed, with their
      * reason (plan D9/D12).
      *
-     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool}>
+     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool}>
      */
     public static function visibleFor(User $viewer, Business $business, PermissionService $permissions): array
     {
         $canViewProfit = $permissions->userCan($viewer, $business, 'sales.view_profit');
+        $canTax = $permissions->userCan($viewer, $business, 'tax.manage');
 
         return array_values(array_filter(
             self::definitions(),
-            fn (array $definition): bool => ($definition['profit'] ?? false) === false || $canViewProfit,
+            fn (array $definition): bool => (($definition['profit'] ?? false) === false || $canViewProfit)
+                && (($definition['tax'] ?? false) === false || $canTax),
         ));
     }
 }

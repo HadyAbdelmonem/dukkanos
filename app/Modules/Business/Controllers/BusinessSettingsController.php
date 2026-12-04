@@ -10,6 +10,7 @@ use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Requests\UpdateBusinessSettingsRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -54,6 +55,11 @@ final class BusinessSettingsController extends Controller
                 'fraud_cash_variance_amount' => $settings->fraud_cash_variance_amount,
                 'fraud_after_hours_start' => $settings->fraud_after_hours_start,
                 'fraud_after_hours_end' => $settings->fraud_after_hours_end,
+                'print_footer_text' => $settings->print_footer_text,
+                'print_logo_url' => $settings->print_logo_path !== null
+                    ? Storage::url($settings->print_logo_path)
+                    : null,
+                'data_retention_years' => $settings->data_retention_years,
                 'creditPolicies' => BusinessSettings::CREDIT_POLICIES,
                 'depositPolicies' => BusinessSettings::DEPOSIT_POLICIES,
             ],

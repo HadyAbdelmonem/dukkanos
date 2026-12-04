@@ -13,6 +13,8 @@ return [
     'fee_amount' => 'الرسوم',
     'in_transit' => 'تحويل قيد التنفيذ',
     'approve' => 'اعتماد',
+    'attachments' => 'المرفقات',
+    'upload_attachment' => 'إرفاق مستند',
     'dispatch' => 'إرسال',
     'confirm_receipt' => 'تأكيد الاستلام',
     'reverse' => 'عكس التحويل',

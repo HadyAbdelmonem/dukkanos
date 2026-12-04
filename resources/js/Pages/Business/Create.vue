@@ -11,6 +11,7 @@ const props = defineProps<{
 const form = useForm({
     name: "",
     activity_preset: props.activityPresets[0] ?? "general",
+    is_sandbox: false,
 });
 
 function submit(): void {
@@ -60,6 +61,23 @@ function submit(): void {
                     <p v-if="form.errors.activity_preset" class="mt-1 text-sm text-red-600">
                         {{ form.errors.activity_preset }}
                     </p>
+                </div>
+
+                <div
+                    class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2"
+                >
+                    <input
+                        id="is_sandbox"
+                        v-model="form.is_sandbox"
+                        type="checkbox"
+                        class="mt-0.5"
+                    />
+                    <label for="is_sandbox" class="text-sm text-slate-700">
+                        <span class="font-medium">{{ $t("onboarding.create_sandbox") }}</span>
+                        <span class="block text-slate-500">{{
+                            $t("onboarding.create_sandbox_hint")
+                        }}</span>
+                    </label>
                 </div>
 
                 <button

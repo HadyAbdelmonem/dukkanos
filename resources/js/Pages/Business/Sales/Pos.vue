@@ -628,6 +628,8 @@ function newCart(): void {
     isTaxInclusive.value = false;
     notes.value = "";
     savedDraftId.value = null;
+    checkoutDraftId.value = null;
+    checkoutState.value = "idle";
     savedSnapshot.value = snapshot();
     preview.value = null;
     searchQuery.value = "";
@@ -703,10 +705,28 @@ const remaining = computed(() => {
     return total - splitTotal.value;
 });
 
+// Checkout state (F12.6, E12.5): idle → submitting → (the visit
+// redirects on success) or failed. The sale is never claimed posted
+// until the server answers: `confirmed` is not a state we show, the
+// redirect to the invoice page IS the confirmation.
+const checkoutState = ref<"idle" | "submitting" | "failed">("idle");
+
+// The idempotency key is stable per draft (F12.6): it is minted when
+// the checkout opens for a draft and kept across retries, so a retry
+// after a lost response re-sends the SAME key and the server returns
+// the posted sale instead of a post_conflict. It is minted again only
+// for a new draft (see openCheckout) or a new cart (see newCart).
+const checkoutDraftId = ref<number | null>(null);
+
 function openCheckout(): void {
     if (savedDraftId.value === null || dirty.value || cart.value.length === 0) {
         return;
     }
+    if (checkoutDraftId.value !== savedDraftId.value) {
+        checkoutDraftId.value = savedDraftId.value;
+        checkoutForm.idempotency_key = crypto.randomUUID();
+    }
+    checkoutState.value = "idle";
     checkoutForm.splits = [
         {
             payment_method_id: props.paymentMethods[0]?.id ?? 0,
@@ -737,13 +757,34 @@ function removeSplit(index: number): void {
 }
 
 function confirmCheckout(): void {
-    if (savedDraftId.value === null) {
+    if (savedDraftId.value === null || checkoutState.value === "submitting") {
         return;
     }
     checkoutForm.approval = creditNeedsApproval.value ? { ...checkoutApprovalForm.value } : null;
-    checkoutForm.idempotency_key = crypto.randomUUID();
+    // The key is NOT regenerated here: a retry after a lost response
+    // must carry the same key (see checkoutDraftId above).
+    checkoutState.value = "submitting";
     checkoutForm.post(
         `/businesses/${props.business.id}/sales/invoices/${savedDraftId.value}/checkout`,
+        {
+            onSuccess: () => {
+                // The server confirmed the sale and the visit redirects
+                // to the invoice page; nothing is claimed before this.
+                checkoutState.value = "idle";
+            },
+            onError: () => {
+                // Validation errors land in checkoutForm.errors and are
+                // shown by the dialog; the sale is not posted.
+                checkoutState.value = "idle";
+            },
+            onNetworkError: () => {
+                // No answer from the server: the sale may or may not
+                // have posted. The cart and the key are kept, and the
+                // retry button below re-sends the SAME key, so a replay
+                // returns the posted sale instead of double-posting.
+                checkoutState.value = "failed";
+            },
+        },
     );
 }
 
@@ -1125,6 +1166,12 @@ onUnmounted(() => {
                 {{ $t("sales.checkout") }} · F4 {{ $t("sales.hold_cart") }} · F6
                 {{ $t("sales.new_cart") }} · Esc {{ $t("app.actions.close") }}
             </p>
+            <p class="text-sm text-slate-500">
+                {{ $t("onboarding.pos_hint") }}
+                <a href="/help/manual" class="font-medium text-cyan-700 hover:underline">
+                    {{ $t("onboarding.help_link") }}
+                </a>
+            </p>
 
             <div
                 v-if="checkoutOpen"
@@ -1281,21 +1328,44 @@ onUnmounted(() => {
                         </p>
                     </div>
 
-                    <div class="flex gap-2">
-                        <button
-                            type="button"
-                            class="rounded bg-cyan-700 px-4 py-2 text-white"
-                            @click="confirmCheckout"
-                        >
-                            {{ $t("sales.checkout") }}
-                        </button>
-                        <button
-                            type="button"
-                            class="rounded border px-4 py-2"
-                            @click="checkoutOpen = false"
-                        >
-                            {{ $t("app.actions.cancel") }}
-                        </button>
+                    <div class="flex flex-col gap-2">
+                        <p v-if="checkoutState === 'submitting'" class="text-sm text-slate-600">
+                            {{ $t("connectivity.checkout_pending") }}
+                        </p>
+                        <template v-if="checkoutState === 'failed'">
+                            <p class="text-sm font-semibold text-red-700">
+                                {{ $t("connectivity.checkout_failed") }}
+                            </p>
+                            <p class="text-sm text-slate-600">
+                                {{ $t("connectivity.not_posted_yet") }}
+                            </p>
+                        </template>
+                        <div class="flex gap-2">
+                            <button
+                                v-if="checkoutState === 'failed'"
+                                type="button"
+                                class="rounded bg-cyan-700 px-4 py-2 text-white"
+                                @click="confirmCheckout"
+                            >
+                                {{ $t("connectivity.retry_checkout") }}
+                            </button>
+                            <button
+                                v-else
+                                type="button"
+                                class="rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                                :disabled="checkoutState === 'submitting'"
+                                @click="confirmCheckout"
+                            >
+                                {{ $t("sales.checkout") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded border px-4 py-2"
+                                @click="checkoutOpen = false"
+                            >
+                                {{ $t("app.actions.cancel") }}
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

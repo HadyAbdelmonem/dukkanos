@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Business\Controllers;
 
+use App\Modules\Business\Models\Business;
+use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Services\AgingService;
 use App\Modules\Parties\Services\PartyStatementService;
 use Carbon\CarbonImmutable;
@@ -12,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Party statements and aging (F5.9,
@@ -41,7 +45,85 @@ final class PartyStatementsController
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'statement' => $statement,
+            // F12.3: the WhatsApp click-to-send link
+            // (null when the party has no phone).
+            'whatsappUrl' => $this->whatsappUrl($businessModel, $partyType, $partyId, $from, $to, $statement),
         ]);
+    }
+
+    /**
+     * The statement as a PDF download (F12.3): the same
+     * period and lines as the page, rendered from a
+     * server-side Blade through mPDF.
+     */
+    public function pdf(Request $request, int $business, string $partyType, int $partyId): BinaryFileResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [Customer::class, $businessModel]);
+
+        $from = CarbonImmutable::parse((string) $request->query('from', now()->startOfMonth()->toDateString()));
+        $to = CarbonImmutable::parse((string) $request->query('to', now()->toDateString()));
+
+        $statement = app(PartyStatementService::class)->forParty($businessModel, $partyType, $partyId, $from, $to);
+
+        $html = view('business.statements.print', [
+            'business' => $businessModel,
+            'partyType' => $partyType,
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'statement' => $statement,
+        ])->render();
+
+        $path = app(DocumentPdfService::class)->render($html);
+
+        $filename = 'statement-'.$statement['party']['code'].'-'.$from->toDateString().'_'.$to->toDateString().'.pdf';
+
+        return response()
+            ->download($path, $filename, ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
+    }
+
+    /**
+     * The WhatsApp click-to-send link (the F8.7 quotation
+     * pattern): the party, the period and the closing
+     * balance, addressed to the party's phone. Null when
+     * the party has no phone. Click-to-send only.
+     *
+     * @param  array{party: array{name: string, code: string, opening_balance: string}, opening_balance: string, lines: list<array{date: string, type: string, number: string|null, debit: string, credit: string, running_balance: string}>, closing_balance: string}  $statement
+     */
+    private function whatsappUrl(Business $business, string $partyType, int $partyId, CarbonImmutable $from, CarbonImmutable $to, array $statement): ?string
+    {
+        $phone = $this->partyPhone($business, $partyType, $partyId);
+
+        if ($phone === null || trim($phone) === '') {
+            return null;
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $phone) ?? '';
+
+        if ($digits === '') {
+            return null;
+        }
+
+        $text = __('statements.statement').' — '.$statement['party']['name']
+            .' ('.$statement['party']['code'].')'
+            .' — '.$business->name
+            .' — '.$from->toDateString().' — '.$to->toDateString()
+            .' — '.__('statements.closing_balance').': '.$statement['closing_balance'];
+
+        return 'https://wa.me/'.$digits.'?text='.rawurlencode($text);
+    }
+
+    private function partyPhone(Business $business, string $partyType, int $partyId): ?string
+    {
+        $party = match ($partyType) {
+            'customer' => Customer::query()->where('business_id', $business->getKey())->find($partyId),
+            'supplier' => Supplier::query()->where('business_id', $business->getKey())->find($partyId),
+            default => null,
+        };
+
+        return $party?->phone;
     }
 
     public function aging(Request $request, int $business, string $partyType): Response

@@ -37,10 +37,15 @@ final class ReportExportController extends Controller
     public function store(int $business, string $report, StoreReportExportRequest $request): JsonResponse
     {
         $businessModel = $this->accessibleBusiness($business);
-        abort_unless($this->permissions->userCan($this->user(), $businessModel, 'reports.view'), 403);
 
         $definition = ReportRegistry::find($report);
         abort_if($definition === null || $definition['kind'] !== 'runner', 404);
+
+        // Tax reports (F13.5) are gated on `tax.manage`,
+        // never on `reports.view` (the cashier has
+        // reports.view but must never export tax filings).
+        $permission = ($definition['tax'] ?? false) === true ? 'tax.manage' : 'reports.view';
+        abort_unless($this->permissions->userCan($this->user(), $businessModel, $permission), 403);
 
         if (($definition['profit'] ?? false) === true) {
             abort_unless($this->permissions->userCan($this->user(), $businessModel, 'sales.view_profit'), 403);
@@ -102,7 +107,7 @@ final class ReportExportController extends Controller
 
         abort_unless(
             (int) $exportModel->requested_by === (int) $this->user()->getKey()
-                && $this->permissions->userCan($this->user(), $businessModel, 'reports.view'),
+                && $this->permissions->userCan($this->user(), $businessModel, $this->permissionFor($exportModel->report_id)),
             403,
         );
 
@@ -116,7 +121,7 @@ final class ReportExportController extends Controller
 
         abort_unless(
             (int) $exportModel->requested_by === (int) $this->user()->getKey()
-                && $this->permissions->userCan($this->user(), $businessModel, 'reports.view'),
+                && $this->permissions->userCan($this->user(), $businessModel, $this->permissionFor($exportModel->report_id)),
             403,
         );
 
@@ -132,6 +137,18 @@ final class ReportExportController extends Controller
         );
 
         return Storage::disk('local')->download($exportModel->stored_path, $this->exports->filename($exportModel));
+    }
+
+    /**
+     * The permission that gates one report's export: tax
+     * reports need `tax.manage`, everything else needs
+     * `reports.view` (F13.5).
+     */
+    private function permissionFor(string $reportId): string
+    {
+        $definition = ReportRegistry::find($reportId);
+
+        return ($definition['tax'] ?? false) === true ? 'tax.manage' : 'reports.view';
     }
 
     private function exportInBusiness(int $businessId, int $exportId): ReportExport

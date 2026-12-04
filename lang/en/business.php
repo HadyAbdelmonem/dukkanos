@@ -67,6 +67,7 @@ return [
     'credit_approval' => 'Manager approval',
     'overdue_block_threshold' => 'Overdue balance block threshold',
     'default_payment_terms_days' => 'Default credit terms for new customers (days)',
+    'data_retention_years' => 'Retention period for accounting records and the personal data inside them (years)',
     'fraud_high_discount_percent' => 'High-discount threshold in anti-fraud reports (%)',
     'fraud_cash_variance_amount' => 'Cash variance threshold in anti-fraud reports',
     'fraud_after_hours_start' => 'Business hours start (anti-fraud reports)',
@@ -104,4 +105,9 @@ return [
     'set_setting' => 'Save setting',
     'archive_branch_confirm' => 'Are you sure you want to archive this branch?',
     'cash_session_blind_close' => 'Blind count on drawer close',
+    'print_section' => 'Printing',
+    'print_footer_text' => 'Print footer text',
+    'print_footer_hint' => 'Shown at the bottom of the invoice and the receipt (e.g. thank you for your business).',
+    'print_logo' => 'Print logo',
+    'print_logo_hint' => 'A PNG or JPG image up to 2 MB, shown at the top of the printed A4 invoice.',
 ];

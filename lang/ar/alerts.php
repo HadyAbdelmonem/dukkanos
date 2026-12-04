@@ -66,6 +66,6 @@ return [
         'large_discount' => 'خصم كبير: :number — خصم :percent%',
         'below_cost_sale' => 'بيع بأقل من التكلفة: :number',
         'cash_variance' => 'فرق صندوق / حساب: :number — الفرق :variance',
-        'backup_missed' => 'نسخة احتياطية فاتت',
+        'backup_missed' => 'فاتت نسخة احتياطية — آخر نسخة ناجحة قبل :gap دقيقة',
     ],
 ];

@@ -31,7 +31,10 @@ use InvalidArgumentException;
  * `employee_custody_settlement` never occurs (a settlement moves
  * no cash — F9.7) but belongs with the custody flows if it ever
  * does. `opening_balance` is NOT a flow and throws: the service
- * skips it before mapping.
+ * skips it before mapping. Fixed-asset flows (F11.5) have their
+ * own categories: `asset_purchase` is a capital outflow and
+ * `asset_disposal` is a sale receipt — neither is an operating
+ * expense or other income in the day's summary.
  */
 final class DayCloseCategory
 {
@@ -44,6 +47,8 @@ final class DayCloseCategory
     public const SUPPLIER_PAYMENTS = 'supplier_payments';
 
     public const EXPENSES = 'expenses';
+
+    public const TAX_PAYMENTS = 'tax_payments';
 
     public const REFUNDS = 'refunds';
 
@@ -73,6 +78,10 @@ final class DayCloseCategory
 
     public const ADJUSTMENTS = 'adjustments';
 
+    public const ASSET_PURCHASES = 'asset_purchases';
+
+    public const ASSET_DISPOSALS = 'asset_disposals';
+
     /** @var list<string> */
     public const CATEGORIES = [
         self::SALES_RECEIPTS,
@@ -80,6 +89,7 @@ final class DayCloseCategory
         self::CUSTOMER_ADVANCES,
         self::SUPPLIER_PAYMENTS,
         self::EXPENSES,
+        self::TAX_PAYMENTS,
         self::REFUNDS,
         self::TRANSFERS_IN,
         self::TRANSFERS_OUT,
@@ -94,6 +104,8 @@ final class DayCloseCategory
         self::BANK_FEES,
         self::SETTLEMENTS,
         self::ADJUSTMENTS,
+        self::ASSET_PURCHASES,
+        self::ASSET_DISPOSALS,
     ];
 
     public static function forMovementType(string $type): string
@@ -105,6 +117,11 @@ final class DayCloseCategory
             'supplier_payment', 'purchase_payment', 'supplier_advance', 'cheque_payment' => self::SUPPLIER_PAYMENTS,
             'supplier_refund' => self::SUPPLIER_PAYMENTS,
             'expense_payout' => self::EXPENSES,
+            // F13.2/F13.3: the tax remittances (withholding,
+            // stamp duty) are tax payments, not operating
+            // expenses.
+            'withholding_remittance' => self::TAX_PAYMENTS,
+            'stamp_duty_remittance' => self::TAX_PAYMENTS,
             'customer_refund', 'cheque_return' => self::REFUNDS,
             'internal_transfer_in', 'cash_deposit' => self::TRANSFERS_IN,
             'internal_transfer_out', 'cash_withdrawal' => self::TRANSFERS_OUT,
@@ -119,6 +136,8 @@ final class DayCloseCategory
             'bank_fee', 'transfer_fee' => self::BANK_FEES,
             'card_settlement', 'wallet_settlement' => self::SETTLEMENTS,
             'approved_adjustment' => self::ADJUSTMENTS,
+            'asset_purchase' => self::ASSET_PURCHASES,
+            'asset_disposal' => self::ASSET_DISPOSALS,
             default => throw new InvalidArgumentException("Unknown day-close movement type: {$type}"),
         };
     }

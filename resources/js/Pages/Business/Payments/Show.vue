@@ -55,10 +55,29 @@ const props = defineProps<{
     payment: PaymentData;
     canReverse: boolean;
     linkedRecords: LinkedRecordNode | null;
+    attachments: { id: number; original_name: string; size: number; created_at: string }[];
+    canUpload: boolean;
+    canDelete: boolean;
 }>();
 
 function reverse(): void {
     useForm({}).post(`/businesses/${props.business.id}/payments/${props.payment.id}/reverse`);
+}
+
+const uploadForm = useForm({
+    file: null as File | null,
+});
+
+function upload(): void {
+    uploadForm.post(`/businesses/${props.business.id}/payments/${props.payment.id}/attachments`, {
+        forceFormData: true,
+    });
+}
+
+function deleteAttachment(attachmentId: number): void {
+    useForm({}).delete(
+        `/businesses/${props.business.id}/payments/${props.payment.id}/attachments/${attachmentId}`,
+    );
 }
 </script>
 
@@ -124,6 +143,41 @@ function reverse(): void {
             >
                 {{ $t("payments.reverse_payment") }}
             </button>
+
+            <section>
+                <h2 class="text-lg font-semibold">{{ $t("payments.attachments") }}</h2>
+                <ul class="mt-2 flex flex-col gap-1">
+                    <li
+                        v-for="attachment in props.attachments"
+                        :key="attachment.id"
+                        class="flex items-center gap-2 text-sm"
+                    >
+                        <span>{{ attachment.original_name }}</span>
+                        <button
+                            v-if="props.canDelete"
+                            type="button"
+                            class="text-red-700 underline"
+                            @click="deleteAttachment(attachment.id)"
+                        >
+                            ✕
+                        </button>
+                    </li>
+                </ul>
+                <form v-if="props.canUpload" class="mt-2 flex gap-2" @submit.prevent="upload">
+                    <input
+                        type="file"
+                        @change="
+                            (event) => {
+                                const target = event.target as HTMLInputElement;
+                                uploadForm.file = target.files?.[0] ?? null;
+                            }
+                        "
+                    />
+                    <button type="submit" class="rounded border px-3 py-1 text-sm">
+                        {{ $t("payments.upload_attachment") }}
+                    </button>
+                </form>
+            </section>
             <LinkedRecords v-if="props.linkedRecords" :records="props.linkedRecords" />
         </div>
     </AppLayout>

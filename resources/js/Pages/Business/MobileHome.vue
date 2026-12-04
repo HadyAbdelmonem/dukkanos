@@ -1,0 +1,177 @@
+<script setup lang="ts">
+// Owner mobile home (F12.5, PWA read-only): one compact screen over
+// today's KPIs, the open alerts, the pending internal transfers and the
+// recent price-override trail. The only write on this page is the
+// transfer approve POST; everything else is a link to a read page.
+import { Link, useForm } from "@inertiajs/vue3";
+import AppLayout from "../../Layouts/AppLayout.vue";
+
+interface AlertItem {
+    id: number;
+    severity: string;
+    title: string;
+    url: string | null;
+    created_at: string | null;
+}
+
+interface PendingTransfer {
+    id: number;
+    transfer_number: string;
+    amount: string;
+    currency: string;
+    from_account: string | null;
+    to_account: string | null;
+    approve_url: string;
+}
+
+interface RecentOverride {
+    id: number;
+    amount: string;
+    decided_at: string | null;
+}
+
+interface MobileDashboard {
+    sales: { net_sales: string; invoice_count: number };
+    collections: { total: string };
+    receivables: string;
+    payables: string;
+    expenses: string;
+    due_cheques: { count: number; total: string; overdue_count: number; overdue_total: string };
+}
+
+const props = defineProps<{
+    business: { id: number; name: string };
+    today: string;
+    dashboard: MobileDashboard;
+    alerts: AlertItem[];
+    pendingTransfers: PendingTransfer[];
+    recentOverrides: RecentOverride[];
+}>();
+
+function approveTransfer(transfer: PendingTransfer): void {
+    useForm({}).post(transfer.approve_url);
+}
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex max-w-2xl flex-col gap-6">
+            <div>
+                <h1 class="text-2xl font-bold">{{ $t("mobile.title") }}</h1>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ props.business.name }} · {{ props.today }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("mobile.install_hint") }}</p>
+            </div>
+
+            <section>
+                <h2 class="text-lg font-semibold">{{ $t("mobile.today") }}</h2>
+                <dl class="mt-2 grid grid-cols-2 gap-3">
+                    <div class="rounded-lg border p-3">
+                        <dt class="text-sm text-slate-500">{{ $t("mobile.net_sales") }}</dt>
+                        <dd class="text-lg font-bold">{{ props.dashboard.sales.net_sales }}</dd>
+                    </div>
+                    <div class="rounded-lg border p-3">
+                        <dt class="text-sm text-slate-500">{{ $t("mobile.collections") }}</dt>
+                        <dd class="text-lg font-bold">{{ props.dashboard.collections.total }}</dd>
+                    </div>
+                    <div class="rounded-lg border p-3">
+                        <dt class="text-sm text-slate-500">{{ $t("mobile.receivables") }}</dt>
+                        <dd class="text-lg font-bold">{{ props.dashboard.receivables }}</dd>
+                    </div>
+                    <div class="rounded-lg border p-3">
+                        <dt class="text-sm text-slate-500">{{ $t("mobile.payables") }}</dt>
+                        <dd class="text-lg font-bold">{{ props.dashboard.payables }}</dd>
+                    </div>
+                    <div class="rounded-lg border p-3">
+                        <dt class="text-sm text-slate-500">{{ $t("mobile.expenses") }}</dt>
+                        <dd class="text-lg font-bold">{{ props.dashboard.expenses }}</dd>
+                    </div>
+                    <div class="rounded-lg border p-3">
+                        <dt class="text-sm text-slate-500">{{ $t("mobile.due_cheques") }}</dt>
+                        <dd class="text-lg font-bold">
+                            {{ props.dashboard.due_cheques.count }} ·
+                            {{ props.dashboard.due_cheques.total }}
+                        </dd>
+                    </div>
+                </dl>
+                <Link
+                    class="mt-3 inline-block text-sm underline"
+                    :href="`/businesses/${props.business.id}/dashboard`"
+                >
+                    {{ $t("mobile.view_dashboard") }}
+                </Link>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-semibold">{{ $t("mobile.alerts") }}</h2>
+                <p v-if="props.alerts.length === 0" class="mt-2 text-sm text-slate-500">
+                    {{ $t("mobile.no_alerts") }}
+                </p>
+                <ul v-else class="mt-2 flex flex-col gap-2">
+                    <li
+                        v-for="alert in props.alerts"
+                        :key="alert.id"
+                        class="rounded-lg border p-3 text-sm"
+                    >
+                        <a v-if="alert.url" :href="alert.url" class="underline">{{
+                            alert.title
+                        }}</a>
+                        <span v-else>{{ alert.title }}</span>
+                    </li>
+                </ul>
+                <Link
+                    class="mt-3 inline-block text-sm underline"
+                    :href="`/businesses/${props.business.id}/alerts`"
+                >
+                    {{ $t("mobile.view_alerts") }}
+                </Link>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-semibold">{{ $t("mobile.pending_approvals") }}</h2>
+                <p v-if="props.pendingTransfers.length === 0" class="mt-2 text-sm text-slate-500">
+                    {{ $t("mobile.no_pending") }}
+                </p>
+                <ul v-else class="mt-2 flex flex-col gap-2">
+                    <li
+                        v-for="transfer in props.pendingTransfers"
+                        :key="transfer.id"
+                        class="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+                    >
+                        <span>
+                            {{ transfer.transfer_number }} · {{ transfer.amount }}
+                            {{ transfer.currency }} · {{ transfer.from_account }} ←
+                            {{ transfer.to_account }}
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg bg-slate-900 px-3 py-1 text-sm font-semibold text-white"
+                            @click="approveTransfer(transfer)"
+                        >
+                            {{ $t("mobile.approve") }}
+                        </button>
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-semibold">{{ $t("mobile.recent_overrides") }}</h2>
+                <p v-if="props.recentOverrides.length === 0" class="mt-2 text-sm text-slate-500">
+                    {{ $t("mobile.no_overrides") }}
+                </p>
+                <ul v-else class="mt-2 flex flex-col gap-1 text-sm">
+                    <li v-for="override in props.recentOverrides" :key="override.id">
+                        {{ override.amount }} · {{ override.decided_at }}
+                    </li>
+                </ul>
+                <Link
+                    class="mt-3 inline-block text-sm underline"
+                    :href="`/businesses/${props.business.id}/reports`"
+                >
+                    {{ $t("mobile.view_reports") }}
+                </Link>
+            </section>
+        </div>
+    </AppLayout>
+</template>

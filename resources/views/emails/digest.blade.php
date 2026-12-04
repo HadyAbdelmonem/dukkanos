@@ -8,6 +8,9 @@
     <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 24px;">
         <h1 style="font-size: 20px; margin: 0 0 4px;">{{ $subject }}</h1>
         <p style="color: #475569; font-size: 13px; margin: 0 0 16px;">{{ __('digest.sales_basis') }}</p>
+        @if ($payload['has_estimates'] ?? false)
+        <p style="display: inline-block; background: #fef3c7; color: #92400e; font-size: 13px; font-weight: 600; border-radius: 9999px; padding: 2px 10px; margin: 0 0 16px;">{{ __('estimates.badge') }} — {{ __('estimates.digest_estimates') }}</p>
+        @endif
 
         @php
             $sales = $payload['sales'];

@@ -39,6 +39,7 @@ interface BusinessRow {
     base_currency: string;
     timezone: string;
     status: string;
+    is_sandbox: boolean;
 }
 
 const props = defineProps<{
@@ -66,6 +67,10 @@ function confirmArchiveBranch(): void {
     );
     archiveBranchId.value = null;
 }
+
+function seedDemo(): void {
+    router.post(`/businesses/${props.business.id}/demo-data`, {}, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -85,6 +90,26 @@ function confirmArchiveBranch(): void {
                     </p>
                 </div>
                 <div class="flex shrink-0 gap-2">
+                    <a
+                        :href="`/businesses/${props.business.id}/setup`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("onboarding.setup_title") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/privacy`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("privacy.title") }}
+                    </a>
+                    <button
+                        v-if="props.business.is_sandbox"
+                        type="button"
+                        class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100"
+                        @click="seedDemo"
+                    >
+                        {{ $t("onboarding.seed_demo") }}
+                    </button>
                     <a
                         :href="`/businesses/${props.business.id}/members`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"

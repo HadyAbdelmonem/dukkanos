@@ -30,12 +30,30 @@ const props = defineProps<{
         lines: StatementLine[];
         closing_balance: string;
     };
+    whatsappUrl: string | null;
 }>();
 
 function printStatement(): void {
     window.print();
 }
 </script>
+
+<style>
+/* F12.2: printing the statement prints the statement only — the
+   app header/footer and the print button are hidden, A4 page. */
+@media print {
+    header,
+    footer,
+    .no-print {
+        display: none !important;
+    }
+
+    @page {
+        size: A4;
+        margin: 12mm;
+    }
+}
+</style>
 
 <template>
     <AppLayout>
@@ -48,11 +66,26 @@ function printStatement(): void {
                 <p class="mt-1 text-sm text-slate-500">{{ props.from }} — {{ props.to }}</p>
                 <button
                     type="button"
-                    class="mt-3 rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="no-print mt-3 rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
                     @click="printStatement"
                 >
                     {{ $t("statements.print") }}
                 </button>
+                <a
+                    v-if="props.whatsappUrl !== null"
+                    :href="props.whatsappUrl"
+                    target="_blank"
+                    class="no-print mt-3 inline-block rounded border px-4 py-2 text-sm"
+                >
+                    {{ $t("statements.share_whatsapp") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/parties/${props.partyType}/${props.partyId}/statement/pdf?from=${props.from}&to=${props.to}`"
+                    target="_blank"
+                    class="no-print mt-3 inline-block rounded border px-4 py-2 text-sm"
+                >
+                    {{ $t("statements.statement_pdf") }}
+                </a>
             </div>
 
             <EmptyState

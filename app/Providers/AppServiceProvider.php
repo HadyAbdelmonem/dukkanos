@@ -28,6 +28,10 @@ use App\Modules\Business\Policies\BusinessPolicy;
 use App\Modules\Business\Policies\BusinessSettingsPolicy;
 use App\Modules\Business\Policies\CashAccountPolicy;
 use App\Modules\Business\Policies\RolePolicy;
+use App\Modules\Business\Services\BackupDestination;
+use App\Modules\Business\Services\DriveClient;
+use App\Modules\Business\Services\GoogleDriveHttpClient;
+use App\Modules\Business\Services\LocalBackupDestination;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\Category;
@@ -83,6 +87,9 @@ use App\Modules\Sales\Policies\SalesReturnPolicy;
 use App\Modules\Sales\Policies\WarrantyPolicy;
 use App\Modules\Sales\Services\RegisterSalesInvoiceAllocatable;
 use App\Modules\Sales\Services\SalesPricingService;
+use App\Modules\Tax\Services\DocumentSigner;
+use App\Modules\Tax\Services\FakeEinvoiceGateway;
+use App\Modules\Tax\Services\NullDocumentSigner;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use App\Shared\LinkedRecords\Resolvers\CashAccountLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\CashAccountMovementLinkedRecords;
@@ -92,8 +99,15 @@ use App\Shared\LinkedRecords\Resolvers\JournalEntryLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PartyLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PaymentLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\SalesInvoiceLinkedRecords;
+use App\Shared\Observability\SlowQueryRecorder;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -107,6 +121,33 @@ class AppServiceProvider extends ServiceProvider
         // request, shared by the middleware, the global scope, and
         // any service that needs it.
         $this->app->singleton(TenantContext::class);
+
+        // Backup destination (F12.11): the local driver is the
+        // configured destination until the R2/B2 provider choice is
+        // made (Phase 0 gate: choice open) — the object-storage
+        // driver plugs into the BackupDestination contract here.
+        $this->app->bind(BackupDestination::class, LocalBackupDestination::class);
+
+        // Drive client (F12.12): the real HTTP client. It is built
+        // with the business's connection, so callers resolve it
+        // with app(DriveClient::class, ['connection' => $conn]).
+        // The Drive gate (DriveDestinationGate) decides whether it
+        // is ever used — the binding alone enables nothing.
+        $this->app->bind(DriveClient::class, GoogleDriveHttpClient::class);
+
+        // E-invoice signer (F13.4): the null signer until the
+        // HSM/CAdES signer exists (Phase 16). A document signed
+        // by it carries no signature and may only go to the ETA
+        // preprod sandbox — production is refused.
+        $this->app->bind(DocumentSigner::class, NullDocumentSigner::class);
+
+        // E-invoice fake gateway (F13.4): one instance per
+        // process, so tests can inspect its recorded calls.
+        $this->app->singleton(FakeEinvoiceGateway::class);
+
+        // Slow-query recorder (F12.13): one counter for the whole
+        // request/process, read by the benchmark commands.
+        $this->app->singleton(SlowQueryRecorder::class);
     }
 
     /**
@@ -114,6 +155,45 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Auth-surface rate limits (F12.9). Login and the 2FA challenge
+        // already throttle INSIDE their actions (LoginAction and
+        // VerifyTwoFactorChallengeAction: 5 attempts / 60s per email+IP,
+        // with a localized lockout message and an audit row) — a
+        // middleware limiter there would 429 before the action runs and
+        // break those flows. The middleware limiter covers only the two
+        // routes with no application-level throttle: the 2FA enrollment
+        // confirm and the password-reset posts. Each limiter is keyed by
+        // IP + the target identity, so one attacker's attempts never
+        // lock out a different user from the same IP.
+        RateLimiter::for('two-factor-confirm', fn (Request $request): Limit => Limit::perMinute(5)->by(
+            $request->ip().'|'.(string) $request->user()?->getKey(),
+        ));
+        RateLimiter::for('password-reset', fn (Request $request): Limit => Limit::perMinute(5)->by(
+            $request->ip().'|'.(string) $request->input('email', ''),
+        ));
+
+        // Slow-query review (F12.13, E12.24). Every query at or
+        // over the configured threshold is logged as a structured
+        // warning and counted. The binding VALUES are never logged
+        // (they can carry personal data) — only the SQL with
+        // placeholders, the duration and the binding count.
+        DB::listen(function (QueryExecuted $query): void {
+            $threshold = (float) config('performance.slow_query_ms', 500);
+
+            if ($query->time < $threshold) {
+                return;
+            }
+
+            app(SlowQueryRecorder::class)->record($query->time);
+
+            Log::warning('slow_query', [
+                'sql' => $query->sql,
+                'duration_ms' => $query->time,
+                'bindings' => count($query->bindings),
+                'connection' => $query->connectionName,
+            ]);
+        });
+
         // Business policies (F2.3, F2.4). Module models are not
         // auto-discovered by Laravel's policy guesser, so they are
         // registered explicitly.

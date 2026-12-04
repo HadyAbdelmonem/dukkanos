@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PwaFilesController;
+use App\Http\Controllers\PwaIconController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -12,8 +14,27 @@ Route::get('/', function () {
     ]);
 });
 
-// Application health (F1.4): JSON status + a real database ping.
+// User manual (F12.7): the Arabic-first help page, behind auth so only
+// signed-in users read it. No business param — it documents the whole app.
+Route::middleware(['auth', 'two-factor'])->group(function (): void {
+    Route::get('/help/manual', fn () => Inertia::render('Help/Manual'))
+        ->name('help.manual');
+});
+
 Route::get('/health', HealthController::class)->name('health');
+
+// PWA icons (F12.5): rendered on demand with GD and cached on the public
+// disk — the icons are not committed PNGs (the snapshot is text-only).
+Route::get('/pwa/icon-{size}.png', [PwaIconController::class, 'icon'])
+    ->where('size', '192|512')
+    ->name('pwa.icon');
+
+// PWA manifest + service worker (F12.5): the static files in public/,
+// served by these routes when the web server does not serve them first.
+Route::get('/manifest.webmanifest', [PwaFilesController::class, 'manifest'])
+    ->name('pwa.manifest');
+Route::get('/sw.js', [PwaFilesController::class, 'serviceWorker'])
+    ->name('pwa.sw');
 
 // UI locale switch (F1.4): stores the locale in the session only.
 Route::post('/locale/{locale}', LocaleController::class)->name('locale.switch');
@@ -54,3 +75,7 @@ require __DIR__.'/../app/Modules/Purchasing/Routes/web.php';
 // Sales routes (F8.1): pricing preview.
 // They live in the module (app/Modules/Sales/Routes/web.php).
 require __DIR__.'/../app/Modules/Sales/Routes/web.php';
+
+// Tax routes (F13.1): VAT returns.
+// They live in the module (app/Modules/Tax/Routes/web.php).
+require __DIR__.'/../app/Modules/Tax/Routes/web.php';

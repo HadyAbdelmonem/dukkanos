@@ -28,6 +28,7 @@ final class StoreCustomerRequest extends FormRequest
             'status' => ['nullable', 'string', 'in:'.Customer::STATUS_ACTIVE.','.Customer::STATUS_BLOCKED],
             'notes' => ['nullable', 'string'],
             'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'marketing_consent' => ['nullable', 'boolean'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:64'],
             'contacts' => ['nullable', 'array'],

@@ -6,6 +6,8 @@ use App\Modules\Business\Controllers\AlertController;
 use App\Modules\Business\Controllers\ApprovalRuleController;
 use App\Modules\Business\Controllers\AttachmentController;
 use App\Modules\Business\Controllers\AuditLogController;
+use App\Modules\Business\Controllers\BackupController;
+use App\Modules\Business\Controllers\BankStatementsController;
 use App\Modules\Business\Controllers\BranchController;
 use App\Modules\Business\Controllers\BranchSettingController;
 use App\Modules\Business\Controllers\BusinessController;
@@ -19,17 +21,20 @@ use App\Modules\Business\Controllers\CashTransactionsSearchController;
 use App\Modules\Business\Controllers\ChequesController;
 use App\Modules\Business\Controllers\CustodyController;
 use App\Modules\Business\Controllers\DashboardController;
+use App\Modules\Business\Controllers\DataQualityController;
 use App\Modules\Business\Controllers\DayCloseController;
 use App\Modules\Business\Controllers\DigestController;
 use App\Modules\Business\Controllers\ExpensesController;
 use App\Modules\Business\Controllers\InviteController;
 use App\Modules\Business\Controllers\LinkedRecordsController;
+use App\Modules\Business\Controllers\MobileHomeController;
 use App\Modules\Business\Controllers\OwnerTransactionsController;
 use App\Modules\Business\Controllers\RecurringExpensesController;
 use App\Modules\Business\Controllers\ReportController;
 use App\Modules\Business\Controllers\ReportExportController;
 use App\Modules\Business\Controllers\RoleController;
 use App\Modules\Business\Controllers\SetupWizardController;
+use App\Modules\Business\Controllers\SupportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -60,6 +65,64 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.update');
     Route::post('/businesses/{business}/archive', [BusinessController::class, 'archive'])
         ->name('businesses.archive');
+    Route::get('/businesses/{business}/setup', [BusinessController::class, 'setup'])
+        ->name('businesses.setup.index');
+    Route::get('/businesses/{business}/privacy', [BusinessController::class, 'privacy'])
+        ->name('businesses.privacy.show');
+
+    // Backup management center (F12.11).
+    Route::get('/businesses/{business}/backups', [BackupController::class, 'index'])
+        ->name('businesses.backups.index');
+    Route::post('/businesses/{business}/backups', [BackupController::class, 'store'])
+        ->name('businesses.backups.store');
+    Route::post('/businesses/{business}/backups/pause', [BackupController::class, 'pause'])
+        ->name('businesses.backups.pause');
+    Route::post('/businesses/{business}/backups/resume', [BackupController::class, 'resume'])
+        ->name('businesses.backups.resume');
+    Route::get('/businesses/{business}/backups/{point}/download', [BackupController::class, 'download'])
+        ->name('businesses.backups.download');
+    Route::get('/businesses/{business}/backups/{point}/restore', [BackupController::class, 'restorePreview'])
+        ->name('businesses.backups.restore.preview');
+    Route::post('/businesses/{business}/backups/{point}/restore', [BackupController::class, 'restoreConfirm'])
+        ->name('businesses.backups.restore.confirm');
+
+    // Google Drive backup connector (F12.12) — all actions are
+    // owner-only on top of `backup.manage`, and the gate
+    // (DriveDestinationGate) refuses while Drive is disabled.
+    Route::post('/businesses/{business}/backups/drive/approval', [BackupController::class, 'driveApproval'])
+        ->name('businesses.backups.drive.approval');
+    Route::get('/businesses/{business}/backups/drive/connect', [BackupController::class, 'driveConnect'])
+        ->name('businesses.backups.drive.connect');
+    Route::get('/businesses/{business}/backups/drive/callback', [BackupController::class, 'driveCallback'])
+        ->name('businesses.backups.drive.callback');
+    Route::post('/businesses/{business}/backups/drive/disconnect', [BackupController::class, 'driveDisconnect'])
+        ->name('businesses.backups.drive.disconnect');
+    Route::post('/businesses/{business}/backups/drive/test', [BackupController::class, 'driveTest'])
+        ->name('businesses.backups.drive.test');
+
+    // Support center (F12.14): the in-app bug report, the queue,
+    // the pilot checklist and the runbook. Filing is open to every
+    // member (support.report); the queue and the attestations are
+    // owner/manager (support.manage); the contact fields are owner
+    // only.
+    Route::get('/businesses/{business}/support', [SupportController::class, 'index'])
+        ->name('businesses.support.index');
+    Route::post('/businesses/{business}/support/reports', [SupportController::class, 'storeReport'])
+        ->name('businesses.support.reports.store');
+    Route::post('/businesses/{business}/support/reports/{report}', [SupportController::class, 'updateReport'])
+        ->name('businesses.support.reports.update');
+    Route::post('/businesses/{business}/support/contacts', [SupportController::class, 'updateContacts'])
+        ->name('businesses.support.contacts.update');
+    Route::post('/businesses/{business}/support/checklist/attest', [SupportController::class, 'attest'])
+        ->name('businesses.support.checklist.attest');
+    Route::post('/businesses/{business}/demo-data', [BusinessController::class, 'seedDemoData'])
+        ->name('businesses.demo-data.store');
+
+    // Data quality (F12.8): duplicate-customer detection and merge.
+    Route::get('/businesses/{business}/data-quality', [DataQualityController::class, 'index'])
+        ->name('businesses.data-quality.index');
+    Route::post('/businesses/{business}/parties/customers/{customer}/merge', [DataQualityController::class, 'merge'])
+        ->name('businesses.parties.customers.merge');
 
     Route::get('/businesses/{business}/settings/edit', [BusinessSettingsController::class, 'edit'])
         ->name('businesses.settings.edit');
@@ -149,6 +212,22 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.cash-accounts.reconciliations.approve');
     Route::post('/businesses/{business}/cash-accounts/{account}/reconciliations/{reconciliation}/match', [CashReconciliationsController::class, 'match'])
         ->name('businesses.cash-accounts.reconciliations.match');
+    Route::get('/businesses/{business}/cash-accounts/{account}/statements', [BankStatementsController::class, 'index'])
+        ->name('businesses.cash-accounts.statements.index');
+    Route::get('/businesses/{business}/cash-accounts/{account}/statements/create', [BankStatementsController::class, 'create'])
+        ->name('businesses.cash-accounts.statements.create');
+    Route::post('/businesses/{business}/cash-accounts/{account}/statements', [BankStatementsController::class, 'store'])
+        ->name('businesses.cash-accounts.statements.store');
+    Route::get('/businesses/{business}/cash-accounts/{account}/statements/{statement}', [BankStatementsController::class, 'show'])
+        ->name('businesses.cash-accounts.statements.show');
+    Route::post('/businesses/{business}/cash-accounts/{account}/statements/{statement}/items', [BankStatementsController::class, 'addItem'])
+        ->name('businesses.cash-accounts.statements.add-item');
+    Route::post('/businesses/{business}/cash-accounts/{account}/statements/{statement}/match', [BankStatementsController::class, 'match'])
+        ->name('businesses.cash-accounts.statements.match');
+    Route::post('/businesses/{business}/cash-accounts/{account}/statements/{statement}/unmatch', [BankStatementsController::class, 'unmatch'])
+        ->name('businesses.cash-accounts.statements.unmatch');
+    Route::post('/businesses/{business}/cash-accounts/{account}/statements/{statement}/complete', [BankStatementsController::class, 'complete'])
+        ->name('businesses.cash-accounts.statements.complete');
     Route::get('/businesses/{business}/cash-accounts/{account}/sessions', [CashSessionsController::class, 'index'])
         ->name('businesses.cash-accounts.sessions.index');
     Route::get('/businesses/{business}/cash-accounts/{account}/sessions/create', [CashSessionsController::class, 'create'])
@@ -257,6 +336,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     // page over the source ledgers.
     Route::get('/businesses/{business}/dashboard', [DashboardController::class, 'show'])
         ->name('businesses.dashboard.show');
+    // Owner mobile home (F12.5, PWA read-only): one compact screen over
+    // today's KPIs, open alerts, pending transfers and the price-override
+    // trail — the only write it exposes is the transfer approve POST.
+    Route::get('/businesses/{business}/mobile', [MobileHomeController::class, 'show'])
+        ->name('businesses.mobile.show');
     // Operational & financial report library (F10.2): an index
     // plus one generic runner page per report.
     Route::get('/businesses/{business}/reports', [ReportController::class, 'index'])

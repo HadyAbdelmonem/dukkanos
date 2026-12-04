@@ -18,13 +18,17 @@ use Carbon\CarbonImmutable;
  * exactly as they are on the dashboard) and the fraud
  * suspicion-score runner (below-cost already excluded
  * without sales.view_profit, F10.6 D9). Periods are
- * complete Cairo days only — never today-so-far.
+ * complete Cairo days only — never today-so-far. The payload
+ * freezes the estimate flag (F11.6): drafts unposted in the
+ * period make the digest's figures estimates, and the flag is
+ * stored at send time — a digest never changes after sending.
  */
 final class DigestBuilder
 {
     public function __construct(
         private readonly DashboardService $dashboard,
         private readonly ReportService $reports,
+        private readonly EstimateService $estimates,
     ) {}
 
     /**
@@ -118,6 +122,7 @@ final class DigestBuilder
             'frequency' => $frequency,
             'period_from' => $from,
             'period_to' => $to,
+            'has_estimates' => $this->estimates->draftsInPeriod($business, $from, $to)['total'] > 0,
             'sales' => $dashboard['sales'],
             'collections' => $dashboard['collections'],
             'receivables' => $dashboard['receivables'],

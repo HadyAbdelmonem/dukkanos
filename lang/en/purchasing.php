@@ -23,6 +23,7 @@ return [
     'discount_amount' => 'Invoice discount',
     'is_tax_inclusive' => 'Prices include VAT',
     'total_amount' => 'Total',
+    'total' => 'Total',
     'inventory_value' => 'Inventory value',
     'tax_total' => 'Total tax',
     'outstanding' => 'Outstanding',

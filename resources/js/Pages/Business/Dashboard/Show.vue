@@ -7,6 +7,12 @@
 // without cash_account.view_balances on that account.
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EstimateBadge from "../../../Components/EstimateBadge.vue";
+
+interface EstimateData {
+    total: number;
+    by_type: Record<string, number>;
+}
 
 interface MethodRow {
     code: string;
@@ -124,6 +130,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     branches: { id: number; name_ar: string }[];
     dashboard: DashboardData;
+    estimates: EstimateData;
 }>();
 
 const filterForm = useForm<{
@@ -148,8 +155,24 @@ const varianceClass = (variance: string): string =>
 
 <template>
     <AppLayout :title="$t('dashboard.title')">
-        <h1 class="text-xl font-bold">{{ $t("dashboard.title") }}</h1>
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl font-bold">{{ $t("dashboard.title") }}</h1>
+            <EstimateBadge
+                v-if="props.estimates.total > 0"
+                :reason="
+                    props.estimates.total === 1
+                        ? $t('estimates.drafts_in_period_one')
+                        : $t('estimates.drafts_in_period', { count: String(props.estimates.total) })
+                "
+            />
+        </div>
         <p class="text-sm text-slate-500">{{ props.business.name }}</p>
+        <p class="mt-1 text-sm text-slate-500">
+            {{ $t("onboarding.dashboard_hint") }}
+            <a href="/help/manual" class="font-medium text-cyan-700 hover:underline">
+                {{ $t("onboarding.help_link") }}
+            </a>
+        </p>
 
         <form class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="applyFilter">
             <label class="text-sm">

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{{ __('statements.statement') }} — {{ $statement['party']['name'] }}</title>
+        <style>
+            body { font-family: sans-serif; margin: 2rem; color: #111; }
+            h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+            table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+            th, td { border: 1px solid #999; padding: 0.4rem; text-align: start; }
+            th { background: #eee; }
+            .closing { margin-top: 1rem; font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <h1>{{ __('statements.statement') }}</h1>
+        <p>{{ $business->name }}</p>
+        <p>{{ $statement['party']['name'] }} ({{ $statement['party']['code'] }})</p>
+        <p>{{ $from }} — {{ $to }}</p>
+        <p>{{ __('statements.opening_balance') }}: {{ $statement['opening_balance'] }}</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>{{ __('app.date') }}</th>
+                    <th>{{ __('statements.document') }}</th>
+                    <th>{{ __('app.debit') }}</th>
+                    <th>{{ __('app.credit') }}</th>
+                    <th>{{ __('statements.running_balance') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($statement['lines'] as $line)
+                    <tr>
+                        <td>{{ $line['date'] }}</td>
+                        <td>{{ $line['number'] ?? __('statements.' . $line['type']) }}</td>
+                        <td>{{ $line['debit'] }}</td>
+                        <td>{{ $line['credit'] }}</td>
+                        <td>{{ $line['running_balance'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <p class="closing">{{ __('statements.closing_balance') }}: {{ $statement['closing_balance'] }}</p>
+    </body>
+</html>

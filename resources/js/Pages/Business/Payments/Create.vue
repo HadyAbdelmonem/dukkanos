@@ -39,6 +39,14 @@ const props = defineProps<{
         total: string;
         outstanding: string;
     }[];
+    withholdingRules: {
+        id: number;
+        category: string;
+        rate: string;
+        effective_from: string;
+        effective_to: string | null;
+        minimum_amount: string;
+    }[];
 }>();
 
 interface SplitRow {
@@ -74,6 +82,10 @@ const form = useForm({
                 ? document.outstanding
                 : "",
     })),
+    withholding: {
+        rule_id: "" as number | "",
+        base_amount: "",
+    },
 });
 
 function addSplit(): void {
@@ -104,6 +116,14 @@ function submit(): void {
             (allocation) =>
                 allocation.allocated_amount !== "" && Number(allocation.allocated_amount) > 0,
         ),
+        withholding:
+            data.withholding.rule_id === ""
+                ? null
+                : {
+                      rule_id: Number(data.withholding.rule_id),
+                      base_amount:
+                          data.withholding.base_amount === "" ? null : data.withholding.base_amount,
+                  },
     })).post(`/businesses/${props.business.id}/payments`);
 }
 </script>
@@ -178,6 +198,36 @@ function submit(): void {
                 </div>
             </fieldset>
             <div v-if="form.errors.splits">{{ form.errors.splits }}</div>
+
+            <fieldset v-if="props.withholdingRules.length > 0">
+                <legend>{{ $t("withholding.title") }}</legend>
+                <label>
+                    {{ $t("withholding.rules") }}
+                    <select v-model="form.withholding.rule_id">
+                        <option value="">—</option>
+                        <option
+                            v-for="rule in props.withholdingRules"
+                            :key="rule.id"
+                            :value="rule.id"
+                        >
+                            {{ $t(`withholding.category_${rule.category}`) }} — {{ rule.rate }}% ({{
+                                rule.effective_from
+                            }})
+                        </option>
+                    </select>
+                </label>
+                <label>
+                    {{ $t("withholding.base_amount") }}
+                    <input
+                        v-model="form.withholding.base_amount"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        :placeholder="$t('withholding.base_amount')"
+                    />
+                </label>
+                <div v-if="form.errors.withholding">{{ form.errors.withholding }}</div>
+            </fieldset>
 
             <label>
                 {{ $t("payments.notes") }}

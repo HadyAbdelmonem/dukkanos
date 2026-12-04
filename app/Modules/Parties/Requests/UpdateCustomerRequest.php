@@ -30,6 +30,7 @@ final class UpdateCustomerRequest extends FormRequest
             'default_price_list_id' => ['nullable', 'integer', 'exists:price_lists,id'],
             'status' => ['nullable', 'string', 'in:'.Customer::STATUS_ACTIVE.','.Customer::STATUS_BLOCKED],
             'notes' => ['nullable', 'string'],
+            'marketing_consent' => ['nullable', 'boolean'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:64'],
             'contacts' => ['nullable', 'array'],

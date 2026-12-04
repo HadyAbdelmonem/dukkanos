@@ -7,6 +7,8 @@ namespace App\Modules\Purchasing\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Requests\AttachmentUploadRequest;
+use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Actions\CloseSupplierRmaAction;
@@ -182,7 +184,49 @@ final class SupplierRmasController
                 ->get(['id', 'original_name', 'size', 'created_at'])
                 ->all(),
             'canManage' => Gate::allows('update', $rmaModel),
+            // F12.4: the delete button is shown only to holders
+            // of attachments.delete (the manager template has
+            // upload but not delete).
+            'canDelete' => Gate::allows('deleteAny', [Attachment::class, $businessModel]),
         ]);
+    }
+
+    /**
+     * Attach a file to an RMA (F12.4): the photo of the
+     * defective item. Gates mirror the purchase invoice:
+     * record `update` + `attachments.upload`.
+     */
+    public function attach(AttachmentUploadRequest $request, int $business, int $rma): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $rmaModel = $this->rmaOf($businessModel, $rma);
+
+        Gate::authorize('update', $rmaModel);
+        Gate::authorize('upload', [Attachment::class, $businessModel]);
+
+        app(AttachmentService::class)->store($businessModel, $rmaModel, $request->file('file'), $request->user());
+
+        return redirect()->route('businesses.purchasing.rmas.show', [$businessModel, $rmaModel]);
+    }
+
+    public function destroyAttachment(int $business, int $rma, int $attachment): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $rmaModel = $this->rmaOf($businessModel, $rma);
+
+        Gate::authorize('update', $rmaModel);
+
+        $row = Attachment::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('attachable_type', SupplierRma::class)
+            ->where('attachable_id', $rmaModel->getKey())
+            ->findOrFail($attachment);
+
+        Gate::authorize('delete', $row);
+
+        app(AttachmentService::class)->delete($row, request()->user());
+
+        return redirect()->route('businesses.purchasing.rmas.show', [$businessModel, $rmaModel]);
     }
 
     public function edit(int $business, int $rma): Response

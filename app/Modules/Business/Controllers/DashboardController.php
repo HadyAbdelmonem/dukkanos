@@ -9,6 +9,7 @@ use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\ShowDashboardRequest;
 use App\Modules\Business\Services\DashboardService;
+use App\Modules\Business\Services\EstimateService;
 use App\Modules\Business\Services\PermissionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ final class DashboardController extends Controller
     public function __construct(
         private readonly PermissionService $permissions,
         private readonly DashboardService $dashboard,
+        private readonly EstimateService $estimates,
     ) {}
 
     public function show(int $business, ShowDashboardRequest $request): Response|JsonResponse
@@ -67,6 +69,9 @@ final class DashboardController extends Controller
 
         $data = $this->dashboard->forPeriod($businessModel, $from, $to, $branchId, $this->user());
 
+        // Estimate labelling (F11.6): the dashboard is computed
+        // from posted journals only — drafts in the period make
+        // its figures estimates until they post or are cancelled.
         $props = [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'branches' => Branch::query()
@@ -76,6 +81,7 @@ final class DashboardController extends Controller
                 ->map(fn (Branch $branch) => ['id' => (int) $branch->getKey(), 'name_ar' => (string) $branch->name_ar])
                 ->all(),
             'dashboard' => $data,
+            'estimates' => $this->estimates->draftsInPeriod($businessModel, $from, $to, $branchId),
         ];
 
         if ($request->wantsJson()) {

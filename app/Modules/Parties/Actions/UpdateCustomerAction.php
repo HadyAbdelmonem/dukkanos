@@ -102,6 +102,7 @@ final class UpdateCustomerAction extends Action
                 'status' => $data['status'] ?? $customer->status,
                 'notes' => $data['notes'] ?? null,
                 'tags' => $data['tags'] ?? null,
+                'marketing_consent' => (bool) ($data['marketing_consent'] ?? $customer->marketing_consent),
             ]);
 
             $customer->contacts()->delete();

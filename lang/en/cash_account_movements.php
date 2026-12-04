@@ -42,6 +42,8 @@ return [
         'employee_custody_return' => 'Employee custody return',
         'approved_adjustment' => 'Approved adjustment',
         'transfer_fee' => 'Transfer fee',
+        'asset_purchase' => 'Fixed asset purchase',
+        'asset_disposal' => 'Fixed asset disposal',
     ],
     'source_document_date' => 'Document date',
     'invoice_total' => 'Invoice total',

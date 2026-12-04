@@ -31,6 +31,7 @@ const form = useForm({
     notes: "",
     opening_balance: "",
     tags: "",
+    marketing_consent: false,
     contacts: [] as Contact[],
     addresses: [] as Address[],
 });
@@ -142,6 +143,11 @@ function submit(): void {
             <label>
                 {{ $t("parties.customer_tags") }}
                 <input v-model="form.tags" type="text" />
+            </label>
+
+            <label>
+                <input v-model="form.marketing_consent" type="checkbox" />
+                {{ $t("parties.marketing_consent") }}
             </label>
 
             <h2>{{ $t("parties.customer_contacts") }}</h2>

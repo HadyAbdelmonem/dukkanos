@@ -68,4 +68,5 @@ return [
         'exceptions' => 'أهم الاستثناءات:',
         'exception_row' => '  - :user: :score نقطة',
     ],
+    'sandbox_refused' => 'بيانات التدريب لا تُرسَل كملخص للمالك.',
 ];

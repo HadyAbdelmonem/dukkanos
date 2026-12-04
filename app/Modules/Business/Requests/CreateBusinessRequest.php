@@ -17,6 +17,7 @@ final class CreateBusinessRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'activity_preset' => ['required', 'string', Rule::in(Business::ACTIVITY_PRESETS)],
+            'is_sandbox' => ['sometimes', 'boolean'],
         ];
     }
 }

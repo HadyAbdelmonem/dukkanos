@@ -6,6 +6,7 @@
 // owner's own WhatsApp with the text prefilled.
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EstimateBadge from "../../../Components/EstimateBadge.vue";
 
 interface MethodRow {
     code: string;
@@ -51,6 +52,7 @@ interface DigestPayload {
     due_cheques: { count: number; total: string; overdue_count: number; overdue_total: string };
     open_alerts: number;
     top_exceptions: ExceptionRow[];
+    has_estimates: boolean;
 }
 
 interface DeliveryItem {
@@ -89,6 +91,11 @@ const visibleAccounts = props.delivery.payload.accounts.filter(
                 ‹ {{ $t("digest.title") }}
             </Link>
             <h1 class="mt-2 text-xl font-bold">{{ delivery.subject }}</h1>
+            <EstimateBadge
+                v-if="delivery.payload.has_estimates"
+                :reason="$t('estimates.digest_estimates')"
+                class="mt-2"
+            />
             <p class="mt-1 text-sm text-slate-500">
                 {{ delivery.user?.name ?? "—" }} · {{ $t(`digest.${delivery.status}`) }} ·
                 {{ delivery.sent_at ?? "—" }}

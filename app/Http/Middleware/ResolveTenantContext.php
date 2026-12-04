@@ -51,6 +51,13 @@ final class ResolveTenantContext
 
         $this->context->set($business);
 
+        // A restore in progress locks the tenant read-only (F12.11):
+        // writes are refused with 423, reads still work so the owner
+        // can watch the restore page.
+        if ($business->restore_lock_at !== null && ! $request->isMethodSafe()) {
+            abort(423, trans('backups.tenant_locked'));
+        }
+
         try {
             return $next($request);
         } finally {

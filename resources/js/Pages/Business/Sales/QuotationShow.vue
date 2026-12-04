@@ -246,6 +246,13 @@ function destroy(): void {
                     {{ $t("sales.quotation_print") }}
                 </a>
                 <a
+                    :href="`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}/pdf`"
+                    target="_blank"
+                    class="rounded border px-4 py-2"
+                >
+                    {{ $t("sales.quotation_pdf") }}
+                </a>
+                <a
                     v-if="props.whatsappUrl !== null"
                     :href="props.whatsappUrl"
                     target="_blank"

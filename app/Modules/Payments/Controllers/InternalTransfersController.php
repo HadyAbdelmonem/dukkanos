@@ -6,7 +6,10 @@ namespace App\Modules\Payments\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Requests\AttachmentUploadRequest;
+use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Payments\Actions\ApproveInternalTransferAction;
 use App\Modules\Payments\Actions\ConfirmInternalTransferReceiptAction;
 use App\Modules\Payments\Actions\CreateInternalTransferAction;
@@ -133,7 +136,51 @@ final class InternalTransfersController extends Controller
                 'notes' => $transfer->notes,
             ],
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'internal_transfer', $transfer->getKey()),
+            // F12.4: the attachments section (upload gated on
+            // attachments.upload, delete on attachments.delete).
+            'attachments' => $transfer->attachments()->with('uploader:id,name')->orderByDesc('id')->get(['id', 'original_name', 'size', 'created_at', 'uploaded_by'])->all(),
+            'canUpload' => Gate::allows('upload', [Attachment::class, $business]),
+            'canDelete' => Gate::allows('deleteAny', [Attachment::class, $business]),
         ]);
+    }
+
+    /**
+     * Attach a file to an internal transfer (F12.4): the
+     * transfer receipt or the bank confirmation. Transfers
+     * have no `update` gate, so the upload permission is
+     * the control; the transfer itself must be viewable.
+     */
+    public function attach(AttachmentUploadRequest $request, int $business, int $transfer): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $transfer = $this->transferFor($business->getKey(), $transfer);
+
+        Gate::authorize('view', $transfer);
+        Gate::authorize('upload', [Attachment::class, $business]);
+
+        app(AttachmentService::class)->store($business, $transfer, $request->file('file'), $request->user());
+
+        return redirect()->route('businesses.internal-transfers.show', [$business, $transfer]);
+    }
+
+    public function destroyAttachment(int $business, int $transfer, int $attachment): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $transfer = $this->transferFor($business->getKey(), $transfer);
+
+        Gate::authorize('view', $transfer);
+
+        $row = Attachment::query()
+            ->where('business_id', $business->getKey())
+            ->where('attachable_type', InternalTransfer::class)
+            ->where('attachable_id', $transfer->getKey())
+            ->findOrFail($attachment);
+
+        Gate::authorize('delete', $row);
+
+        app(AttachmentService::class)->delete($row, request()->user());
+
+        return redirect()->route('businesses.internal-transfers.show', [$business, $transfer]);
     }
 
     public function approve(int $business, int $transfer): RedirectResponse

@@ -1,5 +1,7 @@
 <?php
 
+use App\Shared\Logging\LogContextProcessor;
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -62,6 +64,27 @@ return [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+        ],
+
+        /*
+        | Structured JSON logs (F12.13, E12.24). One JSON object per
+        | line, with the request id / business id / user id attached
+        | by the LogContextProcessor — the error-reporting channel:
+        | support finds the exact lines from the request id a user
+        | quotes. Enable with LOG_CHANNEL=json (the default stack
+        | stays `single`, so the live log format never changes
+        | silently).
+        */
+        'json' => [
+            'driver' => 'monolog',
+            'level' => env('LOG_LEVEL', 'debug'),
+            'handler' => StreamHandler::class,
+            'handler_with' => [
+                'stream' => storage_path('logs/laravel.log'),
+            ],
+            'formatter' => JsonFormatter::class,
+            'processors' => [LogContextProcessor::class],
             'replace_placeholders' => true,
         ],
 

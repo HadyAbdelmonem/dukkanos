@@ -21,6 +21,7 @@ const props = defineProps<{
         notes: string | null;
         opening_balance: string;
         tags: string[] | null;
+        marketing_consent: boolean;
         contacts: {
             id: number;
             name: string;
@@ -65,6 +66,7 @@ const form = useForm({
     status: props.customer.status,
     notes: props.customer.notes ?? "",
     tags: (props.customer.tags ?? []).join(", "),
+    marketing_consent: props.customer.marketing_consent ?? false,
     contacts: props.customer.contacts.map((c): Contact => ({
         name: c.name,
         role: c.role ?? "",
@@ -182,6 +184,11 @@ function submit(): void {
             <label>
                 {{ $t("parties.customer_tags") }}
                 <input v-model="form.tags" type="text" />
+            </label>
+
+            <label>
+                <input v-model="form.marketing_consent" type="checkbox" />
+                {{ $t("parties.marketing_consent") }}
             </label>
 
             <h2>{{ $t("parties.customer_contacts") }}</h2>

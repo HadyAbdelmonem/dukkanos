@@ -9,12 +9,18 @@ use App\Modules\Accounting\Actions\PostOpeningBalancesAction;
 use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Requests\PostOpeningBalancesRequest;
+use App\Modules\Accounting\Services\OpeningBalancesImportService;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Accounting\Support\SystemAccountRole;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -100,6 +106,114 @@ final class OpeningBalancesController extends Controller
         );
 
         return redirect()->route('businesses.accounting.journals.show', [$business, $entry])
+            ->with('success', trans('accounting.opening_posted'));
+    }
+
+    /**
+     * CSV import wizard (F12.8): the upload form. The file is
+     * `gl_account_code,side,amount` — one GL line per row.
+     */
+    public function import(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [JournalEntry::class, $businessModel]);
+
+        return Inertia::render('Accounting/OpeningBalances/Import', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'sample' => "gl_account_code,side,amount\n1110,debit,5000\n1210,debit,12000\n2110,credit,3000\n",
+        ]);
+    }
+
+    /**
+     * CSV import wizard, step 2: parse the file and preview it. The
+     * validated rows are stored in the session under a one-time token;
+     * nothing is posted here.
+     */
+    public function preview(int $business, Request $request, OpeningBalancesImportService $parser): Response|JsonResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [JournalEntry::class, $businessModel]);
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:1024'],
+            'posted_at' => ['required', 'date'],
+        ]);
+
+        /** @var UploadedFile $file */
+        $file = $validated['file'];
+        $parsed = $parser->parse((string) $file->getContent(), $businessModel);
+
+        $token = null;
+        if ($parsed['errors'] === [] && $parsed['rows'] !== []) {
+            $token = (string) Str::uuid();
+            $request->session()->put("opening_import.{$token}", [
+                'business_id' => (int) $businessModel->getKey(),
+                'posted_at' => (string) $validated['posted_at'],
+                'rows' => array_map(fn (array $row): array => [
+                    'gl_account_id' => $row['gl_account_id'],
+                    'side' => $row['side'],
+                    'amount' => $row['amount'],
+                ], $parsed['rows']),
+            ]);
+        }
+
+        $existing = JournalEntry::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('source_type', 'opening_balances')
+            ->where('source_id', $businessModel->getKey())
+            ->first();
+
+        $payload = [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'parsed' => $parsed,
+            'token' => $token,
+            'existingDocumentNumber' => $existing?->document_number,
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('Accounting/OpeningBalances/Preview', $payload);
+    }
+
+    /**
+     * CSV import wizard, step 3: post the session's validated rows as
+     * the opening entry. The token is one-time: a second confirm with
+     * the same token is refused.
+     */
+    public function confirm(int $business, Request $request): RedirectResponse|JsonResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [JournalEntry::class, $businessModel]);
+
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+        ]);
+
+        $stored = $request->session()->pull("opening_import.{$validated['token']}");
+
+        if (! is_array($stored)
+            || ($stored['business_id'] ?? null) !== (int) $businessModel->getKey()
+            || ($stored['rows'] ?? []) === []) {
+            throw ValidationException::withMessages([
+                'token' => trans('opening_import.token_invalid'),
+            ]);
+        }
+
+        $entry = app(PostOpeningBalancesAction::class)(
+            $businessModel,
+            CarbonImmutable::parse((string) $stored['posted_at']),
+            ['cash' => '0', 'bank' => '0', 'e_wallet' => '0', 'receivables' => '0', 'inventory' => '0', 'payables' => '0'],
+            $stored['rows'],
+            $request->user(),
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['journal_entry_id' => $entry->getKey(), 'document_number' => $entry->document_number], 201);
+        }
+
+        return redirect()->route('businesses.accounting.journals.show', [$businessModel, $entry])
             ->with('success', trans('accounting.opening_posted'));
     }
 }

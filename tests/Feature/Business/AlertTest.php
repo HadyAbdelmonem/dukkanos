@@ -314,13 +314,13 @@ it('groups alerts by rule with counts that sum to the total (E10.6)', function (
             }));
 });
 
-it('manages rules: toggle, thresholds, and the unavailable backup rule (E10.6)', function (): void {
+it('manages rules: toggle, thresholds, and the backup rule (E10.6)', function (): void {
     [$business, $owner, , $cashier] = alrSetupWithMembers();
 
     actingAs($owner);
 
-    // The rules page lists all 15, with the backup rule
-    // unavailable and the rest enabled.
+    // The rules page lists all 15, all available now that F12.11
+    // built backups (backup_missed was unavailable before it).
     get("/businesses/{$business->getKey()}/alerts/rules")
         ->assertOk()
         ->assertInertia(fn ($page) => $page
@@ -334,8 +334,8 @@ it('manages rules: toggle, thresholds, and the unavailable backup rule (E10.6)',
                 $backup = collect($rules)->firstWhere('key', 'backup_missed');
 
                 return $backup !== null
-                    && $backup['available'] === false
-                    && $backup['unavailable_reason'] === 'requires F12.11 backups';
+                    && $backup['available'] === true
+                    && $backup['unavailable_reason'] === null;
             })
             ->where('canManage', true));
 

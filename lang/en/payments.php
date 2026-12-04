@@ -18,6 +18,8 @@ return [
     'unapplied_amount' => 'Unapplied credit',
     'outstanding_amount' => 'Outstanding',
     'splits' => 'Splits',
+    'attachments' => 'Attachments',
+    'upload_attachment' => 'Attach a document',
     'allocations' => 'Allocations',
     'status' => 'Status',
     'notes' => 'Notes',
@@ -53,4 +55,6 @@ return [
     'duplicate_reference_blocked' => 'The reference is duplicated and the business policy blocks duplicates.',
     'movement_unsupported' => 'This payment type is not supported yet.',
     'account_type_unsupported' => 'This account type does not support payments.',
+    'method_unsupported' => 'This cash account type is not supported for posting.',
+    'cash_account_foreign' => 'The cash account does not exist in this business.',
 ];

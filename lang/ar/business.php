@@ -67,6 +67,7 @@ return [
     'credit_approval' => 'اعتماد مدير',
     'overdue_block_threshold' => 'حد الرصيد المتأخر للمنع',
     'default_payment_terms_days' => 'مدة الائتمان الافتراضية للعملاء الجدد (أيام)',
+    'data_retention_years' => 'مدة الاحتفاظ بالسجلات المحاسبية والبيانات الشخصية فيها (سنوات)',
     'fraud_high_discount_percent' => 'حد الخصم المرتفع في تقارير مكافحة الاحتيال (%)',
     'fraud_cash_variance_amount' => 'حد فرق الخزنة في تقارير مكافحة الاحتيال',
     'fraud_after_hours_start' => 'بداية ساعات العمل (تقارير مكافحة الاحتيال)',
@@ -104,4 +105,9 @@ return [
     'set_setting' => 'حفظ الإعداد',
     'archive_branch_confirm' => 'هل أنت متأكد من أرشفة هذا الفرع؟',
     'cash_session_blind_close' => 'الجرد الأعمى عند إغلاق الدرج',
+    'print_section' => 'الطباعة',
+    'print_footer_text' => 'سطر التذييل في المطبوعات',
+    'print_footer_hint' => 'يظهر أسفل الفاتورة والإيصال (مثال: شكرًا لتعاملكم معنا).',
+    'print_logo' => 'شعار الطباعة',
+    'print_logo_hint' => 'صورة PNG أو JPG حتى 2 ميجابايت، تظهر أعلى الفاتورة المطبوعة A4.',
 ];
