@@ -44,7 +44,9 @@ return new class extends Migration
             $table->timestamp('remitted_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['business_id', 'document_type', 'document_id']);
+            // MySQL error 1059 (CI run #17): the auto-generated
+            // name is 67 chars, over MySQL's 64-char limit.
+            $table->unique(['business_id', 'document_type', 'document_id'], 'sda_business_doc_unique');
             $table->index(['business_id', 'status', 'period_start']);
         });
 

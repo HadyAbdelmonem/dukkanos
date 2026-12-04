@@ -4626,3 +4626,27 @@ deleted, 3.81 MiB total, manifest 20,003 bytes; exclusions clean (no
 no binaries, no TODOs/stubs in the changed code; longest new index name
 48 chars; no nullOnDelete-without-nullable. Real MySQL 8.4 verification
 waits for CI after the push.
+
+## 158. CI run #17 fix — stamp duty index name (5 Dec 2026 ~01:10 EET)
+
+The joint Phases 11+12+13 push (GitHub `21fcba55`) triggered CI run #17
+(https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47440347328):
+Lint, Vitest, vue-tsc, Vite build, security audit and the E2E smoke all
+passed, but the **Migrate fresh + seed job FAILED** at migration
+2026_12_04_000226_stamp_duty: MySQL error 1059 — the auto-generated
+unique index name
+`stamp_duty_assessments_business_id_document_type_document_id_unique`
+is 67 characters, over MySQL's 64-character identifier limit (sqlite
+passed silently). Root cause in the guard too: `IndexNameLengthTest`
+took only the FIRST `Schema::create` table name in a file, so for the
+three-table 000226 file it computed the name as
+`stamp_duty_rules_...` (61 chars, fine) instead of the real
+`stamp_duty_assessments_...` (67 chars). Fix (this commit): the unique
+gets the explicit short name `sda_business_doc_unique` (24 chars), and
+the guard test now resolves the table PER Schema block. Deliberate-
+failure proof: the new guard fails on the old migration (flags the
+67-char name) and passes with the fix; StampDutyTest + TaxReportsTest
+15 passed. Full suite after the fix: **1449 passed (20541 assertions)**;
+Pint PASS 1509; PHPStan OK L6. The fix was pushed as a follow-up
+snapshot under the same approval (CI-fix pushes follow the CI #13
+precedent); CI run #18 is the verification.
