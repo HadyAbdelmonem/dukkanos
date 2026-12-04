@@ -4399,3 +4399,38 @@ owns E10.2/E10.3 — all four E-cases are covered and verified. Gates unchanged:
 Phase 4 OPEN (accountant TBD), Alpha Pilot explicitly OPEN and blocked, Phase 9
 + Phase 10 gate reviews after the push + CI green. Next: the joint push on
 Hady's approval click, with the change list shown first.
+
+## 127. Joint push of Phases 8+9+10 — PUSHED (4 Dec 2026 ~05:07 EET)
+
+Hady approved the push ("تمام ارفع ٣ مراحل", 4 Dec 2026 05:02 EET). Single
+snapshot, changed paths only: **497 paths, 4.62 MiB, manifest 25,506 bytes**,
+base local commit `34024f6` (GitHub head `82b8207a`) → local HEAD `4f317c8`
+(34 unpushed local commits, `86d90ab`–`4f317c8`). Remote head verified after the
+push: **`9c34d3db89bea8f386eac57329d8b20632aa48e3`** (message "DukkanOS: Phases
+8, 9, 10 complete (snapshot) - sales, cash, collections, reports, alerts,
+digest"); the remote head matched the recorded `82b8207a` before the push (no
+concurrent writes). Spot-checked remotely: `DigestBuilder.php` (F10.7) is on
+main with the exact local content. Sync record updated (19 entries). Two
+things happened on the way to the push: (1) PHP 8.4 had been wiped a fourth
+time by a platform-side VM reset — restored via the lock-free pounce in ~1
+minute (PHP 8.4.28 verified, all extensions present); (2) the snapshot
+transport carries UTF-8 text only and cannot push binary files, and the two
+XB Riyaz font copies (2.20 MiB) were in the set — fixed in commit `ecdc709`
+before pushing: `ReportExportService` now resolves XB Riyaz from mPDF's own
+vendor bundle (its default fontdata already registers `xbriyaz` with useOTL,
+and the `+` union had kept the default entry all along, so the copies were
+never resolved); the copies were deleted from the repo and ReportExportTest
+still passes 10/10 (112 assertions), Pint PASS, PHPStan OK. The review doc was
+corrected for the new scope (commit `4f317c8`). Exclusions held (no
+`.github/workflows/ci.yml`, no `public/favicon.ico`); no sensitive paths; no
+binary files in the snapshot. Next: CI on real MySQL 8.4 (triggered by the
+push) — read via the browser Actions page; Phase 9 + Phase 10 gate reviews
+after CI green. CI run #15 (https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47256668646, workflow ci.yml) checked 05:07 EET: IN PROGRESS — 5 jobs green already (PHPStan 41s, Vitest 24 passed, vue-tsc 33s, Vite build 27s, security audit 13s), 4 running (Pest on MySQL 8.4, Lint, migrate fresh + seed, E2E Playwright), no failures so far; 5 warning annotations (Node.js 20 deprecation notices, pre-existing).
+
+CI run #15 — FAILED (checked 05:22 EET; run completed 05:18 EET, total 12m 4s). 8 of 9 jobs passed: Lint 1m 14s, PHPStan 41s, Vitest 24 passed 29s, vue-tsc 33s, Vite build 27s, migrate fresh + seed 1m 8s, security audit 13s, E2E Playwright 1m 13s. Only Backend tests (Pest on MySQL 8.4) failed — 11m 59s, 6 failed / 1224 passed (10914 assertions), exit code 2. The 6 failures, all green locally on SQLite (1230 passed), i.e. MySQL-only: (1) CashAccountsCenterTest "it shows the last reconciliation date and hides money from a user w…" — QueryException 1452 FK violation (CashAccountsCenterTest.php:274); (2) DayCloseTest "it reconciles the day per a…" — arrays not identical, 'sales_receipts'/'refunds' order swapped (DayCloseTest.php:370); (3) DayCloseTest "it drills down from every t…" — lines.0.categories.0.category expected 'sales_receipts', actual 'refunds' (DayCloseTest.php:568); (4) DigestTest "daily digest is sent when due…" — expected OwnerDigestMail mailable was not sent (DigestTest.php:74); (5) ExpensesTest "it validates category, vendor, branch and incurred date (E9.5)" — QueryException 1452 FK violation (tests/Pest.php:117; ExpensesTest.php:350); (6) SalesInvoicesTest "it lists cuttable cable rolls for the form picker" — QueryException 1452 FK violation (SalesInvoicesTest.php:714). No fix attempted; failure analysis is the next step. Phase 9 + Phase 10 gate reviews wait for CI green.
+
+**CI #15 fix (4 Dec 2026, local commits `380b801` + `771e864`; fix snapshot + its record in §129 follow below):** all 6 root-caused from the raw CI log (job-logs.txt) — every one a SQLite-coincidence the MySQL engine does not share. (1) `cash_reconciliations_counted_by_foreign`, `counted_by = 1` with no user 1 on MySQL: the CashReconciliation factory defaulted `counted_by` to the literal 1; MySQL's auto-increment survives rolled-back test transactions, so id 1 need not exist (CI ids were 83/95/1001). Fix: factory now uses `User::factory()`. (2)+(3) DayClose categories came back `[refunds, other_income, transfers_out, sales_receipts]` — exactly MySQL's JSON key order (object keys re-sorted on write by key length, then lexicographically: refunds 7, other_income 12, transfers_out 13, sales_receipts 14); totals were all correct, only the key order differed. Fix: `DayCloseLine` now imposes the canonical `DayCloseCategory::CATEGORIES` order on READ via a get-only accessor (the `array` cast still applies on write; the stored snapshot is unchanged), and the test expects the canonical order `[sales_receipts, refunds, transfers_out, other_income]`. (4) The digest mail WAS sent on MySQL — the failing assertion was the second `assertSent` with a callback (MailFake.php:93 is the callback path, not the count path): the callback compared the payload's `business_id` to the OWNER's user id; on SQLite the two counters coincide, on MySQL they drift. Fix: compare to the business id. (5) `branches_business_id_foreign`, `business_id = 95` with no such business: the test destructured `conversionProduct()` (which returns `[$product, ...]`) as `$otherBusiness` and fed the PRODUCT's id in as `business_id` — passing on SQLite only by cross-table id coincidence. Fix: a real second business via `Business::factory()->create()`. (6) `warehouses_branch_id_foreign`, `branch_id = 1` with no branch 1: the second warehouse used the Warehouse factory's literal-1 `branch_id` default. Fix: pass the fixture's real branch. Verified locally after the fixes: the 5 affected files 59 passed (959 assertions); **full suite 1230 passed (10992 assertions)** in 274.25s, log-equivalent run on `/tmp/dukkanos_ci15_full.sqlite`; Pint PASS on the changed files; PHPStan OK on the model + factory. No production logic changed except the DayCloseLine read-order accessor (totals, snapshot and drill-down URLs unchanged).
+
+## 128. Decision: build Phases 11, 12, 13 next, then push them (Hady, 4 Dec 2026 ~05:12 EET)
+
+"بعد ما تخلص كل حاجه كمل شغل علي ٣ مراحل كمان وهم ١١ و ١٢ و١٣ وبعد كدا ارفعهم" — after everything (CI #15 + Phase 9/10 gate reviews) is done, build Phases 11, 12 and 13, then push them. Scope from the Roadmap: Phase 11 — Financial statements & period close (6 F-IDs, incl. F11.3 point-in-time reconstruction of historical receivables/advances — the F10.3 residual's home); Phase 12 — UX hardening, printing, security, PDPL, hourly backups & DR (14 F-IDs, incl. F12.2 minimum printing, F12.7/F12.9 security essentials, F12.11 hourly encrypted backups — the Alpha Pilot pull-forwards); Phase 13 — Withholding/stamp taxes & e-invoice (5 F-IDs; e-invoice must follow current ETA requirements). Same rules as before: one F-ID at a time, full verification after each feature, local commits, no push until the review + his approval click with the change list shown first. Sequencing note (Roadmap Q14, line 615): the accountant reviewer must be named before Phase 11/12 sign-off — the build can proceed, but the Phase 11 and 12 gate reviews need the reviewer. The Alpha Pilot gate still stays explicitly OPEN until the reviewer is named and the Phase 12 pull-forwards are done.

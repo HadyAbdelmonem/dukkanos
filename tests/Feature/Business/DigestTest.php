@@ -71,8 +71,11 @@ test('daily digest is sent when due, with the right period and numbers', functio
     artisan('digest:send')->assertExitCode(0);
 
     Mail::assertSent(OwnerDigestMail::class, 1);
-    Mail::assertSent(OwnerDigestMail::class, function (OwnerDigestMail $mail) use ($owner): bool {
-        return $mail->payload['business_id'] === (int) $owner->getKey()
+    // The payload carries the BUSINESS id — comparing it to the
+    // owner's USER id only passed on SQLite, where the two
+    // counters coincide; on MySQL they drift apart (CI #15).
+    Mail::assertSent(OwnerDigestMail::class, function (OwnerDigestMail $mail) use ($business): bool {
+        return $mail->payload['business_id'] === (int) $business->getKey()
             && $mail->payload['sales']['net_sales'] === '80.0000';
     });
 

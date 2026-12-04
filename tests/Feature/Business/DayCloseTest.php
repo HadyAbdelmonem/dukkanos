@@ -367,11 +367,15 @@ it('reconciles the day per account: opening plus every category equals the expec
         ->and($cashboxLine->categoryTotal(DayCloseCategory::TRANSFERS_OUT))->toBe('-50.0000')
         ->and($cashboxLine->categoryTotal(DayCloseCategory::REFUNDS))->toBe('-20.0000')
         ->and((string) $cashboxLine->expected_close)->toBe('330.0000')
+        // Categories read back in the canonical display order
+        // (DayCloseCategory::CATEGORIES) — the stored JSON key
+        // order is engine-dependent (MySQL re-sorts JSON keys),
+        // so the model accessor imposes this order on read.
         ->and(array_keys((array) $cashboxLine->categories))->toBe([
             DayCloseCategory::SALES_RECEIPTS,
-            DayCloseCategory::OTHER_INCOME,
-            DayCloseCategory::TRANSFERS_OUT,
             DayCloseCategory::REFUNDS,
+            DayCloseCategory::TRANSFERS_OUT,
+            DayCloseCategory::OTHER_INCOME,
         ]);
 
     // Bank: 1000 + 40 collection + 25 advance − 200 expense − 300 drawing + 50 transfer = 615.

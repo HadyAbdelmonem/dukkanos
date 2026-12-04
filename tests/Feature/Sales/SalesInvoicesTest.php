@@ -711,8 +711,13 @@ it('lists cuttable cable rolls for the form picker', function () {
         'warehouse_id' => (int) $warehouse->getKey(),
     ], $owner);
 
+    // The factory's default branch_id is a literal 1 that may
+    // not exist on MySQL (auto-increment survives rolled-back
+    // test transactions — CI #15: 1452). Use the fixture's real
+    // branch, in this business.
     $otherWarehouse = Warehouse::factory()->create([
         'business_id' => $business->getKey(),
+        'branch_id' => $warehouse->branch_id,
     ]);
     $otherRoll = app(CreateCableRollAction::class)($business, $meterProduct, [
         'original_length_m' => '50',

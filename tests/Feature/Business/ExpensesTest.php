@@ -345,8 +345,12 @@ it('validates category, vendor, branch and incurred date (E9.5)', function (): v
         'incurred_at' => '2026-12-04',
     ])->assertStatus(422);
 
-    // A branch of another business is refused.
-    [$otherBusiness] = conversionProduct();
+    // A branch of another business is refused. (conversionProduct
+    // returns [$product, ...] — destructuring it as a business
+    // fed the PRODUCT's id in as business_id, which only passed
+    // on SQLite by cross-table id coincidence; on MySQL it is a
+    // 1452 — CI #15.)
+    $otherBusiness = Business::factory()->create();
     $foreignBranch = createBranch(['business_id' => $otherBusiness->getKey()]);
     actingAs($owner);
     postJson("/businesses/{$business->getKey()}/expenses", [

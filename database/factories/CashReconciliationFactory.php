@@ -7,6 +7,7 @@ namespace Database\Factories;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashReconciliation;
+use App\Modules\Identity\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -27,7 +28,11 @@ final class CashReconciliationFactory extends Factory
             'counted_closing' => '1000.0000',
             'variance' => '0.0000',
             'status' => CashReconciliation::STATUS_DRAFT,
-            'counted_by' => 1,
+            // A real user, never a literal id: on MySQL the
+            // auto-increment counter survives rolled-back test
+            // transactions, so id 1 may not exist when a later
+            // test runs (CI #15: 1452 on the center test).
+            'counted_by' => User::factory(),
         ];
     }
 }
