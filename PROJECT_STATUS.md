@@ -4650,3 +4650,49 @@ failure proof: the new guard fails on the old migration (flags the
 Pint PASS 1509; PHPStan OK L6. The fix was pushed as a follow-up
 snapshot under the same approval (CI-fix pushes follow the CI #13
 precedent); CI run #18 is the verification.
+
+## 159. CI run #18 fix — 5 MySQL-only failures (5 Dec 2026 ~01:50 EET)
+
+CI run #18 (https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47444325953,
+on the CI #17 fix `830a2acd`): the other 8 jobs all green, but the
+**Backend tests job FAILED with 5 failures, 1444 passed (20519
+assertions)** — all five pass on SQLite, all five MySQL-only:
+
+1. **BackupTest "staging verify passes for a good point" + "restores
+   the tenant to the point"** — `BackupRestoreService::stagingConnection()`
+   returned the bare name `backup_staging` when the live DB is MySQL, but
+   no `backup_staging` connection exists in `config/database.php`, so every
+   staging verification threw "Database connection [backup_staging] not
+   configured" and the restore rolled back. Fix: if the connection is
+   configured, use it as-is (production path); else if the default is a
+   file sqlite DB, copy it (existing test path); **else build a scratch
+   sqlite DB from the migrations** (`tempnam` + config + `DB::purge` +
+   `Artisan::call('migrate', ['--database' => $name, '--force' => true])`),
+   with the path stored so `cleanupStaging` unlinks it.
+2. **EstimateLabellingTest (FK 1452)** — `PurchaseReturnFactory` defaulted
+   `purchase_invoice_id` to literal `1`; on MySQL id 1 does not exist after
+   rolled-back transactions. Fix: all four FKs now real factories
+   (`Business`, `PurchaseInvoice`, `Supplier`, `Warehouse`).
+3. **VatReturnTest (FK 1452)** — `WarehouseFactory` defaulted `branch_id`
+   to literal `1`. Fix: `business_id => Business::factory()`,
+   `branch_id => Branch::factory()`.
+4. **EinvoiceTest (retry `retried` = 0, expected 1)** — the fake gateway
+   deduped by `md5(json_encode($document))`; the retry resubmits the STORED
+   payload read back from a JSON column, and MySQL re-sorts JSON object keys
+   on write, so the re-read document hashed differently and the dedup
+   missed. Fix: the hash is computed over a canonicalized document
+   (recursive ksort on associative levels; list order preserved). The real
+   gateway uses idempotency keys, not payload hashes — no production impact.
+5. **Cascade fix:** `PurchaseInvoiceFactory` `business_id`/`supplier_id`
+   literal `1` → `Business::factory()`/`Supplier::factory()` (needed
+   because PurchaseReturnFactory now creates an invoice through this default).
+
+Verification (local, after a platform restart wiped PHP — restored via the
+lock-free pounce, PHP 8.4.28 + gd/zip confirmed — and one Pint style issue
+in the new staging code fixed): the 4 failing test files pass locally
+(37 tests); **full suite 1449 passed (20541 assertions)**; Pint PASS 1509;
+PHPStan OK L6. Local commit `f9f15fd` (5 files, +112/−9). The fix is pushed
+as a follow-up snapshot under the same approval (CI-fix pushes follow the
+CI #13 precedent); CI run #19 is the verification. Carried residual: the
+remaining ~20 factories still defaulting FKs to literal `1` are untouched
+— their tests pass on MySQL today (they override or id 1 exists).

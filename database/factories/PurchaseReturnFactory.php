@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Modules\Business\Models\Business;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseReturn;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,10 +22,16 @@ final class PurchaseReturnFactory extends Factory
     public function definition(): array
     {
         return [
-            'business_id' => 1,
-            'purchase_invoice_id' => 1,
-            'supplier_id' => 1,
-            'warehouse_id' => 1,
+            // Real related factories, never literal ids: on MySQL
+            // the auto-increment counter survives rolled-back test
+            // transactions, so id 1 may not exist when a later
+            // test runs (CI #18: EstimateLabellingTest created a
+            // return without purchase_invoice_id and the literal
+            // 1 failed with 1452).
+            'business_id' => Business::factory(),
+            'purchase_invoice_id' => PurchaseInvoice::factory(),
+            'supplier_id' => Supplier::factory(),
+            'warehouse_id' => Warehouse::factory(),
             'quarantine_warehouse_id' => null,
             'document_number' => 'PRT-0001',
             'status' => PurchaseReturn::STATUS_DRAFT,

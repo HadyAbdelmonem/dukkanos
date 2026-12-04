@@ -64,7 +64,17 @@ final class FakeEinvoiceGateway implements EinvoiceGateway
         // identical payload resubmitted (a retry after a
         // timeout) returns the ORIGINAL submission UUIDs —
         // never a second submission.
-        $hash = md5((string) json_encode($document));
+        //
+        // CI run #18 (5 Dec 2026): the hash used to be
+        // md5(json_encode($document)) — but the retry resubmits
+        // the STORED payload, read back from a JSON column, and
+        // MySQL re-sorts JSON object keys on write (by key
+        // length, then lexicographically), so the re-read
+        // document hashed differently, the dedup missed, and
+        // the retry was refused as a second submission. The
+        // hash is now computed over the canonically sorted
+        // document, so the key order never matters.
+        $hash = md5((string) json_encode($this->canonicalize($document)));
 
         if ($this->deduplicate && isset($this->byPayloadHash[$hash])) {
             return [
@@ -137,5 +147,28 @@ final class FakeEinvoiceGateway implements EinvoiceGateway
         $this->statuses[$submissionUuid] = 'cancelled';
 
         return ['status' => 'cancelled'];
+    }
+
+    /**
+     * The canonical form of a document for hashing: every
+     * associative level sorted by key, so two documents that
+     * differ only in key order hash identically. List levels
+     * (integer keys) keep their order — reordering lines would
+     * be a different document.
+     *
+     * @param  array<string, mixed>  $document
+     * @return array<string, mixed>
+     */
+    private function canonicalize(array $document): array
+    {
+        foreach ($document as $key => $value) {
+            if (is_array($value)) {
+                $document[$key] = $this->canonicalize($value);
+            }
+        }
+
+        ksort($document);
+
+        return $document;
     }
 }

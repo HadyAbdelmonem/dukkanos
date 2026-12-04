@@ -11,6 +11,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -295,10 +296,26 @@ final class BackupRestoreService
      * SQLite file: it is copied to a scratch file and restored into
      * that. In production the configured staging connection is a
      * dedicated (migrated) database.
+     *
+     * CI run #18 (5 Dec 2026): with a MySQL live database and NO
+     * staging connection configured, this returned the bare
+     * `backup_staging` name — a connection that does not exist in
+     * config/database.php — so every staging verification threw
+     * "Database connection [backup_staging] not configured" and
+     * both restore tests failed. The fallback below builds a
+     * scratch SQLite database from the migrations instead: the
+     * staging database is only a verification scratchpad, so its
+     * engine does not need to match the live engine.
      */
     private function stagingConnection(Business $business): string
     {
         $name = (string) config('backup.staging_connection', 'backup_staging');
+
+        // A configured staging connection (a dedicated, migrated
+        // staging database in production) is used as-is.
+        if (config("database.connections.{$name}") !== null) {
+            return $name;
+        }
 
         if (config('database.default') === 'sqlite') {
             $livePath = (string) config('database.connections.sqlite.database');
@@ -326,6 +343,34 @@ final class BackupRestoreService
                 }
             }
         }
+
+        // No staging connection is configured and the live
+        // database is not a SQLite file (MySQL in CI): build a
+        // scratch SQLite database from the migrations and verify
+        // into it.
+        $scratch = tempnam(sys_get_temp_dir(), 'dukkanos-staging-');
+
+        if ($scratch === false) {
+            throw new \RuntimeException('Could not create a staging database file.');
+        }
+
+        config([
+            "database.connections.{$name}" => [
+                'driver' => 'sqlite',
+                'database' => $scratch,
+                'prefix' => '',
+                'foreign_key_constraints' => true,
+            ],
+        ]);
+
+        DB::purge($name);
+
+        Artisan::call('migrate', [
+            '--database' => $name,
+            '--force' => true,
+        ]);
+
+        $this->stagingScratchPath = $scratch;
 
         return $name;
     }

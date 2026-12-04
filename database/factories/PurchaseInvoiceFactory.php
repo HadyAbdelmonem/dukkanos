@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Modules\Business\Models\Business;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,9 +20,14 @@ final class PurchaseInvoiceFactory extends Factory
     public function definition(): array
     {
         return [
-            'business_id' => 1,
+            // Real related factories, never literal ids: on MySQL
+            // the auto-increment counter survives rolled-back test
+            // transactions, so id 1 may not exist when a later
+            // test runs (CI #18 — the PurchaseReturn factory
+            // creates an invoice through this default).
+            'business_id' => Business::factory(),
             'branch_id' => null,
-            'supplier_id' => 1,
+            'supplier_id' => Supplier::factory(),
             'warehouse_id' => null,
             'purchase_order_id' => null,
             'document_number' => 'PI-0001',
