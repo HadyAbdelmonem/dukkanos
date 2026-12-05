@@ -99,138 +99,231 @@ function testDrive(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("backups.title") }}</h1>
-        <p>{{ $t("backups.destination") }}: {{ destination }}</p>
-        <p v-if="locked">{{ $t("backups.locked") }}</p>
-        <p v-if="!enabled">{{ $t("backups.paused") }}</p>
-        <p v-if="latestAt">{{ $t("backups.latest") }}: {{ latestAt }}</p>
-        <p v-if="gapMinutes !== null">{{ $t("backups.gap_minutes") }}: {{ gapMinutes }}</p>
-        <p>{{ $t("backups.consecutive_failures") }}: {{ consecutiveFailures }}</p>
-        <p>
-            {{ $t("backups.retention") }}:
-            {{ $t("backups.retention_hourly", { count: String(retention.hourly) }) }}،
-            {{ $t("backups.retention_daily", { count: String(retention.daily) }) }}،
-            {{ $t("backups.retention_monthly", { count: String(retention.monthly) }) }}
-        </p>
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("backups.title") }}</h1>
 
-        <div v-if="canManage">
-            <button type="button" :disabled="runForm.processing" @click="runBackup">
-                {{ $t("backups.backup_now") }}
-            </button>
-            <button v-if="enabled" type="button" :disabled="pauseForm.processing" @click="pause">
-                {{ $t("backups.pause") }}
-            </button>
-            <button v-else type="button" :disabled="resumeForm.processing" @click="resume">
-                {{ $t("backups.resume") }}
-            </button>
-        </div>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                <p class="text-slate-600">{{ $t("backups.destination") }}: {{ destination }}</p>
+                <p v-if="locked" class="mt-1 text-slate-600">{{ $t("backups.locked") }}</p>
+                <p v-if="!enabled" class="mt-1 text-slate-600">{{ $t("backups.paused") }}</p>
+                <p v-if="latestAt" class="mt-1 text-slate-600">
+                    {{ $t("backups.latest") }}: {{ latestAt }}
+                </p>
+                <p v-if="gapMinutes !== null" class="mt-1 text-slate-600">
+                    {{ $t("backups.gap_minutes") }}: {{ gapMinutes }}
+                </p>
+                <p class="mt-1 text-slate-600">
+                    {{ $t("backups.consecutive_failures") }}: {{ consecutiveFailures }}
+                </p>
+                <p class="mt-1 text-slate-600">
+                    {{ $t("backups.retention") }}:
+                    {{ $t("backups.retention_hourly", { count: String(retention.hourly) }) }}،
+                    {{ $t("backups.retention_daily", { count: String(retention.daily) }) }}،
+                    {{ $t("backups.retention_monthly", { count: String(retention.monthly) }) }}
+                </p>
+            </div>
 
-        <h2>{{ $t("backups.drive") }}</h2>
-        <p>{{ $t(drive.gateReason) }}</p>
-        <p v-if="!drive.configEnabled && !drive.approvalRecorded">
-            {{ $t("backups.drive_disabled") }}
-        </p>
-        <p v-if="drive.approvalRecorded">
-            {{ $t("backups.drive_approval_label") }}: {{ drive.approvalRef }}
-        </p>
-        <p v-if="drive.connected">{{ $t("backups.drive_folder") }}: {{ drive.folderName }}</p>
-        <p v-if="drive.quota !== null">
-            {{ $t("backups.drive_quota") }}:
-            {{
-                $t("backups.drive_quota_used", {
-                    used: String(drive.quota.used),
-                    limit: String(drive.quota.limit ?? "—"),
-                })
-            }}
-        </p>
-        <p v-if="drive.lastCopiedAt">
-            {{ $t("backups.drive_last_copy") }}: {{ drive.lastCopiedAt }}
-        </p>
-        <p v-else-if="drive.connected">{{ $t("backups.drive_never_copied") }}</p>
-
-        <div v-if="canManage && drive.isOwner">
-            <form
-                v-if="drive.configEnabled && !drive.approvalRecorded"
-                @submit.prevent="recordApproval"
-            >
-                <label>
-                    {{ $t("backups.drive_approval_label") }}
-                    <input v-model="approvalForm.approval_ref" type="text" />
-                </label>
-                <p>{{ $t("backups.drive_approval_hint") }}</p>
-                <button type="submit" :disabled="approvalForm.processing">
-                    {{ $t("backups.drive_approval_recorded") }}
+            <div v-if="canManage" class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    :disabled="runForm.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    @click="runBackup"
+                >
+                    {{ $t("backups.backup_now") }}
                 </button>
-            </form>
-            <a
-                v-if="drive.canConnect && !drive.connected"
-                :href="`/businesses/${business.id}/backups/drive/connect`"
-            >
-                {{ $t("backups.drive_connect") }}
-            </a>
-            <button
-                v-if="drive.connected"
-                type="button"
-                :disabled="testForm.processing"
-                @click="testDrive"
-            >
-                {{ $t("backups.drive_test") }}
-            </button>
-            <button
-                v-if="drive.connected"
-                type="button"
-                :disabled="disconnectForm.processing"
-                @click="disconnectDrive"
-            >
-                {{ $t("backups.drive_disconnect") }}
-            </button>
-        </div>
+                <button
+                    v-if="enabled"
+                    type="button"
+                    :disabled="pauseForm.processing"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    @click="pause"
+                >
+                    {{ $t("backups.pause") }}
+                </button>
+                <button
+                    v-else
+                    type="button"
+                    :disabled="resumeForm.processing"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    @click="resume"
+                >
+                    {{ $t("backups.resume") }}
+                </button>
+            </div>
 
-        <h2>{{ $t("backups.title") }}</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>{{ $t("backups.intended_at") }}</th>
-                    <th>{{ $t("backups.status") }}</th>
-                    <th>{{ $t("backups.size") }}</th>
-                    <th>{{ $t("backups.checksum") }}</th>
-                    <th>{{ $t("backups.drive") }}</th>
-                    <th>{{ $t("backups.failure_reason") }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="point in points" :key="point.id">
-                    <td>{{ point.intended_at }}</td>
-                    <td>{{ point.status }}</td>
-                    <td>{{ point.size_bytes ?? "—" }}</td>
-                    <td>{{ point.checksum ? point.checksum.slice(0, 12) : "—" }}</td>
-                    <td>{{ point.drive_file_id ? $t("backups.drive_copied") : "—" }}</td>
-                    <td>{{ point.failure_reason ?? "—" }}</td>
-                    <td>
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-semibold">{{ $t("backups.drive") }}</h2>
+                <p class="text-sm text-slate-600">{{ $t(drive.gateReason) }}</p>
+                <p
+                    v-if="!drive.configEnabled && !drive.approvalRecorded"
+                    class="text-sm text-slate-600"
+                >
+                    {{ $t("backups.drive_disabled") }}
+                </p>
+                <p v-if="drive.approvalRecorded" class="text-sm text-slate-600">
+                    {{ $t("backups.drive_approval_label") }}: {{ drive.approvalRef }}
+                </p>
+                <p v-if="drive.connected" class="text-sm text-slate-600">
+                    {{ $t("backups.drive_folder") }}: {{ drive.folderName }}
+                </p>
+                <p v-if="drive.quota !== null" class="text-sm text-slate-600">
+                    {{ $t("backups.drive_quota") }}:
+                    {{
+                        $t("backups.drive_quota_used", {
+                            used: String(drive.quota.used),
+                            limit: String(drive.quota.limit ?? "—"),
+                        })
+                    }}
+                </p>
+                <p v-if="drive.lastCopiedAt" class="text-sm text-slate-600">
+                    {{ $t("backups.drive_last_copy") }}: {{ drive.lastCopiedAt }}
+                </p>
+                <p v-else-if="drive.connected" class="text-sm text-slate-600">
+                    {{ $t("backups.drive_never_copied") }}
+                </p>
+
+                <div v-if="canManage && drive.isOwner" class="flex flex-col gap-3">
+                    <form
+                        v-if="drive.configEnabled && !drive.approvalRecorded"
+                        class="flex flex-col gap-4"
+                        @submit.prevent="recordApproval"
+                    >
+                        <div>
+                            <label
+                                for="approval_ref"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("backups.drive_approval_label") }}
+                            </label>
+                            <input
+                                id="approval_ref"
+                                v-model="approvalForm.approval_ref"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ $t("backups.drive_approval_hint") }}
+                            </p>
+                        </div>
+                        <button
+                            type="submit"
+                            :disabled="approvalForm.processing"
+                            class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                        >
+                            {{ $t("backups.drive_approval_recorded") }}
+                        </button>
+                    </form>
+                    <div class="flex flex-wrap gap-2">
                         <a
-                            v-if="point.status === 'succeeded'"
-                            :href="`/businesses/${business.id}/backups/${point.id}/download`"
+                            v-if="drive.canConnect && !drive.connected"
+                            :href="`/businesses/${business.id}/backups/drive/connect`"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         >
-                            {{ $t("backups.download") }}
+                            {{ $t("backups.drive_connect") }}
                         </a>
-                        <Link
-                            v-if="point.status === 'succeeded' && canManage"
-                            :href="`/businesses/${business.id}/backups/${point.id}/restore`"
+                        <button
+                            v-if="drive.connected"
+                            type="button"
+                            :disabled="testForm.processing"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            @click="testDrive"
                         >
-                            {{ $t("backups.restore") }}
-                        </Link>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                            {{ $t("backups.drive_test") }}
+                        </button>
+                        <button
+                            v-if="drive.connected"
+                            type="button"
+                            :disabled="disconnectForm.processing"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            @click="disconnectDrive"
+                        >
+                            {{ $t("backups.drive_disconnect") }}
+                        </button>
+                    </div>
+                </div>
+            </section>
 
-        <h2>{{ $t("backups.restores") }}</h2>
-        <ul>
-            <li v-for="restore in restores" :key="restore.id">
-                {{ restore.created_at }} — {{ restore.status }}
-                <span v-if="restore.failure_reason">({{ restore.failure_reason }})</span>
-            </li>
-        </ul>
+            <h2 class="text-base font-semibold">{{ $t("backups.title") }}</h2>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50 text-start">
+                            <th class="px-4 py-2 font-medium text-slate-700">
+                                {{ $t("backups.intended_at") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium text-slate-700">
+                                {{ $t("backups.status") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium text-slate-700">
+                                {{ $t("backups.size") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium text-slate-700">
+                                {{ $t("backups.checksum") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium text-slate-700">
+                                {{ $t("backups.drive") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium text-slate-700">
+                                {{ $t("backups.failure_reason") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium text-slate-700"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="point in points"
+                            :key="point.id"
+                            class="border-b border-slate-100 last:border-0"
+                        >
+                            <td class="px-4 py-2 whitespace-nowrap text-slate-500">
+                                {{ point.intended_at }}
+                            </td>
+                            <td class="px-4 py-2">{{ point.status }}</td>
+                            <td class="px-4 py-2">{{ point.size_bytes ?? "—" }}</td>
+                            <td class="px-4 py-2">
+                                {{ point.checksum ? point.checksum.slice(0, 12) : "—" }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ point.drive_file_id ? $t("backups.drive_copied") : "—" }}
+                            </td>
+                            <td class="px-4 py-2">{{ point.failure_reason ?? "—" }}</td>
+                            <td class="px-4 py-2">
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        v-if="point.status === 'succeeded'"
+                                        :href="`/businesses/${business.id}/backups/${point.id}/download`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("backups.download") }}
+                                    </a>
+                                    <Link
+                                        v-if="point.status === 'succeeded' && canManage"
+                                        :href="`/businesses/${business.id}/backups/${point.id}/restore`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("backups.restore") }}
+                                    </Link>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2 class="text-base font-semibold">{{ $t("backups.restores") }}</h2>
+            <ul class="flex flex-col gap-3">
+                <li
+                    v-for="restore in restores"
+                    :key="restore.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    {{ restore.created_at }} — {{ restore.status }}
+                    <span v-if="restore.failure_reason">({{ restore.failure_reason }})</span>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

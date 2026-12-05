@@ -45,7 +45,20 @@ watch(
 );
 
 function switchLocale(): void {
-    router.post(`/locale/${otherLocale.value}`, {}, { preserveScroll: true });
+    // The locale lives in the session, but the frontend translations
+    // (laravel-vue-i18n) read the active language from <html lang>
+    // ONCE, when the app mounts — an Inertia page swap never reloads
+    // them, so switching locale through Inertia alone changes the
+    // session and re-renders the same Arabic strings. The document
+    // must reload for the new language to take effect.
+    router.post(
+        `/locale/${otherLocale.value}`,
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => window.location.reload(),
+        },
+    );
 }
 
 function logout(): void {

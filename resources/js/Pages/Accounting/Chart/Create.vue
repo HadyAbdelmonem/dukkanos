@@ -33,48 +33,124 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("accounting.chart_account") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("accounting.chart_account") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("accounting.chart_code") }}
-                <input v-model="form.code" type="text" required />
-            </label>
-            <div v-if="form.errors.code">{{ form.errors.code }}</div>
-            <label>
-                {{ $t("accounting.chart_name") }}
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
-            <label>
-                {{ $t("accounting.chart_type") }}
-                <select v-model="form.account_type">
-                    <option v-for="type in props.types" :key="type" :value="type">
-                        {{ $t(`accounting.chart_type_${type}`) }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("accounting.chart_normal_balance") }}
-                <select v-model="form.normal_balance">
-                    <option v-for="balance in props.normalBalances" :key="balance" :value="balance">
-                        {{ $t(`accounting.chart_normal_${balance}`) }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("accounting.chart_account") }}
-                <select v-model="form.parent_id">
-                    <option value="">{{ $t("accounting.chart_no_parent") }}</option>
-                    <option v-for="account in props.accounts" :key="account.id" :value="account.id">
-                        {{ account.code }} — {{ account.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.parent_id">{{ form.errors.parent_id }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("app.actions.save") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="code" class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.chart_code") }}
+                        </label>
+                        <input
+                            id="code"
+                            v-model="form.code"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.code" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.code }}
+                        </div>
+                    </div>
+                    <div>
+                        <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.chart_name") }}
+                        </label>
+                        <input
+                            id="name_ar"
+                            v-model="form.name_ar"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_ar }}
+                        </div>
+                    </div>
+                    <div>
+                        <label for="name_en" class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.chart_name_en") }}
+                        </label>
+                        <input
+                            id="name_en"
+                            v-model="form.name_en"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_en }}
+                        </div>
+                    </div>
+                    <div>
+                        <label for="account_type" class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.chart_type") }}
+                        </label>
+                        <select
+                            id="account_type"
+                            v-model="form.account_type"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option v-for="type in props.types" :key="type" :value="type">
+                                {{ $t(`accounting.chart_type_${type}`) }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label
+                            for="normal_balance"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("accounting.chart_normal_balance") }}
+                        </label>
+                        <select
+                            id="normal_balance"
+                            v-model="form.normal_balance"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="balance in props.normalBalances"
+                                :key="balance"
+                                :value="balance"
+                            >
+                                {{ $t(`accounting.chart_normal_${balance}`) }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="parent_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("accounting.chart_account") }}
+                    </label>
+                    <select
+                        id="parent_id"
+                        v-model="form.parent_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("accounting.chart_no_parent") }}</option>
+                        <option
+                            v-for="account in props.accounts"
+                            :key="account.id"
+                            :value="account.id"
+                        >
+                            {{ account.code }} — {{ account.name_ar }}
+                        </option>
+                    </select>
+                    <div v-if="form.errors.parent_id" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.parent_id }}
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.actions.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

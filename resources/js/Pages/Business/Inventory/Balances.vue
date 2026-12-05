@@ -25,11 +25,20 @@ const props = defineProps<{
                 {{ $t("stock.balances") }} — {{ props.warehouse.name }}
             </h1>
 
-            <ul class="flex flex-col gap-2">
-                <li v-for="balance in props.balances.data" :key="balance.id">
-                    {{ $t("stock.product") }} #{{ balance.product_id }} — {{ $t("stock.on_hand") }}:
-                    {{ balance.on_hand }} — {{ $t("stock.reserved") }}: {{ balance.reserved }} —
-                    {{ $t("stock.average_cost") }}: {{ balance.average_cost }}
+            <ul class="flex flex-col gap-3">
+                <li
+                    v-for="balance in props.balances.data"
+                    :key="balance.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    <span class="font-medium"
+                        >{{ $t("stock.product") }} #{{ balance.product_id }}</span
+                    >
+                    <span class="text-slate-500">
+                        — {{ $t("stock.on_hand") }}: {{ balance.on_hand }} —
+                        {{ $t("stock.reserved") }}: {{ balance.reserved }} —
+                        {{ $t("stock.average_cost") }}: {{ balance.average_cost }}
+                    </span>
                 </li>
             </ul>
         </div>

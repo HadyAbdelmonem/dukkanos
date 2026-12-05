@@ -52,72 +52,156 @@ function confirmDelete(): void {
 
 <template>
     <AppLayout :title="$t('units.title')">
-        <h1>{{ $t("units.title") }}</h1>
+        <div class="mx-auto flex max-w-5xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("units.title") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("units.name_ar") }}
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
-            <label>
-                {{ $t("units.name_en") }}
-                <input v-model="form.name_en" type="text" />
-            </label>
-            <div v-if="form.errors.name_en">{{ form.errors.name_en }}</div>
-            <label>
-                {{ $t("units.symbol") }}
-                <input v-model="form.symbol" type="text" required />
-            </label>
-            <div v-if="form.errors.symbol">{{ form.errors.symbol }}</div>
-            <label>
-                {{ $t("units.precision") }}
-                <input v-model.number="form.precision" type="number" min="0" max="3" required />
-            </label>
-            <div v-if="form.errors.precision">{{ form.errors.precision }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("units.create") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.name_ar") }}
+                        </label>
+                        <input
+                            id="name_ar"
+                            v-model="form.name_ar"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_ar }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="name_en" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.name_en") }}
+                        </label>
+                        <input
+                            id="name_en"
+                            v-model="form.name_en"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_en }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="symbol" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.symbol") }}
+                        </label>
+                        <input
+                            id="symbol"
+                            v-model="form.symbol"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.symbol" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.symbol }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="precision" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.precision") }}
+                        </label>
+                        <input
+                            id="precision"
+                            v-model.number="form.precision"
+                            type="number"
+                            min="0"
+                            max="3"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.precision" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.precision }}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("units.create") }}
+                </button>
+            </form>
 
-        <EmptyState v-if="units.data.length === 0" :title="$t('units.empty_units')" />
+            <EmptyState v-if="units.data.length === 0" :title="$t('units.empty_units')" />
 
-        <table v-else>
-            <thead>
-                <tr>
-                    <th>{{ $t("units.name_ar") }}</th>
-                    <th>{{ $t("units.symbol") }}</th>
-                    <th>{{ $t("units.precision") }}</th>
-                    <th>{{ $t("units.products_using") }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="unit in units.data" :key="unit.id">
-                    <td>{{ unit.name_ar }}</td>
-                    <td>{{ unit.symbol }}</td>
-                    <td>{{ unit.precision }}</td>
-                    <td>{{ unit.product_units_count }}</td>
-                    <td>
-                        <a :href="`/businesses/${business.id}/units/${unit.id}/edit`">{{
-                            $t("app.edit")
-                        }}</a>
-                        <button
-                            v-if="unit.product_units_count === 0"
-                            type="button"
-                            @click="deleteId = unit.id"
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("units.name_ar") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("units.symbol") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("units.precision") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("units.products_using") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="unit in units.data"
+                            :key="unit.id"
+                            class="border-t border-slate-200"
                         >
-                            {{ $t("units.delete") }}
-                        </button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                            <td class="px-4 py-2 font-medium">{{ unit.name_ar }}</td>
+                            <td class="px-4 py-2">{{ unit.symbol }}</td>
+                            <td class="px-4 py-2">{{ unit.precision }}</td>
+                            <td class="px-4 py-2">{{ unit.product_units_count }}</td>
+                            <td class="px-4 py-2">
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        :href="`/businesses/${business.id}/units/${unit.id}/edit`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("app.edit") }}
+                                    </a>
+                                    <button
+                                        v-if="unit.product_units_count === 0"
+                                        type="button"
+                                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                        @click="deleteId = unit.id"
+                                    >
+                                        {{ $t("units.delete") }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        <div v-if="units.last_page > 1">
-            <a v-if="units.prev_page_url" :href="units.prev_page_url">{{ $t("app.previous") }}</a>
-            <span>{{ units.current_page }} / {{ units.last_page }}</span>
-            <a v-if="units.next_page_url" :href="units.next_page_url">{{ $t("app.next") }}</a>
+            <div v-if="units.last_page > 1" class="flex items-center gap-3 text-sm">
+                <a
+                    v-if="units.prev_page_url"
+                    :href="units.prev_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.previous") }}
+                </a>
+                <span>{{ units.current_page }} / {{ units.last_page }}</span>
+                <a
+                    v-if="units.next_page_url"
+                    :href="units.next_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.next") }}
+                </a>
+            </div>
         </div>
 
         <ConfirmDialog

@@ -58,32 +58,60 @@ function reverse(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ props.entry.document_number }}</h1>
-        <p>
-            {{ props.entry.status }} — {{ props.entry.currency }} @ {{ props.entry.exchange_rate }}
-        </p>
-        <p>
-            {{ props.entry.period.fiscal_year }} — {{ props.entry.period.period_start }} →
-            {{ props.entry.period.period_end }}
-        </p>
-        <p v-if="props.entry.reversed_by_id">
-            {{ $t("accounting.journal_reversed_by") }} #{{ props.entry.reversed_by_id }}
-        </p>
-        <p v-if="props.sourceLink">
-            <Link :href="props.sourceLink.url">{{ $t(props.sourceLink.label_key) }}</Link>
-        </p>
-        <p v-else>{{ $t("accounting.source_not_available") }}</p>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold">{{ props.entry.document_number }}</h1>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ props.entry.status }} — {{ props.entry.currency }} @
+                        {{ props.entry.exchange_rate }}
+                    </p>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ props.entry.period.fiscal_year }} —
+                        {{ props.entry.period.period_start }} →
+                        {{ props.entry.period.period_end }}
+                    </p>
+                    <p v-if="props.entry.reversed_by_id" class="mt-1 text-sm text-slate-500">
+                        {{ $t("accounting.journal_reversed_by") }} #{{ props.entry.reversed_by_id }}
+                    </p>
+                    <p v-if="props.sourceLink" class="mt-1 text-sm">
+                        <Link
+                            :href="props.sourceLink.url"
+                            class="font-medium text-slate-900 hover:underline"
+                        >
+                            {{ $t(props.sourceLink.label_key) }}
+                        </Link>
+                    </p>
+                    <p v-else class="mt-1 text-sm text-slate-500">
+                        {{ $t("accounting.source_not_available") }}
+                    </p>
+                </div>
+                <button
+                    v-if="props.entry.status === 'posted'"
+                    type="button"
+                    class="shrink-0 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                    @click="reverse"
+                >
+                    {{ $t("accounting.journal_reverse") }}
+                </button>
+            </div>
 
-        <button v-if="props.entry.status === 'posted'" type="button" @click="reverse">
-            {{ $t("accounting.journal_reverse") }}
-        </button>
-
-        <ul>
-            <li v-for="line in props.entry.lines" :key="line.id">
-                {{ line.account_code }} — {{ line.account_name }} — {{ $t("accounting.debit") }}
-                {{ line.debit }} / {{ $t("accounting.credit") }} {{ line.credit }}
-            </li>
-        </ul>
-        <LinkedRecords v-if="props.linkedRecords" :records="props.linkedRecords" />
+            <ul class="flex flex-col gap-2">
+                <li
+                    v-for="line in props.entry.lines"
+                    :key="line.id"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    <span class="font-medium">
+                        {{ line.account_code }} — {{ line.account_name }}
+                    </span>
+                    <span class="text-slate-500">
+                        {{ $t("accounting.debit") }} {{ line.debit }} /
+                        {{ $t("accounting.credit") }} {{ line.credit }}
+                    </span>
+                </li>
+            </ul>
+            <LinkedRecords v-if="props.linkedRecords" :records="props.linkedRecords" />
+        </div>
     </AppLayout>
 </template>

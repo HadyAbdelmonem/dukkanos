@@ -111,3 +111,21 @@ it('the catalog keys used by the frontend resolve in both locales', function () 
     expect(__('catalog.categories'))->toBe('Categories');
     expect(__('catalog.brands'))->toBe('Brands');
 });
+
+it('the party empty-state keys and chart name key resolve in both locales', function () {
+    app()->setLocale('ar');
+    expect(__('parties.no_customer_contacts'))->toBe('لا توجد جهات اتصال بعد.');
+    expect(__('parties.no_customer_addresses'))->toBe('لا توجد عناوين بعد.');
+    expect(__('parties.no_supplier_contacts'))->toBe('لا توجد جهات اتصال بعد.');
+    expect(__('parties.no_supplier_addresses'))->toBe('لا توجد عناوين بعد.');
+    expect(__('parties.no_supplier_product_codes'))->toBe('لا توجد أكواد مورد بعد.');
+    expect(__('accounting.chart_name_en'))->toBe('الاسم بالإنجليزية');
+
+    app()->setLocale('en');
+    expect(__('parties.no_customer_contacts'))->toBe('No contacts yet.');
+    expect(__('parties.no_customer_addresses'))->toBe('No addresses yet.');
+    expect(__('parties.no_supplier_contacts'))->toBe('No contacts yet.');
+    expect(__('parties.no_supplier_addresses'))->toBe('No addresses yet.');
+    expect(__('parties.no_supplier_product_codes'))->toBe('No supplier product codes yet.');
+    expect(__('accounting.chart_name_en'))->toBe('Name (English)');
+});

@@ -56,55 +56,113 @@ function submitSettings(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("catalog.tax") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("catalog.tax") }}</h1>
 
-        <form @submit.prevent="submitSettings">
-            <label>
-                <input v-model="settingsForm.vat_enabled" type="checkbox" />
-                {{ $t("catalog.vat_enabled") }}
-            </label>
-            <label>
-                {{ $t("catalog.tax_class") }}
-                <select v-model="settingsForm.default_tax_class">
-                    <option v-for="taxClass in taxClasses" :key="taxClass" :value="taxClass">
-                        {{ $t(`catalog.tax_class_${taxClass}`) }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                <input v-model="settingsForm.tax_inclusive" type="checkbox" />
-                {{ $t("catalog.tax_inclusive") }}
-            </label>
-            <button type="submit" :disabled="settingsForm.processing">
-                {{ $t("app.actions.save") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitSettings"
+            >
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                    <input
+                        v-model="settingsForm.vat_enabled"
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-slate-300"
+                    />
+                    {{ $t("catalog.vat_enabled") }}
+                </label>
+                <div>
+                    <label for="default_tax_class" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.tax_class") }}
+                    </label>
+                    <select
+                        id="default_tax_class"
+                        v-model="settingsForm.default_tax_class"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option v-for="taxClass in taxClasses" :key="taxClass" :value="taxClass">
+                            {{ $t(`catalog.tax_class_${taxClass}`) }}
+                        </option>
+                    </select>
+                </div>
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                    <input
+                        v-model="settingsForm.tax_inclusive"
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-slate-300"
+                    />
+                    {{ $t("catalog.tax_inclusive") }}
+                </label>
+                <button
+                    type="submit"
+                    :disabled="settingsForm.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.actions.save") }}
+                </button>
+            </form>
 
-        <h2>{{ $t("catalog.tax_rates") }}</h2>
-        <EmptyState v-if="!hasRates" :title="$t('catalog.tax_no_rates')" />
-        <ul v-else>
-            <li v-for="rate in rates" :key="rate.id">
-                {{ rate.name }} — {{ rate.rate }}% —
-                {{ rate.effective_from }}
-                <span v-if="rate.effective_to">— {{ rate.effective_to }}</span>
-            </li>
-        </ul>
+            <h2 class="text-base font-semibold">{{ $t("catalog.tax_rates") }}</h2>
+            <EmptyState v-if="!hasRates" :title="$t('catalog.tax_no_rates')" />
+            <ul v-else class="flex flex-col gap-3">
+                <li
+                    v-for="rate in rates"
+                    :key="rate.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    {{ rate.name }} — {{ rate.rate }}% —
+                    {{ rate.effective_from }}
+                    <span v-if="rate.effective_to">— {{ rate.effective_to }}</span>
+                </li>
+            </ul>
 
-        <form @submit.prevent="submitRate">
-            <label>
-                {{ $t("catalog.name_ar") }}
-                <input v-model="rateForm.name" type="text" />
-            </label>
-            <label>
-                {{ $t("catalog.tax_rate") }}
-                <input v-model="rateForm.rate" type="number" step="0.01" min="0" max="100" />
-            </label>
-            <label>
-                <input v-model="rateForm.effective_from" type="date" />
-            </label>
-            <button type="submit" :disabled="rateForm.processing">
-                {{ $t("app.create") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitRate"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="rate_name" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.name_ar") }}
+                        </label>
+                        <input
+                            id="rate_name"
+                            v-model="rateForm.name"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label for="rate_value" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.tax_rate") }}
+                        </label>
+                        <input
+                            id="rate_value"
+                            v-model="rateForm.rate"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <input
+                            id="effective_from"
+                            v-model="rateForm.effective_from"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="rateForm.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.create") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

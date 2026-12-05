@@ -52,59 +52,104 @@ function confirmArchive(): void {
 
 <template>
     <AppLayout :title="$t('pricing.title')">
-        <h1>{{ $t("pricing.title") }}</h1>
+        <div class="mx-auto flex max-w-5xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("pricing.title") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("pricing.name") }}
-                <input v-model="form.name" type="text" required />
-            </label>
-            <div v-if="form.errors.name">{{ form.errors.name }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("pricing.create") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="name" class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.name") }}
+                    </label>
+                    <input
+                        id="name"
+                        v-model="form.name"
+                        type="text"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.name" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name }}
+                    </p>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("pricing.create") }}
+                </button>
+            </form>
 
-        <EmptyState v-if="priceLists.data.length === 0" :title="$t('pricing.title')" />
+            <EmptyState v-if="priceLists.data.length === 0" :title="$t('pricing.title')" />
 
-        <table v-else>
-            <thead>
-                <tr>
-                    <th>{{ $t("pricing.name") }}</th>
-                    <th>{{ $t("pricing.status") }}</th>
-                    <th>{{ $t("pricing.prices_count") }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="list in priceLists.data" :key="list.id">
-                    <td>{{ list.name }}</td>
-                    <td>{{ list.status }}</td>
-                    <td>{{ list.prices_count }}</td>
-                    <td>
-                        <a :href="`/businesses/${business.id}/price-lists/${list.id}/edit`">{{
-                            $t("app.edit")
-                        }}</a>
-                        <button
-                            v-if="list.status === 'active'"
-                            type="button"
-                            @click="archiveId = list.id"
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("pricing.name") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("pricing.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("pricing.prices_count") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="list in priceLists.data"
+                            :key="list.id"
+                            class="border-t border-slate-200"
                         >
-                            {{ $t("pricing.archive") }}
-                        </button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                            <td class="px-4 py-2 font-medium">{{ list.name }}</td>
+                            <td class="px-4 py-2">{{ list.status }}</td>
+                            <td class="px-4 py-2">{{ list.prices_count }}</td>
+                            <td class="px-4 py-2">
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        :href="`/businesses/${business.id}/price-lists/${list.id}/edit`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("app.edit") }}
+                                    </a>
+                                    <button
+                                        v-if="list.status === 'active'"
+                                        type="button"
+                                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                        @click="archiveId = list.id"
+                                    >
+                                        {{ $t("pricing.archive") }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        <div v-if="priceLists.last_page > 1">
-            <a v-if="priceLists.prev_page_url" :href="priceLists.prev_page_url">{{
-                $t("app.previous")
-            }}</a>
-            <span>{{ priceLists.current_page }} / {{ priceLists.last_page }}</span>
-            <a v-if="priceLists.next_page_url" :href="priceLists.next_page_url">{{
-                $t("app.next")
-            }}</a>
+            <div v-if="priceLists.last_page > 1" class="flex items-center gap-3 text-sm">
+                <a
+                    v-if="priceLists.prev_page_url"
+                    :href="priceLists.prev_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.previous") }}
+                </a>
+                <span>{{ priceLists.current_page }} / {{ priceLists.last_page }}</span>
+                <a
+                    v-if="priceLists.next_page_url"
+                    :href="priceLists.next_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.next") }}
+                </a>
+            </div>
         </div>
 
         <ConfirmDialog

@@ -49,51 +49,77 @@ function submitApply(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ props.import.original_filename }}</h1>
-        <p>{{ $t("catalog.import_status") }}: {{ props.import.status }}</p>
-        <p>{{ props.import.valid_rows }} / {{ props.import.total_rows }}</p>
-        <p v-if="props.import.error">{{ props.import.error }}</p>
-        <a
-            v-if="props.import.has_error_file"
-            :href="`/businesses/${props.business.id}/catalog/imports/${props.import.id}/errors`"
-        >
-            {{ $t("catalog.import_error_file") }}
-        </a>
+        <div class="mx-auto flex max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ props.import.original_filename }}</h1>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $t("catalog.import_status") }}: {{ props.import.status }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ props.import.valid_rows }} / {{ props.import.total_rows }}
+                </p>
+                <p v-if="props.import.error" class="mt-1 text-sm text-red-600">
+                    {{ props.import.error }}
+                </p>
+                <a
+                    v-if="props.import.has_error_file"
+                    :href="`/businesses/${props.business.id}/catalog/imports/${props.import.id}/errors`"
+                    class="mt-2 inline-block rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("catalog.import_error_file") }}
+                </a>
+            </div>
 
-        <form
-            v-if="props.import.status === 'pending' || props.import.status === 'failed'"
-            @submit.prevent="submitApply"
-        >
-            <label>
-                {{ $t("catalog.duplicate_mode") }}
-                <select v-model="form.duplicate_mode">
-                    <option value="skip">
-                        {{ $t("catalog.duplicate_skip") }}
-                    </option>
-                    <option value="update">
-                        {{ $t("catalog.duplicate_update") }}
-                    </option>
-                    <option value="create">
-                        {{ $t("catalog.duplicate_create") }}
-                    </option>
-                </select>
-            </label>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("catalog.import_apply") }}
-            </button>
-        </form>
+            <form
+                v-if="props.import.status === 'pending' || props.import.status === 'failed'"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitApply"
+            >
+                <div>
+                    <label for="duplicate_mode" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.duplicate_mode") }}
+                    </label>
+                    <select
+                        id="duplicate_mode"
+                        v-model="form.duplicate_mode"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="skip">
+                            {{ $t("catalog.duplicate_skip") }}
+                        </option>
+                        <option value="update">
+                            {{ $t("catalog.duplicate_update") }}
+                        </option>
+                        <option value="create">
+                            {{ $t("catalog.duplicate_create") }}
+                        </option>
+                    </select>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("catalog.import_apply") }}
+                </button>
+            </form>
 
-        <EmptyState
-            v-if="!props.import.preview || props.import.preview.length === 0"
-            :title="$t('catalog.import')"
-        />
-        <ul v-else>
-            <li v-for="row in props.import.preview" :key="row.row">
-                {{ row.row }} — {{ row.name_ar }} ({{ row.sku }})
-                <span v-for="error in row.errors" :key="error">
-                    {{ error }}
-                </span>
-            </li>
-        </ul>
+            <EmptyState
+                v-if="!props.import.preview || props.import.preview.length === 0"
+                :title="$t('catalog.import')"
+            />
+            <ul v-else class="flex flex-col gap-3">
+                <li
+                    v-for="row in props.import.preview"
+                    :key="row.row"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    {{ row.row }} — {{ row.name_ar }} ({{ row.sku }})
+                    <span v-for="error in row.errors" :key="error" class="text-red-600">
+                        {{ error }}
+                    </span>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

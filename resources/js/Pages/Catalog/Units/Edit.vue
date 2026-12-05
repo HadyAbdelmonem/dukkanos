@@ -28,32 +28,84 @@ function submit(): void {
 
 <template>
     <AppLayout :title="$t('units.edit')">
-        <h1>{{ $t("units.edit") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("units.edit") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("units.name_ar") }}
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
-            <label>
-                {{ $t("units.name_en") }}
-                <input v-model="form.name_en" type="text" />
-            </label>
-            <div v-if="form.errors.name_en">{{ form.errors.name_en }}</div>
-            <label>
-                {{ $t("units.symbol") }}
-                <input v-model="form.symbol" type="text" required />
-            </label>
-            <div v-if="form.errors.symbol">{{ form.errors.symbol }}</div>
-            <label>
-                {{ $t("units.precision") }}
-                <input v-model.number="form.precision" type="number" min="0" max="3" required />
-            </label>
-            <div v-if="form.errors.precision">{{ form.errors.precision }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("units.save") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.name_ar") }}
+                        </label>
+                        <input
+                            id="name_ar"
+                            v-model="form.name_ar"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_ar }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="name_en" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.name_en") }}
+                        </label>
+                        <input
+                            id="name_en"
+                            v-model="form.name_en"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_en }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="symbol" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.symbol") }}
+                        </label>
+                        <input
+                            id="symbol"
+                            v-model="form.symbol"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.symbol" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.symbol }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="precision" class="block text-sm font-medium text-slate-700">
+                            {{ $t("units.precision") }}
+                        </label>
+                        <input
+                            id="precision"
+                            v-model.number="form.precision"
+                            type="number"
+                            min="0"
+                            max="3"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.precision" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.precision }}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("units.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

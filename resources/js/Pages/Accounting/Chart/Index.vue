@@ -53,47 +53,72 @@ function setActive(accountId: number, isActive: boolean): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("accounting.chart_of_accounts") }}</h1>
-
-        <button v-if="props.accounts.length === 0" type="button" @click="seed">
-            {{ $t("accounting.chart_seed") }}
-        </button>
-        <Link :href="`/businesses/${props.business.id}/accounting/chart/create`">
-            {{ $t("accounting.chart_account") }}
-        </Link>
-
-        <ul>
-            <li
-                v-for="account in props.accounts"
-                :key="account.id"
-                :style="{ marginInlineStart: `${depth(account.id) * 24}px` }"
-            >
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold">{{ $t("accounting.chart_of_accounts") }}</h1>
                 <Link
-                    :href="`/businesses/${props.business.id}/accounting/chart/${account.id}/edit`"
+                    :href="`/businesses/${props.business.id}/accounting/chart/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                 >
-                    {{ account.code }} — {{ account.name_ar }}
+                    {{ $t("accounting.chart_account") }}
                 </Link>
-                — {{ $t(`accounting.chart_type_${account.account_type}`) }} —
-                {{ $t(`accounting.chart_normal_${account.normal_balance}`) }} —
-                {{
-                    account.is_system
-                        ? $t("accounting.chart_system")
-                        : $t("accounting.chart_custom")
-                }}
-                —
-                {{
-                    account.is_active
-                        ? $t("accounting.chart_active")
-                        : $t("accounting.chart_inactive")
-                }}
-                <button type="button" @click="setActive(account.id, !account.is_active)">
-                    {{
-                        account.is_active
-                            ? $t("accounting.chart_deactivated")
-                            : $t("accounting.chart_activated")
-                    }}
-                </button>
-            </li>
-        </ul>
+            </div>
+
+            <button
+                v-if="props.accounts.length === 0"
+                type="button"
+                class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                @click="seed"
+            >
+                {{ $t("accounting.chart_seed") }}
+            </button>
+
+            <ul class="flex flex-col gap-2">
+                <li
+                    v-for="account in props.accounts"
+                    :key="account.id"
+                    :style="{ marginInlineStart: `${depth(account.id) * 24}px` }"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                >
+                    <p class="text-sm">
+                        <Link
+                            :href="`/businesses/${props.business.id}/accounting/chart/${account.id}/edit`"
+                            class="font-medium text-slate-900 hover:underline"
+                        >
+                            {{ account.code }} — {{ account.name_ar }}
+                        </Link>
+                        <span class="text-slate-500">
+                            —
+                            {{ $t(`accounting.chart_type_${account.account_type}`) }}
+                            —
+                            {{ $t(`accounting.chart_normal_${account.normal_balance}`) }}
+                            —
+                            {{
+                                account.is_system
+                                    ? $t("accounting.chart_system")
+                                    : $t("accounting.chart_custom")
+                            }}
+                            —
+                            {{
+                                account.is_active
+                                    ? $t("accounting.chart_active")
+                                    : $t("accounting.chart_inactive")
+                            }}
+                        </span>
+                    </p>
+                    <button
+                        type="button"
+                        class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="setActive(account.id, !account.is_active)"
+                    >
+                        {{
+                            account.is_active
+                                ? $t("accounting.chart_deactivated")
+                                : $t("accounting.chart_activated")
+                        }}
+                    </button>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

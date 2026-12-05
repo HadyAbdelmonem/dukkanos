@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // The support center (F12.14): the in-app bug report, the
 // reports queue, the pilot checklist and the runbook.
@@ -84,150 +85,329 @@ function attest(item: ChecklistItem): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("support.title") }}</h1>
-        <p>{{ $t("support.subtitle") }}</p>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <div>
+                <h1 class="text-2xl font-bold">{{ $t("support.title") }}</h1>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("support.subtitle") }}</p>
+            </div>
 
-        <h2>{{ $t("support.report_form_title") }}</h2>
-        <form @submit.prevent="submitReport">
-            <div>
-                <label>{{ $t("support.report_title_label") }}</label>
-                <input v-model="reportForm.title" type="text" required />
-            </div>
-            <div>
-                <label>{{ $t("support.report_description_label") }}</label>
-                <textarea v-model="reportForm.description" required></textarea>
-            </div>
-            <div>
-                <label>{{ $t("support.report_page_label") }}</label>
-                <input v-model="reportForm.page" type="text" />
-                <p>{{ $t("support.report_page_hint") }}</p>
-            </div>
-            <div>
-                <label>{{ $t("support.report_severity_label") }}</label>
-                <select v-model="reportForm.severity">
-                    <option value="low">{{ $t("support.severity_low") }}</option>
-                    <option value="normal">{{ $t("support.severity_normal") }}</option>
-                    <option value="high">{{ $t("support.severity_high") }}</option>
-                    <option value="critical">{{ $t("support.severity_critical") }}</option>
-                </select>
-            </div>
-            <button type="submit">{{ $t("support.report_submit") }}</button>
-        </form>
-
-        <div v-if="canManage">
-            <h2>{{ $t("support.queue_title") }}</h2>
-            <p v-if="reports.length === 0">{{ $t("support.queue_empty") }}</p>
-            <ul v-else>
-                <li v-for="report in reports" :key="report.id">
-                    <strong>{{ report.title }}</strong>
-                    <span>{{ $t(`support.severity_${report.severity}`) }}</span>
-                    <span>{{ $t(`support.status_${report.status}`) }}</span>
-                    <p>{{ report.description }}</p>
-                    <p v-if="report.page">{{ $t("support.queue_page") }}: {{ report.page }}</p>
-                    <p v-if="report.request_id">
-                        {{ $t("support.queue_request_id") }}: {{ report.request_id }}
-                    </p>
-                    <p v-if="report.reporter">
-                        {{ $t("support.queue_reporter") }}: {{ report.reporter }}
-                    </p>
-                    <p v-if="report.created_at">
-                        {{ $t("support.queue_created") }}: {{ report.created_at }}
-                    </p>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitReport"
+            >
+                <h2 class="text-base font-semibold">{{ $t("support.report_form_title") }}</h2>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label>{{ $t("support.queue_status_label") }}</label>
-                        <button type="button" @click="changeStatus(report, 'in_progress')">
-                            {{ $t("support.status_in_progress") }}
-                        </button>
-                        <button type="button" @click="changeStatus(report, 'resolved')">
-                            {{ $t("support.status_resolved") }}
-                        </button>
-                        <button type="button" @click="changeStatus(report, 'closed')">
-                            {{ $t("support.status_closed") }}
-                        </button>
+                        <label for="report_title" class="block text-sm font-medium text-slate-700">
+                            {{ $t("support.report_title_label") }}
+                        </label>
+                        <input
+                            id="report_title"
+                            v-model="reportForm.title"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
                     </div>
-                </li>
-            </ul>
-        </div>
-
-        <h2>{{ $t("support.checklist_title") }}</h2>
-        <p>
-            {{
-                trans("support.checklist_progress", {
-                    done: String(checklist.done),
-                    total: String(checklist.total),
-                })
-            }}
-        </p>
-        <p v-if="checklist.signed">{{ $t("support.checklist_ready") }}</p>
-        <p v-else>{{ $t("support.checklist_not_ready") }}</p>
-        <ul>
-            <li v-for="item in checklist.items" :key="item.id">
-                <strong>{{ $t(`support.checklist_${item.id}`) }}</strong>
-                <span>{{ $t(`support.checklist_${item.id}_desc`) }}</span>
-                <span>{{
-                    item.source === "live"
-                        ? $t("support.checklist_live")
-                        : $t("support.checklist_attestation")
-                }}</span>
-                <span v-if="item.done">✓</span>
-                <span v-else>○</span>
-                <span v-if="item.evidence">{{ item.evidence }}</span>
-                <span v-if="item.attested_by">{{ item.attested_by }}</span>
+                    <div>
+                        <label for="report_page" class="block text-sm font-medium text-slate-700">
+                            {{ $t("support.report_page_label") }}
+                        </label>
+                        <input
+                            id="report_page"
+                            v-model="reportForm.page"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ $t("support.report_page_hint") }}
+                        </p>
+                    </div>
+                    <div>
+                        <label
+                            for="report_severity"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("support.report_severity_label") }}
+                        </label>
+                        <select
+                            id="report_severity"
+                            v-model="reportForm.severity"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="low">{{ $t("support.severity_low") }}</option>
+                            <option value="normal">{{ $t("support.severity_normal") }}</option>
+                            <option value="high">{{ $t("support.severity_high") }}</option>
+                            <option value="critical">{{ $t("support.severity_critical") }}</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label
+                        for="report_description"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("support.report_description_label") }}
+                    </label>
+                    <textarea
+                        id="report_description"
+                        v-model="reportForm.description"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    ></textarea>
+                </div>
                 <button
-                    v-if="item.source === 'attestation' && isOwner"
-                    type="button"
-                    @click="attest(item)"
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                 >
-                    {{
-                        item.done
-                            ? $t("support.checklist_unattest")
-                            : $t("support.checklist_attest")
-                    }}
+                    {{ $t("support.report_submit") }}
                 </button>
-            </li>
-        </ul>
-
-        <div v-if="isOwner">
-            <h2>{{ $t("support.contacts_title") }}</h2>
-            <form @submit.prevent="saveContacts">
-                <div>
-                    <label>{{ $t("support.contacts_name_label") }}</label>
-                    <input v-model="contactsForm.support_contact_name" type="text" />
-                </div>
-                <div>
-                    <label>{{ $t("support.contacts_phone_label") }}</label>
-                    <input v-model="contactsForm.support_contact_phone" type="text" />
-                </div>
-                <div>
-                    <label>{{ $t("support.contacts_reviewer_label") }}</label>
-                    <input v-model="contactsForm.accountant_reviewer" type="text" />
-                </div>
-                <button type="submit">{{ $t("support.contacts_save") }}</button>
             </form>
-        </div>
 
-        <h2>{{ $t("support.runbook_title") }}</h2>
-        <ul>
-            <li>
-                <strong>{{ $t("support.runbook_incident_title") }}</strong>
-                <p>{{ $t("support.runbook_incident_desc") }}</p>
-            </li>
-            <li>
-                <strong>{{ $t("support.runbook_backup_title") }}</strong>
-                <p>{{ $t("support.runbook_backup_desc") }}</p>
-            </li>
-            <li>
-                <strong>{{ $t("support.runbook_rollback_title") }}</strong>
-                <p>{{ $t("support.runbook_rollback_desc") }}</p>
-            </li>
-            <li>
-                <strong>{{ $t("support.runbook_discrepancy_title") }}</strong>
-                <p>{{ $t("support.runbook_discrepancy_desc") }}</p>
-            </li>
-            <li>
-                <strong>{{ $t("support.runbook_escalation_title") }}</strong>
-                <p>{{ $t("support.runbook_escalation_desc") }}</p>
-            </li>
-        </ul>
+            <section v-if="canManage" class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">{{ $t("support.queue_title") }}</h2>
+                <EmptyState
+                    v-if="reports.length === 0"
+                    :title="$t('support.queue_empty')"
+                    message=""
+                />
+                <ul v-else class="flex flex-col gap-3">
+                    <li
+                        v-for="report in reports"
+                        :key="report.id"
+                        class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <strong class="text-base font-semibold">{{ report.title }}</strong>
+                            <span class="text-sm text-slate-500">
+                                {{ $t(`support.severity_${report.severity}`) }}
+                            </span>
+                            <span class="text-sm text-slate-500">
+                                {{ $t(`support.status_${report.status}`) }}
+                            </span>
+                        </div>
+                        <p class="text-sm text-slate-600">{{ report.description }}</p>
+                        <p v-if="report.page" class="text-sm text-slate-500">
+                            {{ $t("support.queue_page") }}: {{ report.page }}
+                        </p>
+                        <p v-if="report.request_id" class="text-sm text-slate-500">
+                            {{ $t("support.queue_request_id") }}: {{ report.request_id }}
+                        </p>
+                        <p v-if="report.reporter" class="text-sm text-slate-500">
+                            {{ $t("support.queue_reporter") }}: {{ report.reporter }}
+                        </p>
+                        <p v-if="report.created_at" class="text-sm text-slate-500">
+                            {{ $t("support.queue_created") }}: {{ report.created_at }}
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="text-sm font-medium text-slate-700">
+                                {{ $t("support.queue_status_label") }}
+                            </label>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="changeStatus(report, 'in_progress')"
+                            >
+                                {{ $t("support.status_in_progress") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="changeStatus(report, 'resolved')"
+                            >
+                                {{ $t("support.status_resolved") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="changeStatus(report, 'closed')"
+                            >
+                                {{ $t("support.status_closed") }}
+                            </button>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-semibold">{{ $t("support.checklist_title") }}</h2>
+                <p class="text-sm text-slate-600">
+                    {{
+                        trans("support.checklist_progress", {
+                            done: String(checklist.done),
+                            total: String(checklist.total),
+                        })
+                    }}
+                </p>
+                <p v-if="checklist.signed" class="text-sm text-slate-600">
+                    {{ $t("support.checklist_ready") }}
+                </p>
+                <p v-else class="text-sm text-slate-600">
+                    {{ $t("support.checklist_not_ready") }}
+                </p>
+                <ul class="flex flex-col gap-3">
+                    <li
+                        v-for="item in checklist.items"
+                        :key="item.id"
+                        class="flex flex-col gap-1 border-t border-slate-100 pt-3 first:border-0 first:pt-0"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <strong class="text-sm font-semibold">
+                                {{ $t(`support.checklist_${item.id}`) }}
+                            </strong>
+                            <span v-if="item.done" class="text-sm text-slate-500">✓</span>
+                            <span v-else class="text-sm text-slate-500">○</span>
+                            <span class="text-sm text-slate-500">
+                                {{
+                                    item.source === "live"
+                                        ? $t("support.checklist_live")
+                                        : $t("support.checklist_attestation")
+                                }}
+                            </span>
+                        </div>
+                        <span class="text-sm text-slate-600">
+                            {{ $t(`support.checklist_${item.id}_desc`) }}
+                        </span>
+                        <span v-if="item.evidence" class="text-sm text-slate-500">
+                            {{ item.evidence }}
+                        </span>
+                        <span v-if="item.attested_by" class="text-sm text-slate-500">
+                            {{ item.attested_by }}
+                        </span>
+                        <button
+                            v-if="item.source === 'attestation' && isOwner"
+                            type="button"
+                            class="self-start rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            @click="attest(item)"
+                        >
+                            {{
+                                item.done
+                                    ? $t("support.checklist_unattest")
+                                    : $t("support.checklist_attest")
+                            }}
+                        </button>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="isOwner"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-semibold">{{ $t("support.contacts_title") }}</h2>
+                <form class="flex flex-col gap-4" @submit.prevent="saveContacts">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label
+                                for="support_contact_name"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("support.contacts_name_label") }}
+                            </label>
+                            <input
+                                id="support_contact_name"
+                                v-model="contactsForm.support_contact_name"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label
+                                for="support_contact_phone"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("support.contacts_phone_label") }}
+                            </label>
+                            <input
+                                id="support_contact_phone"
+                                v-model="contactsForm.support_contact_phone"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label
+                                for="accountant_reviewer"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("support.contacts_reviewer_label") }}
+                            </label>
+                            <input
+                                id="accountant_reviewer"
+                                v-model="contactsForm.accountant_reviewer"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                    </div>
+                    <button
+                        type="submit"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("support.contacts_save") }}
+                    </button>
+                </form>
+            </section>
+
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-semibold">{{ $t("support.runbook_title") }}</h2>
+                <ul class="flex flex-col gap-3">
+                    <li
+                        class="flex flex-col gap-1 border-t border-slate-100 pt-3 first:border-0 first:pt-0"
+                    >
+                        <strong class="text-sm font-semibold">
+                            {{ $t("support.runbook_incident_title") }}
+                        </strong>
+                        <p class="text-sm text-slate-600">
+                            {{ $t("support.runbook_incident_desc") }}
+                        </p>
+                    </li>
+                    <li
+                        class="flex flex-col gap-1 border-t border-slate-100 pt-3 first:border-0 first:pt-0"
+                    >
+                        <strong class="text-sm font-semibold">
+                            {{ $t("support.runbook_backup_title") }}
+                        </strong>
+                        <p class="text-sm text-slate-600">
+                            {{ $t("support.runbook_backup_desc") }}
+                        </p>
+                    </li>
+                    <li
+                        class="flex flex-col gap-1 border-t border-slate-100 pt-3 first:border-0 first:pt-0"
+                    >
+                        <strong class="text-sm font-semibold">
+                            {{ $t("support.runbook_rollback_title") }}
+                        </strong>
+                        <p class="text-sm text-slate-600">
+                            {{ $t("support.runbook_rollback_desc") }}
+                        </p>
+                    </li>
+                    <li
+                        class="flex flex-col gap-1 border-t border-slate-100 pt-3 first:border-0 first:pt-0"
+                    >
+                        <strong class="text-sm font-semibold">
+                            {{ $t("support.runbook_discrepancy_title") }}
+                        </strong>
+                        <p class="text-sm text-slate-600">
+                            {{ $t("support.runbook_discrepancy_desc") }}
+                        </p>
+                    </li>
+                    <li
+                        class="flex flex-col gap-1 border-t border-slate-100 pt-3 first:border-0 first:pt-0"
+                    >
+                        <strong class="text-sm font-semibold">
+                            {{ $t("support.runbook_escalation_title") }}
+                        </strong>
+                        <p class="text-sm text-slate-600">
+                            {{ $t("support.runbook_escalation_desc") }}
+                        </p>
+                    </li>
+                </ul>
+            </section>
+        </div>
     </AppLayout>
 </template>

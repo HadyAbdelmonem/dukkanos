@@ -37,113 +37,250 @@ function submit(): void {
 
 <template>
     <AppLayout :title="$t('catalog.create_product')">
-        <h1>{{ $t("catalog.create_product") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("catalog.create_product") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("catalog.name_ar") }}
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
-            <label>
-                {{ $t("catalog.name_en") }}
-                <input v-model="form.name_en" type="text" />
-            </label>
-            <div v-if="form.errors.name_en">{{ form.errors.name_en }}</div>
-            <label>
-                {{ $t("catalog.category") }}
-                <select v-model="form.category_id" required>
-                    <option value="" disabled>
-                        {{ $t("catalog.category") }}
-                    </option>
-                    <option v-for="category in categories" :key="category.id" :value="category.id">
-                        {{ category.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.category_id">
-                {{ form.errors.category_id }}
-            </div>
-            <label>
-                {{ $t("catalog.brand") }}
-                <select v-model="form.brand_id">
-                    <option value="">{{ $t("catalog.no_supplier") }}</option>
-                    <option v-for="brand in brands" :key="brand.id" :value="brand.id">
-                        {{ brand.name }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.brand_id">{{ form.errors.brand_id }}</div>
-            <label>
-                {{ $t("catalog.sku") }}
-                <input v-model="form.sku" type="text" required />
-            </label>
-            <div v-if="form.errors.sku">{{ form.errors.sku }}</div>
-            <label>
-                {{ $t("catalog.barcode") }}
-                <input v-model="form.barcode" type="text" />
-            </label>
-            <div v-if="form.errors.barcode">{{ form.errors.barcode }}</div>
-            <label>
-                {{ $t("catalog.scale_item_code") }}
-                <input v-model="form.scale_item_code" type="text" />
-            </label>
-            <div v-if="form.errors.scale_item_code">{{ form.errors.scale_item_code }}</div>
-            <label>
-                {{ $t("catalog.tax_class") }}
-                <select v-model="form.tax_class">
-                    <option value="standard">{{ $t("catalog.tax_class_standard") }}</option>
-                    <option value="exempt">{{ $t("catalog.tax_class_exempt") }}</option>
-                    <option value="zero_rated">{{ $t("catalog.tax_class_zero_rated") }}</option>
-                </select>
-            </label>
-            <div v-if="form.errors.tax_class">{{ form.errors.tax_class }}</div>
-            <label>
-                {{ $t("catalog.product_type") }}
-                <select v-model="form.product_type">
-                    <option value="stock">{{ $t("catalog.type_stock") }}</option>
-                    <option value="service">
-                        {{ $t("catalog.type_service") }}
-                    </option>
-                    <option value="variant">
-                        {{ $t("catalog.type_variant") }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.product_type">
-                {{ form.errors.product_type }}
-            </div>
-            <label>
-                {{ $t("catalog.minimum_stock") }}
-                <input v-model="form.minimum_stock" type="number" min="0" step="0.001" />
-            </label>
-            <div v-if="form.errors.minimum_stock">
-                {{ form.errors.minimum_stock }}
-            </div>
-            <label>
-                {{ $t("catalog.reorder_quantity") }}
-                <input v-model="form.reorder_quantity" type="number" min="0" step="0.001" />
-            </label>
-            <div v-if="form.errors.reorder_quantity">
-                {{ form.errors.reorder_quantity }}
-            </div>
-            <label>
-                {{ $t("catalog.weight_kg") }}
-                <input v-model="form.weight_kg" type="number" min="0" step="0.001" />
-            </label>
-            <div v-if="form.errors.weight_kg">
-                {{ form.errors.weight_kg }}
-            </div>
-            <label>
-                {{ $t("catalog.volume_m3") }}
-                <input v-model="form.volume_m3" type="number" min="0" step="0.000001" />
-            </label>
-            <div v-if="form.errors.volume_m3">
-                {{ form.errors.volume_m3 }}
-            </div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("catalog.create_product") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.name_ar") }}
+                        </label>
+                        <input
+                            id="name_ar"
+                            v-model="form.name_ar"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_ar }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="name_en" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.name_en") }}
+                        </label>
+                        <input
+                            id="name_en"
+                            v-model="form.name_en"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_en }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="category_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.category") }}
+                        </label>
+                        <select
+                            id="category_id"
+                            v-model="form.category_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="" disabled>
+                                {{ $t("catalog.category") }}
+                            </option>
+                            <option
+                                v-for="category in categories"
+                                :key="category.id"
+                                :value="category.id"
+                            >
+                                {{ category.name_ar }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.category_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.category_id }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="brand_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.brand") }}
+                        </label>
+                        <select
+                            id="brand_id"
+                            v-model="form.brand_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("catalog.no_supplier") }}</option>
+                            <option v-for="brand in brands" :key="brand.id" :value="brand.id">
+                                {{ brand.name }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.brand_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.brand_id }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="sku" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.sku") }}
+                        </label>
+                        <input
+                            id="sku"
+                            v-model="form.sku"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.sku" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.sku }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="barcode" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.barcode") }}
+                        </label>
+                        <input
+                            id="barcode"
+                            v-model="form.barcode"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.barcode" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.barcode }}
+                        </p>
+                    </div>
+                    <div>
+                        <label
+                            for="scale_item_code"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("catalog.scale_item_code") }}
+                        </label>
+                        <input
+                            id="scale_item_code"
+                            v-model="form.scale_item_code"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.scale_item_code" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.scale_item_code }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="tax_class" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.tax_class") }}
+                        </label>
+                        <select
+                            id="tax_class"
+                            v-model="form.tax_class"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="standard">
+                                {{ $t("catalog.tax_class_standard") }}
+                            </option>
+                            <option value="exempt">{{ $t("catalog.tax_class_exempt") }}</option>
+                            <option value="zero_rated">
+                                {{ $t("catalog.tax_class_zero_rated") }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.tax_class" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.tax_class }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="product_type" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.product_type") }}
+                        </label>
+                        <select
+                            id="product_type"
+                            v-model="form.product_type"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="stock">{{ $t("catalog.type_stock") }}</option>
+                            <option value="service">
+                                {{ $t("catalog.type_service") }}
+                            </option>
+                            <option value="variant">
+                                {{ $t("catalog.type_variant") }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.product_type" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.product_type }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="minimum_stock" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.minimum_stock") }}
+                        </label>
+                        <input
+                            id="minimum_stock"
+                            v-model="form.minimum_stock"
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.minimum_stock" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.minimum_stock }}
+                        </p>
+                    </div>
+                    <div>
+                        <label
+                            for="reorder_quantity"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("catalog.reorder_quantity") }}
+                        </label>
+                        <input
+                            id="reorder_quantity"
+                            v-model="form.reorder_quantity"
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.reorder_quantity" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.reorder_quantity }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="weight_kg" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.weight_kg") }}
+                        </label>
+                        <input
+                            id="weight_kg"
+                            v-model="form.weight_kg"
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.weight_kg" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.weight_kg }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="volume_m3" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.volume_m3") }}
+                        </label>
+                        <input
+                            id="volume_m3"
+                            v-model="form.volume_m3"
+                            type="number"
+                            min="0"
+                            step="0.000001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.volume_m3" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.volume_m3 }}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("catalog.create_product") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

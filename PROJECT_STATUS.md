@@ -5883,3 +5883,143 @@ groups (settings / catalog / finance) render on a business page.
 Verification after the fix: Vitest 14 files / 27 tests all passed,
 `vue-tsc` clean, ESLint clean on the touched files, build 5.76s.
 Local commit pending push together with §177–§182.
+
+## 184. UI batch push DONE (5 Dec 2026 ~16:40 EET)
+
+Hady approved the push ("ارفع كل الإصلاحات دلوقتي"). Pushed 9
+local commits (1dfe791 + 8c16cb6 + 0078508 + 9e558e0 + 9730458 +
+41009ef + ab401a6 + 25a1293 + 75b1160), 17 files, 831,734 bytes:
+catalog i18n fix (§177), business page redesign (§178), header wrap
+(§179), catalog list styling (§180), sidebar navigation (§181),
+IBM Plex Sans Arabic font (§182), AppLayout url-crash fix (§183),
+plus the CI #22 record. Remote head verified before the push
+(968fb19b) and after: new head
+**ea6455e3915b63717fc8c55c2b2856a0c20fbfc4**. Sync entry 27
+appended. CI run for the new head pending (check the Actions page);
+a CI failure after a green local suite follows under the same
+approval per the CI #13 precedent.
+
+## 185. Select arrows to the right + locale switch actually switches (5 Dec 2026 ~17:00 EET)
+
+Hady's screenshot (audit filters) showed the three select chevrons
+on the far LEFT of their boxes, detached from the right-aligned
+text, and the English button did nothing. Two fixes, both verified
+in this VM on the real audit page. (1) Arrows: native `<select>`
+arrows sit on the left in RTL. A global rule in `resources/css/
+app.css` now hides the native arrow (`appearance: none`) and draws
+a custom chevron on the physical RIGHT of every select (right in
+both directions — in LTR the native arrow is on the right too),
+with right padding keeping the text clear of it; the rule is
+unlayered on purpose so it beats the `px-3` utility. (2) Locale
+switch: the POST to `/locale/en` succeeded (302) and the session
+stored English — the server side was fine (LocaleTest asserts
+exactly this) — but the page stayed Arabic. Root cause: the
+frontend translations (laravel-vue-i18n) read the active language
+from `<html lang>` ONCE at app mount, and an Inertia page swap
+never reloads them, so the session changed and the strings did
+not. Fix: `switchLocale` in AppLayout now reloads the document
+after the switch succeeds. Verification: computed style shows the
+custom chevron at right 12px with 40px right padding; clicking
+English now renders `lang="en" dir="ltr"` with h1 "Audit log",
+and clicking العربية returns to Arabic — no console errors.
+Typecheck + ESLint clean, build 6.66s, Prettier clean, Vitest 27
+passed, LocaleTest 6 passed. Local commit pending push.
+
+## 186. All unstyled pages restyled (5 Dec 2026 ~17:25 EET)
+
+Hady: the unstyled pages (his screenshots: Products/Create,
+Units/Index, product search) were still bare, and he asked for
+ALL pages of that kind to be fixed, not just those three. A grep
+audit found 47 Vue files with zero Tailwind classes plus 9
+barely-styled ones. All 54 files restyled to the house pattern
+(Members/Index model: container, title row, white form/table
+cards, labelled inputs, dark primary buttons, EmptyState) —
+template/classes only, no logic, route, prop, v-model, handler,
+label, or translation key changed. Groups: Accounting 12
+(Chart/Journals/Mappings/OpeningBalances/Periods/PostingMatrix/
+Reconciliation, incl. Journals/Index), Business 16 (Backups,
+CashAccounts, PaymentMethods, Payments, PrivacyNotice, Support,
+Einvoice ×3, Inventory ×4), Catalog 19 (incl. the three
+screenshotted pages), Parties 7 (incl. Suppliers/Index).
+Deliberately left alone: Catalog/Labels/Print.vue (mm-exact print
+sheet — Tailwind classes could disturb the print layout) and
+Business/LinkedRecords/Show.vue (already styled). Flags: Einvoice
+pages have no AppLayout (group-wide, not a one-off — adding it
+is a separate decision); Chart/Create's form carries `name_en`
+with no input for it; Products/Edit has a duplicated
+`reorder_quantity` error div (pre-existing copy-paste); Party
+Show EmptyStates reuse the section-heading key (no "none yet"
+key exists). Verification: typecheck clean, ESLint 0 errors
+(21 pre-existing warnings, unchanged count), build 5.64s,
+Prettier clean on all touched files; Pest Catalog 190 passed,
+Parties 49, Accounting 76, Business 478 (793 total, 0 failed);
+Playwright sample of 7 pages (Products/Create, Units, Search,
+Chart, Customers/Create, CashAccounts/Create, Backups) at
+1280px and 390px — zero horizontal overflow, no console errors.
+Local commits only, no push (Hady approves pushes).
+
+## 187. Full program check on the Part A batch (5 Dec 2026 ~17:50 EET)
+
+Full check on HEAD `1a5cd5a` (Part A fixes + Chart/Edit name_en
+follow-up), run in order, no push. Typecheck clean (vue-tsc,
+0 errors); ESLint 0 errors, 21 warnings — the same pre-existing
+21, count unchanged (the one warning file inside the batch,
+Accounting/Reconciliation/Index.vue, carries prop-name-casing
+warnings on props the template-only restyle did not touch);
+build 7.02s; Vitest 14 files, 27 tests, all passed. Full Pest
+suite (one process, SQLite `/tmp/dukkanos_fullcheck_b.sqlite`):
+**1550 passed, 22223 assertions, 0 failed** in 398.35s (~6.6
+min) — 1549 → 1550 is the one new LocaleTest case. Pint PASS
+(1625 files); PHPStan level 6, 0 errors. Playwright sweep
+(fresh seeded SQLite DB, serve on 8123, login + 2FA enroll via
+TOTP): **35 routes × 2 viewports (1280px + 390px) = 70 checks**,
+0 HTTP ≥ 400, 0 console/page errors, **1 overflow**:
+`/businesses/1/audit` at 390px (scrollWidth 515 vs 390). Cause:
+the audit table is 515px wide and its wrapper is
+`overflow-hidden` with no `overflow-x-auto`
+(`Business/Audit/Index.vue:209`); the file is untouched since
+F2.6 and is not in this batch — open finding, deliberately not
+fixed here (needs Hady's call; the obvious fix is adding
+`overflow-x-auto` to that wrapper). Route adjustments from the
+planned list (verified against `route:list`): catalog pages live
+at `/businesses/1/categories`, `/brands`, `/units` (no
+`/catalog/` prefix); einvoice pages at
+`/businesses/1/einvoice-submissions` and
+`/businesses/1/einvoice-connection`. Part A render checks, all
+pass: Einvoice Index + Connection both show the sidebar
+(`aside` visible, grouped nav) and header (h1 "الفاتورة
+الإلكترونية / الإيصال الإلكتروني"); Chart/Create shows the
+`#name_en` input with label "الاسم بالإنجليزية"; Products/Edit
+renders exactly one `reorder_quantity` error div after a
+server-side validation failure ("حقل reorder quantity يجب ألا
+يقل عن 0.") — note the input's native `min="0"` blocks the
+submit in the browser, so the server error only renders when
+native validation is bypassed; Customers/Show and
+Suppliers/Show show the new "none yet" texts (contacts,
+addresses, supplier product codes). MySQL pre-push check
+(skill): no migrations in the batch (`git diff 75b1160..HEAD`,
+0 migration files); no PHP query code changed (only lang files,
+LocaleTest, Vue templates); no eager-load column lists in
+changed files; the LocaleTest additions are pure translation
+assertions with no literal FK ids and no cross-table id
+comparisons. CI on real MySQL 8 remains the final gate — local
+green is not MySQL verification. Screenshots:
+`~/workspace/dukkanos-einvoice-sidebar-2026-12-05.png`,
+`~/workspace/dukkanos-chart-create-name-en-2026-12-05.png`,
+`~/workspace/dukkanos-audit-390-overflow-2026-12-05.png`.
+Local commit only, no push (Hady approves pushes).
+
+## 188. Audit page 390px overflow fixed (5 Dec 2026 ~18:00 EET)
+
+The §187 sweep found exactly one overflow: `/businesses/1/
+audit` at 390px (scrollWidth 515 vs 390). The table wrapper was
+the first suspect, but measuring the real page showed the wrapper
+was already contained — the true culprit was the filter form's
+`grid grid-cols-2`, whose min-content (two date inputs side by
+side + selects) is 482px wide and cannot shrink. Fix, both in
+`Business/Audit/Index.vue` and matching the house pattern:
+table wrapper `overflow-hidden` → `overflow-x-auto` (same as
+Brands/Index), filter grid `grid-cols-2` →
+`grid-cols-1 sm:grid-cols-2`. Verified in the VM: audit page
+scrollWidth 390 at 390px and 1280 at 1280px, zero overflow,
+no console errors; AuditViewerTest + AuditLoggerTest 16 passed.

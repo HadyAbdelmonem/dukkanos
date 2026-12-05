@@ -134,127 +134,256 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("payments.create_payment") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("payments.create_payment") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("payments.payment_type") }}
-                <select v-model="form.payment_type">
-                    <option value="receipt">{{ $t("payments.receipt") }}</option>
-                    <option value="payment">{{ $t("payments.payment") }}</option>
-                </select>
-            </label>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="payment_type" class="block text-sm font-medium text-slate-700">
+                            {{ $t("payments.payment_type") }}
+                        </label>
+                        <select
+                            id="payment_type"
+                            v-model="form.payment_type"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="receipt">{{ $t("payments.receipt") }}</option>
+                            <option value="payment">{{ $t("payments.payment") }}</option>
+                        </select>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer") }}
-                <input v-model="form.party_id" type="number" min="1" />
-            </label>
+                    <div>
+                        <label for="party_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer") }}
+                        </label>
+                        <input
+                            id="party_id"
+                            v-model="form.party_id"
+                            type="number"
+                            min="1"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
 
-            <label>
-                {{ $t("payments.total_amount") }}
-                <input v-model="form.total_amount" type="number" step="0.01" min="0.01" required />
-            </label>
-            <div v-if="form.errors.total_amount">{{ form.errors.total_amount }}</div>
+                    <div>
+                        <label for="total_amount" class="block text-sm font-medium text-slate-700">
+                            {{ $t("payments.total_amount") }}
+                        </label>
+                        <input
+                            id="total_amount"
+                            v-model="form.total_amount"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.total_amount" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.total_amount }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("payments.currency") }}
-                <select v-model="form.currency">
-                    <option
-                        v-for="currency in props.currencies"
-                        :key="currency.code"
-                        :value="currency.code"
+                    <div>
+                        <label for="currency" class="block text-sm font-medium text-slate-700">
+                            {{ $t("payments.currency") }}
+                        </label>
+                        <select
+                            id="currency"
+                            v-model="form.currency"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="currency in props.currencies"
+                                :key="currency.code"
+                                :value="currency.code"
+                            >
+                                {{ currency.code }} — {{ currency.name_ar }}
+                            </option>
+                        </select>
+                        <div v-if="form.errors.currency" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.currency }}
+                        </div>
+                    </div>
+                </div>
+
+                <fieldset class="flex flex-col gap-3 rounded-xl border border-slate-200 px-4 py-3">
+                    <legend class="text-sm font-medium text-slate-700">
+                        {{ $t("payments.splits") }}
+                    </legend>
+                    <div
+                        v-for="(split, index) in form.splits"
+                        :key="index"
+                        class="flex flex-col gap-3 rounded-xl border border-slate-200 px-4 py-3"
                     >
-                        {{ currency.code }} — {{ currency.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.currency">{{ form.errors.currency }}</div>
-
-            <fieldset>
-                <legend>{{ $t("payments.splits") }}</legend>
-                <div v-for="(split, index) in form.splits" :key="index">
-                    <select v-model="split.payment_method_id">
-                        <option value="">—</option>
-                        <option v-for="method in props.methods" :key="method.id" :value="method.id">
-                            {{ method.name_ar }} / {{ method.name_en }}
-                        </option>
-                    </select>
-                    <select v-model="split.cash_account_id">
-                        <option value="">—</option>
-                        <option
-                            v-for="account in props.accounts"
-                            :key="account.id"
-                            :value="account.id"
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <select
+                                v-model="split.payment_method_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
+                                <option value="">—</option>
+                                <option
+                                    v-for="method in props.methods"
+                                    :key="method.id"
+                                    :value="method.id"
+                                >
+                                    {{ method.name_ar }} / {{ method.name_en }}
+                                </option>
+                            </select>
+                            <select
+                                v-model="split.cash_account_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
+                                <option value="">—</option>
+                                <option
+                                    v-for="account in props.accounts"
+                                    :key="account.id"
+                                    :value="account.id"
+                                >
+                                    {{ account.name_ar }} / {{ account.name_en }} ({{
+                                        account.currency
+                                    }})
+                                </option>
+                            </select>
+                            <input
+                                v-model="split.amount"
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                required
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="split.external_reference"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <button
+                            v-if="form.splits.length > 1"
+                            type="button"
+                            class="self-start rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="removeSplit(index)"
                         >
-                            {{ account.name_ar }} / {{ account.name_en }} ({{ account.currency }})
-                        </option>
-                    </select>
-                    <input v-model="split.amount" type="number" step="0.01" min="0.01" required />
-                    <input v-model="split.external_reference" type="text" />
-                    <button v-if="form.splits.length > 1" type="button" @click="removeSplit(index)">
-                        {{ $t("app.actions.remove") }}
+                            {{ $t("app.actions.remove") }}
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="addSplit"
+                    >
+                        {{ $t("app.actions.add_line") }}
                     </button>
-                </div>
-                <button type="button" @click="addSplit">{{ $t("app.actions.add_line") }}</button>
-            </fieldset>
+                </fieldset>
 
-            <fieldset v-if="props.allocatableDocuments.length > 0">
-                <legend>{{ $t("payments.allocations") }}</legend>
-                <div
-                    v-for="(document, index) in props.allocatableDocuments"
-                    :key="`${document.type}-${document.id}`"
+                <fieldset
+                    v-if="props.allocatableDocuments.length > 0"
+                    class="flex flex-col gap-3 rounded-xl border border-slate-200 px-4 py-3"
                 >
-                    <span>{{ document.document_number }}</span>
-                    <span>{{ $t("payments.outstanding_amount") }}: {{ document.outstanding }}</span>
+                    <legend class="text-sm font-medium text-slate-700">
+                        {{ $t("payments.allocations") }}
+                    </legend>
+                    <div
+                        v-for="(document, index) in props.allocatableDocuments"
+                        :key="`${document.type}-${document.id}`"
+                        class="flex flex-col gap-2 border-b border-slate-100 pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-center"
+                    >
+                        <span class="text-sm font-medium">{{ document.document_number }}</span>
+                        <span class="text-sm text-slate-500">
+                            {{ $t("payments.outstanding_amount") }}: {{ document.outstanding }}
+                        </span>
+                        <input
+                            v-model="form.allocations[index].allocated_amount"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            :placeholder="$t('payments.allocated_amount')"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
+                        />
+                    </div>
+                </fieldset>
+                <div v-if="form.errors.splits" class="text-sm text-red-600">
+                    {{ form.errors.splits }}
+                </div>
+
+                <fieldset
+                    v-if="props.withholdingRules.length > 0"
+                    class="flex flex-col gap-4 rounded-xl border border-slate-200 px-4 py-3"
+                >
+                    <legend class="text-sm font-medium text-slate-700">
+                        {{ $t("withholding.title") }}
+                    </legend>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label
+                                for="withholding_rule_id"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("withholding.rules") }}
+                            </label>
+                            <select
+                                id="withholding_rule_id"
+                                v-model="form.withholding.rule_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
+                                <option value="">—</option>
+                                <option
+                                    v-for="rule in props.withholdingRules"
+                                    :key="rule.id"
+                                    :value="rule.id"
+                                >
+                                    {{ $t(`withholding.category_${rule.category}`) }} —
+                                    {{ rule.rate }}% ({{ rule.effective_from }})
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label
+                                for="withholding_base_amount"
+                                class="block text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("withholding.base_amount") }}
+                            </label>
+                            <input
+                                id="withholding_base_amount"
+                                v-model="form.withholding.base_amount"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                :placeholder="$t('withholding.base_amount')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                    </div>
+                    <div v-if="form.errors.withholding" class="text-sm text-red-600">
+                        {{ form.errors.withholding }}
+                    </div>
+                </fieldset>
+
+                <div>
+                    <label for="notes" class="block text-sm font-medium text-slate-700">
+                        {{ $t("payments.notes") }}
+                    </label>
                     <input
-                        v-model="form.allocations[index].allocated_amount"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        :placeholder="$t('payments.allocated_amount')"
+                        id="notes"
+                        v-model="form.notes"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </div>
-            </fieldset>
-            <div v-if="form.errors.splits">{{ form.errors.splits }}</div>
 
-            <fieldset v-if="props.withholdingRules.length > 0">
-                <legend>{{ $t("withholding.title") }}</legend>
-                <label>
-                    {{ $t("withholding.rules") }}
-                    <select v-model="form.withholding.rule_id">
-                        <option value="">—</option>
-                        <option
-                            v-for="rule in props.withholdingRules"
-                            :key="rule.id"
-                            :value="rule.id"
-                        >
-                            {{ $t(`withholding.category_${rule.category}`) }} — {{ rule.rate }}% ({{
-                                rule.effective_from
-                            }})
-                        </option>
-                    </select>
-                </label>
-                <label>
-                    {{ $t("withholding.base_amount") }}
-                    <input
-                        v-model="form.withholding.base_amount"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        :placeholder="$t('withholding.base_amount')"
-                    />
-                </label>
-                <div v-if="form.errors.withholding">{{ form.errors.withholding }}</div>
-            </fieldset>
-
-            <label>
-                {{ $t("payments.notes") }}
-                <input v-model="form.notes" type="text" />
-            </label>
-
-            <button type="submit" :disabled="form.processing">
-                {{ $t("app.save") }}
-            </button>
-        </form>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

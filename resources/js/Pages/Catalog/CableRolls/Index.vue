@@ -27,53 +27,92 @@ const props = defineProps<{
 
 <template>
     <AppLayout>
-        <h1>{{ $t("catalog.cable_rolls") }}</h1>
-
-        <form method="get">
-            <label>
-                {{ $t("catalog.product") }}
-                <select name="product_id">
-                    <option value="">{{ $t("app.all") }}</option>
-                    <option
-                        v-for="product in props.products"
-                        :key="product.id"
-                        :value="product.id"
-                        :selected="String(product.id) === props.filters.product_id"
-                    >
-                        {{ product.name_ar }} ({{ product.sku }})
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("catalog.roll_status") }}
-                <select name="status">
-                    <option value="">{{ $t("app.all") }}</option>
-                    <option
-                        v-for="status in props.statuses"
-                        :key="status"
-                        :value="status"
-                        :selected="status === props.filters.status"
-                    >
-                        {{ $t(`catalog.roll_status_${status}`) }}
-                    </option>
-                </select>
-            </label>
-            <button type="submit">{{ $t("app.actions.filter") }}</button>
-        </form>
-
-        <Link :href="`/businesses/${props.business.id}/catalog/cable-rolls/create`">
-            {{ $t("catalog.cable_roll") }}
-        </Link>
-
-        <ul>
-            <li v-for="roll in props.rolls.data" :key="roll.id">
-                <Link :href="`/businesses/${props.business.id}/catalog/cable-rolls/${roll.id}`">
-                    {{ roll.roll_code }}
+        <div class="mx-auto flex max-w-5xl flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold">{{ $t("catalog.cable_rolls") }}</h1>
+                <Link
+                    :href="`/businesses/${props.business.id}/catalog/cable-rolls/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("catalog.cable_roll") }}
                 </Link>
-                — {{ roll.product_name }} — {{ roll.remaining_length_m }} /
-                {{ roll.original_length_m }} م —
-                {{ $t(`catalog.roll_status_${roll.status}`) }}
-            </li>
-        </ul>
+            </div>
+
+            <form
+                method="get"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="product_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.product") }}
+                        </label>
+                        <select
+                            id="product_id"
+                            name="product_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("app.all") }}</option>
+                            <option
+                                v-for="product in props.products"
+                                :key="product.id"
+                                :value="product.id"
+                                :selected="String(product.id) === props.filters.product_id"
+                            >
+                                {{ product.name_ar }} ({{ product.sku }})
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.roll_status") }}
+                        </label>
+                        <select
+                            id="status"
+                            name="status"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("app.all") }}</option>
+                            <option
+                                v-for="status in props.statuses"
+                                :key="status"
+                                :value="status"
+                                :selected="status === props.filters.status"
+                            >
+                                {{ $t(`catalog.roll_status_${status}`) }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.actions.filter") }}
+                </button>
+            </form>
+
+            <ul class="flex flex-col gap-3">
+                <li
+                    v-for="roll in props.rolls.data"
+                    :key="roll.id"
+                    class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    <div>
+                        <Link
+                            :href="`/businesses/${props.business.id}/catalog/cable-rolls/${roll.id}`"
+                            class="font-medium text-slate-900 hover:underline"
+                        >
+                            {{ roll.roll_code }}
+                        </Link>
+                        <span class="text-slate-500">
+                            — {{ roll.product_name }} — {{ roll.remaining_length_m }} /
+                            {{ roll.original_length_m }} م —
+                            {{ $t(`catalog.roll_status_${roll.status}`) }}
+                        </span>
+                    </div>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

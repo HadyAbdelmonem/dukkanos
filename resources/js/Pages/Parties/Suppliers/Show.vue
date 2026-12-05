@@ -2,6 +2,7 @@
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // One supplier (F5.2): details, contacts,
 // addresses, the opening journal link, and
@@ -63,50 +64,99 @@ defineProps<{
 
 <template>
     <AppLayout>
-        <h1>{{ supplier.code }} — {{ supplier.name }}</h1>
-        <p>{{ supplier.status }} — {{ supplier.phone }}</p>
-        <p>{{ $t("parties.supplier_payment_terms") }}: {{ supplier.payment_terms_days }}</p>
-        <p>{{ $t("parties.supplier_opening_balance") }}: {{ supplier.opening_balance }}</p>
-        <p v-if="supplier.notes">{{ supplier.notes }}</p>
-        <p v-if="supplier.tags">{{ supplier.tags.join(", ") }}</p>
-
-        <p v-if="openingEntry">
-            <Link :href="`/businesses/${business.id}/accounting/journals/${openingEntry.id}`">
-                {{ $t("parties.opening_journal") }} — {{ openingEntry.document_number }}
-            </Link>
-        </p>
-
-        <h2>{{ $t("parties.supplier_contacts") }}</h2>
-        <ul>
-            <li v-for="contact in supplier.contacts" :key="contact.id">
-                {{ contact.name }} — {{ contact.phone }}
-                <span v-if="contact.is_primary"
-                    >({{ $t("parties.customer_contact_primary") }})</span
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <div class="flex items-start justify-between gap-4">
+                <h1 class="text-2xl font-bold">{{ supplier.code }} — {{ supplier.name }}</h1>
+                <Link
+                    :href="`/businesses/${business.id}/parties/suppliers/${supplier.id}/edit`"
+                    class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
-            </li>
-        </ul>
+                    {{ $t("app.edit") }}
+                </Link>
+            </div>
 
-        <h2>{{ $t("parties.supplier_addresses") }}</h2>
-        <ul>
-            <li v-for="address in supplier.addresses" :key="address.id">
-                {{ address.label }} — {{ address.governorate }} {{ address.city }}
-                {{ address.address }}
-                <span v-if="address.is_default"
-                    >({{ $t("parties.customer_address_default") }})</span
-                >
-            </li>
-        </ul>
+            <div class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <p class="text-sm text-slate-600">{{ supplier.status }} — {{ supplier.phone }}</p>
+                <p class="text-sm text-slate-600">
+                    {{ $t("parties.supplier_payment_terms") }}: {{ supplier.payment_terms_days }}
+                </p>
+                <p class="text-sm text-slate-600">
+                    {{ $t("parties.supplier_opening_balance") }}: {{ supplier.opening_balance }}
+                </p>
+                <p v-if="supplier.notes" class="text-sm text-slate-600">{{ supplier.notes }}</p>
+                <p v-if="supplier.tags" class="text-sm text-slate-600">
+                    {{ supplier.tags.join(", ") }}
+                </p>
+                <p v-if="openingEntry" class="text-sm">
+                    <Link
+                        :href="`/businesses/${business.id}/accounting/journals/${openingEntry.id}`"
+                        class="font-medium text-slate-900 hover:underline"
+                    >
+                        {{ $t("parties.opening_journal") }} — {{ openingEntry.document_number }}
+                    </Link>
+                </p>
+            </div>
 
-        <h2>{{ $t("parties.supplier_product_codes") }}</h2>
-        <ul>
-            <li v-for="code in productCodes" :key="code.id">
-                {{ code.supplier_code }} — {{ code.supplier_name }} — {{ code.product?.name_ar }}
-            </li>
-        </ul>
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">{{ $t("parties.supplier_contacts") }}</h2>
+                <EmptyState
+                    v-if="supplier.contacts.length === 0"
+                    :title="$t('parties.no_supplier_contacts')"
+                />
+                <ul v-else class="flex flex-col gap-2">
+                    <li
+                        v-for="contact in supplier.contacts"
+                        :key="contact.id"
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm"
+                    >
+                        {{ contact.name }} — {{ contact.phone }}
+                        <span v-if="contact.is_primary" class="text-slate-500"
+                            >({{ $t("parties.customer_contact_primary") }})</span
+                        >
+                    </li>
+                </ul>
+            </div>
 
-        <Link :href="`/businesses/${business.id}/parties/suppliers/${supplier.id}/edit`">
-            {{ $t("app.edit") }}
-        </Link>
-        <LinkedRecords v-if="linkedRecords" :records="linkedRecords" />
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">{{ $t("parties.supplier_addresses") }}</h2>
+                <EmptyState
+                    v-if="supplier.addresses.length === 0"
+                    :title="$t('parties.no_supplier_addresses')"
+                />
+                <ul v-else class="flex flex-col gap-2">
+                    <li
+                        v-for="address in supplier.addresses"
+                        :key="address.id"
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm"
+                    >
+                        {{ address.label }} — {{ address.governorate }} {{ address.city }}
+                        {{ address.address }}
+                        <span v-if="address.is_default" class="text-slate-500"
+                            >({{ $t("parties.customer_address_default") }})</span
+                        >
+                    </li>
+                </ul>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">{{ $t("parties.supplier_product_codes") }}</h2>
+                <EmptyState
+                    v-if="productCodes.length === 0"
+                    :title="$t('parties.no_supplier_product_codes')"
+                />
+                <ul v-else class="flex flex-col gap-2">
+                    <li
+                        v-for="code in productCodes"
+                        :key="code.id"
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm"
+                    >
+                        {{ code.supplier_code }} — {{ code.supplier_name }} —
+                        {{ code.product?.name_ar }}
+                    </li>
+                </ul>
+            </div>
+
+            <LinkedRecords v-if="linkedRecords" :records="linkedRecords" />
+        </div>
     </AppLayout>
 </template>

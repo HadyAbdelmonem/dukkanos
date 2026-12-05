@@ -98,7 +98,7 @@ function clearFilters(): void {
                 @submit.prevent="applyFilters"
             >
                 <h2 class="text-base font-semibold">{{ $t("audit.filters") }}</h2>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label for="user_id" class="block text-sm font-medium text-slate-700">
                             {{ $t("audit.filter_user") }}
@@ -206,7 +206,7 @@ function clearFilters(): void {
 
             <EmptyState v-if="props.logs.data.length === 0" :title="$t('audit.no_entries')" />
 
-            <div v-else class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">

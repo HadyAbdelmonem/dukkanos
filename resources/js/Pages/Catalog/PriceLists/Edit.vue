@@ -17,17 +17,36 @@ function submit(): void {
 
 <template>
     <AppLayout :title="$t('pricing.edit')">
-        <h1>{{ $t("pricing.edit") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("pricing.edit") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("pricing.name") }}
-                <input v-model="form.name" type="text" required />
-            </label>
-            <div v-if="form.errors.name">{{ form.errors.name }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("pricing.save") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="name" class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.name") }}
+                    </label>
+                    <input
+                        id="name"
+                        v-model="form.name"
+                        type="text"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.name" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name }}
+                    </p>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("pricing.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

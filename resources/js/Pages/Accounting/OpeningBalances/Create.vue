@@ -95,56 +95,127 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("accounting.opening_balances") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("accounting.opening_balances") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("accounting.journal_posted_at") }}
-                <input v-model="form.posted_at" type="date" required />
-            </label>
-            <div v-if="form.errors.posted_at">{{ form.errors.posted_at }}</div>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="posted_at" class="block text-sm font-medium text-slate-700">
+                        {{ $t("accounting.journal_posted_at") }}
+                    </label>
+                    <input
+                        id="posted_at"
+                        v-model="form.posted_at"
+                        type="date"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <div v-if="form.errors.posted_at" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.posted_at }}
+                    </div>
+                </div>
 
-            <div v-for="category in categories" :key="category.key">
-                <label>
-                    {{ $t(category.label) }}
-                    <span v-if="mappingFor(category.key)?.account">
-                        — {{ mappingFor(category.key)?.account?.code }}
-                        {{ mappingFor(category.key)?.account?.name_ar }}
-                    </span>
-                    <span v-else> — {{ $t("accounting.mapping_unmapped") }}</span>
-                    <input v-model="form.balances[category.key]" type="number" step="any" min="0" />
-                </label>
-            </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div v-for="category in categories" :key="category.key">
+                        <label
+                            :for="`balance-${category.key}`"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t(category.label) }}
+                            <span
+                                v-if="mappingFor(category.key)?.account"
+                                class="font-normal text-slate-500"
+                            >
+                                — {{ mappingFor(category.key)?.account?.code }}
+                                {{ mappingFor(category.key)?.account?.name_ar }}
+                            </span>
+                            <span v-else class="font-normal text-slate-500">
+                                — {{ $t("accounting.mapping_unmapped") }}
+                            </span>
+                        </label>
+                        <input
+                            :id="`balance-${category.key}`"
+                            v-model="form.balances[category.key]"
+                            type="number"
+                            step="any"
+                            min="0"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
 
-            <h2>{{ $t("accounting.opening_other") }}</h2>
-            <div v-for="(line, index) in form.other_lines" :key="index">
-                <select v-model="line.gl_account_id" required>
-                    <option value="">{{ $t("accounting.chart_of_accounts") }}</option>
-                    <option
-                        v-for="account in props.accounts.filter((a) => a.is_active)"
-                        :key="account.id"
-                        :value="account.id"
+                <h2 class="text-base font-semibold">{{ $t("accounting.opening_other") }}</h2>
+                <div
+                    v-for="(line, index) in form.other_lines"
+                    :key="index"
+                    class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center"
+                >
+                    <select
+                        v-model="line.gl_account_id"
+                        required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
                     >
-                        {{ account.code }} — {{ account.name_ar }}
-                    </option>
-                </select>
-                <select v-model="line.side">
-                    <option value="debit">{{ $t("accounting.debit") }}</option>
-                    <option value="credit">{{ $t("accounting.credit") }}</option>
-                </select>
-                <input v-model="line.amount" type="number" step="any" min="0" />
-                <button type="button" @click="removeOtherLine(index)">
-                    {{ $t("app.actions.remove") }}
+                        <option value="">{{ $t("accounting.chart_of_accounts") }}</option>
+                        <option
+                            v-for="account in props.accounts.filter((a) => a.is_active)"
+                            :key="account.id"
+                            :value="account.id"
+                        >
+                            {{ account.code }} — {{ account.name_ar }}
+                        </option>
+                    </select>
+                    <select
+                        v-model="line.side"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
+                    >
+                        <option value="debit">{{ $t("accounting.debit") }}</option>
+                        <option value="credit">{{ $t("accounting.credit") }}</option>
+                    </select>
+                    <input
+                        v-model="line.amount"
+                        type="number"
+                        step="any"
+                        min="0"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
+                    />
+                    <button
+                        type="button"
+                        class="shrink-0 rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                        @click="removeOtherLine(index)"
+                    >
+                        {{ $t("app.actions.remove") }}
+                    </button>
+                </div>
+                <button
+                    type="button"
+                    class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    @click="addOtherLine"
+                >
+                    {{ $t("app.actions.add_line") }}
                 </button>
-            </div>
-            <button type="button" @click="addOtherLine">{{ $t("app.actions.add_line") }}</button>
 
-            <p>{{ $t("accounting.debit") }}: {{ debitTotal.toFixed(4) }}</p>
-            <p>{{ $t("accounting.credit") }}: {{ creditTotal.toFixed(4) }}</p>
-            <p>{{ $t("accounting.opening_equity_plug") }}: {{ plug.toFixed(4) }}</p>
-            <div v-if="form.errors.balances">{{ form.errors.balances }}</div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                    <p>{{ $t("accounting.debit") }}: {{ debitTotal.toFixed(4) }}</p>
+                    <p class="mt-1">{{ $t("accounting.credit") }}: {{ creditTotal.toFixed(4) }}</p>
+                    <p class="mt-1 font-medium">
+                        {{ $t("accounting.opening_equity_plug") }}: {{ plug.toFixed(4) }}
+                    </p>
+                </div>
+                <div v-if="form.errors.balances" class="text-sm text-red-600">
+                    {{ form.errors.balances }}
+                </div>
 
-            <button type="submit" :disabled="form.processing">{{ $t("app.actions.save") }}</button>
-        </form>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.actions.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

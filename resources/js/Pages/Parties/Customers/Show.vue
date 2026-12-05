@@ -3,6 +3,7 @@ import { Link, useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // One customer (F5.1): details, contacts,
 // addresses, and the opening journal link.
@@ -78,68 +79,121 @@ function anonymize(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ customer.code }} — {{ customer.name }}</h1>
-        <p v-if="customer.is_walk_in">{{ $t("parties.walk_in_customer") }}</p>
-        <p v-if="customer.merged_into_customer_id">
-            {{ $t("data_quality.merged_into") }}:
-            <a
-                :href="`/businesses/${business.id}/parties/customers/${customer.merged_into_customer_id}`"
-            >
-                {{ customer.merged_into_name }}
-            </a>
-        </p>
-        <p>{{ customer.status }} — {{ customer.phone }}</p>
-        <p>{{ $t("parties.customer_credit_limit") }}: {{ customer.credit_limit }}</p>
-        <p>{{ $t("parties.customer_payment_terms") }}: {{ customer.payment_terms_days }}</p>
-        <p>{{ $t("parties.customer_opening_balance") }}: {{ customer.opening_balance }}</p>
-        <p v-if="customer.notes">{{ customer.notes }}</p>
-        <p v-if="customer.tags">{{ customer.tags.join(", ") }}</p>
-        <p v-if="customer.marketing_consent">{{ $t("parties.marketing_consent") }}</p>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold">{{ customer.code }} — {{ customer.name }}</h1>
+                    <p v-if="customer.is_walk_in" class="mt-1 text-sm text-slate-500">
+                        {{ $t("parties.walk_in_customer") }}
+                    </p>
+                    <p v-if="customer.merged_into_customer_id" class="mt-1 text-sm text-slate-500">
+                        {{ $t("data_quality.merged_into") }}:
+                        <a
+                            :href="`/businesses/${business.id}/parties/customers/${customer.merged_into_customer_id}`"
+                            class="font-medium text-slate-900 hover:underline"
+                        >
+                            {{ customer.merged_into_name }}
+                        </a>
+                    </p>
+                </div>
+                <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    <Link
+                        :href="`/businesses/${business.id}/parties/customers/${customer.id}/edit`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("app.edit") }}
+                    </Link>
+                    <a
+                        v-if="canExportData"
+                        :href="`/businesses/${business.id}/parties/customers/${customer.id}/export`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("parties.export_data") }}
+                    </a>
+                    <button
+                        v-if="
+                            canAnonymize && !customer.is_walk_in && customer.status !== 'archived'
+                        "
+                        type="button"
+                        :disabled="anonymizeForm.processing"
+                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        @click="anonymize"
+                    >
+                        {{ $t("parties.anonymize") }}
+                    </button>
+                </div>
+            </div>
 
-        <p v-if="openingEntry">
-            <Link :href="`/businesses/${business.id}/accounting/journals/${openingEntry.id}`">
-                {{ $t("parties.opening_journal") }} — {{ openingEntry.document_number }}
-            </Link>
-        </p>
+            <div class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <p class="text-sm text-slate-600">{{ customer.status }} — {{ customer.phone }}</p>
+                <p class="text-sm text-slate-600">
+                    {{ $t("parties.customer_credit_limit") }}: {{ customer.credit_limit }}
+                </p>
+                <p class="text-sm text-slate-600">
+                    {{ $t("parties.customer_payment_terms") }}: {{ customer.payment_terms_days }}
+                </p>
+                <p class="text-sm text-slate-600">
+                    {{ $t("parties.customer_opening_balance") }}: {{ customer.opening_balance }}
+                </p>
+                <p v-if="customer.notes" class="text-sm text-slate-600">{{ customer.notes }}</p>
+                <p v-if="customer.tags" class="text-sm text-slate-600">
+                    {{ customer.tags.join(", ") }}
+                </p>
+                <p v-if="customer.marketing_consent" class="text-sm text-slate-600">
+                    {{ $t("parties.marketing_consent") }}
+                </p>
+                <p v-if="openingEntry" class="text-sm">
+                    <Link
+                        :href="`/businesses/${business.id}/accounting/journals/${openingEntry.id}`"
+                        class="font-medium text-slate-900 hover:underline"
+                    >
+                        {{ $t("parties.opening_journal") }} — {{ openingEntry.document_number }}
+                    </Link>
+                </p>
+            </div>
 
-        <h2>{{ $t("parties.customer_contacts") }}</h2>
-        <ul>
-            <li v-for="contact in customer.contacts" :key="contact.id">
-                {{ contact.name }} — {{ contact.phone }}
-                <span v-if="contact.is_primary"
-                    >({{ $t("parties.customer_contact_primary") }})</span
-                >
-            </li>
-        </ul>
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">{{ $t("parties.customer_contacts") }}</h2>
+                <EmptyState
+                    v-if="customer.contacts.length === 0"
+                    :title="$t('parties.no_customer_contacts')"
+                />
+                <ul v-else class="flex flex-col gap-2">
+                    <li
+                        v-for="contact in customer.contacts"
+                        :key="contact.id"
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm"
+                    >
+                        {{ contact.name }} — {{ contact.phone }}
+                        <span v-if="contact.is_primary" class="text-slate-500"
+                            >({{ $t("parties.customer_contact_primary") }})</span
+                        >
+                    </li>
+                </ul>
+            </div>
 
-        <h2>{{ $t("parties.customer_addresses") }}</h2>
-        <ul>
-            <li v-for="address in customer.addresses" :key="address.id">
-                {{ address.label }} — {{ address.governorate }} {{ address.city }}
-                {{ address.address }}
-                <span v-if="address.is_default"
-                    >({{ $t("parties.customer_address_default") }})</span
-                >
-            </li>
-        </ul>
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">{{ $t("parties.customer_addresses") }}</h2>
+                <EmptyState
+                    v-if="customer.addresses.length === 0"
+                    :title="$t('parties.no_customer_addresses')"
+                />
+                <ul v-else class="flex flex-col gap-2">
+                    <li
+                        v-for="address in customer.addresses"
+                        :key="address.id"
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm"
+                    >
+                        {{ address.label }} — {{ address.governorate }} {{ address.city }}
+                        {{ address.address }}
+                        <span v-if="address.is_default" class="text-slate-500"
+                            >({{ $t("parties.customer_address_default") }})</span
+                        >
+                    </li>
+                </ul>
+            </div>
 
-        <Link :href="`/businesses/${business.id}/parties/customers/${customer.id}/edit`">
-            {{ $t("app.edit") }}
-        </Link>
-        <a
-            v-if="canExportData"
-            :href="`/businesses/${business.id}/parties/customers/${customer.id}/export`"
-        >
-            {{ $t("parties.export_data") }}
-        </a>
-        <button
-            v-if="canAnonymize && !customer.is_walk_in && customer.status !== 'archived'"
-            type="button"
-            :disabled="anonymizeForm.processing"
-            @click="anonymize"
-        >
-            {{ $t("parties.anonymize") }}
-        </button>
-        <LinkedRecords v-if="linkedRecords" :records="linkedRecords" />
+            <LinkedRecords v-if="linkedRecords" :records="linkedRecords" />
+        </div>
     </AppLayout>
 </template>

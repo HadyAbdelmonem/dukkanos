@@ -42,34 +42,81 @@ function submitCreate(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("catalog.label_templates") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("catalog.label_templates") }}</h1>
 
-        <form @submit.prevent="submitCreate">
-            <label>
-                {{ $t("catalog.name_ar") }}
-                <input v-model="form.name" type="text" />
-            </label>
-            <label>
-                {{ $t("catalog.label_template") }}
-                <input v-model="form.width_mm" type="number" step="0.1" min="20" max="210" />
-                ×
-                <input v-model="form.height_mm" type="number" step="0.1" min="10" max="297" />
-            </label>
-            <label>
-                <input v-model.number="form.columns" type="number" min="1" max="10" />
-            </label>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("app.create") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitCreate"
+            >
+                <div>
+                    <label for="name" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.name_ar") }}
+                    </label>
+                    <input
+                        id="name"
+                        v-model="form.name"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <div>
+                    <label for="width_mm" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.label_template") }}
+                    </label>
+                    <div class="mt-1 flex items-center gap-2">
+                        <input
+                            id="width_mm"
+                            v-model="form.width_mm"
+                            type="number"
+                            step="0.1"
+                            min="20"
+                            max="210"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <span class="text-sm text-slate-500">×</span>
+                        <input
+                            id="height_mm"
+                            v-model="form.height_mm"
+                            type="number"
+                            step="0.1"
+                            min="10"
+                            max="297"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+                <div>
+                    <input
+                        id="columns"
+                        v-model.number="form.columns"
+                        type="number"
+                        min="1"
+                        max="10"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.create") }}
+                </button>
+            </form>
 
-        <EmptyState v-if="templates.length === 0" :title="$t('catalog.label_templates')" />
-        <ul v-else>
-            <li v-for="template in templates" :key="template.id">
-                {{ template.name }} — {{ template.width_mm }} × {{ template.height_mm }} —
-                {{ template.columns }}
-                <span v-if="template.is_default">{{ $t("app.default") }}</span>
-            </li>
-        </ul>
+            <EmptyState v-if="templates.length === 0" :title="$t('catalog.label_templates')" />
+            <ul v-else class="flex flex-col gap-3">
+                <li
+                    v-for="template in templates"
+                    :key="template.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    {{ template.name }} — {{ template.width_mm }} × {{ template.height_mm }} —
+                    {{ template.columns }}
+                    <span v-if="template.is_default">{{ $t("app.default") }}</span>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

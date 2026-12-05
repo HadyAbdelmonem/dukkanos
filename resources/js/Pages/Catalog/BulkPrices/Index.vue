@@ -84,104 +84,197 @@ function confirmUndo(): void {
 
 <template>
     <AppLayout :title="$t('pricing.bulk_title')">
-        <h1>{{ $t("pricing.bulk_title") }}</h1>
+        <div class="mx-auto flex max-w-5xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("pricing.bulk_title") }}</h1>
 
-        <form @submit.prevent="submitPreview">
-            <label>
-                {{ $t("pricing.filter_category") }}
-                <select v-model="form.category_id">
-                    <option value="">—</option>
-                    <option v-for="c in categories" :key="c.id" :value="c.id">
-                        {{ c.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.filter_brand") }}
-                <select v-model="form.brand_id">
-                    <option value="">—</option>
-                    <option v-for="b in brands" :key="b.id" :value="b.id">
-                        {{ b.name }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.filter_supplier") }}
-                <input v-model="form.supplier_id" type="number" min="1" />
-            </label>
-            <label>
-                {{ $t("pricing.mode") }}
-                <select v-model="form.mode">
-                    <option value="percentage">{{ $t("pricing.mode_percentage") }}</option>
-                    <option value="fixed">{{ $t("pricing.mode_fixed") }}</option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.amount") }}
-                <input v-model="form.amount" type="text" required />
-            </label>
-            <div v-if="form.errors.amount">{{ form.errors.amount }}</div>
-            <label>
-                {{ $t("pricing.rounding_step") }}
-                <select v-model="form.rounding_step">
-                    <option value="0.01">0.01</option>
-                    <option value="0.05">0.05</option>
-                    <option value="0.25">0.25</option>
-                    <option value="0.5">0.5</option>
-                    <option value="1">1</option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.reason") }}
-                <input v-model="form.reason" type="text" />
-            </label>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("pricing.bulk_preview") }}
-            </button>
-        </form>
-
-        <div v-if="preview">
-            <h2>{{ $t("pricing.bulk_preview") }}</h2>
-            <EmptyState v-if="preview.length === 0" :title="$t('pricing.no_preview')" />
-            <table v-else>
-                <thead>
-                    <tr>
-                        <th>{{ $t("catalog.products") }}</th>
-                        <th>{{ $t("units.title") }}</th>
-                        <th>{{ $t("pricing.title") }}</th>
-                        <th>{{ $t("pricing.before") }}</th>
-                        <th>{{ $t("pricing.after") }}</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="row in preview" :key="row.product_price_id">
-                        <td>{{ row.product_name }}</td>
-                        <td>{{ row.unit_name }}</td>
-                        <td>{{ row.price_list_name }}</td>
-                        <td>{{ row.old_price }}</td>
-                        <td>{{ row.new_price }}</td>
-                        <td>
-                            <span v-if="row.clamped">{{ $t("pricing.clamped") }}</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <button v-if="preview.length > 0" type="button" @click="submitApply">
-                {{ $t("pricing.bulk_apply") }}
-            </button>
-        </div>
-
-        <h2>{{ $t("pricing.batches") }}</h2>
-        <EmptyState v-if="batches.length === 0" :title="$t('pricing.batches')" />
-        <ul v-else>
-            <li v-for="batch in batches" :key="batch.batch_id">
-                {{ batch.batch_id }} — {{ batch.changes }} — {{ batch.created_at }}
-                <button type="button" @click="undoBatchId = batch.batch_id">
-                    {{ $t("pricing.undo") }}
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitPreview"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="category_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.filter_category") }}
+                        </label>
+                        <select
+                            id="category_id"
+                            v-model="form.category_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">—</option>
+                            <option v-for="c in categories" :key="c.id" :value="c.id">
+                                {{ c.name_ar }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="brand_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.filter_brand") }}
+                        </label>
+                        <select
+                            id="brand_id"
+                            v-model="form.brand_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">—</option>
+                            <option v-for="b in brands" :key="b.id" :value="b.id">
+                                {{ b.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="supplier_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.filter_supplier") }}
+                        </label>
+                        <input
+                            id="supplier_id"
+                            v-model="form.supplier_id"
+                            type="number"
+                            min="1"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label for="mode" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.mode") }}
+                        </label>
+                        <select
+                            id="mode"
+                            v-model="form.mode"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="percentage">
+                                {{ $t("pricing.mode_percentage") }}
+                            </option>
+                            <option value="fixed">{{ $t("pricing.mode_fixed") }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="amount" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.amount") }}
+                        </label>
+                        <input
+                            id="amount"
+                            v-model="form.amount"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.amount" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.amount }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="rounding_step" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.rounding_step") }}
+                        </label>
+                        <select
+                            id="rounding_step"
+                            v-model="form.rounding_step"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="0.01">0.01</option>
+                            <option value="0.05">0.05</option>
+                            <option value="0.25">0.25</option>
+                            <option value="0.5">0.5</option>
+                            <option value="1">1</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="reason" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.reason") }}
+                        </label>
+                        <input
+                            id="reason"
+                            v-model="form.reason"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("pricing.bulk_preview") }}
                 </button>
-            </li>
-        </ul>
+            </form>
+
+            <div v-if="preview" class="flex flex-col gap-4">
+                <h2 class="text-base font-semibold">{{ $t("pricing.bulk_preview") }}</h2>
+                <EmptyState v-if="preview.length === 0" :title="$t('pricing.no_preview')" />
+                <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-200 bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("catalog.products") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("units.title") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("pricing.title") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("pricing.before") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("pricing.after") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in preview"
+                                :key="row.product_price_id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2 font-medium">{{ row.product_name }}</td>
+                                <td class="px-4 py-2">{{ row.unit_name }}</td>
+                                <td class="px-4 py-2">{{ row.price_list_name }}</td>
+                                <td class="px-4 py-2">{{ row.old_price }}</td>
+                                <td class="px-4 py-2">{{ row.new_price }}</td>
+                                <td class="px-4 py-2">
+                                    <span v-if="row.clamped">{{ $t("pricing.clamped") }}</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button
+                    v-if="preview.length > 0"
+                    type="button"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    @click="submitApply"
+                >
+                    {{ $t("pricing.bulk_apply") }}
+                </button>
+            </div>
+
+            <h2 class="text-base font-semibold">{{ $t("pricing.batches") }}</h2>
+            <EmptyState v-if="batches.length === 0" :title="$t('pricing.batches')" />
+            <ul v-else class="flex flex-col gap-3">
+                <li
+                    v-for="batch in batches"
+                    :key="batch.batch_id"
+                    class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    <span>
+                        {{ batch.batch_id }} — {{ batch.changes }} — {{ batch.created_at }}
+                    </span>
+                    <button
+                        type="button"
+                        class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="undoBatchId = batch.batch_id"
+                    >
+                        {{ $t("pricing.undo") }}
+                    </button>
+                </li>
+            </ul>
+        </div>
 
         <ConfirmDialog
             :open="undoBatchId !== null"

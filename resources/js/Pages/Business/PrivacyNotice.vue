@@ -11,46 +11,53 @@ defineProps<{
 
 <template>
     <AppLayout>
-        <h1>{{ $t("privacy.title") }}</h1>
-        <p>{{ $t("privacy.intro", { business: business.name }) }}</p>
-        <p>
-            <strong>{{ $t("privacy.legal_pending") }}</strong>
-        </p>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("privacy.title") }}</h1>
 
-        <section>
-            <h2>{{ $t("privacy.what_we_collect") }}</h2>
-            <p>{{ $t("privacy.what_we_collect_body") }}</p>
-        </section>
+            <div class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <p class="text-sm text-slate-600">
+                    {{ $t("privacy.intro", { business: business.name }) }}
+                </p>
+                <p class="text-sm text-slate-600">
+                    <strong>{{ $t("privacy.legal_pending") }}</strong>
+                </p>
 
-        <section>
-            <h2>{{ $t("privacy.why_we_collect") }}</h2>
-            <p>{{ $t("privacy.why_we_collect_body") }}</p>
-        </section>
+                <section class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold">{{ $t("privacy.what_we_collect") }}</h2>
+                    <p class="text-sm text-slate-600">{{ $t("privacy.what_we_collect_body") }}</p>
+                </section>
 
-        <section>
-            <h2>{{ $t("privacy.your_rights") }}</h2>
-            <p>{{ $t("privacy.your_rights_body") }}</p>
-        </section>
+                <section class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold">{{ $t("privacy.why_we_collect") }}</h2>
+                    <p class="text-sm text-slate-600">{{ $t("privacy.why_we_collect_body") }}</p>
+                </section>
 
-        <section>
-            <h2>{{ $t("privacy.marketing") }}</h2>
-            <p>{{ $t("privacy.marketing_body") }}</p>
-        </section>
+                <section class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold">{{ $t("privacy.your_rights") }}</h2>
+                    <p class="text-sm text-slate-600">{{ $t("privacy.your_rights_body") }}</p>
+                </section>
 
-        <section>
-            <h2>{{ $t("privacy.retention") }}</h2>
-            <p>
-                {{
-                    $t("privacy.retention_body", {
-                        years: String(retentionYears),
-                    })
-                }}
-            </p>
-        </section>
+                <section class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold">{{ $t("privacy.marketing") }}</h2>
+                    <p class="text-sm text-slate-600">{{ $t("privacy.marketing_body") }}</p>
+                </section>
 
-        <section>
-            <h2>{{ $t("privacy.contact") }}</h2>
-            <p>{{ $t("privacy.contact_body") }}</p>
-        </section>
+                <section class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold">{{ $t("privacy.retention") }}</h2>
+                    <p class="text-sm text-slate-600">
+                        {{
+                            $t("privacy.retention_body", {
+                                years: String(retentionYears),
+                            })
+                        }}
+                    </p>
+                </section>
+
+                <section class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold">{{ $t("privacy.contact") }}</h2>
+                    <p class="text-sm text-slate-600">{{ $t("privacy.contact_body") }}</p>
+                </section>
+            </div>
+        </div>
     </AppLayout>
 </template>

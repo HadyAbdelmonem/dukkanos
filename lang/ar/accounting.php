@@ -7,6 +7,7 @@ return [
     'chart_account' => 'حساب',
     'chart_code' => 'الكود',
     'chart_name' => 'الاسم',
+    'chart_name_en' => 'الاسم بالإنجليزية',
     'chart_type' => 'النوع',
     'chart_type_asset' => 'أصول',
     'chart_type_liability' => 'التزامات',

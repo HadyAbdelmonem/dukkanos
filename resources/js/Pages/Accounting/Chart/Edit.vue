@@ -38,27 +38,74 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ props.account.code }} — {{ props.account.name_ar }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">
+                {{ props.account.code }} — {{ props.account.name_ar }}
+            </h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("accounting.chart_name") }}
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
-            <label>
-                {{ $t("accounting.chart_account") }}
-                <select v-model="form.parent_id">
-                    <option value="">{{ $t("accounting.chart_no_parent") }}</option>
-                    <option v-for="option in props.accounts" :key="option.id" :value="option.id">
-                        {{ option.code }} — {{ option.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.parent_id">{{ form.errors.parent_id }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("app.actions.save") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                        {{ $t("accounting.chart_name") }}
+                    </label>
+                    <input
+                        id="name_ar"
+                        v-model="form.name_ar"
+                        type="text"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <div v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name_ar }}
+                    </div>
+                </div>
+                <div>
+                    <label for="name_en" class="block text-sm font-medium text-slate-700">
+                        {{ $t("accounting.chart_name_en") }}
+                    </label>
+                    <input
+                        id="name_en"
+                        v-model="form.name_en"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <div v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name_en }}
+                    </div>
+                </div>
+                <div>
+                    <label for="parent_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("accounting.chart_account") }}
+                    </label>
+                    <select
+                        id="parent_id"
+                        v-model="form.parent_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("accounting.chart_no_parent") }}</option>
+                        <option
+                            v-for="option in props.accounts"
+                            :key="option.id"
+                            :value="option.id"
+                        >
+                            {{ option.code }} — {{ option.name_ar }}
+                        </option>
+                    </select>
+                    <div v-if="form.errors.parent_id" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.parent_id }}
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.actions.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

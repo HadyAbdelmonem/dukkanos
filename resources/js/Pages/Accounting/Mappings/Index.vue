@@ -40,27 +40,55 @@ function seed(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("accounting.account_mappings") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold">{{ $t("accounting.account_mappings") }}</h1>
+                <div class="flex gap-2">
+                    <button
+                        type="button"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="seed"
+                    >
+                        {{ $t("accounting.mapping_seed") }}
+                    </button>
+                    <Link
+                        :href="`/businesses/${props.business.id}/accounting/chart`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("accounting.chart_of_accounts") }}
+                    </Link>
+                </div>
+            </div>
 
-        <button type="button" @click="seed">
-            {{ $t("accounting.mapping_seed") }}
-        </button>
-        <Link :href="`/businesses/${props.business.id}/accounting/chart`">
-            {{ $t("accounting.chart_of_accounts") }}
-        </Link>
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">
+                    {{ $t("accounting.mapping_group_control") }}
+                </h2>
+                <ul class="flex flex-col gap-3">
+                    <li v-for="role in controlRoles" :key="role.key">
+                        <RoleRow
+                            :business-id="props.business.id"
+                            :role="role"
+                            :accounts="props.accounts"
+                        />
+                    </li>
+                </ul>
+            </div>
 
-        <h2>{{ $t("accounting.mapping_group_control") }}</h2>
-        <ul>
-            <li v-for="role in controlRoles" :key="role.key">
-                <RoleRow :business-id="props.business.id" :role="role" :accounts="props.accounts" />
-            </li>
-        </ul>
-
-        <h2>{{ $t("accounting.mapping_group_cash_account") }}</h2>
-        <ul>
-            <li v-for="role in cashAccountRoles" :key="role.key">
-                <RoleRow :business-id="props.business.id" :role="role" :accounts="props.accounts" />
-            </li>
-        </ul>
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">
+                    {{ $t("accounting.mapping_group_cash_account") }}
+                </h2>
+                <ul class="flex flex-col gap-3">
+                    <li v-for="role in cashAccountRoles" :key="role.key">
+                        <RoleRow
+                            :business-id="props.business.id"
+                            :role="role"
+                            :accounts="props.accounts"
+                        />
+                    </li>
+                </ul>
+            </div>
+        </div>
     </AppLayout>
 </template>

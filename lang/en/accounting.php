@@ -7,6 +7,7 @@ return [
     'chart_account' => 'Account',
     'chart_code' => 'Code',
     'chart_name' => 'Name',
+    'chart_name_en' => 'Name (English)',
     'chart_type' => 'Type',
     'chart_type_asset' => 'Assets',
     'chart_type_liability' => 'Liabilities',

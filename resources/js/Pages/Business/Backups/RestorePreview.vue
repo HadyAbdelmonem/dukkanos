@@ -38,21 +38,71 @@ function confirmRestore(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("backups.restore_preview") }}</h1>
-        <p>{{ $t("backups.restore_warning") }}</p>
-        <p>{{ $t("backups.intended_at") }}: {{ point.intended_at }}</p>
-        <p>{{ $t("backups.rpo_gap") }}: {{ preview.rpo_gap_minutes }}</p>
-        <p>{{ $t("backups.total_rows") }}: {{ preview.total_rows }}</p>
-        <p>{{ $t("backups.attachments") }}: {{ preview.attachments }}</p>
-        <p>{{ $t("backups.size") }}: {{ preview.size_bytes ?? "—" }}</p>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("backups.restore_preview") }}</h1>
+            <p
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            >
+                {{ $t("backups.restore_warning") }}
+            </p>
 
-        <h2>{{ $t("backups.tables") }}</h2>
-        <ul>
-            <li v-for="(rows, table) in preview.tables" :key="table">{{ table }}: {{ rows }}</li>
-        </ul>
+            <dl class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                <div
+                    class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
+                >
+                    <dt class="font-medium text-slate-500">{{ $t("backups.intended_at") }}</dt>
+                    <dd>{{ point.intended_at }}</dd>
+                </div>
+                <div
+                    class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
+                >
+                    <dt class="font-medium text-slate-500">{{ $t("backups.rpo_gap") }}</dt>
+                    <dd>{{ preview.rpo_gap_minutes }}</dd>
+                </div>
+                <div
+                    class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
+                >
+                    <dt class="font-medium text-slate-500">{{ $t("backups.total_rows") }}</dt>
+                    <dd>{{ preview.total_rows }}</dd>
+                </div>
+                <div
+                    class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
+                >
+                    <dt class="font-medium text-slate-500">{{ $t("backups.attachments") }}</dt>
+                    <dd>{{ preview.attachments }}</dd>
+                </div>
+                <div
+                    class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
+                >
+                    <dt class="font-medium text-slate-500">{{ $t("backups.size") }}</dt>
+                    <dd>{{ preview.size_bytes ?? "—" }}</dd>
+                </div>
+            </dl>
 
-        <button type="button" :disabled="form.processing" @click="confirmRestore">
-            {{ $t("backups.restore_confirm") }}
-        </button>
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-semibold">{{ $t("backups.tables") }}</h2>
+                <ul class="flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="(rows, table) in preview.tables"
+                        :key="table"
+                        class="flex items-center justify-between gap-4"
+                    >
+                        <span>{{ table }}</span>
+                        <span class="text-slate-500">{{ rows }}</span>
+                    </li>
+                </ul>
+            </section>
+
+            <button
+                type="button"
+                :disabled="form.processing"
+                class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                @click="confirmRestore"
+            >
+                {{ $t("backups.restore_confirm") }}
+            </button>
+        </div>
     </AppLayout>
 </template>

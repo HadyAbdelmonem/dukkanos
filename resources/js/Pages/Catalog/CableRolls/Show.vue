@@ -68,81 +68,206 @@ function postAction(action: string, form: RollForm): void {
 
 <template>
     <AppLayout>
-        <h1>{{ props.roll.roll_code }}</h1>
-        <p>{{ props.roll.product_name }} ({{ props.roll.product_sku }})</p>
-        <p>
-            {{ $t("catalog.remaining_length_m") }}: {{ props.roll.remaining_length_m }} /
-            {{ props.roll.original_length_m }} م
-        </p>
-        <p>
-            {{ $t("catalog.cost_per_meter") }}: {{ props.roll.cost_per_meter }} —
-            {{ $t("catalog.total_cost") }}: {{ props.roll.total_cost }}
-        </p>
-        <p>{{ $t(`catalog.roll_status_${props.roll.status}`) }}</p>
-        <p v-if="props.roll.barcode">{{ props.roll.barcode }}</p>
-        <p>{{ props.roll.warehouse_name }}</p>
-        <p v-if="props.roll.receipt_reference">{{ props.roll.receipt_reference }}</p>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ props.roll.roll_code }}</h1>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ props.roll.product_name }} ({{ props.roll.product_sku }})
+                </p>
+                <p class="mt-2 text-sm">
+                    {{ $t("catalog.remaining_length_m") }}: {{ props.roll.remaining_length_m }} /
+                    {{ props.roll.original_length_m }} م
+                </p>
+                <p class="mt-1 text-sm">
+                    {{ $t("catalog.cost_per_meter") }}: {{ props.roll.cost_per_meter }} —
+                    {{ $t("catalog.total_cost") }}: {{ props.roll.total_cost }}
+                </p>
+                <p class="mt-1 text-sm">{{ $t(`catalog.roll_status_${props.roll.status}`) }}</p>
+                <p v-if="props.roll.barcode" class="mt-1 text-sm text-slate-500">
+                    {{ props.roll.barcode }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">{{ props.roll.warehouse_name }}</p>
+                <p v-if="props.roll.receipt_reference" class="mt-1 text-sm text-slate-500">
+                    {{ props.roll.receipt_reference }}
+                </p>
+            </div>
 
-        <div v-for="status in props.allowedTransitions" :key="status">
-            <button type="button" @click="changeStatus(status)">
-                {{ $t(`catalog.roll_status_${status}`) }}
-            </button>
-        </div>
-        <div v-if="statusForm.errors.status">{{ statusForm.errors.status }}</div>
-
-        <div v-if="props.canManageStock" class="flex flex-col gap-4">
-            <form @submit.prevent="postAction('cut', cutForm)">
-                <label>{{ $t("catalog.roll_cut") }}</label>
-                <input v-model="cutForm.length_m" type="number" step="0.001" min="0.001" />
-                <button type="submit">{{ $t("catalog.roll_cut") }}</button>
-                <div v-if="cutForm.errors.length_m">{{ cutForm.errors.length_m }}</div>
-            </form>
-            <form @submit.prevent="postAction('transfer', transferForm)">
-                <label>{{ $t("catalog.roll_transfer") }}</label>
-                <select v-model="transferForm.to_warehouse_id">
-                    <option
-                        v-for="warehouse in props.warehouses"
-                        :key="warehouse.id"
-                        :value="warehouse.id"
+            <div class="flex flex-wrap gap-2">
+                <div v-for="status in props.allowedTransitions" :key="status">
+                    <button
+                        type="button"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="changeStatus(status)"
                     >
-                        {{ warehouse.name }}
-                    </option>
-                </select>
-                <button type="submit">{{ $t("catalog.roll_transfer") }}</button>
-                <div v-if="transferForm.errors.to_warehouse_id">
-                    {{ transferForm.errors.to_warehouse_id }}
+                        {{ $t(`catalog.roll_status_${status}`) }}
+                    </button>
                 </div>
-            </form>
-            <form @submit.prevent="postAction('damage', damageForm)">
-                <label>{{ $t("catalog.roll_damage") }}</label>
-                <input v-model="damageForm.length_m" type="number" step="0.001" min="0.001" />
-                <button type="submit">{{ $t("catalog.roll_damage") }}</button>
-                <div v-if="damageForm.errors.length_m">{{ damageForm.errors.length_m }}</div>
-            </form>
-            <form @submit.prevent="postAction('scrap', scrapForm)">
-                <label>{{ $t("catalog.roll_scrap") }}</label>
-                <input v-model="scrapForm.length_m" type="number" step="0.001" min="0.001" />
-                <button type="submit">{{ $t("catalog.roll_scrap") }}</button>
-                <div v-if="scrapForm.errors.length_m">{{ scrapForm.errors.length_m }}</div>
-            </form>
-            <form @submit.prevent="postAction('return', returnForm)">
-                <label>{{ $t("catalog.roll_return") }}</label>
-                <input v-model="returnForm.length_m" type="number" step="0.001" min="0.001" />
-                <button type="submit">{{ $t("catalog.roll_return") }}</button>
-                <div v-if="returnForm.errors.length_m">{{ returnForm.errors.length_m }}</div>
-            </form>
-        </div>
+            </div>
+            <p v-if="statusForm.errors.status" class="text-sm text-red-600">
+                {{ statusForm.errors.status }}
+            </p>
 
-        <h2>{{ $t("catalog.roll_events") }}</h2>
-        <ul>
-            <li v-for="event in props.events" :key="event.id">
-                {{ $t(`catalog.roll_event_${event.type}`) }}
-                <span v-if="event.from_status">
-                    — {{ event.from_status }} → {{ event.to_status }}
-                </span>
-                <span v-if="event.length_m"> — {{ event.length_m }} م </span>
-                — {{ event.created_at }}
-            </li>
-        </ul>
+            <div v-if="props.canManageStock" class="flex flex-col gap-4">
+                <form
+                    class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    @submit.prevent="postAction('cut', cutForm)"
+                >
+                    <label for="cut_length_m" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.roll_cut") }}
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            id="cut_length_m"
+                            v-model="cutForm.length_m"
+                            type="number"
+                            step="0.001"
+                            min="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <button
+                            type="submit"
+                            class="shrink-0 self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        >
+                            {{ $t("catalog.roll_cut") }}
+                        </button>
+                    </div>
+                    <p v-if="cutForm.errors.length_m" class="text-sm text-red-600">
+                        {{ cutForm.errors.length_m }}
+                    </p>
+                </form>
+                <form
+                    class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    @submit.prevent="postAction('transfer', transferForm)"
+                >
+                    <label
+                        for="transfer_warehouse"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("catalog.roll_transfer") }}
+                    </label>
+                    <div class="flex gap-2">
+                        <select
+                            id="transfer_warehouse"
+                            v-model="transferForm.to_warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="warehouse in props.warehouses"
+                                :key="warehouse.id"
+                                :value="warehouse.id"
+                            >
+                                {{ warehouse.name }}
+                            </option>
+                        </select>
+                        <button
+                            type="submit"
+                            class="shrink-0 self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        >
+                            {{ $t("catalog.roll_transfer") }}
+                        </button>
+                    </div>
+                    <p v-if="transferForm.errors.to_warehouse_id" class="text-sm text-red-600">
+                        {{ transferForm.errors.to_warehouse_id }}
+                    </p>
+                </form>
+                <form
+                    class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    @submit.prevent="postAction('damage', damageForm)"
+                >
+                    <label for="damage_length_m" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.roll_damage") }}
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            id="damage_length_m"
+                            v-model="damageForm.length_m"
+                            type="number"
+                            step="0.001"
+                            min="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <button
+                            type="submit"
+                            class="shrink-0 self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        >
+                            {{ $t("catalog.roll_damage") }}
+                        </button>
+                    </div>
+                    <p v-if="damageForm.errors.length_m" class="text-sm text-red-600">
+                        {{ damageForm.errors.length_m }}
+                    </p>
+                </form>
+                <form
+                    class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    @submit.prevent="postAction('scrap', scrapForm)"
+                >
+                    <label for="scrap_length_m" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.roll_scrap") }}
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            id="scrap_length_m"
+                            v-model="scrapForm.length_m"
+                            type="number"
+                            step="0.001"
+                            min="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <button
+                            type="submit"
+                            class="shrink-0 self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        >
+                            {{ $t("catalog.roll_scrap") }}
+                        </button>
+                    </div>
+                    <p v-if="scrapForm.errors.length_m" class="text-sm text-red-600">
+                        {{ scrapForm.errors.length_m }}
+                    </p>
+                </form>
+                <form
+                    class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    @submit.prevent="postAction('return', returnForm)"
+                >
+                    <label for="return_length_m" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.roll_return") }}
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            id="return_length_m"
+                            v-model="returnForm.length_m"
+                            type="number"
+                            step="0.001"
+                            min="0.001"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <button
+                            type="submit"
+                            class="shrink-0 self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        >
+                            {{ $t("catalog.roll_return") }}
+                        </button>
+                    </div>
+                    <p v-if="returnForm.errors.length_m" class="text-sm text-red-600">
+                        {{ returnForm.errors.length_m }}
+                    </p>
+                </form>
+            </div>
+
+            <h2 class="text-base font-semibold">{{ $t("catalog.roll_events") }}</h2>
+            <ul class="flex flex-col gap-3">
+                <li
+                    v-for="event in props.events"
+                    :key="event.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    {{ $t(`catalog.roll_event_${event.type}`) }}
+                    <span v-if="event.from_status">
+                        — {{ event.from_status }} → {{ event.to_status }}
+                    </span>
+                    <span v-if="event.length_m"> — {{ event.length_m }} م </span>
+                    — {{ event.created_at }}
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

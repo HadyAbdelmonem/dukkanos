@@ -57,109 +57,246 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("cash_accounts.create_account") }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("cash_accounts.create_account") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("cash_accounts.name") }} (AR)
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                            {{ $t("cash_accounts.name") }} (AR)
+                        </label>
+                        <input
+                            id="name_ar"
+                            v-model="form.name_ar"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_ar }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.name") }} (EN)
-                <input v-model="form.name_en" type="text" required />
-            </label>
-            <div v-if="form.errors.name_en">{{ form.errors.name_en }}</div>
+                    <div>
+                        <label for="name_en" class="block text-sm font-medium text-slate-700">
+                            {{ $t("cash_accounts.name") }} (EN)
+                        </label>
+                        <input
+                            id="name_en"
+                            v-model="form.name_en"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name_en }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.type") }}
-                <select v-model="form.type" required>
-                    <option v-for="type in props.types" :key="type" :value="type">
-                        {{ $t(`cash_accounts.types.${type}`) }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.type">{{ form.errors.type }}</div>
+                    <div>
+                        <label for="type" class="block text-sm font-medium text-slate-700">
+                            {{ $t("cash_accounts.type") }}
+                        </label>
+                        <select
+                            id="type"
+                            v-model="form.type"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option v-for="type in props.types" :key="type" :value="type">
+                                {{ $t(`cash_accounts.types.${type}`) }}
+                            </option>
+                        </select>
+                        <div v-if="form.errors.type" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.type }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.branch") }}
-                <select v-model="form.branch_id">
-                    <option value="">—</option>
-                    <option v-for="branch in props.branches" :key="branch.id" :value="branch.id">
-                        {{ branch.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.branch_id">{{ form.errors.branch_id }}</div>
+                    <div>
+                        <label for="branch_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("cash_accounts.branch") }}
+                        </label>
+                        <select
+                            id="branch_id"
+                            v-model="form.branch_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">—</option>
+                            <option
+                                v-for="branch in props.branches"
+                                :key="branch.id"
+                                :value="branch.id"
+                            >
+                                {{ branch.name_ar }}
+                            </option>
+                        </select>
+                        <div v-if="form.errors.branch_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.branch_id }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.currency") }}
-                <input v-model="form.currency" type="text" required maxlength="3" />
-            </label>
-            <div v-if="form.errors.currency">{{ form.errors.currency }}</div>
+                    <div>
+                        <label for="currency" class="block text-sm font-medium text-slate-700">
+                            {{ $t("cash_accounts.currency") }}
+                        </label>
+                        <input
+                            id="currency"
+                            v-model="form.currency"
+                            type="text"
+                            required
+                            maxlength="3"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.currency" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.currency }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.masked_identifier") }}
-                <input v-model="form.masked_identifier" type="text" />
-            </label>
-            <div v-if="form.errors.masked_identifier">{{ form.errors.masked_identifier }}</div>
+                    <div>
+                        <label
+                            for="masked_identifier"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("cash_accounts.masked_identifier") }}
+                        </label>
+                        <input
+                            id="masked_identifier"
+                            v-model="form.masked_identifier"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.masked_identifier" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.masked_identifier }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.opening_balance") }}
-                <input v-model="form.opening_balance" type="number" step="0.0001" min="0" />
-            </label>
-            <div v-if="form.errors.opening_balance">{{ form.errors.opening_balance }}</div>
+                    <div>
+                        <label
+                            for="opening_balance"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("cash_accounts.opening_balance") }}
+                        </label>
+                        <input
+                            id="opening_balance"
+                            v-model="form.opening_balance"
+                            type="number"
+                            step="0.0001"
+                            min="0"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.opening_balance" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.opening_balance }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.opening_date") }}
-                <input v-model="form.opening_date" type="date" />
-            </label>
-            <div v-if="form.errors.opening_date">{{ form.errors.opening_date }}</div>
+                    <div>
+                        <label for="opening_date" class="block text-sm font-medium text-slate-700">
+                            {{ $t("cash_accounts.opening_date") }}
+                        </label>
+                        <input
+                            id="opening_date"
+                            v-model="form.opening_date"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.opening_date" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.opening_date }}
+                        </div>
+                    </div>
 
-            <label>
-                {{ $t("cash_accounts.reconciliation_policy") }}
-                <select v-model="form.reconciliation_policy">
-                    <option
-                        v-for="policy in props.reconciliationPolicies"
-                        :key="policy"
-                        :value="policy"
-                    >
-                        {{ $t(`cash_accounts.reconciliation_policies.${policy}`) }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.reconciliation_policy">
-                {{ form.errors.reconciliation_policy }}
-            </div>
+                    <div>
+                        <label
+                            for="reconciliation_policy"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("cash_accounts.reconciliation_policy") }}
+                        </label>
+                        <select
+                            id="reconciliation_policy"
+                            v-model="form.reconciliation_policy"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="policy in props.reconciliationPolicies"
+                                :key="policy"
+                                :value="policy"
+                            >
+                                {{ $t(`cash_accounts.reconciliation_policies.${policy}`) }}
+                            </option>
+                        </select>
+                        <div
+                            v-if="form.errors.reconciliation_policy"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ form.errors.reconciliation_policy }}
+                        </div>
+                    </div>
 
-            <label>
-                <input v-model="form.overdraft_allowed" type="checkbox" />
-                {{ $t("cash_accounts.overdraft_allowed") }}
-            </label>
+                    <div>
+                        <label
+                            for="allowed_methods"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("cash_accounts.allowed_methods") }}
+                        </label>
+                        <input
+                            id="allowed_methods"
+                            v-model="form.allowed_methods"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div v-if="form.errors.allowed_methods" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.allowed_methods }}
+                        </div>
+                    </div>
+                </div>
 
-            <label>
-                {{ $t("cash_accounts.allowed_methods") }}
-                <input v-model="form.allowed_methods" type="text" />
-            </label>
-            <div v-if="form.errors.allowed_methods">{{ form.errors.allowed_methods }}</div>
-
-            <fieldset>
-                <legend>{{ $t("cash_accounts.assigned_users") }}</legend>
-                <label v-for="member in props.members" :key="member.id">
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                     <input
+                        v-model="form.overdraft_allowed"
                         type="checkbox"
-                        :checked="form.assigned_user_ids.includes(member.id)"
-                        @change="toggleMember(member.id)"
+                        class="h-4 w-4 rounded border-slate-300"
                     />
-                    {{ member.name }}
+                    {{ $t("cash_accounts.overdraft_allowed") }}
                 </label>
-            </fieldset>
-            <div v-if="form.errors.assigned_user_ids">{{ form.errors.assigned_user_ids }}</div>
 
-            <button type="submit" :disabled="form.processing">
-                {{ $t("app.save") }}
-            </button>
-        </form>
+                <fieldset class="rounded-xl border border-slate-200 px-4 py-3">
+                    <legend class="text-sm font-medium text-slate-700">
+                        {{ $t("cash_accounts.assigned_users") }}
+                    </legend>
+                    <div class="flex flex-col gap-2">
+                        <label
+                            v-for="member in props.members"
+                            :key="member.id"
+                            class="flex items-center gap-2 text-sm text-slate-700"
+                        >
+                            <input
+                                type="checkbox"
+                                :checked="form.assigned_user_ids.includes(member.id)"
+                                class="h-4 w-4 rounded border-slate-300"
+                                @change="toggleMember(member.id)"
+                            />
+                            {{ member.name }}
+                        </label>
+                    </div>
+                </fieldset>
+                <div v-if="form.errors.assigned_user_ids" class="text-sm text-red-600">
+                    {{ form.errors.assigned_user_ids }}
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

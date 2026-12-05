@@ -118,147 +118,312 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ props.customer.code }} — {{ props.customer.name }}</h1>
+        <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">
+                {{ props.customer.code }} — {{ props.customer.name }}
+            </h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("parties.customer_name") }}
-                <input v-model="form.name" type="text" required />
-            </label>
-            <div v-if="form.errors.name">{{ form.errors.name }}</div>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="name" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_name") }}
+                        </label>
+                        <input
+                            id="name"
+                            v-model="form.name"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.name" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.name }}
+                        </p>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_group") }}
-                <select v-model="form.group_id">
-                    <option value="">{{ $t("app.none") }}</option>
-                    <option v-for="group in props.groups" :key="group.id" :value="group.id">
-                        {{ group.name_ar }}
-                    </option>
-                </select>
-            </label>
+                    <div>
+                        <label for="group_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_group") }}
+                        </label>
+                        <select
+                            id="group_id"
+                            v-model="form.group_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("app.none") }}</option>
+                            <option v-for="group in props.groups" :key="group.id" :value="group.id">
+                                {{ group.name_ar }}
+                            </option>
+                        </select>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_phone") }}
-                <input v-model="form.phone" type="tel" />
-            </label>
-            <div v-if="form.errors.phone">{{ form.errors.phone }}</div>
+                    <div>
+                        <label for="phone" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_phone") }}
+                        </label>
+                        <input
+                            id="phone"
+                            v-model="form.phone"
+                            type="tel"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.phone" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.phone }}
+                        </p>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_tax_id") }}
-                <input v-model="form.tax_id" type="text" />
-            </label>
+                    <div>
+                        <label for="tax_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_tax_id") }}
+                        </label>
+                        <input
+                            id="tax_id"
+                            v-model="form.tax_id"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_credit_limit") }}
-                <input v-model="form.credit_limit" type="number" step="any" min="0" />
-            </label>
+                    <div>
+                        <label for="credit_limit" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_credit_limit") }}
+                        </label>
+                        <input
+                            id="credit_limit"
+                            v-model="form.credit_limit"
+                            type="number"
+                            step="any"
+                            min="0"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_payment_terms") }}
-                <input v-model="form.payment_terms_days" type="number" min="0" />
-            </label>
+                    <div>
+                        <label
+                            for="payment_terms_days"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("parties.customer_payment_terms") }}
+                        </label>
+                        <input
+                            id="payment_terms_days"
+                            v-model="form.payment_terms_days"
+                            type="number"
+                            min="0"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_price_list") }}
-                <select v-model="form.default_price_list_id">
-                    <option value="">{{ $t("app.none") }}</option>
-                    <option v-for="list in props.priceLists" :key="list.id" :value="list.id">
-                        {{ list.name }}
-                    </option>
-                </select>
-            </label>
+                    <div>
+                        <label
+                            for="default_price_list_id"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("parties.customer_price_list") }}
+                        </label>
+                        <select
+                            id="default_price_list_id"
+                            v-model="form.default_price_list_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("app.none") }}</option>
+                            <option
+                                v-for="list in props.priceLists"
+                                :key="list.id"
+                                :value="list.id"
+                            >
+                                {{ list.name }}
+                            </option>
+                        </select>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_status") }}
-                <select v-model="form.status">
-                    <option value="active">{{ $t("parties.customer_active") }}</option>
-                    <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
-                </select>
-            </label>
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_status") }}
+                        </label>
+                        <select
+                            id="status"
+                            v-model="form.status"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="active">{{ $t("parties.customer_active") }}</option>
+                            <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
+                        </select>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_notes") }}
-                <textarea v-model="form.notes"></textarea>
-            </label>
+                    <div class="sm:col-span-2">
+                        <label for="notes" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_notes") }}
+                        </label>
+                        <textarea
+                            id="notes"
+                            v-model="form.notes"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        ></textarea>
+                    </div>
 
-            <label>
-                {{ $t("parties.customer_tags") }}
-                <input v-model="form.tags" type="text" />
-            </label>
+                    <div>
+                        <label for="tags" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_tags") }}
+                        </label>
+                        <input
+                            id="tags"
+                            v-model="form.tags"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
 
-            <label>
-                <input v-model="form.marketing_consent" type="checkbox" />
-                {{ $t("parties.marketing_consent") }}
-            </label>
+                    <div class="sm:col-span-2">
+                        <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                            <input
+                                v-model="form.marketing_consent"
+                                type="checkbox"
+                                class="h-4 w-4"
+                            />
+                            {{ $t("parties.marketing_consent") }}
+                        </label>
+                    </div>
+                </div>
 
-            <h2>{{ $t("parties.customer_contacts") }}</h2>
-            <div v-for="(contact, index) in form.contacts" :key="index">
-                <input
-                    v-model="contact.name"
-                    type="text"
-                    :placeholder="$t('parties.customer_contact_name')"
-                    required
-                />
-                <input
-                    v-model="contact.role"
-                    type="text"
-                    :placeholder="$t('parties.customer_contact_role')"
-                />
-                <input
-                    v-model="contact.phone"
-                    type="tel"
-                    :placeholder="$t('parties.customer_contact_phone')"
-                    required
-                />
-                <input
-                    v-model="contact.email"
-                    type="email"
-                    :placeholder="$t('parties.customer_contact_email')"
-                />
-                <label>
-                    {{ $t("parties.customer_contact_primary") }}
-                    <input v-model="contact.is_primary" type="checkbox" />
-                </label>
-                <button type="button" @click="removeContact(index)">
-                    {{ $t("app.actions.remove") }}
+                <div class="flex flex-col gap-3">
+                    <h2 class="text-base font-semibold">{{ $t("parties.customer_contacts") }}</h2>
+                    <div
+                        v-for="(contact, index) in form.contacts"
+                        :key="index"
+                        class="flex flex-col gap-3 rounded-lg border border-slate-200 px-4 py-3"
+                    >
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <input
+                                v-model="contact.name"
+                                type="text"
+                                :placeholder="$t('parties.customer_contact_name')"
+                                required
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="contact.role"
+                                type="text"
+                                :placeholder="$t('parties.customer_contact_role')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="contact.phone"
+                                type="tel"
+                                :placeholder="$t('parties.customer_contact_phone')"
+                                required
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="contact.email"
+                                type="email"
+                                :placeholder="$t('parties.customer_contact_email')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <label
+                                class="flex items-center gap-2 text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("parties.customer_contact_primary") }}
+                                <input
+                                    v-model="contact.is_primary"
+                                    type="checkbox"
+                                    class="h-4 w-4"
+                                />
+                            </label>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                @click="removeContact(index)"
+                            >
+                                {{ $t("app.actions.remove") }}
+                            </button>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="addContact"
+                    >
+                        {{ $t("app.actions.add_line") }}
+                    </button>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <h2 class="text-base font-semibold">{{ $t("parties.customer_addresses") }}</h2>
+                    <div
+                        v-for="(address, index) in form.addresses"
+                        :key="index"
+                        class="flex flex-col gap-3 rounded-lg border border-slate-200 px-4 py-3"
+                    >
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <input
+                                v-model="address.label"
+                                type="text"
+                                :placeholder="$t('parties.customer_address_label')"
+                                required
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="address.governorate"
+                                type="text"
+                                :placeholder="$t('parties.customer_address_governorate')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="address.city"
+                                type="text"
+                                :placeholder="$t('parties.customer_address_city')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <input
+                                v-model="address.address"
+                                type="text"
+                                :placeholder="$t('parties.customer_address')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <label
+                                class="flex items-center gap-2 text-sm font-medium text-slate-700"
+                            >
+                                {{ $t("parties.customer_address_default") }}
+                                <input
+                                    v-model="address.is_default"
+                                    type="checkbox"
+                                    class="h-4 w-4"
+                                />
+                            </label>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                @click="removeAddress(index)"
+                            >
+                                {{ $t("app.actions.remove") }}
+                            </button>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="addAddress"
+                    >
+                        {{ $t("app.actions.add_line") }}
+                    </button>
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.actions.save") }}
                 </button>
-            </div>
-            <button type="button" @click="addContact">{{ $t("app.actions.add_line") }}</button>
-
-            <h2>{{ $t("parties.customer_addresses") }}</h2>
-            <div v-for="(address, index) in form.addresses" :key="index">
-                <input
-                    v-model="address.label"
-                    type="text"
-                    :placeholder="$t('parties.customer_address_label')"
-                    required
-                />
-                <input
-                    v-model="address.governorate"
-                    type="text"
-                    :placeholder="$t('parties.customer_address_governorate')"
-                />
-                <input
-                    v-model="address.city"
-                    type="text"
-                    :placeholder="$t('parties.customer_address_city')"
-                />
-                <input
-                    v-model="address.address"
-                    type="text"
-                    :placeholder="$t('parties.customer_address')"
-                />
-                <label>
-                    {{ $t("parties.customer_address_default") }}
-                    <input v-model="address.is_default" type="checkbox" />
-                </label>
-                <button type="button" @click="removeAddress(index)">
-                    {{ $t("app.actions.remove") }}
-                </button>
-            </div>
-            <button type="button" @click="addAddress">{{ $t("app.actions.add_line") }}</button>
-
-            <button type="submit" :disabled="form.processing">{{ $t("app.actions.save") }}</button>
-        </form>
+            </form>
+        </div>
     </AppLayout>
 </template>

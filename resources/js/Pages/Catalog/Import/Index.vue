@@ -43,51 +43,88 @@ function submitUpload(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("catalog.import") }}</h1>
-        <a :href="`/businesses/${props.business.id}/catalog/imports/template`">
-            {{ $t("catalog.import_template") }}
-        </a>
-        <a :href="`/businesses/${props.business.id}/catalog/export`">
-            {{ $t("catalog.export") }}
-        </a>
+        <div class="mx-auto flex max-w-5xl flex-col gap-6">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold">{{ $t("catalog.import") }}</h1>
+                <div class="flex items-center gap-2">
+                    <a
+                        :href="`/businesses/${props.business.id}/catalog/imports/template`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("catalog.import_template") }}
+                    </a>
+                    <a
+                        :href="`/businesses/${props.business.id}/catalog/export`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("catalog.export") }}
+                    </a>
+                </div>
+            </div>
 
-        <form @submit.prevent="submitUpload">
-            <label>
-                {{ $t("catalog.import_upload") }}
-                <input
-                    type="file"
-                    accept=".xlsx,.csv"
-                    @change="
-                        (event) => {
-                            const target = event.target as HTMLInputElement;
-                            form.file = target.files?.[0] ?? null;
-                        }
-                    "
-                />
-            </label>
-            <span v-if="form.errors.file">{{ form.errors.file }}</span>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("catalog.import_upload") }}
-            </button>
-        </form>
-
-        <EmptyState v-if="imports.length === 0" :title="$t('catalog.import')" />
-        <ul v-else>
-            <li v-for="row in imports" :key="row.id">
-                <a :href="`/businesses/${props.business.id}/catalog/imports/${row.id}`">
-                    {{ row.original_filename }}
-                </a>
-                — {{ row.status }} — {{ row.processed_rows }}/{{ row.total_rows }} —
-                {{ row.created_count }} / {{ row.updated_count }} / {{ row.skipped_count }} /
-                {{ row.failed_count }}
-                <span v-if="row.error">{{ row.error }}</span>
-                <a
-                    v-if="row.has_error_file"
-                    :href="`/businesses/${props.business.id}/catalog/imports/${row.id}/errors`"
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submitUpload"
+            >
+                <div>
+                    <label for="file" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.import_upload") }}
+                    </label>
+                    <input
+                        id="file"
+                        type="file"
+                        accept=".xlsx,.csv"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        @change="
+                            (event) => {
+                                const target = event.target as HTMLInputElement;
+                                form.file = target.files?.[0] ?? null;
+                            }
+                        "
+                    />
+                    <p v-if="form.errors.file" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.file }}
+                    </p>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                    {{ $t("catalog.import_error_file") }}
-                </a>
-            </li>
-        </ul>
+                    {{ $t("catalog.import_upload") }}
+                </button>
+            </form>
+
+            <EmptyState v-if="imports.length === 0" :title="$t('catalog.import')" />
+            <ul v-else class="flex flex-col gap-3">
+                <li
+                    v-for="row in imports"
+                    :key="row.id"
+                    class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    <div>
+                        <a
+                            :href="`/businesses/${props.business.id}/catalog/imports/${row.id}`"
+                            class="font-medium text-slate-900 hover:underline"
+                        >
+                            {{ row.original_filename }}
+                        </a>
+                        <span class="text-slate-500">
+                            — {{ row.status }} — {{ row.processed_rows }}/{{ row.total_rows }} —
+                            {{ row.created_count }} / {{ row.updated_count }} /
+                            {{ row.skipped_count }} / {{ row.failed_count }}
+                        </span>
+                        <span v-if="row.error" class="text-red-600">{{ row.error }}</span>
+                    </div>
+                    <a
+                        v-if="row.has_error_file"
+                        :href="`/businesses/${props.business.id}/catalog/imports/${row.id}/errors`"
+                        class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("catalog.import_error_file") }}
+                    </a>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

@@ -38,21 +38,37 @@ function submit(): void {
 </script>
 
 <template>
-    <form @submit.prevent="submit">
-        <span>{{ props.role.name_ar }}</span>
-        <select v-model="form.gl_account_id">
-            <option value="">{{ $t("accounting.mapping_unmapped") }}</option>
-            <option
-                v-for="account in props.accounts.filter((a) => a.is_active)"
-                :key="account.id"
-                :value="account.id"
+    <form
+        class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"
+        @submit.prevent="submit"
+    >
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <span class="text-sm font-medium text-slate-900 sm:w-56 sm:shrink-0">
+                {{ props.role.name_ar }}
+            </span>
+            <select
+                v-model="form.gl_account_id"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
             >
-                {{ account.code }} — {{ account.name_ar }}
-            </option>
-        </select>
-        <div v-if="form.errors.gl_account_id">{{ form.errors.gl_account_id }}</div>
-        <button type="submit" :disabled="form.processing">
-            {{ $t("app.actions.save") }}
-        </button>
+                <option value="">{{ $t("accounting.mapping_unmapped") }}</option>
+                <option
+                    v-for="account in props.accounts.filter((a) => a.is_active)"
+                    :key="account.id"
+                    :value="account.id"
+                >
+                    {{ account.code }} — {{ account.name_ar }}
+                </option>
+            </select>
+            <button
+                type="submit"
+                :disabled="form.processing"
+                class="shrink-0 self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 sm:self-auto"
+            >
+                {{ $t("app.actions.save") }}
+            </button>
+        </div>
+        <div v-if="form.errors.gl_account_id" class="text-sm text-red-600">
+            {{ form.errors.gl_account_id }}
+        </div>
     </form>
 </template>

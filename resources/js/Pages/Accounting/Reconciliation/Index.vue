@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { router } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
 
 // Reconciliation center (F11.3): the live sub-ledger vs
@@ -63,99 +64,181 @@ function apply(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("reconciliation.page_title") }}</h1>
+        <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("reconciliation.page_title") }}</h1>
 
-        <form @submit.prevent="apply">
-            <label>
-                {{ $t("reconciliation.as_of") }}
-                <input v-model="asOf" type="date" required />
-            </label>
-            <label>
-                {{ $t("reconciliation.branch") }}
-                <select v-model="branchId">
-                    <option value="">{{ $t("reconciliation.all_branches") }}</option>
-                    <option
-                        v-for="branch in props.branches"
-                        :key="branch.id"
-                        :value="String(branch.id)"
-                    >
-                        {{ branch.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <button type="submit">{{ $t("reconciliation.apply") }}</button>
-        </form>
-
-        <p>{{ props.note }}</p>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>{{ $t("reconciliation.col_account") }}</th>
-                    <th>{{ $t("reconciliation.col_sub_ledger") }}</th>
-                    <th>{{ $t("reconciliation.col_gl") }}</th>
-                    <th>{{ $t("reconciliation.col_variance") }}</th>
-                    <th>{{ $t("reconciliation.col_status") }}</th>
-                    <th>{{ $t("reconciliation.col_drill") }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template v-for="row in props.rows" :key="row.key">
-                    <tr>
-                        <td>
-                            {{ row.label }}
-                            <span v-if="row.current_only"
-                                >({{ $t("reconciliation.status_current_only") }})</span
-                            >
-                            <EstimateBadge
-                                v-if="row.current_only"
-                                :reason="$t('estimates.current_only')"
-                            />
-                            <span v-if="row.restricted"
-                                >({{ $t("reconciliation.status_restricted") }})</span
-                            >
-                        </td>
-                        <td>{{ row.sub_ledger ?? "—" }}</td>
-                        <td>{{ row.gl ?? "—" }}</td>
-                        <td>{{ row.variance ?? "—" }}</td>
-                        <td>{{ $t("reconciliation.status_" + row.status) }}</td>
-                        <td>
-                            <a :href="row.url">{{ $t("reconciliation.col_drill") }}</a>
-                        </td>
-                    </tr>
-                    <tr v-for="detail in row.details" :key="row.key + '-' + detail.id">
-                        <td>— {{ detail.name }}</td>
-                        <td>{{ detail.balance ?? $t("reconciliation.restricted_note") }}</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                    </tr>
-                </template>
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td>{{ $t("reconciliation.total_variance") }}</td>
-                    <td>—</td>
-                    <td>—</td>
-                    <td>{{ props.total_variance }}</td>
-                    <td>—</td>
-                    <td>—</td>
-                </tr>
-            </tfoot>
-        </table>
-
-        <h2>{{ $t("reconciliation.exceptions_title") }}</h2>
-        <p v-if="props.exceptions.length === 0">{{ $t("reconciliation.exceptions_empty") }}</p>
-        <ul v-else>
-            <li
-                v-for="exception in props.exceptions"
-                :key="exception.type + '-' + exception.source_type + '-' + exception.source_id"
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="apply"
             >
-                {{ $t("reconciliation.exc_type_" + exception.type) }} — {{ exception.label }}
-                <span v-if="exception.amount !== null">({{ exception.amount }})</span>
-                <a :href="exception.url">{{ $t("reconciliation.col_drill") }}</a>
-            </li>
-        </ul>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="as_of" class="block text-sm font-medium text-slate-700">
+                            {{ $t("reconciliation.as_of") }}
+                        </label>
+                        <input
+                            id="as_of"
+                            v-model="asOf"
+                            type="date"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label for="branch_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("reconciliation.branch") }}
+                        </label>
+                        <select
+                            id="branch_id"
+                            v-model="branchId"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("reconciliation.all_branches") }}</option>
+                            <option
+                                v-for="branch in props.branches"
+                                :key="branch.id"
+                                :value="String(branch.id)"
+                            >
+                                {{ branch.name_ar }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("reconciliation.apply") }}
+                </button>
+            </form>
+
+            <p class="text-sm text-slate-500">{{ props.note }}</p>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th
+                                class="border-b border-slate-200 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("reconciliation.col_account") }}
+                            </th>
+                            <th
+                                class="border-b border-slate-200 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("reconciliation.col_sub_ledger") }}
+                            </th>
+                            <th
+                                class="border-b border-slate-200 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("reconciliation.col_gl") }}
+                            </th>
+                            <th
+                                class="border-b border-slate-200 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("reconciliation.col_variance") }}
+                            </th>
+                            <th
+                                class="border-b border-slate-200 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("reconciliation.col_status") }}
+                            </th>
+                            <th
+                                class="border-b border-slate-200 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("reconciliation.col_drill") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template v-for="row in props.rows" :key="row.key">
+                            <tr class="border-b border-slate-100">
+                                <td class="px-4 py-2">
+                                    {{ row.label }}
+                                    <span v-if="row.current_only"
+                                        >({{ $t("reconciliation.status_current_only") }})</span
+                                    >
+                                    <EstimateBadge
+                                        v-if="row.current_only"
+                                        :reason="$t('estimates.current_only')"
+                                    />
+                                    <span v-if="row.restricted"
+                                        >({{ $t("reconciliation.status_restricted") }})</span
+                                    >
+                                </td>
+                                <td class="px-4 py-2">{{ row.sub_ledger ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ row.gl ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ row.variance ?? "—" }}</td>
+                                <td class="px-4 py-2">
+                                    {{ $t("reconciliation.status_" + row.status) }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    <a
+                                        :href="row.url"
+                                        class="font-medium text-slate-900 hover:underline"
+                                    >
+                                        {{ $t("reconciliation.col_drill") }}
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="detail in row.details"
+                                :key="row.key + '-' + detail.id"
+                                class="border-b border-slate-100 last:border-0"
+                            >
+                                <td class="px-4 py-2 text-slate-500">— {{ detail.name }}</td>
+                                <td class="px-4 py-2">
+                                    {{ detail.balance ?? $t("reconciliation.restricted_note") }}
+                                </td>
+                                <td class="px-4 py-2 text-slate-500">—</td>
+                                <td class="px-4 py-2 text-slate-500">—</td>
+                                <td class="px-4 py-2 text-slate-500">—</td>
+                                <td class="px-4 py-2 text-slate-500">—</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t border-slate-200 bg-slate-50 font-medium">
+                            <td class="px-4 py-2">
+                                {{ $t("reconciliation.total_variance") }}
+                            </td>
+                            <td class="px-4 py-2">—</td>
+                            <td class="px-4 py-2">—</td>
+                            <td class="px-4 py-2">{{ props.total_variance }}</td>
+                            <td class="px-4 py-2">—</td>
+                            <td class="px-4 py-2">—</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <h2 class="text-base font-semibold">
+                    {{ $t("reconciliation.exceptions_title") }}
+                </h2>
+                <EmptyState
+                    v-if="props.exceptions.length === 0"
+                    :title="$t('reconciliation.exceptions_empty')"
+                />
+                <ul v-else class="flex flex-col gap-2">
+                    <li
+                        v-for="exception in props.exceptions"
+                        :key="
+                            exception.type + '-' + exception.source_type + '-' + exception.source_id
+                        "
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                    >
+                        <span>
+                            {{ $t("reconciliation.exc_type_" + exception.type) }} —
+                            {{ exception.label }}
+                            <span v-if="exception.amount !== null">({{ exception.amount }})</span>
+                        </span>
+                        <a :href="exception.url" class="font-medium text-slate-900 hover:underline">
+                            {{ $t("reconciliation.col_drill") }}
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </AppLayout>
 </template>
