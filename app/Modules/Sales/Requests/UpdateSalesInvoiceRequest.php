@@ -24,6 +24,8 @@ final class UpdateSalesInvoiceRequest extends FormRequest
             // checked in the action (F2.4), like
             // the customer/warehouse checks.
             'salesperson_id' => ['nullable', 'integer', 'exists:users,id'],
+            'currency' => ['nullable', 'string', 'size:3'],
+            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
             'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount'],
             'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent'],
             'is_tax_inclusive' => ['nullable', 'boolean'],

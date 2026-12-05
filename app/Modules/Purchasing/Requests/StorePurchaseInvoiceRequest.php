@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Purchasing\Requests;
 
+use App\Modules\Fx\Support\Currencies;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class StorePurchaseInvoiceRequest extends FormRequest
@@ -15,6 +16,8 @@ final class StorePurchaseInvoiceRequest extends FormRequest
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', Currencies::codes())],
+            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
             'freight_amount' => ['nullable', 'numeric', 'min:0'],
             'freight_allocation' => ['nullable', 'string', 'in:by_value,by_quantity'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],

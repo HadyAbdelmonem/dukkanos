@@ -12,6 +12,7 @@ use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Fx\Support\Currencies;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Models\Payment;
@@ -631,6 +632,12 @@ final class SalesInvoicesController
                     'name' => $variant->name,
                 ])
                 ->all(),
+            // F14.6: the currency selector (the 17
+            // supported codes) + the base currency.
+            'currencies' => Currencies::LIST,
+            'baseCurrency' => $businessModel->settings !== null && $businessModel->settings->currency !== ''
+                ? $businessModel->settings->currency
+                : 'EGP',
         ];
     }
 

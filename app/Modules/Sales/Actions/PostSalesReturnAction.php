@@ -8,10 +8,16 @@ use App\Actions\Action;
 use App\Modules\Accounting\Services\PostingService;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Business;
+use App\Modules\Consignment\Services\ConsignmentLotService;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Actions\RecordStockMovementAction;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Support\StockBalanceLocker;
+use App\Modules\Purchasing\Actions\CreatePurchaseReturnAction;
+use App\Modules\Purchasing\Actions\PostPurchaseReturnAction;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
+use App\Modules\Purchasing\Models\PurchaseInvoiceLine;
+use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesReturn;
 use App\Shared\Audit\AuditLogger;
@@ -167,10 +173,28 @@ final class PostSalesReturnAction extends Action
         $taxValue = BigDecimal::zero();
         $cogsValue = BigDecimal::zero();
 
+        // F15.3 D5: a return of a consignment sale. The
+        // goods go back to the consignment warehouse
+        // (restock only — a quarantine or damaged
+        // disposition would move the consignor's stock
+        // into our warehouse), the lots are restored, and
+        // the payable is reversed through a purchase
+        // return on the linked consignment purchase
+        // invoice. The sales journal carries NO cost lines
+        // — the COGS was charged on the purchase invoice.
+        $invoice = $salesReturn->invoice;
+        $isConsignment = $invoice !== null && $invoice->consignment_purchase_invoice_id !== null;
+
+        if ($isConsignment && $salesReturn->disposition !== SalesReturn::DISPOSITION_RESTOCK) {
+            throw ValidationException::withMessages([
+                'disposition' => trans('consignment.return_disposition_restock'),
+            ]);
+        }
+
         foreach ($lines as $line) {
             $taxValue = $taxValue->plus(BigDecimal::of($line->tax_amount));
 
-            if ($salesReturn->disposition !== SalesReturn::DISPOSITION_DAMAGED) {
+            if ($salesReturn->disposition !== SalesReturn::DISPOSITION_DAMAGED && ! $isConsignment) {
                 $cogsValue = $cogsValue->plus(
                     BigDecimal::of($line->cost_snapshot)->multipliedBy(BigDecimal::of($line->base_quantity)),
                 );
@@ -179,8 +203,8 @@ final class PostSalesReturnAction extends Action
 
         $netValue = $total->minus($taxValue);
 
-        return DeadlockRetry::run(function () use ($business, $salesReturn, $data, $actor, $businessId, $lines, $settlement, $target, $applied, $total, $taxValue, $cogsValue, $netValue): SalesReturn {
-            return DB::transaction(function () use ($business, $salesReturn, $data, $actor, $businessId, $lines, $settlement, $target, $applied, $total, $taxValue, $cogsValue, $netValue): SalesReturn {
+        return DeadlockRetry::run(function () use ($business, $salesReturn, $data, $actor, $businessId, $lines, $settlement, $target, $applied, $total, $taxValue, $cogsValue, $netValue, $isConsignment): SalesReturn {
+            return DB::transaction(function () use ($business, $salesReturn, $data, $actor, $businessId, $lines, $settlement, $target, $applied, $total, $taxValue, $cogsValue, $netValue, $isConsignment): SalesReturn {
                 $salesReturn->customer()->lockForUpdate()->first();
 
                 $keys = [];
@@ -283,13 +307,19 @@ final class PostSalesReturnAction extends Action
                     ];
                 }
 
+                // F14.3: the return journal posts in the invoice's
+                // currency + stored rate — posting foreign amounts
+                // at rate 1 misstates the receivable GL in base.
+                // A no-invoice return falls back to base/1.
+                $invoice = $salesReturn->invoice;
+
                 app(PostingService::class)->post(
                     $business,
                     'sales_return',
                     (int) $salesReturn->getKey(),
                     $salesReturn->document_number,
-                    $business->base_currency,
-                    '1.0000',
+                    $invoice !== null ? (string) $invoice->currency : $business->base_currency,
+                    $invoice !== null ? (string) $invoice->exchange_rate : '1.0000',
                     CarbonImmutable::now(),
                     $journalLines,
                     $salesReturn->branch_id,
@@ -302,6 +332,73 @@ final class PostSalesReturnAction extends Action
                     'applied_to_invoice_id' => $target !== null ? $target->getKey() : null,
                     'applied_amount' => (string) $applied->toScale(4, RoundingMode::HalfUp),
                 ]);
+
+                if ($isConsignment) {
+                    // F15.3 D5: the payable reversal. The
+                    // lots are restored first (the goods
+                    // are back), then a purchase return is
+                    // created + posted against the linked
+                    // consignment purchase invoice at the
+                    // agreed cost — Dr Payables / Cr COGS,
+                    // no stock movement (the sales return
+                    // already restocked the warehouse).
+                    $purchaseInvoice = PurchaseInvoice::query()
+                        ->where('business_id', $businessId)
+                        ->findOrFail((int) $salesReturn->invoice->consignment_purchase_invoice_id);
+
+                    $lotService = app(ConsignmentLotService::class);
+
+                    // The returned quantity is restored to
+                    // the lots it was consumed from, and the
+                    // same allocation drives the purchase
+                    // return: one line per purchase-invoice
+                    // line (each names its lot), so a return
+                    // spanning two lots reverses both at
+                    // their own agreed cost.
+                    $returnLines = [];
+
+                    foreach ($lines as $line) {
+                        $allocation = $lotService->restore(
+                            (int) $line->sales_invoice_line_id,
+                            (string) $line->base_quantity,
+                        );
+
+                        foreach ($allocation as $lotId => $quantity) {
+                            $purchaseLine = PurchaseInvoiceLine::query()
+                                ->where('purchase_invoice_id', $purchaseInvoice->getKey())
+                                ->where('consignment_receipt_line_id', $lotId)
+                                ->first();
+
+                            if ($purchaseLine === null) {
+                                throw ValidationException::withMessages([
+                                    'lines' => trans('consignment.purchase_line_missing'),
+                                ]);
+                            }
+
+                            // The unit is the BASE unit (factor
+                            // 1): the quantity is already a base
+                            // quantity, so the resolver must not
+                            // apply a unit conversion.
+                            $returnLines[] = [
+                                'purchase_invoice_line_id' => (int) $purchaseLine->getKey(),
+                                'product_id' => (int) $line->product_id,
+                                'variant_id' => $line->variant_id !== null ? (int) $line->variant_id : null,
+                                'unit_id' => null,
+                                'unit_quantity' => $quantity,
+                            ];
+                        }
+                    }
+
+                    $purchaseReturn = app(CreatePurchaseReturnAction::class)($business, $purchaseInvoice, [
+                        'supplier_id' => (int) $purchaseInvoice->supplier_id,
+                        'warehouse_id' => (int) $salesReturn->warehouse_id,
+                        'disposition' => PurchaseReturn::DISPOSITION_RESTOCK,
+                        'reason' => 'sales return '.$salesReturn->document_number,
+                        'lines' => $returnLines,
+                    ], $actor);
+
+                    app(PostPurchaseReturnAction::class)($business, $purchaseReturn, $actor);
+                }
 
                 if ($settlement === SalesReturn::SETTLEMENT_REFUND) {
                     app(RefundSalesReturnAction::class)($business, $salesReturn->fresh(), [

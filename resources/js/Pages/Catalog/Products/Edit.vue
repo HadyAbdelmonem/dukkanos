@@ -18,6 +18,8 @@ const props = defineProps<{
         product_type: string;
         minimum_stock: string;
         reorder_quantity: string;
+        weight_kg: string;
+        volume_m3: string;
         default_supplier_id: number | null;
     };
     categories: { id: number; name_ar: string }[];
@@ -36,6 +38,8 @@ const form = useForm({
     product_type: props.product.product_type,
     minimum_stock: props.product.minimum_stock,
     reorder_quantity: props.product.reorder_quantity,
+    weight_kg: props.product.weight_kg,
+    volume_m3: props.product.volume_m3,
 });
 
 function submit(): void {
@@ -132,6 +136,23 @@ function submit(): void {
                 {{ $t("catalog.reorder_quantity") }}
                 <input v-model="form.reorder_quantity" type="number" min="0" step="0.001" />
             </label>
+            <div v-if="form.errors.reorder_quantity">
+                {{ form.errors.reorder_quantity }}
+            </div>
+            <label>
+                {{ $t("catalog.weight_kg") }}
+                <input v-model="form.weight_kg" type="number" min="0" step="0.001" />
+            </label>
+            <div v-if="form.errors.weight_kg">
+                {{ form.errors.weight_kg }}
+            </div>
+            <label>
+                {{ $t("catalog.volume_m3") }}
+                <input v-model="form.volume_m3" type="number" min="0" step="0.000001" />
+            </label>
+            <div v-if="form.errors.volume_m3">
+                {{ form.errors.volume_m3 }}
+            </div>
             <div v-if="form.errors.reorder_quantity">
                 {{ form.errors.reorder_quantity }}
             </div>

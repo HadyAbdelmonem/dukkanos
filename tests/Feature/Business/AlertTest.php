@@ -327,7 +327,7 @@ it('manages rules: toggle, thresholds, and the backup rule (E10.6)', function ()
             ->where('rules', function (mixed $rules): bool {
                 $rules = alrAsArray($rules);
 
-                if (count($rules) !== 15) {
+                if (count($rules) !== 17) {
                     return false;
                 }
 

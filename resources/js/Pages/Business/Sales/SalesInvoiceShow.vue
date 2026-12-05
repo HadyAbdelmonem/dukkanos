@@ -25,6 +25,7 @@ const props = defineProps<{
         cash_tendered: string | null;
         change_due: string;
         currency: string;
+        exchange_rate: string;
         posted_at: string | null;
         cancelled_at: string | null;
         cancel_reason: string | null;
@@ -212,6 +213,9 @@ function copyAndCancel(): void {
                 <p>
                     {{ $t("sales.total") }}: {{ props.invoice.total_amount }}
                     {{ props.invoice.currency }}
+                </p>
+                <p v-if="props.invoice.exchange_rate !== '1.00000000'">
+                    {{ $t("sales.exchange_rate") }}: {{ props.invoice.exchange_rate }}
                 </p>
                 <p>{{ $t("sales.allocated") }}: {{ props.allocatedAmount }}</p>
                 <p>{{ $t("sales.outstanding") }}: {{ props.outstandingAmount }}</p>

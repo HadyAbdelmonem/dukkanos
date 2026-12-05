@@ -317,4 +317,7 @@ return [
     'applied_to' => 'Applied to',
     'exchange_invoice' => 'Exchange invoice',
     'return_value' => 'Return value',
+    'currency' => 'Currency',
+    'exchange_rate' => 'Exchange rate',
+    'exchange_rate_today' => 'Today\'s rate',
 ];

@@ -127,36 +127,44 @@ final class CreditControlService
      */
     public function outstandingFor(Business $business, Customer $customer): BigDecimal
     {
-        $invoiceIds = SalesInvoice::query()
+        $invoices = SalesInvoice::query()
             ->where('business_id', $business->getKey())
             ->where('customer_id', $customer->getKey())
             ->where('status', SalesInvoice::STATUS_POSTED)
-            ->pluck('id');
+            ->get(['id', 'total_amount', 'exchange_rate']);
 
-        if ($invoiceIds->isEmpty()) {
+        if ($invoices->isEmpty()) {
             return BigDecimal::zero();
         }
 
-        $total = (string) SalesInvoice::query()
-            ->whereIn('id', $invoiceIds)
-            ->sum('total_amount');
+        $ids = $invoices->pluck('id')->all();
 
-        $allocated = (string) PaymentAllocation::query()
+        $allocatedByInvoice = PaymentAllocation::query()
+            ->selectRaw('allocatable_id, SUM(allocated_amount) as allocated')
             ->where('allocatable_type', 'sales_invoice')
-            ->whereIn('allocatable_id', $invoiceIds->map(fn (int $id): string => (string) $id)->all())
+            ->whereIn('allocatable_id', array_map(fn (int $id): string => (string) $id, $ids))
             ->where('status', PaymentAllocation::STATUS_ACTIVE)
-            ->sum('allocated_amount');
+            ->groupBy('allocatable_id')
+            ->pluck('allocated', 'allocatable_id');
 
-        $returns = BigDecimal::zero();
+        $returnsByInvoice = $this->returnsByInvoice($business, $ids);
 
-        foreach ($this->returnsByInvoice($business, $invoiceIds->all()) as $amount) {
-            $returns = $returns->plus($amount);
+        $outstanding = BigDecimal::zero();
+
+        foreach ($invoices as $invoice) {
+            // F14.6: the invoice total, the allocations and the
+            // returns are all in the INVOICE's currency — the
+            // outstanding is the remaining foreign balance at
+            // the invoice's stored rate, summed in base.
+            $balance = BigDecimal::of((string) $invoice->total_amount)
+                ->minus(BigDecimal::of((string) ($allocatedByInvoice[(string) $invoice->getKey()] ?? '0')))
+                ->minus($returnsByInvoice[(int) $invoice->getKey()] ?? BigDecimal::zero())
+                ->multipliedBy(BigDecimal::of((string) $invoice->exchange_rate));
+
+            $outstanding = $outstanding->plus($balance);
         }
 
-        return BigDecimal::of($total)
-            ->minus(BigDecimal::of($allocated))
-            ->minus($returns)
-            ->toScale(4, RoundingMode::HalfUp);
+        return $outstanding->toScale(4, RoundingMode::HalfUp);
     }
 
     /**
@@ -178,7 +186,7 @@ final class CreditControlService
             ->where('customer_id', $customer->getKey())
             ->where('status', SalesInvoice::STATUS_POSTED)
             ->whereDate('posted_at', '<', $cutoff)
-            ->get(['id', 'total_amount']);
+            ->get(['id', 'total_amount', 'exchange_rate']);
 
         if ($invoices->isEmpty()) {
             return BigDecimal::zero();
@@ -200,7 +208,8 @@ final class CreditControlService
         foreach ($invoices as $invoice) {
             $balance = BigDecimal::of((string) $invoice->total_amount)
                 ->minus(BigDecimal::of((string) ($allocatedByInvoice[(string) $invoice->getKey()] ?? '0')))
-                ->minus($returnsByInvoice[(int) $invoice->getKey()] ?? BigDecimal::zero());
+                ->minus($returnsByInvoice[(int) $invoice->getKey()] ?? BigDecimal::zero())
+                ->multipliedBy(BigDecimal::of((string) $invoice->exchange_rate));
 
             if ($balance->isGreaterThan(BigDecimal::zero())) {
                 $overdue = $overdue->plus($balance);

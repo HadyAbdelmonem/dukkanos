@@ -49,6 +49,8 @@ return [
         'below_cost_sale' => 'Below-cost sale',
         'cash_variance' => 'Cash / account variance',
         'backup_missed' => 'Missed backup',
+        'installment_due' => 'Installment due soon',
+        'installment_overdue' => 'Installment overdue',
     ],
 
     'titles' => [
@@ -67,5 +69,7 @@ return [
         'below_cost_sale' => 'Below-cost sale: :number',
         'cash_variance' => 'Cash / account variance: :number — variance :variance',
         'backup_missed' => 'A backup was missed — latest successful backup :gap minutes ago',
+        'installment_due' => 'Installment due soon: :customer — installment :number due :due_date for :amount',
+        'installment_overdue' => 'Installment overdue: :customer — installment :number was due :due_date for :amount',
     ],
 ];

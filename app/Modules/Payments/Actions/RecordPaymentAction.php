@@ -9,6 +9,7 @@ use App\Modules\Business\Actions\RecordCashMovementAction;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Fx\Support\CurrencyConverter;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Customer as PartyCustomer;
 use App\Modules\Parties\Models\Supplier as PartySupplier;
@@ -24,6 +25,7 @@ use App\Modules\Tax\Services\WithholdingRuleResolver;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -167,6 +169,14 @@ final class RecordPaymentAction extends Action
         $partyType = $data['party_type'] ?? null;
         $partyId = $data['party_id'] ?? null;
 
+        // F14.2: the payment's rate is resolved at the payment date —
+        // the hardcoded 1 it used to carry made every foreign
+        // payment's journal wrong in base. Base -> 1; a foreign
+        // currency with no rate in force is refused.
+        $exchangeRate = (string) app(CurrencyConverter::class)
+            ->rateFor($business, $currency, CarbonImmutable::today())
+            ->toScale(8, RoundingMode::HalfUp);
+
         // F13.2: the withholding plan is resolved BEFORE the
         // guards (the base needs the allocations), but the
         // submitted splits still carry the FULL total — the
@@ -198,7 +208,7 @@ final class RecordPaymentAction extends Action
             'party_type' => $partyType,
             'total_amount' => (string) $total->toScale(4),
             'currency' => $currency,
-            'exchange_rate' => '1.00000000',
+            'exchange_rate' => $exchangeRate,
             'status' => Payment::STATUS_POSTED,
             'idempotency_key' => $idempotencyKey,
             'request_hash' => $hash,
@@ -463,8 +473,6 @@ final class RecordPaymentAction extends Action
                 ]);
             }
 
-            $allocatedTotal = $allocatedTotal->plus($amount);
-
             $document = AllocatableDocumentRegistry::resolve(
                 $business,
                 $allocation['allocatable_type'],
@@ -477,11 +485,14 @@ final class RecordPaymentAction extends Action
                 ]);
             }
 
-            if ($document['currency'] !== $currency) {
-                throw ValidationException::withMessages([
-                    'allocations' => trans('payments.allocation_currency_mismatch'),
-                ]);
-            }
+            // F14.2: allocations stay in the DOCUMENT currency; the
+            // guard compares in the PAYMENT currency. Same currency
+            // as before; cross-currency only when the payment is in
+            // the base currency (base <-> foreign). Foreign <->
+            // foreign is refused — never converted silently.
+            $allocatedTotal = $allocatedTotal->plus(
+                $this->allocationInPaymentCurrency($business, $document['currency'], $currency, $amount)
+            );
 
             if ($document['party_type'] !== $partyType || $document['party_id'] !== $partyId) {
                 throw ValidationException::withMessages([
@@ -501,6 +512,33 @@ final class RecordPaymentAction extends Action
                 'allocations' => trans('payments.allocations_above_total'),
             ]);
         }
+    }
+
+    /**
+     * An allocation amount expressed in the payment currency, at
+     * the rate in force on the payment date (F14.2). Same currency
+     * passes through; a foreign document against a base-currency
+     * payment converts at today's rate; anything else (a foreign
+     * payment against a differently-foreign document) is refused.
+     */
+    private function allocationInPaymentCurrency(Business $business, string $documentCurrency, string $paymentCurrency, BigDecimal $amount): BigDecimal
+    {
+        if ($documentCurrency === $paymentCurrency) {
+            return $amount;
+        }
+
+        if ($paymentCurrency !== $business->base_currency) {
+            throw ValidationException::withMessages([
+                'allocations' => trans('payments.allocation_cross_currency_foreign'),
+            ]);
+        }
+
+        return BigDecimal::of(app(CurrencyConverter::class)->toBase(
+            $business,
+            $documentCurrency,
+            (string) $amount->toScale(4),
+            CarbonImmutable::today(),
+        ));
     }
 
     /**
@@ -557,6 +595,23 @@ final class RecordPaymentAction extends Action
             throw ValidationException::withMessages([
                 'withholding' => trans('withholding.currency_foreign'),
             ]);
+        }
+
+        // F14.2: a base-currency payment that settles a foreign
+        // document mixes currencies — the withholding base is
+        // ambiguous, so it is refused rather than guessed.
+        foreach ($this->mergedAllocations($allocations) as $allocation) {
+            $document = AllocatableDocumentRegistry::resolve(
+                $business,
+                $allocation['allocatable_type'],
+                $allocation['allocatable_id'],
+            );
+
+            if ($document !== null && $document['currency'] !== $currency) {
+                throw ValidationException::withMessages([
+                    'withholding' => trans('withholding.cross_currency'),
+                ]);
+            }
         }
 
         if (count($splits) !== 1) {

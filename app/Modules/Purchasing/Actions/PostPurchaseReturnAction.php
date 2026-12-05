@@ -107,6 +107,13 @@ final class PostPurchaseReturnAction extends Action
                 $vatAccount = AccountMappingResolver::accountFor($business, 'vat_input');
                 $payablesAccount = AccountMappingResolver::accountFor($business, 'payables');
 
+                // F15.3 D5: a consignment purchase invoice
+                // never touched the inventory GL, so its
+                // return reverses the COGS instead.
+                $invoice = $purchaseReturn->invoice;
+                $isConsignment = $invoice !== null && (bool) $invoice->is_consignment;
+                $cogsAccount = $isConsignment ? AccountMappingResolver::accountFor($business, 'cogs') : null;
+
                 foreach (['inventory' => $inventoryAccount, 'vat_input' => $vatAccount, 'payables' => $payablesAccount] as $role => $account) {
                     if ($account === null) {
                         throw ValidationException::withMessages([
@@ -115,39 +122,62 @@ final class PostPurchaseReturnAction extends Action
                     }
                 }
 
+                if ($isConsignment && $cogsAccount === null) {
+                    throw ValidationException::withMessages([
+                        'return' => trans('purchasing.post_unmapped_role', ['role' => 'cogs']),
+                    ]);
+                }
+
                 $movementWriter = app(RecordStockMovementAction::class);
 
-                foreach ($lines as $line) {
-                    // A negative quantity: the goods
-                    // leave the warehouse.
-                    $movementWriter($business, [
-                        'warehouse_id' => (int) $purchaseReturn->warehouse_id,
-                        'product_id' => (int) $line->product_id,
-                        'variant_id' => $line->variant_id !== null ? (int) $line->variant_id : null,
-                        'movement_type' => StockMovement::TYPE_PURCHASE_RETURN,
-                        'source_type' => 'purchase_return',
-                        'source_id' => (int) $purchaseReturn->getKey(),
-                        'source_number' => $purchaseReturn->document_number,
-                        'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
-                        'unit_quantity' => '-'.$line->unit_quantity,
-                        'conversion_factor' => (string) $line->conversion_factor_snapshot,
-                        'unit_cost' => (string) $line->cost_snapshot,
-                    ], $actor);
+                // F14.4: the quarantine transfer-in is a receipt, so
+                // its unit_cost is the base-currency cost — the
+                // return line's cost_snapshot is in the invoice
+                // currency. The OUT movement needs no conversion:
+                // CostingService overwrites an issue's unit_cost
+                // with the current average.
+                if ($isConsignment) {
+                    // The goods are already back in the
+                    // consignment warehouse — the sales
+                    // return restocked them and restored
+                    // the lots. No movement is written here.
+                } else {
+                    foreach ($lines as $line) {
+                        $baseCost = $invoice !== null
+                            ? (string) BigDecimal::of((string) $line->cost_snapshot)->multipliedBy(BigDecimal::of((string) $invoice->exchange_rate))->toScale(4, RoundingMode::HalfUp)
+                            : (string) $line->cost_snapshot;
 
-                    if ($purchaseReturn->disposition === PurchaseReturn::DISPOSITION_QUARANTINE) {
+                        // A negative quantity: the goods
+                        // leave the warehouse.
                         $movementWriter($business, [
-                            'warehouse_id' => (int) $purchaseReturn->quarantine_warehouse_id,
+                            'warehouse_id' => (int) $purchaseReturn->warehouse_id,
                             'product_id' => (int) $line->product_id,
                             'variant_id' => $line->variant_id !== null ? (int) $line->variant_id : null,
-                            'movement_type' => StockMovement::TYPE_TRANSFER_IN,
+                            'movement_type' => StockMovement::TYPE_PURCHASE_RETURN,
                             'source_type' => 'purchase_return',
                             'source_id' => (int) $purchaseReturn->getKey(),
                             'source_number' => $purchaseReturn->document_number,
                             'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
-                            'unit_quantity' => (string) $line->unit_quantity,
+                            'unit_quantity' => '-'.$line->unit_quantity,
                             'conversion_factor' => (string) $line->conversion_factor_snapshot,
                             'unit_cost' => (string) $line->cost_snapshot,
                         ], $actor);
+
+                        if ($purchaseReturn->disposition === PurchaseReturn::DISPOSITION_QUARANTINE) {
+                            $movementWriter($business, [
+                                'warehouse_id' => (int) $purchaseReturn->quarantine_warehouse_id,
+                                'product_id' => (int) $line->product_id,
+                                'variant_id' => $line->variant_id !== null ? (int) $line->variant_id : null,
+                                'movement_type' => StockMovement::TYPE_TRANSFER_IN,
+                                'source_type' => 'purchase_return',
+                                'source_id' => (int) $purchaseReturn->getKey(),
+                                'source_number' => $purchaseReturn->document_number,
+                                'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
+                                'unit_quantity' => (string) $line->unit_quantity,
+                                'conversion_factor' => (string) $line->conversion_factor_snapshot,
+                                'unit_cost' => $baseCost,
+                            ], $actor);
+                        }
                     }
                 }
 
@@ -158,7 +188,7 @@ final class PostPurchaseReturnAction extends Action
                         'credit' => '0.0000',
                     ],
                     [
-                        'gl_account_id' => (int) $inventoryAccount->getKey(),
+                        'gl_account_id' => (int) ($isConsignment ? $cogsAccount : $inventoryAccount)->getKey(),
                         'debit' => '0.0000',
                         'credit' => $inventoryValue->toScale(4, RoundingMode::HalfUp)->__toString(),
                     ],
@@ -172,13 +202,17 @@ final class PostPurchaseReturnAction extends Action
                     ];
                 }
 
+                // F14.3: the return journal posts in the invoice's
+                // currency + stored rate — posting foreign amounts
+                // at rate 1 misstates the payable GL in base.
+                // ($invoice was loaded above, before the movements.)
                 app(PostingService::class)->post(
                     $business,
                     'purchase_return',
                     (int) $purchaseReturn->getKey(),
                     $purchaseReturn->document_number,
-                    $business->base_currency,
-                    '1.0000',
+                    $invoice !== null ? (string) $invoice->currency : $business->base_currency,
+                    $invoice !== null ? (string) $invoice->exchange_rate : '1.0000',
                     CarbonImmutable::now(),
                     $journalLines,
                     $purchaseReturn->invoice !== null && $purchaseReturn->invoice->branch_id !== null ? (int) $purchaseReturn->invoice->branch_id : null,

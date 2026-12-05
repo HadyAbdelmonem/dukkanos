@@ -11,8 +11,11 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Projects\Services\ProjectLinkGuard;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Services\PriceApprovalService;
+use App\Modules\Sales\Services\SalesCurrencyConverter;
 use App\Modules\Sales\Services\SalesInvoiceLineResolver;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Shared\Audit\AuditLogger;
@@ -30,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  * a price or a total. A draft with no
  * customer uses the walk-in customer.
  *
- * @param  array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
+ * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
  */
 final class CreateSalesInvoiceAction extends Action
 {
@@ -43,7 +46,7 @@ final class CreateSalesInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -64,6 +67,29 @@ final class CreateSalesInvoiceAction extends Action
         } else {
             $customer = app(EnsureWalkInCustomerAction::class)($business);
         }
+
+        // F15.2: an invoice from an order inherits the order's
+        // project (D3); an explicit project that disagrees is
+        // refused, and only an active project accepts new
+        // links (D2).
+        $inheritedProjectId = null;
+
+        if (($data['sales_order_id'] ?? null) !== null) {
+            $order = SalesOrder::query()
+                ->where('business_id', $businessId)
+                ->find((int) $data['sales_order_id']);
+
+            if ($order === null) {
+                throw ValidationException::withMessages([
+                    'sales_order_id' => trans('sales.order_foreign'),
+                ]);
+            }
+
+            $inheritedProjectId = $order->project_id !== null ? (int) $order->project_id : null;
+        }
+
+        $projectId = app(ProjectLinkGuard::class)
+            ->resolveForLink($business, ($data['project_id'] ?? null) !== null ? (int) $data['project_id'] : null, $inheritedProjectId);
 
         $warehouseId = ($data['warehouse_id'] ?? null) !== null ? (int) $data['warehouse_id'] : null;
 
@@ -111,6 +137,27 @@ final class CreateSalesInvoiceAction extends Action
 
         $resolved = $this->resolver->resolve($business, $data['lines'], $warehouseId);
 
+        // F14.6: the draft's currency is chosen at creation (the
+        // base currency by default). The price list is base, so
+        // the incoming invoice discount — entered in the invoice
+        // currency — is converted to base before the engine runs,
+        // and the computed amounts are converted back to the
+        // invoice currency after. A foreign currency with no rate
+        // in force is refused — never a silent 1. The rate is
+        // frozen on the draft.
+        $converter = app(SalesCurrencyConverter::class);
+        ['currency' => $currency, 'exchange_rate' => $exchangeRate] = $converter->resolveRate(
+            $business,
+            $data['currency'] ?? null,
+            isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null,
+        );
+
+        $invoiceDiscountAmount = isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null;
+
+        if ($invoiceDiscountAmount !== null && $exchangeRate !== '1.00000000') {
+            $invoiceDiscountAmount = $converter->toBase($invoiceDiscountAmount, $exchangeRate);
+        }
+
         $pricingLines = array_map(fn (array $line): array => [
             'product_id' => (int) $line['product']->getKey(),
             'variant_id' => $line['variant_id'],
@@ -127,12 +174,16 @@ final class CreateSalesInvoiceAction extends Action
             $customer,
             $pricingLines,
             isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
-            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+            $invoiceDiscountAmount,
             $data['is_tax_inclusive'] ?? null,
             CarbonImmutable::today(),
             $actor,
             $warehouseId,
         );
+
+        if ($exchangeRate !== '1.00000000') {
+            $computed = $converter->convertComputed($computed, $exchangeRate);
+        }
 
         // F8.5: a violation needs a verified
         // manager approval before anything
@@ -143,15 +194,12 @@ final class CreateSalesInvoiceAction extends Action
             $businessId, $branchId, 'sales_invoice', 'INV-', 4,
         );
 
-        $currency = $business->settings !== null && $business->settings->currency !== ''
-            ? $business->settings->currency
-            : 'EGP';
-
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $approvalResult): SalesInvoice {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $exchangeRate, $approvalResult): SalesInvoice {
             $invoice = SalesInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
+                'project_id' => $projectId,
                 'warehouse_id' => $warehouseId,
                 'document_number' => $documentNumber,
                 'status' => SalesInvoice::STATUS_DRAFT,
@@ -161,7 +209,7 @@ final class CreateSalesInvoiceAction extends Action
                 'tax_amount' => $computed['tax_total'],
                 'total_amount' => $computed['total'],
                 'currency' => $currency,
-                'exchange_rate' => '1.00000000',
+                'exchange_rate' => $exchangeRate,
                 'idempotency_key' => ($data['idempotency_key'] ?? null) !== null && $data['idempotency_key'] !== '' ? (string) $data['idempotency_key'] : null,
                 'request_hash' => null,
                 'created_by' => $actor->getKey(),

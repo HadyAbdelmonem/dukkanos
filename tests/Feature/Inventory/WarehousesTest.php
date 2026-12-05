@@ -12,6 +12,7 @@ use App\Modules\Inventory\Actions\SeedFirstWarehouseAction;
 use App\Modules\Inventory\Actions\SetWarehouseStatusAction;
 use App\Modules\Inventory\Actions\UpdateWarehouseAction;
 use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -83,8 +84,17 @@ it('refuses a warehouse on a foreign branch', function (): void {
     );
 })->throws(ValidationException::class);
 
-it('refuses the consignment type until Phase 15', function (): void {
+it('creates a consignment warehouse for one supplier and refuses it without one (F15.3)', function (): void {
     [$business, $owner] = warehousesBusiness();
+
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+
+    $warehouse = app(CreateWarehouseAction::class)(
+        $business, warehousePayload($business, ['warehouse_type' => 'consignment', 'supplier_id' => $supplier->getKey()]), $owner,
+    );
+
+    expect($warehouse->warehouse_type)->toBe(Warehouse::TYPE_CONSIGNMENT)
+        ->and((int) $warehouse->supplier_id)->toBe((int) $supplier->getKey());
 
     app(CreateWarehouseAction::class)(
         $business, warehousePayload($business, ['warehouse_type' => 'consignment']), $owner,

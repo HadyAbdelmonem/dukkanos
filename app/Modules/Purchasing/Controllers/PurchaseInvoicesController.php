@@ -10,6 +10,7 @@ use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Fx\Support\Currencies;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Purchasing\Actions\CreatePurchaseInvoiceAction;
@@ -75,6 +76,8 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/InvoiceForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => null,
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $businessModel->base_currency,
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->where('status', Supplier::STATUS_ACTIVE)
@@ -164,6 +167,8 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/InvoiceForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => $invoiceModel,
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $businessModel->base_currency,
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->where('status', Supplier::STATUS_ACTIVE)

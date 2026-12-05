@@ -23,6 +23,7 @@ final class StoreSalesReturnRequest extends FormRequest
         return [
             'sales_invoice_id' => ['nullable', 'integer', 'exists:sales_invoices,id'],
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'quarantine_warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
             'disposition' => ['required', 'string', 'in:restock,damaged,quarantine'],

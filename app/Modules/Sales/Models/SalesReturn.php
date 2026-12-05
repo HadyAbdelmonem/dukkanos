@@ -58,7 +58,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $applied_amount
  * @property int|null $created_by
  */
-#[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by'])]
+#[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'project_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by'])]
 final class SalesReturn extends Model
 {
     use BelongsToBusiness;

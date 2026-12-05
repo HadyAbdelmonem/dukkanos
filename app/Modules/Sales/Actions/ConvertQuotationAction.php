@@ -98,6 +98,7 @@ final class ConvertQuotationAction extends Action
 
             $invoice = app(CreateSalesInvoiceAction::class)($business, [
                 'customer_id' => (int) $locked->customer_id,
+                'project_id' => $locked->project_id !== null ? (int) $locked->project_id : null,
                 'warehouse_id' => $warehouseId,
                 'branch_id' => $locked->branch_id !== null ? (int) $locked->branch_id : null,
                 'salesperson_id' => $locked->salesperson_id !== null ? (int) $locked->salesperson_id : null,

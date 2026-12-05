@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
+use App\Modules\Fx\Support\Currencies;
 use App\Modules\Payments\Actions\AllocateUnappliedCreditAction;
 use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Actions\ReversePaymentAction;
@@ -102,7 +104,9 @@ final class PaymentsController extends Controller
                 ->where('business_id', $business->getKey())
                 ->where('status', CashAccount::STATUS_ACTIVE)
                 ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'name_en', 'type', 'branch_id']),
+                ->get(['id', 'name_ar', 'name_en', 'type', 'branch_id', 'currency']),
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $business->base_currency,
             'prefill' => [
                 'payment_type' => 'payment',
                 'party_type' => $partyType === 'supplier' ? 'supplier' : null,
@@ -171,9 +175,30 @@ final class PaymentsController extends Controller
 
         $payment->loadMissing(['splits.method', 'splits.account', 'allocations']);
 
+        // F14.3: the realized FX journal for this payment, when
+        // the settlement priced a foreign invoice at a different
+        // rate than its stored rate.
+        $realizedJournal = JournalEntry::query()
+            ->where('business_id', $business->getKey())
+            ->where('source_type', 'fx_realized')
+            ->where('source_id', $payment->getKey())
+            ->first();
+
+        $realizedFxJournal = null;
+
+        if ($realizedJournal !== null) {
+            $realizedFxJournal = [
+                'id' => $realizedJournal->getKey(),
+                'document_number' => $realizedJournal->document_number,
+                'amount' => (string) $realizedJournal->lines->sum(fn ($line) => BigDecimal::of((string) $line->debit)),
+                'baseCurrency' => $business->base_currency,
+            ];
+        }
+
         return Inertia::render('Business/Payments/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'payment' => $this->paymentData($payment),
+            'realizedFxJournal' => $realizedFxJournal,
             'canReverse' => Gate::allows('reverse', [Payment::class, $business, $payment]),
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'payment', $payment->getKey()),
             // F12.4: the attachments section (upload gated on

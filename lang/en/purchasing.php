@@ -183,12 +183,15 @@ return [
     'resolve' => 'Resolve',
     'close' => 'Close',
     'currency' => 'Currency',
+    'exchange_rate' => 'Exchange rate',
+    'exchange_rate_hint' => 'Exchange rate (leave empty for today\'s rate in force)',
     'attachment_uploaded' => 'File attached.',
 
     // Errors
     'supplier_foreign' => 'The supplier does not belong to this business.',
     'supplier_blocked' => 'The supplier is blocked and cannot be purchased from.',
     'warehouse_foreign' => 'The warehouse does not belong to this business.',
+    'warehouse_consignment' => 'Ordinary purchases cannot be received into a consignment warehouse — use a consignment receipt.',
     'branch_foreign' => 'The branch does not belong to this business.',
     'lines_empty' => 'Add at least one line.',
     'line_duplicate_key' => 'The same product and variant cannot appear twice on one invoice.',

@@ -6,6 +6,7 @@ namespace App\Modules\Purchasing\Actions;
 
 use App\Actions\Action;
 use App\Modules\Business\Models\Business;
+use App\Modules\Fx\Support\CurrencyConverter;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
@@ -16,6 +17,7 @@ use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * the draft is computed by the calculator —
  * the client never supplies a total.
  *
- * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
+ * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
  */
 final class CreatePurchaseInvoiceAction extends Action
 {
@@ -39,7 +41,7 @@ final class CreatePurchaseInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
+        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -71,6 +73,16 @@ final class CreatePurchaseInvoiceAction extends Action
             if ($warehouse === null) {
                 throw ValidationException::withMessages([
                     'warehouse_id' => trans('purchasing.warehouse_foreign'),
+                ]);
+            }
+
+            // F15.3 D8: ordinary purchase receipts never go
+            // into a consignment warehouse — that stock is
+            // the consignor's and arrives through a
+            // consignment receipt.
+            if ($warehouse->isConsignment()) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => trans('purchasing.warehouse_consignment'),
                 ]);
             }
         }
@@ -158,11 +170,26 @@ final class CreatePurchaseInvoiceAction extends Action
             $businessId, $branchId, 'purchase_invoice', 'PI-', 4,
         );
 
-        $currency = $business->settings !== null && $business->settings->currency !== ''
+        // F14.2: the invoice currency is chosen at creation (the base
+        // currency by default). Line costs are in the invoice currency.
+        // The rate is the explicit one when supplied, else the rate in
+        // force today; a foreign currency with no rate in force is
+        // refused — never a silent 1. The rate is frozen on the draft
+        // and kept at posting (E14.1).
+        $currency = strtoupper((string) ($data['currency'] ?? ''));
+        $baseCurrency = strtoupper($business->settings !== null && $business->settings->currency !== ''
             ? $business->settings->currency
-            : 'EGP';
+            : 'EGP');
 
-        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed, $documentNumber, $currency): PurchaseInvoice {
+        if ($currency === '') {
+            $currency = $baseCurrency;
+        }
+
+        $exchangeRate = ($data['exchange_rate'] ?? null) !== null
+            ? (string) BigDecimal::of((string) $data['exchange_rate'])->toScale(8, RoundingMode::HalfUp)
+            : (string) app(CurrencyConverter::class)->rateFor($business, $currency, CarbonImmutable::today())->toScale(8, RoundingMode::HalfUp);
+
+        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed, $documentNumber, $currency, $exchangeRate): PurchaseInvoice {
             $invoice = PurchaseInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -177,7 +204,7 @@ final class CreatePurchaseInvoiceAction extends Action
                 'is_tax_inclusive' => $isTaxInclusive,
                 'total_amount' => $computed['total'],
                 'currency' => $currency,
-                'exchange_rate' => '1.00000000',
+                'exchange_rate' => $exchangeRate,
                 'idempotency_key' => null,
                 'request_hash' => null,
                 'created_by' => $actor->getKey(),

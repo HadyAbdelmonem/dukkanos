@@ -22,6 +22,7 @@ use App\Modules\Purchasing\Services\PurchaseOrderStatusService;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Concurrency\DeadlockRetry;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -259,6 +260,18 @@ final class PostPurchaseInvoiceAction extends Action
                         $movementFactor = '1.00000000';
                     }
 
+                    // F14.4: the movement's unit_cost is the
+                    // per-base-unit cost in the BASE currency —
+                    // the cost_snapshot is in the invoice
+                    // currency, so it is converted at the
+                    // invoice's stored rate. CostingService
+                    // builds the moving average from this
+                    // value, so a foreign receipt enters the
+                    // average in pounds, like the inventory GL.
+                    $baseUnitCost = (string) BigDecimal::of($computedLine['cost_snapshot'])
+                        ->multipliedBy(BigDecimal::of((string) $invoice->exchange_rate))
+                        ->toScale(4, RoundingMode::HalfUp);
+
                     $movementWriter($business, [
                         'warehouse_id' => (int) $invoice->warehouse_id,
                         'product_id' => (int) $computedLine['product']->getKey(),
@@ -270,7 +283,7 @@ final class PostPurchaseInvoiceAction extends Action
                         'unit_id' => $movementUnitId,
                         'unit_quantity' => $movementUnitQuantity,
                         'conversion_factor' => $movementFactor,
-                        'unit_cost' => $computedLine['cost_snapshot'],
+                        'unit_cost' => $baseUnitCost,
                     ], $actor);
 
                     $receipt->lines()->create([

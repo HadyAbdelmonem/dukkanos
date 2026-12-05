@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Consignment\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\Unit;
+use App\Modules\Consignment\Actions\CreateConsignmentReceiptAction;
+use App\Modules\Consignment\Actions\CreateConsignmentReturnAction;
+use App\Modules\Consignment\Actions\PostConsignmentReturnAction;
+use App\Modules\Consignment\Actions\ReceiveConsignmentReceiptAction;
+use App\Modules\Consignment\Models\ConsignmentReceipt;
+use App\Modules\Consignment\Models\ConsignmentReceiptLine;
+use App\Modules\Consignment\Models\ConsignmentReturn;
+use App\Modules\Consignment\Requests\StoreConsignmentReceiptRequest;
+use App\Modules\Consignment\Requests\StoreConsignmentReturnRequest;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Consignment (F15.3): receipts (create, receive), unsold
+ * returns (create, post), and the show pages. All require
+ * `consignment.manage` (owner/manager/accountant). The
+ * settlement itself is the normal supplier payment flow —
+ * the payable is a posted purchase invoice (D3/D6).
+ */
+final class ConsignmentController extends Controller
+{
+    use ResolvesBusiness;
+
+    public function index(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('viewAny', [ConsignmentReceipt::class, $businessModel]);
+
+        $receipts = ConsignmentReceipt::query()
+            ->where('business_id', $businessModel->getKey())
+            ->with(['supplier:id,name', 'warehouse:id,name'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (ConsignmentReceipt $receipt): array => [
+                'id' => $receipt->getKey(),
+                'document_number' => $receipt->document_number,
+                'supplier_name' => $receipt->supplier->name,
+                'warehouse_name' => $receipt->warehouse->name,
+                'status' => $receipt->status,
+                'created_at' => $receipt->created_at->toDateString(),
+            ])
+            ->all();
+
+        $returns = ConsignmentReturn::query()
+            ->where('business_id', $businessModel->getKey())
+            ->with(['supplier:id,name', 'warehouse:id,name'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (ConsignmentReturn $consignmentReturn): array => [
+                'id' => $consignmentReturn->getKey(),
+                'document_number' => $consignmentReturn->document_number,
+                'supplier_name' => $consignmentReturn->supplier->name,
+                'warehouse_name' => $consignmentReturn->warehouse->name,
+                'status' => $consignmentReturn->status,
+                'created_at' => $consignmentReturn->created_at->toDateString(),
+            ])
+            ->all();
+
+        $lots = DB::table('consignment_receipt_lines')
+            ->join('consignment_receipts', 'consignment_receipts.id', '=', 'consignment_receipt_lines.consignment_receipt_id')
+            ->where('consignment_receipts.business_id', $businessModel->getKey())
+            ->where('consignment_receipts.status', ConsignmentReceipt::STATUS_RECEIVED)
+            ->where('consignment_receipt_lines.quantity_remaining', '>', '0')
+            ->selectRaw('consignment_receipt_lines.product_id, SUM(consignment_receipt_lines.quantity_remaining) as on_hand, SUM(consignment_receipt_lines.quantity_remaining * consignment_receipt_lines.agreed_unit_cost) as value_amount')
+            ->groupBy('consignment_receipt_lines.product_id')
+            ->get();
+
+        $products = Product::query()
+            ->where('business_id', $businessModel->getKey())
+            ->whereIn('id', $lots->pluck('product_id')->all())
+            ->get(['id', 'name_ar']);
+
+        $stock = $lots->map(function ($row) use ($products): array {
+            $product = $products->firstWhere('id', (int) $row->product_id);
+
+            return [
+                'product_name' => $product !== null ? (string) $product->name_ar : '',
+                'on_hand' => (string) $row->on_hand,
+                'value_amount' => (string) $row->value_amount,
+            ];
+        })->all();
+
+        return Inertia::render('Business/Consignment/Index', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'receipts' => $receipts,
+            'returns' => $returns,
+            'stock' => $stock,
+        ]);
+    }
+
+    public function createReceipt(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [ConsignmentReceipt::class, $businessModel]);
+
+        return Inertia::render('Business/Consignment/CreateReceipt', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'suppliers' => Supplier::query()->where('business_id', $businessModel->getKey())->orderBy('name')->get(['id', 'name'])->map(fn (Supplier $supplier): array => [
+                'id' => (int) $supplier->getKey(),
+                'name' => $supplier->name,
+            ])->all(),
+            'warehouses' => Warehouse::query()->where('business_id', $businessModel->getKey())->where('warehouse_type', Warehouse::TYPE_CONSIGNMENT)->orderBy('name')->get(['id', 'name', 'supplier_id'])->map(fn (Warehouse $warehouse): array => [
+                'id' => (int) $warehouse->getKey(),
+                'name' => $warehouse->name,
+                'supplier_id' => $warehouse->supplier_id !== null ? (int) $warehouse->supplier_id : null,
+            ])->all(),
+            'products' => Product::query()->where('business_id', $businessModel->getKey())->orderBy('name_ar')->get(['id', 'name_ar'])->map(fn (Product $product): array => [
+                'id' => (int) $product->getKey(),
+                'name' => $product->name_ar,
+            ])->all(),
+            'units' => Unit::query()->where('business_id', $businessModel->getKey())->orderBy('name_ar')->get(['id', 'name_ar'])->map(fn (Unit $unit): array => [
+                'id' => (int) $unit->getKey(),
+                'name_ar' => $unit->name_ar,
+            ])->all(),
+        ]);
+    }
+
+    public function storeReceipt(int $business, StoreConsignmentReceiptRequest $request): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [ConsignmentReceipt::class, $businessModel]);
+
+        $receipt = app(CreateConsignmentReceiptAction::class)($businessModel, $request->validated(), $this->user());
+
+        return redirect()
+            ->route('businesses.consignment.receipts.show', ['business' => $businessModel->getKey(), 'receipt' => $receipt->getKey()]);
+    }
+
+    public function showReceipt(int $business, int $receipt): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        $receiptModel = $this->receiptInBusiness($businessModel->getKey(), $receipt);
+        Gate::authorize('view', [ConsignmentReceipt::class, $businessModel, $receiptModel]);
+
+        return Inertia::render('Business/Consignment/ShowReceipt', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'receipt' => [
+                'id' => $receiptModel->getKey(),
+                'document_number' => $receiptModel->document_number,
+                'supplier_name' => $receiptModel->supplier->name,
+                'warehouse_name' => $receiptModel->warehouse->name,
+                'status' => $receiptModel->status,
+                'notes' => $receiptModel->notes,
+                'lines' => $receiptModel->lines->map(fn (ConsignmentReceiptLine $line): array => [
+                    'id' => $line->getKey(),
+                    'product_name' => $line->product->name_ar,
+                    'quantity' => (string) $line->quantity,
+                    'agreed_unit_cost' => (string) $line->agreed_unit_cost,
+                    'quantity_remaining' => (string) $line->quantity_remaining,
+                ])->all(),
+            ],
+        ]);
+    }
+
+    public function receiveReceipt(int $business, int $receipt): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        $receiptModel = $this->receiptInBusiness($businessModel->getKey(), $receipt);
+        Gate::authorize('receive', [ConsignmentReceipt::class, $businessModel, $receiptModel]);
+
+        app(ReceiveConsignmentReceiptAction::class)($businessModel, $receiptModel, $this->user());
+
+        return redirect()
+            ->route('businesses.consignment.receipts.show', ['business' => $businessModel->getKey(), 'receipt' => $receiptModel->getKey()]);
+    }
+
+    public function createReturn(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('createReturn', [ConsignmentReturn::class, $businessModel]);
+
+        $lots = ConsignmentReceiptLine::query()
+            ->join('consignment_receipts', 'consignment_receipts.id', '=', 'consignment_receipt_lines.consignment_receipt_id')
+            ->where('consignment_receipts.business_id', $businessModel->getKey())
+            ->where('consignment_receipts.status', ConsignmentReceipt::STATUS_RECEIVED)
+            ->where('consignment_receipt_lines.quantity_remaining', '>', '0')
+            ->select('consignment_receipt_lines.*')
+            ->with(['product:id,name_ar', 'receipt:id,document_number,supplier_id,warehouse_id'])
+            ->orderBy('consignment_receipts.id')
+            ->orderBy('consignment_receipt_lines.sort_order')
+            ->get()
+            ->map(fn (ConsignmentReceiptLine $line): array => [
+                'id' => $line->getKey(),
+                'product_name' => $line->product->name_ar,
+                'receipt_number' => $line->receipt->document_number,
+                'supplier_id' => (int) $line->receipt->supplier_id,
+                'warehouse_id' => (int) $line->receipt->warehouse_id,
+                'quantity_remaining' => (string) $line->quantity_remaining,
+            ])
+            ->all();
+
+        return Inertia::render('Business/Consignment/CreateReturn', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'suppliers' => Supplier::query()->where('business_id', $businessModel->getKey())->orderBy('name')->get(['id', 'name'])->map(fn (Supplier $supplier): array => [
+                'id' => (int) $supplier->getKey(),
+                'name' => $supplier->name,
+            ])->all(),
+            'warehouses' => Warehouse::query()->where('business_id', $businessModel->getKey())->where('warehouse_type', Warehouse::TYPE_CONSIGNMENT)->orderBy('name')->get(['id', 'name', 'supplier_id'])->map(fn (Warehouse $warehouse): array => [
+                'id' => (int) $warehouse->getKey(),
+                'name' => $warehouse->name,
+                'supplier_id' => $warehouse->supplier_id !== null ? (int) $warehouse->supplier_id : null,
+            ])->all(),
+            'lots' => $lots,
+        ]);
+    }
+
+    public function storeReturn(int $business, StoreConsignmentReturnRequest $request): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('createReturn', [ConsignmentReturn::class, $businessModel]);
+
+        $consignmentReturn = app(CreateConsignmentReturnAction::class)($businessModel, $request->validated(), $this->user());
+
+        return redirect()
+            ->route('businesses.consignment.returns.show', ['business' => $businessModel->getKey(), 'return' => $consignmentReturn->getKey()]);
+    }
+
+    public function showReturn(int $business, int $consignmentReturn): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $consignmentReturn);
+        Gate::authorize('view', [ConsignmentReturn::class, $businessModel, $returnModel]);
+
+        return Inertia::render('Business/Consignment/ShowReturn', [
+            'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'return' => [
+                'id' => $returnModel->getKey(),
+                'document_number' => $returnModel->document_number,
+                'supplier_name' => $returnModel->supplier->name,
+                'warehouse_name' => $returnModel->warehouse->name,
+                'status' => $returnModel->status,
+                'reason' => $returnModel->reason,
+                'lines' => $returnModel->lines->map(fn ($line): array => [
+                    'id' => $line->getKey(),
+                    'product_name' => $line->lot->product->name_ar,
+                    'quantity' => (string) $line->quantity,
+                ])->all(),
+            ],
+        ]);
+    }
+
+    public function postReturn(int $business, int $consignmentReturn): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        $returnModel = $this->returnInBusiness($businessModel->getKey(), $consignmentReturn);
+        Gate::authorize('postReturn', [ConsignmentReturn::class, $businessModel, $returnModel]);
+
+        app(PostConsignmentReturnAction::class)($businessModel, $returnModel, $this->user());
+
+        return redirect()
+            ->route('businesses.consignment.returns.show', ['business' => $businessModel->getKey(), 'return' => $returnModel->getKey()]);
+    }
+
+    private function receiptInBusiness(int $businessId, int $receiptId): ConsignmentReceipt
+    {
+        $receipt = ConsignmentReceipt::query()->where('business_id', $businessId)->find($receiptId);
+
+        if ($receipt === null) {
+            abort(404);
+        }
+
+        return $receipt;
+    }
+
+    private function returnInBusiness(int $businessId, int $returnId): ConsignmentReturn
+    {
+        $consignmentReturn = ConsignmentReturn::query()->where('business_id', $businessId)->find($returnId);
+
+        if ($consignmentReturn === null) {
+            abort(404);
+        }
+
+        return $consignmentReturn;
+    }
+}

@@ -72,6 +72,20 @@ final class StockMovement extends Model
 
     public const TYPE_PURCHASE_RETURN = 'purchase_return';
 
+    /**
+     * Consignment stock arriving from the
+     * consignor (F15.3): an inflow at the
+     * agreed cost, with no journal.
+     */
+    public const TYPE_CONSIGNMENT_RECEIPT = 'consignment_receipt';
+
+    /**
+     * Unsold consignment stock going back to
+     * the consignor (F15.3): an outflow, with
+     * no journal.
+     */
+    public const TYPE_CONSIGNMENT_RETURN = 'consignment_return';
+
     public const TYPE_RMA_DISPOSAL = 'rma_disposal';
 
     public const TYPE_ADJUSTMENT_IN = 'adjustment_in';
@@ -101,6 +115,8 @@ final class StockMovement extends Model
         self::TYPE_SALES_RETURN,
         self::TYPE_SALE_REVERSAL,
         self::TYPE_PURCHASE_RETURN,
+        self::TYPE_CONSIGNMENT_RECEIPT,
+        self::TYPE_CONSIGNMENT_RETURN,
         self::TYPE_RMA_DISPOSAL,
         self::TYPE_ADJUSTMENT_IN,
         self::TYPE_ADJUSTMENT_OUT,

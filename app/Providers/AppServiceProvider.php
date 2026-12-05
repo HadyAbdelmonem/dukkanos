@@ -50,9 +50,22 @@ use App\Modules\Catalog\Policies\ProductPolicy;
 use App\Modules\Catalog\Policies\ProductPricePolicy;
 use App\Modules\Catalog\Policies\TaxRatePolicy;
 use App\Modules\Catalog\Policies\UnitPolicy;
+use App\Modules\Consignment\Models\ConsignmentReceipt;
+use App\Modules\Consignment\Models\ConsignmentReturn;
+use App\Modules\Consignment\Policies\ConsignmentPolicy;
+use App\Modules\Fx\Models\ExchangeRate;
+use App\Modules\Fx\Models\FxRevaluation;
+use App\Modules\Fx\Policies\ExchangeRatePolicy;
+use App\Modules\Fx\Policies\FxRevaluationPolicy;
 use App\Modules\Identity\Models\User;
+use App\Modules\Installments\Models\InstallmentPlan;
+use App\Modules\Installments\Policies\InstallmentPlanPolicy;
+use App\Modules\Installments\Services\RegisterInstallmentAllocatable;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Policies\WarehousePolicy;
+use App\Modules\LandedCost\Models\LandedCostDocument;
+use App\Modules\LandedCost\Policies\LandedCostDocumentPolicy;
+use App\Modules\LandedCost\Services\RegisterLandedCostAllocatable;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Policies\CustomerPolicy;
@@ -63,6 +76,8 @@ use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Policies\InternalTransferPolicy;
 use App\Modules\Payments\Policies\PaymentMethodPolicy;
 use App\Modules\Payments\Policies\PaymentPolicy;
+use App\Modules\Projects\Models\Project;
+use App\Modules\Projects\Policies\ProjectPolicy;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseOrder;
 use App\Modules\Purchasing\Models\PurchaseReceipt;
@@ -210,6 +225,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Brand::class, BrandPolicy::class);
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(TaxRate::class, TaxRatePolicy::class);
+        Gate::policy(ExchangeRate::class, ExchangeRatePolicy::class);
+        Gate::policy(FxRevaluation::class, FxRevaluationPolicy::class);
+        Gate::policy(LandedCostDocument::class, LandedCostDocumentPolicy::class);
+        Gate::policy(InstallmentPlan::class, InstallmentPlanPolicy::class);
+        Gate::policy(Project::class, ProjectPolicy::class);
+        Gate::policy(ConsignmentReceipt::class, ConsignmentPolicy::class);
+        Gate::policy(ConsignmentReturn::class, ConsignmentPolicy::class);
         Gate::policy(CableRoll::class, CableRollPolicy::class);
         Gate::policy(Unit::class, UnitPolicy::class);
         Gate::policy(PriceList::class, PriceListPolicy::class);
@@ -246,6 +268,16 @@ class AppServiceProvider extends ServiceProvider
         // customer receipts against posted
         // sales invoices (F8.2).
         app(RegisterSalesInvoiceAllocatable::class)->register();
+
+        // The F5.6 payment engine allocates
+        // supplier payments against posted
+        // landed-cost documents (F14.5).
+        app(RegisterLandedCostAllocatable::class)->register();
+
+        // The F5.6 payment engine allocates
+        // customer receipts against open
+        // installment rows (F15.1).
+        app(RegisterInstallmentAllocatable::class)->register();
 
         // Linked-records resolvers (F5.10): one per record type.
         // New types (invoice, stock, cheque, attachment) register

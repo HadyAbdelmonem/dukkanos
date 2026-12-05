@@ -24,6 +24,7 @@ final class StoreExpenseRequest extends FormRequest
             'gl_account_id' => ['required', 'integer', 'exists:chart_of_accounts,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'total_amount' => ['required', 'numeric', 'gt:0'],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'incurred_at' => ['required', 'date'],

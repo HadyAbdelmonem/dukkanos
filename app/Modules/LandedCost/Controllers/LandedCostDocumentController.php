@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\LandedCost\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\LandedCost\Actions\CreateLandedCostDocumentAction;
+use App\Modules\LandedCost\Models\LandedCostDocument;
+use App\Modules\LandedCost\Requests\StoreLandedCostDocumentRequest;
+use App\Modules\LandedCost\Services\LandedCostPostingService;
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\PurchaseReceipt;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Landed-cost documents (F14.5): list, create (draft), show,
+ * post and cancel. All require `landed_cost.manage`
+ * (owner/manager/accountant). Posting accrues the total to the
+ * document's supplier and allocates it across the linked
+ * receipt lines through the Landed Cost Clearing account;
+ * cancelling reverses both journals and restores the averages
+ * pro-rata.
+ */
+final class LandedCostDocumentController extends Controller
+{
+    use ResolvesBusiness;
+
+    public function index(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('viewAny', [LandedCostDocument::class, $businessModel]);
+
+        $documents = LandedCostDocument::query()
+            ->where('business_id', $businessModel->getKey())
+            ->with('supplier')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (LandedCostDocument $document): array => [
+                'id' => $document->getKey(),
+                'document_number' => $document->document_number,
+                'supplier_name' => $document->supplier->name,
+                'allocation_method' => $document->allocation_method,
+                'total_amount' => (string) $document->total_amount,
+                'status' => $document->status,
+                'posted_at' => $document->posted_at?->format('Y-m-d'),
+            ])
+            ->all();
+
+        return Inertia::render('Business/LandedCost/Index', [
+            'business' => [
+                'id' => $businessModel->getKey(),
+                'name' => $businessModel->name,
+            ],
+            'baseCurrency' => $businessModel->base_currency,
+            'documents' => $documents,
+        ]);
+    }
+
+    public function create(int $business): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [LandedCostDocument::class, $businessModel]);
+
+        $suppliers = Supplier::query()
+            ->where('business_id', $businessModel->getKey())
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Supplier $supplier): array => [
+                'id' => $supplier->getKey(),
+                'name' => $supplier->name,
+            ])
+            ->all();
+
+        $receipts = PurchaseReceipt::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('status', PurchaseReceipt::STATUS_POSTED)
+            ->with(['lines.product', 'invoice'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (PurchaseReceipt $receipt): array => [
+                'id' => $receipt->getKey(),
+                'document_number' => $receipt->document_number,
+                'invoice_number' => $receipt->invoice?->document_number,
+                'currency' => $receipt->invoice !== null ? $receipt->invoice->currency : $businessModel->base_currency,
+                'received_at' => $receipt->received_at->format('Y-m-d'),
+                'lines' => $receipt->lines->map(fn ($line): array => [
+                    'id' => $line->getKey(),
+                    'product_name' => $line->product->name_ar,
+                    'base_quantity' => (string) $line->base_quantity,
+                    'unit_cost' => (string) $line->unit_cost,
+                ])->all(),
+            ])
+            ->all();
+
+        return Inertia::render('Business/LandedCost/Create', [
+            'business' => [
+                'id' => $businessModel->getKey(),
+                'name' => $businessModel->name,
+            ],
+            'baseCurrency' => $businessModel->base_currency,
+            'suppliers' => $suppliers,
+            'receipts' => $receipts,
+            'methods' => LandedCostDocument::METHODS,
+            'componentTypes' => LandedCostDocument::COMPONENT_TYPES,
+        ]);
+    }
+
+    public function store(int $business, StoreLandedCostDocumentRequest $request): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [LandedCostDocument::class, $businessModel]);
+
+        $document = app(CreateLandedCostDocumentAction::class)(
+            $businessModel,
+            $request->validated(),
+            $this->user(),
+        );
+
+        return redirect()
+            ->route('businesses.landed-cost.show', ['business' => $businessModel->getKey(), 'document' => $document->getKey()])
+            ->with('success', trans('landed_cost.created'));
+    }
+
+    public function show(int $business, LandedCostDocument $document): Response
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('view', [LandedCostDocument::class, $businessModel, $document]);
+
+        if ((int) $document->business_id !== (int) $businessModel->getKey()) {
+            abort(404);
+        }
+
+        $document->load(['supplier', 'components', 'allocations.product', 'allocations.receipt']);
+
+        $journals = JournalEntry::query()
+            ->where('business_id', $businessModel->getKey())
+            ->whereIn('source_type', ['landed_cost_accrual', 'landed_cost_allocation', 'landed_cost_accrual_reversal', 'landed_cost_allocation_reversal'])
+            ->where('source_id', $document->getKey())
+            ->orderBy('id')
+            ->get(['id', 'source_type', 'document_number'])
+            ->map(fn (JournalEntry $journal): array => [
+                'id' => $journal->getKey(),
+                'source_type' => $journal->source_type,
+                'document_number' => $journal->document_number,
+            ])
+            ->all();
+
+        return Inertia::render('Business/LandedCost/Show', [
+            'business' => [
+                'id' => $businessModel->getKey(),
+                'name' => $businessModel->name,
+            ],
+            'baseCurrency' => $businessModel->base_currency,
+            'document' => [
+                'id' => $document->getKey(),
+                'document_number' => $document->document_number,
+                'supplier_name' => $document->supplier->name,
+                'allocation_method' => $document->allocation_method,
+                'total_amount' => (string) $document->total_amount,
+                'status' => $document->status,
+                'posted_at' => $document->posted_at?->format('Y-m-d'),
+                'notes' => $document->notes,
+                'components' => $document->components->map(fn ($component): array => [
+                    'component_type' => $component->component_type,
+                    'amount' => (string) $component->amount,
+                    'description' => $component->description,
+                ])->all(),
+                'allocations' => $document->allocations->map(fn ($allocation): array => [
+                    'receipt_number' => $allocation->receipt->document_number,
+                    'product_name' => $allocation->product->name_ar,
+                    'received_quantity' => (string) $allocation->received_quantity,
+                    'remaining_quantity' => (string) $allocation->remaining_quantity,
+                    'sold_quantity' => (string) $allocation->sold_quantity,
+                    'basis_value' => (string) $allocation->basis_value,
+                    'allocated_amount' => (string) $allocation->allocated_amount,
+                    'inventory_amount' => (string) $allocation->inventory_amount,
+                    'cogs_amount' => (string) $allocation->cogs_amount,
+                ])->all(),
+            ],
+            'journals' => $journals,
+        ]);
+    }
+
+    public function post(int $business, LandedCostDocument $document): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('post', [LandedCostDocument::class, $businessModel, $document]);
+
+        if ((int) $document->business_id !== (int) $businessModel->getKey()) {
+            abort(404);
+        }
+
+        app(LandedCostPostingService::class)->post($businessModel, $document, $this->user());
+
+        return redirect()
+            ->route('businesses.landed-cost.show', ['business' => $businessModel->getKey(), 'document' => $document->getKey()])
+            ->with('success', trans('landed_cost.posted'));
+    }
+
+    public function cancel(int $business, LandedCostDocument $document): RedirectResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('cancel', [LandedCostDocument::class, $businessModel, $document]);
+
+        if ((int) $document->business_id !== (int) $businessModel->getKey()) {
+            abort(404);
+        }
+
+        app(LandedCostPostingService::class)->cancel($businessModel, $document, $this->user());
+
+        return redirect()
+            ->route('businesses.landed-cost.show', ['business' => $businessModel->getKey(), 'document' => $document->getKey()])
+            ->with('success', trans('landed_cost.cancelled'));
+    }
+}

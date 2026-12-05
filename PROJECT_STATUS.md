@@ -4696,3 +4696,594 @@ as a follow-up snapshot under the same approval (CI-fix pushes follow the
 CI #13 precedent); CI run #19 is the verification. Carried residual: the
 remaining ~20 factories still defaulting FKs to literal `1` are untouched
 — their tests pass on MySQL today (they override or id 1 exists).
+
+**CI run #19 — GREEN (5 Dec 2026 ~04:52 EET, run
+https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47449575966,
+total 17m 17s).** All 9 jobs Success on commit `f174a838`: Backend tests
+(Pest on MySQL 8.4) 1449 passed (20541 assertions) in 990.89s; Lint 1m 9s;
+PHPStan 55s; Vitest 19s; vue-tsc 31s; Vite build 18s; Migrate fresh +
+seed 1m 39s; Security audit 12s; E2E smoke 1m 4s. The Backend job's
+apparent 1h 14m stall with no log output (reported at 03:03 EET, stuck
+after the AttachmentPermissionsTest backfill line) did NOT match the
+final record — final job duration 17m 14s, so the stall was a
+log-streaming/view artifact, not a real hang; no test failed and nothing
+was cancelled or re-run. 19 non-failing warnings overall (mostly Node.js
+20 deprecation notices for actions/checkout@v4 and actions/cache@v4).
+Phases 11+12+13 are now verified on real MySQL 8.4. Per Hady's 01:14 EET
+decision, Phase 14 starts now.
+
+## 160. F14.1 — Currencies & exchange rates (5 Dec 2026 ~05:30 EET)
+
+Plan: `docs/phase14/01-f14.1-plan.md`. A new `Fx` module: `ExchangeRate`
+(migration 000230; rate decimal(18,8) = base units per 1 foreign unit;
+unique business+currency+effective_from, explicit short name
+`exr_business_cur_from_unique`); `RecordExchangeRateAction` (validates,
+auto-closes previous open-ended rates, caps the new record before the
+next later rate — ranges stay disjoint); `ExchangeRateResolver`
+(mirrors `TaxRateResolver`); `CurrencyConverter` (toBase/fromBase,
+HalfUp scale 4, base at 1, refuses unknown currencies); static
+`Currencies` ISO list (17 codes); new permission `fx.manage`
+(owner/manager/accountant, catalog + template lists + backfill 000231);
+controller + routes `businesses.exchange-rates.*` + Vue page + ar/en
+keys. **E14.1 verified** by `tests/Feature/Fx/ExchangeRatesTest.php`
+(11 tests, 39 assertions): the date-pick, the auto-close, the cap, the
+document keeping its stored rate (48.50000000 after a 50.25 rate is
+recorded), the converter math, the refusal paths, the permission and
+tenant-isolation checks. Deliberate-failure proof: removing the
+resolver's effective_to filter AND flipping the order fails the
+date-pick test; restored → green. Full verification: **Pest 1460 passed
+(20623 assertions)**; Pint PASS 1524; PHPStan OK L6; ESLint 0 errors (21
+pre-existing warnings); Prettier clean; vue-tsc clean; Vitest 26;
+build 4.54s; migrate:fresh --seed clean (234 migrations). Residuals: no
+provider adapter (manual entry only); no FX journals (F14.3); no
+per-document rate enforcement yet (F14.2/F14.6); no stale-rate alerts.
+
+## 161. F14.2 — Foreign-currency purchases (5 Dec 2026 ~06:15 EET)
+
+Plan: `docs/phase14/02-f14.2-plan.md`. Purchase invoices can now be
+created in a foreign currency (currency + optional explicit rate; the
+rate is otherwise the rate in force today and is frozen on the draft;
+a foreign currency with no rate in force is refused). Drafts may
+change currency (the rate follows); a header-only edit keeps the
+stored rate. Posting already passed the invoice currency + rate to
+the journal, so the GL is correct in base. Payments resolve their
+exchange rate at the payment date (the hardcoded 1 is gone):
+same-currency settlement as before; base-currency settlement of a
+foreign invoice converts each allocation at the payment-date rate
+(allocations stay in the document currency); foreign ↔ foreign is
+refused. Withholding is refused on cross-currency payments. New
+`SupplierBalanceService`: per-currency outstanding with the base
+equivalent at each document's stored rate. The statement carries
+`currency` on every line + a `currency_balances` block; the legacy
+single balance is unchanged. UI: currency selectors on the invoice
+and payment forms, the stored rate on the invoice show page, the
+per-currency block on the statement page. **E14.2 verified** by
+`tests/Feature/Fx/ForeignPurchasesTest.php` (15 tests, 102
+assertions): the USD invoice journal (base_credit 12125.0000), the
+same-currency payment (rate 50.25, not 1), the base settlement
+(allocate USD 100, pay EGP 5025, payables debit 5025 EGP), the
+refusal paths, the per-currency balances (USD 150.0000 / base
+7275.0000), the statement block, the legacy closing, tenant
+isolation. Deliberate-failure proof: removing the conversion in
+`linesFor` fails the base-settlement journal test; restored → green.
+Full verification: **Pest 1475 passed (20745 assertions)**; Pint PASS
+1526; PHPStan OK L6; ESLint 0 errors (21 pre-existing warnings);
+Prettier clean; vue-tsc clean; Vitest 26; build 6.59s;
+migrate:fresh --seed clean (234 migrations). Residuals: the payables
+GL residual between the invoice rate and the payment rate is F14.3's
+realized gain/loss input; inventory costs stay in the invoice
+currency until F14.4; the statement's per-currency closing is exact
+for same-currency activity (cross-currency settlements show in the
+payment currency's column; the authoritative outstanding is the
+SupplierBalanceService).
+
+## 162. F14.3 — FX accounting: realized gain/loss + period-end revaluation (5 Dec 2026 ~06:50 EET)
+
+Plan: `docs/phase14/03-f14.3-plan.md`. Realized FX: `RealizedFxService`
+posts a separate journal (source_type `fx_realized`, base currency)
+right after the payment journal, in the same transaction — per
+allocation, D = settled amount × (payment-date rate − document
+stored rate), on the settled portion only (payables: a rise is a
+loss, a fall is a gain; receivables mirrored). The reversal flips
+the original's realized lines exactly, never re-priced. Returns
+fix: purchase and sales returns now post their journals in the
+invoice's currency + stored rate (they posted foreign amounts at
+rate 1, misstating the payable/receivable GL in base). Revaluation:
+migration 000232 `fx_revaluations` (unique business+date+currency)
+and `FxRevaluationService`: open payables, open receivables and
+foreign cash (per role) are revalued at the rate in force on the
+date (refused when none); one journal per currency; a zero
+difference still creates the record so a re-run finds it; the
+reversal posts the flipped lines the day after and refuses a
+second reversal. Run + reverse require `fx.manage`. UI: the payment
+show page shows the realized FX journal, and a Revaluations page
+(run by date, list, reverse). **E14.3 + E14.4 verified** by
+`tests/Feature/Fx/FxAccountingTest.php` (16 tests, 120
+assertions): the realized loss on a partial settlement (100 ×
+(50.25−48.50) = 175.00, payable GL landing exactly on the remaining
+USD 150 at the document rate), the realized gain, the base
+settlement, the no-entry cases, the realized gain on a USD receipt,
+the reversal (net GL loss back to zero), the return journal in USD
+at 48.50, the revaluation of payables (437.50 loss), receivables
+(175.00 gain) and cash (175.00 gain), the reversing entry the next
+day (payables back to 12125.00), the idempotent re-run, the
+no-rate refusal, the `fx.manage` gate, tenant isolation.
+Deliberate-failure proof: forcing the payment rate to the document
+rate fails the settlement test; restored → green. Full
+verification: **Pest 1491 passed (20895 assertions)**; Pint PASS
+1534; PHPStan OK L6; ESLint 0 errors (21 warnings — all
+pre-existing, after renaming the two snake_case `base_currency`
+Inertia props to `baseCurrency`); Prettier clean; vue-tsc clean;
+Vitest 26; build 7.42s; migrate:fresh --seed clean (235
+migrations). Residuals: foreign customer/supplier advances are not
+revalued (only open invoices + cash); a cash role with no GL
+mapping is skipped in the revaluation; the sales-side currency
+input still arrives with F14.6.
+
+## 163. F14.4 — Inventory costing in base currency at transaction rate (5 Dec 2026 ~07:30 EET)
+
+Plan: `docs/phase14/04-f14.4-plan.md`. The moving weighted
+average is built from the stock movement's `unit_cost`, so the
+conversion happens at the movement-writing seam: `PostPurchaseInvoiceAction`
+now writes the auto-receipt movement's `unit_cost` as
+`cost_snapshot × invoice exchange_rate` (the snapshot is the
+per-base-unit cost in the invoice currency), and `PostPurchaseReturnAction`
+converts the quarantine transfer-in the same way. The return's OUT
+movement needs no conversion (an issue's `unit_cost` is overwritten
+with the current average); the standalone receipt, sales issues
+and returns, transfers and adjustments are already base; the
+line `cost_snapshot` stays in the invoice currency. **E14.5
+verified** by `tests/Feature/Fx/InventoryCostBasisTest.php` (6
+tests, 62 assertions): a USD receipt at 48.50 lands the movement
+at 1212.5000 and the average at 1212.5000 (stock value 12125.00 =
+the inventory GL); a second receipt at 50.25 lands at 1256.2500
+and the average becomes 1234.3750 (GL 24687.50); a partial sale
+of 5 posts COGS 6171.8750 and the remaining stock value
+18515.6250 = the inventory GL; the base-currency case is
+unchanged; the quarantine transfer-in arrives at the base cost;
+tenant isolation. Deliberate-failure proof: dropping the rate
+multiplication fails the three foreign-cost tests; restored →
+green. Full verification: **Pest 1497 passed (20957
+assertions)**; Pint PASS 1535; PHPStan OK L6; ESLint 0 errors
+(21 warnings — all pre-existing); Prettier clean; vue-tsc clean;
+Vitest 26; build 6.59s; migrate:fresh --seed clean (235
+migrations, none added). Residuals: stock received before F14.4
+keeps its recorded average (only new receipts are base); purchase
+orders are base-currency only, so a foreign order's receipt would
+still arrive at the order cost.
+
+## 164. F14.5 — Landed cost (5 Dec 2026 ~08:00 EET)
+
+Plan: `docs/phase14/05-f14.5-plan.md`. A landed-cost document
+links one or more POSTED purchase receipts, carries cost
+components (freight, customs, clearing, insurance, other) in
+the base currency, and allocates the total across the receipt
+lines by value, quantity, weight or volume. Posting accrues
+the total to the document's supplier (Dr Landed Cost Clearing
+1550 / Cr Payables) and allocates it (Dr Inventory for the
+still-on-hand portion + Dr COGS for the already-sold portion /
+Cr Landed Cost Clearing); the clearing nets to zero and each
+affected weighted average moves by the inventory portion. The
+document is an allocatable document, so the payable settles
+through the normal supplier payment flow and appears in the
+statement and the per-currency balances. The allocation is
+auditable (the method on the document, the basis value and
+the inventory/COGS split on each row); the last non-zero-basis
+line absorbs the rounding remainder so the allocations sum
+exactly to the total. The partly-sold split is explicit and
+the original sale's COGS is never rewritten. Cancelling
+reverses both journals and restores the averages pro-rata.
+Weight/volume live on the product (editable on the product
+form). **E14.6, E14.7, E14.8 verified** by
+`tests/Feature/LandedCost/LandedCostTest.php` (9 tests, 156
+assertions): by value (1500 across two lines — 1071.4286 /
+428.5714, averages 1319.6429 / 527.8571), by quantity, by
+weight (285.7143 / 714.2857) and by volume (250 / 750), the
+three-line rounding remainder (33.3333 / 33.3333 / 33.3334),
+the partly-sold split (buy 10, sell 4, post 1000 → 600
+inventory / 400 COGS, average 1312.5000, the sale journal
+untouched), the settleable payable + payment settlement, the
+zero-basis refusal, cancel-by-reversal with the average
+restored, the `landed_cost.manage` gate + tenant isolation.
+Deliberate-failure proof: dropping the remainder absorption
+fails the rounding test; restored → green. Full verification:
+**Pest 1506 passed (21236 assertions)**; Pint PASS 1553;
+PHPStan OK L6; ESLint 0 errors (21 warnings — all
+pre-existing); Prettier clean; vue-tsc clean; Vitest 26;
+build 5.86s; migrate:fresh --seed clean (238 migrations).
+Residuals: components are base-currency only (a foreign
+freight bill is converted by the user before entry); one
+supplier per document; the average restore on cancel is the
+documented pro-rata rule (the GL reversal is always exact).
+PHP was wiped by a platform restart during the build and was
+restored with the lock-free pounce (8.4.28 + gd/zip confirmed).
+
+## 165. F14.6 — Customer foreign-currency sales (5 Dec 2026 ~08:40 EET)
+
+Plan: `docs/phase14/06-f14.6-plan.md`. A sales draft accepts a
+currency + an optional exchange rate (the F14.2 rule): base by
+default, a foreign currency needs a supported code and a rate
+in force today (or an explicit rate), refused with no rate in
+force; the rate is frozen on the draft. The price list is base
+and the pricing engine works in base, so the incoming invoice
+discount (entered in the invoice currency) is converted to base
+before the engine runs, and the computed lines + totals are
+converted back to the invoice currency after. Draft edits may
+change the currency (the rate follows; a header-only edit keeps
+the stored rate). **The posting recompute had to convert too**
+(found while building): it recomputes the draft at posting in
+base and writes the recomputed amounts onto the invoice + the
+journal, so a foreign draft would have posted its base amounts
+as if they were foreign — it now converts at the stored rate,
+the COGS is converted for the journal lines, and the credit
+check + the stamp-duty hook run on the base total.
+`CreditControlService::outstandingFor` + `overdueOutstandingFor`
+now compute per invoice ((total − active allocations − returns)
+× the stored rate) and sum in base — they used to add foreign
+totals to a base outstanding as if they were pounds. UI: a
+currency selector + optional explicit rate on the sales invoice
+form (the pricing preview converts to the selected currency),
+and the stored rate on the show page. Verified by
+`tests/Feature/Fx/ForeignSalesTest.php` (7 tests, 56
+assertions): a USD draft converts the 2000.00 price to 41.2371
+at 48.50 with the rate frozen; the USD post keeps the foreign
+totals and posts the journal in USD at 48.50 with COGS 25.0000
+(base 1212.5000); a USD settlement at 50.25 posts the realized
+GAIN 72.1649 and the statement carries the USD line; the
+customer outstanding + overdue are 1999.9994 in base, not
+41.2371; a draft currency change re-prices at the new rate; a
+foreign draft with no rate in force is refused; the warehouse
+role gets 403. Deliberate-failure proof: dropping the conversion
+in the create action fails the USD draft test; restored → green.
+Full verification: **Pest 1513 passed (21300 assertions)**;
+Pint PASS 1555; PHPStan OK L6; ESLint 0 errors (21 warnings —
+all pre-existing); Prettier clean; vue-tsc clean; Vitest 26;
+build 8.05s; migrate:fresh --seed clean (238 migrations, none
+added). Two F14.3 tests regressed during the build and were
+fixed by moving their fixture to the F14.6 flow (the draft's
+currency set directly on the model is gone; the product is now
+priced 485.00 base so the USD unit price is 10.0000). **Phase
+14 is now complete (F14.1–F14.6).** Residuals: the per-line
+rounding residue (2000.00 / 48.50 = 41.2371, and 41.2371 ×
+48.50 = 1999.9994 — the GL and the base outstanding carry
+1999.9994, the journal stays balanced in base); no foreign
+price lists; `use_last_price` uses the last price as-is across
+currencies; the POS sells in base only.
+
+## 166. F15.1 — Customer installments (5 Dec 2026 ~09:15 EET)
+
+Plan: `docs/phase15/01-f15.1-plan.md` (D1–D12). A plan sits on
+a POSTED sales invoice: the contract balance is the invoice
+outstanding minus the down payment, and the down payment is
+recorded at creation as a normal receipt allocating to the
+INVOICE (via `RecordPaymentAction`, key `ins-down-<uuid>`); one
+active plan per invoice; drafts / fully-paid invoices are
+refused. **No interest and no fees by default** (Hady's
+recorded default): the late-fee policy is per-business
+settings (`late_fee_percent` + `late_fee_grace_days`, both 0 by
+default, migration 000238), snapshotted onto the plan at
+creation; a fee is assessed only when the percent is > 0.
+Schedule: equal installments, HalfUp scale 4, the LAST row
+absorbs the remainder so Σ = the contract balance exactly;
+first due = start + 1 interval (monthly = addMonthsNoOverflow,
+weekly = addWeeks); the grace is a window before the fee, not
+a due-date shift. Rows are allocatable documents
+(`installment` resolver/lister, registered in
+AppServiceProvider): payments allocate to one or more rows
+through the normal payment flow, over-allocation is refused by
+the payment guard, and the row status is COMPUTED
+(pending/due/overdue/partial/paid) from the allocations + the
+date — the stored status is only a cache, refreshed by
+`InstallmentPlanRefresher` at read time (show/contract/settle)
+and before restructure (a paid row whose cache was stale would
+otherwise be restructured as open — found by the restructure
+test). Late fee = row outstanding × percent, posted Dr
+receivables / Cr other_income 4500 in the invoice currency at
+the stored rate (source `installment_late_fee`, one assessment
+per row); the waiver reverses it (source
+`installment_late_fee_waiver`). Early settlement = one receipt
+for the full remaining balance, plan → completed, NO
+settlement discount (policy undefined, needs the accountant).
+Restructure regenerates from the remaining balance, the old
+open rows are kept as `restructured`, the new rows continue the
+numbering, no journal. Cancel only with zero paid rows (a
+cancelled plan frees the invoice for a re-plan — the
+(business, invoice, status) unique index was deliberately NOT
+created: a second cancelled/completed plan for the same invoice
+must be possible). Alerts (D8): two F2 rules,
+`installment_due` (warning, due within 3 days) and
+`installment_overdue` (critical), one alert per open row with
+a computed positive outstanding, recipients via
+`installments.manage`; migration 000239 backfills both rules
+for existing businesses (the seeder is idempotent). Ageing
+report `installment_ageing` (GROUP_AGING, point in time): one
+row per customer + invoice currency, buckets current / 1–30 /
+31–60 / 61–90 / 90+ by days past the row due date, amounts in
+the invoice currency with a base total at the stored rate;
+gated on `installments.manage` in the library, the runner and
+the export (the accountant may not have `reports.view`). The
+contract print (A4 browser print) is generated from the stored
+plan — customer, guarantor, invoice, down payment, schedule,
+total, the fee policy in force + the grace. One permission
+`installments.manage` (owner/manager/accountant; catalog +
+templates + backfill migration 000237); the plan inherits the
+invoice currency, so a USD plan is possible and the realized
+FX applies through the payment flow. Verified by
+`tests/Feature/Installments/InstallmentsTest.php` (16 tests,
+166 assertions, `ins*` helpers): the schedule (100.00 / 3 =
+33.3333 + 33.3333 + 33.3334, Σ = 100.0000; weekly steps by
+weeks); the down payment posts the receipt and the receivable
+lands on 90.0000; a payment to one row + a partial leaves it
+`partial`; a payment to two rows; over-allocation refused; the
+late fee at 5% / 7 days grace (assessed 1.2500 on the 34-day
+overdue row, inside-grace refused, second assessment refused,
+waiver reverses); early settlement completes the plan and the
+receivable returns to 0.0000; the restructure (75.00 → 3 ×
+25.0000, old rows kept, numbering continues); cancel with no
+payments + re-plan; cancel with a paid row refused; the ageing
+buckets (current 50.0000, 1–30 25.0000, 31–60 25.0000, total
+100.0000); the contract renders the guarantor + schedule; the
+alerts (2 overdue + 1 due-soon, the paid row's alert resolves);
+the cashier gets 403 and tenants are isolated. Deliberate-
+failure proof: dropping the remainder absorption fails the
+schedule-total test; restored → green. Full verification:
+**Pest 1529 passed (21619 assertions)**; Pint PASS 1580;
+PHPStan OK L6; ESLint 0 errors (21 warnings — all
+pre-existing); Prettier clean; vue-tsc clean; Vitest 26
+passed; build 5.53s; migrate:fresh --seed clean (242
+migrations, 4 added: 000236–000239). Build corrections: the
+Business model has NO `paymentMethods()` relation (the
+controller now queries `PaymentMethod` directly, with
+`name_ar` as the display name); the restructure/cancel routes
+are PATCH, not POST; the ageing `total_base` was never
+accumulated into the totals map; the full-suite run caught 5
+pre-existing count assertions that moved with the new registry
+entries (AlertTest 15 → 17 rules, three report-library counts
+65 → 66) plus the missing `reports.title_installment_ageing`
+lang keys; one new ESLint warning (snake_case
+`remaining_amount` top-level prop on the contract page) was
+fixed by renaming the prop to `remainingAmount`. Residuals:
+no settlement discount (needs the accountant's policy); no
+foreign price lists; `use_last_price` is currency-blind; the
+POS sells in base only; the fee policy is per-business, not
+per-plan (the plan snapshots it at creation).
+
+## 167. F15.2 — Projects / contractor accounts + BOQ (5 Dec 2026 ~11:00 EET)
+
+Plan: `docs/phase15/02-f15.2-plan.md` (D1–D10). A project is
+a client job (client, site, dates, status active / on_hold /
+completed / cancelled, code PRJ-0001 via DocumentNumberService)
+with a BOQ: item lines (product optional — a line with no
+product is a service item — description, unit, quantity,
+unit price). Nullable `project_id` (FK, nullOnDelete) was
+added to quotations, sales orders, sales invoices, sales
+returns and expenses (migration 000241); **payments link
+DERIVED, never directly** — a receipt belongs to a project
+through its allocations to the project's invoices, so a
+receipt can never be double-counted against revenue in the
+statement. An explicit `project_id` that disagrees with the
+inherited one (order from a quotation, invoice from an
+order, return from an invoice) is refused 422 — the chain
+has one project; a link is accepted only on an ACTIVE
+project of the same business (ProjectLinkGuard, D2). BOQ →
+quotation (`CreateQuotationFromBoqAction`) builds a draft
+quotation from the BOQ lines at the BOQ unit price — the
+contracted price, NOT the price list (the pricing engine
+would re-price it); tax per line comes from
+TaxLineCalculator, the same calculator the engine uses;
+lines with no product are skipped, a BOQ with no product
+line at all is refused. The floor / below-cost policy is
+NOT enforced on the conversion — the BOQ price is the
+agreed contract price (the accountant reviewer should
+confirm this rule). Progressive fulfillment
+(ProjectFulfillmentService, D4): per BOQ line, delivered =
+Σ base quantities on POSTED invoices of the project for
+that product − Σ on POSTED returns; remaining = ordered −
+delivered (may go negative on over-delivery, shown as
+such, not clamped); line status pending / partial /
+fulfilled; only posted invoices count (orders reserve
+nothing). Statement + profitability
+(ProjectStatementService, D5, all base currency): billed =
+posted invoice totals, returns = posted return totals,
+received = active allocations to those invoices, expenses
+= posted (non-cancelled) project expenses, COGS = the net
+COGS journal lines on the project's invoice journals
+minus the COGS reversal on its return journals, read from
+the GL so the profit reconciles with the ledger; profit =
+(billed − returns) − COGS − expenses; received is
+informational only and NEVER enters the profit.
+Foreign-currency invoices convert at their stored rate.
+Close / cancel (active or on_hold → completed /
+cancelled, audited) block every new link through the
+guard; documents already linked are untouched. No reopen
+action in this version. One permission `projects.manage`
+(owner / manager / accountant; catalog + templates +
+backfill migration 000242). UI: Projects index / create /
+show (BOQ table with ordered / delivered / remaining per
+line, add-line form, statement + profitability, linked
+documents, create-quotation-from-BOQ, close / cancel).
+Verified by `tests/Feature/Projects/ProjectsTest.php` (8
+tests, 87 assertions, `prj*` helpers): the project +
+BOQ line with sequential code PRJ-0001; the BOQ →
+quotation at the BOQ price (10 pieces × 10.00 =
+100.0000); the project carried through quotation →
+order → invoice; fulfillment (posted invoice delivers
+10.000, a 4-piece return leaves 6.000 delivered /
+4.000 remaining / partial); the mismatched explicit
+project refused; the statement (billed 100.0000, COGS
+60.0000, expense 10.0000 → profit 30.0000; a 40.0000
+receipt shows as received and leaves the profit at
+30.0000); closing blocks a new invoice (422) and a new
+expense, and a second close is refused; the cashier
+gets 403 and tenants are isolated. Deliberate-failure
+proof: dropping the return subtraction fails the
+fulfillment test; restored → green. Full verification:
+**Pest 1536 passed (21839 assertions)** — one failure
+in the first run (a `sales.unit_foreign` key I invented
+in AddBoqLineAction, caught by the localization audit)
+was fixed to the existing `sales.unit_unknown` and the
+affected files re-run green (15 passed); Pint PASS 1601;
+PHPStan OK L6; ESLint 0 errors (21 warnings — all
+pre-existing); Prettier clean; vue-tsc clean; Vitest 26
+passed; build 6.19s; migrate:fresh --seed clean (245
+migrations, 3 added: 000240–000242). Build corrections:
+the Product model has NO `name` column (it is
+`name_ar` / `name_en`) — the controller now reads
+`name_ar`; the resolver's resolved lines carry the
+`product` model, not `product_id`; the sales-return
+create endpoint returns the id at `salesReturn.id`, not
+`id`; PHP was wiped by a platform restart during the
+build and restored via the lock-free pounce (8.4.28 +
+gd/zip confirmed). Residuals: no reopen action; the
+floor / below-cost policy is not enforced on BOQ
+conversion (needs the accountant's confirmation);
+BOQ prices are base-currency (a foreign-currency
+invoice still fulfills by QUANTITY); the BOQ is not a
+stock reservation.
+
+## 168. F15.3 — Consignment / بضاعة أمانة (5 Dec 2026 ~12:30 EET)
+
+Plan: `docs/phase15/03-f15.3-plan.md` (D1–D10). **Phase 15
+COMPLETE.** A consignment warehouse (`Warehouse::TYPE_CONSIGNMENT`,
+added to `Warehouse::TYPES`) belongs to exactly one supplier —
+the consignor, who owns the stock until it is sold (nullable
+`supplier_id` on warehouses, migration 000243; the warehouse
+create/update actions require the supplier for a consignment
+type and refuse one on any other type). A consignment receipt
+(`consignment_receipts` + `consignment_receipt_lines`,
+migrations 000244, document `CR-0001`) receives stock into
+that warehouse with NO journal and NO payable — the receipt
+lines ARE the lots (`quantity_remaining`, agreed unit cost in
+base currency only), and receiving writes one
+`consignment_receipt` stock movement per line at the agreed
+cost. A sale from a consignment warehouse posts the revenue
+journal as normal (Dr receivables / Cr sales + Cr VAT) with
+NO COGS / inventory lines, consumes the lots FIFO
+(`ConsignmentLotService`, recorded in
+`consignment_consumptions`), and in the SAME transaction
+creates + posts a consignment purchase invoice
+(`PostConsignmentPurchaseAction`, Dr COGS / Cr Payables, no
+stock movement, no inventory) flagged `is_consignment`
+(migration 000245) — one purchase-invoice line per lot drawn,
+each naming its lot (migration 000247), so the payable is
+exact per lot and reversible lot by lot. The payable is a
+normal posted `purchase_invoice`, so the supplier sub-ledger,
+the statement and the normal supplier payment flow all see
+it, and settlement is the normal supplier payment. An
+unsold return (`consignment_returns` + lines, document
+`CRT-0001`) takes stock back from a SPECIFIC lot with NO
+journal. A customer return (RESTOCK only — a quarantine or
+damaged disposition would move the consignor's stock into
+our warehouse) restores the lots in consumption order and
+creates + posts a purchase return against the linked
+consignment purchase invoice at the agreed cost (Dr
+Payables / Cr COGS, no movements — the sales return already
+restocked the warehouse); the purchase return's line_total
+reduces the invoice's `returnedAmount()`, so GL and
+sub-ledger agree. Cancelling a consignment sale is refused
+— the sales return is the correction path. The stock
+boundary is enforced in `RecordStockMovementAction` (D8):
+into a consignment warehouse only a consignment receipt or
+a sales-return restock; out of it only the sale or an
+unsold return; ordinary purchase receipts into a
+consignment warehouse are refused at creation. Two report
+runners (`consignment_stock`, `consignment_due`, F10.2
+registry — the library now has 68 reports), both gated on
+`consignment.manage`. One permission `consignment.manage`
+(owner / manager / accountant; catalog + templates +
+backfill migration 000246). UI: Consignment index (stock +
+receipts + returns), create/receive receipt, create/post
+return, show pages. Verified by
+`tests/Feature/Consignment/ConsignmentTest.php` (10 tests,
+80 assertions, `cns*` helpers): the receipt creates lots
+with no journal and no payable; the sale posts no COGS and
+creates the payable at the agreed cost (60.0000 for 10 ×
+6.00); FIFO across two lots (5 × 5.00 + 2 × 7.00 =
+39.0000); the unsold return takes stock back with no
+journal; the customer return restores the lots and reverses
+the payable (24.0000 of 60.0000, outstanding 36.0000); a
+supplier payment settles the payable; the boundary refuses
+ordinary receipts, direct movements and short sales; the
+cancel is refused; the gate (manager in, cashier 403,
+cross-tenant 404); the two reports (stock 0 after a full
+sale, due 60.0000). Deliberate-failure proof: reversing
+the FIFO order fails the FIFO test; restored → green.
+Full verification: **Pest 1547 passed (22054
+assertions)** — the first run had 4 failures (the report
+library count 66 → 68 in three tests, and the
+`WarehousesTest` "refuses the consignment type until
+Phase 15" test, which is now the new behavior: a
+consignment warehouse IS creatable with a supplier and is
+refused without one — the warehouse actions were updated
+to enforce that); Pint PASS 1625; PHPStan OK L6; ESLint 0
+errors (21 warnings — all pre-existing); Prettier clean;
+vue-tsc clean; Vitest 26 passed; build 4.72s;
+migrate:fresh --seed clean (249 migrations, 5 added:
+000243–000247). Build corrections: the payable must be
+built per LOT drawn, not from the FIFO-weighted average
+(the weighted cost × quantity lost 0.0002 to rounding —
+39.0000 came out 38.9998); the purchase invoice lines
+needed a lot link (`consignment_receipt_line_id`) so a
+return spanning two lots can reverse both; the instapay
+method requires `external_reference` on the split;
+`StockBalance::balanceFor` takes 4 arguments.
+Residuals: no cable-roll consignment sales (refused at
+posting); no foreign-currency consignment (refused at
+posting); the consignment purchase invoice carries no tax;
+a consignment sales return is restock-only.
+
+## 169. Comprehensive review — Phases 14 + 15 (5 Dec 2026 ~08:50 EET)
+
+Per Hady's 5 Dec 2026 01:14 EET decision (build Phases 14 and 15
+COMPLETELY, then push them, with all tests), the comprehensive review ran
+after F15.3: `docs/review/14-15-review.md`. **Verdict: PASS — ready for
+the joint push under his advance approval.**
+
+E-cases re-verified: F14.1 E14.1, F14.2 E14.2, F14.3 E14.3+E14.4, F14.4
+E14.5, F14.5 E14.6+E14.7+E14.8, F14.6 no dedicated E-case (conditional
+feature — closes via the dedicated ForeignSalesTest, 7 tests, 56
+assertions), F15.1 E15.0+E15.1+E15.2+E15.3, F15.2 E15.0+E15.4+E15.5,
+F15.3 E15.0+E15.6+E15.7. E15.0 (scope gate) is satisfied by Hady's own
+order confirming all three Phase 15 sub-modules and F14.6. F15.1's
+recorded default is honored: no interest and no fees by default.
+
+Full verification on final HEAD `aed87f8` (review run, fresh sqlite
+`/tmp/dukkanos_review1415_full.sqlite`, log
+`~/workspace/logs/review1415_pest.log`): **Pest 1547 passed (22054
+assertions), 0 failed, 391.02s** — the same count reached twice on the
+final code (F15.3 verification + this review run). Pint PASS 1625;
+PHPStan OK L6; ESLint 0 errors (21 warnings — all pre-existing);
+Prettier clean; vue-tsc clean; Vitest 26 passed; build 5.92s;
+migrate:fresh --seed clean (250 migration files, 250 applied). The only
+changes after the F15.3 verification bar were documentation edits (the
+ledger fix below) — no code.
+
+Ledger + status completeness: 9 rows, all Done, each with plan link,
+summary, test evidence, E-case entry (or the explicit no-dedicated-E-case
+statement for F14.6), deliberate-failure proof and completion note with
+real numbers; PROJECT_STATUS §§160–168. Ledger hygiene fixed during the
+review: the three F15 Done rows had been appended at the end of the Phase
+14 block, leaving the Phase 0-seeded "Not started" rows stale under the
+Phase 15 header (the ledger claimed F15.1–F15.3 were both Done and Not
+started) — the Done rows now sit under the Phase 15 header, the stale
+duplicates are gone, and no feature carries conflicting statuses; the
+F14.6 E-case cell was made explicit at the same time.
+
+Gates: Phase 4 OPEN (accountant reviewer TBD); Alpha Pilot gate OPEN and
+blocked (accountant reviewer is the remaining blocker — the Phase 12
+pull-forwards are all DONE); Phase 14/15 gate reviews after the joint
+push + CI green.
+
+Snapshot scope (base local commit `631efd4`, GitHub head `f174a838`):
+237 changed paths, 20,115 insertions / 158 deletions, 2.58 MiB content,
+11,605-byte manifest; exclusions clean (no `.github/workflows/ci.yml`,
+no `public/favicon.ico`); no binaries, no sensitive paths; 18 migrations
+(000230–000247), 14 test files. The review commit adds this document and
+this section, taking the pushed set to 238 paths.
+
+MySQL pre-push checks: every new index/unique either has an explicit
+short name or a generated name ≤ 55 chars (under 64); no `nullOnDelete()`
+without `->nullable()` in 000230–000247; no TODO/FIXME/stub markers in
+changed files (the single grep hit is ISO code `XXX` as a test fixture);
+`IndexNameLengthTest` + `ForeignKeyNullabilityTest` green (part of the
+1547). Real MySQL 8.4 verification waits for CI after the push.

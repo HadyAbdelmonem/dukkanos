@@ -9,11 +9,15 @@ use App\Modules\Accounting\Services\MatrixPostingService;
 use App\Modules\Accounting\Support\PostingMatrix;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Fx\Services\RealizedFxService;
+use App\Modules\Fx\Support\CurrencyConverter;
 use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentAllocation;
+use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Modules\Tax\Models\WithholdingDeduction;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
@@ -68,9 +72,9 @@ final class PaymentPostingService
     {
         $movement = $this->movementFor($payment);
 
-        return app(MatrixPostingService::class)->postMultiLine(
+        $journal = app(MatrixPostingService::class)->postMultiLine(
             $business,
-            $this->linesFor($payment, $movement, $deduction),
+            $this->linesFor($business, $payment, $movement, $deduction),
             $payment->currency,
             $payment->exchange_rate,
             $at,
@@ -80,6 +84,12 @@ final class PaymentPostingService
             $actor,
             $payment->branch_id,
         );
+
+        // F14.3: the realized FX on the settled foreign portion
+        // posts as its own journal, in the same transaction.
+        app(RealizedFxService::class)->postForPayment($business, $payment, $actor, $at);
+
+        return $journal;
     }
 
     /**
@@ -96,9 +106,9 @@ final class PaymentPostingService
             'role' => $line['role'],
             'side' => $line['side'] === 'debit' ? 'credit' : 'debit',
             'amount' => $line['amount'],
-        ], $this->linesFor($original, $movement, $original->withholdingDeduction));
+        ], $this->linesFor($business, $original, $movement, $original->withholdingDeduction));
 
-        return app(MatrixPostingService::class)->postMultiLine(
+        $journal = app(MatrixPostingService::class)->postMultiLine(
             $business,
             $flipped,
             $reversal->currency,
@@ -110,16 +120,45 @@ final class PaymentPostingService
             $actor,
             $reversal->branch_id,
         );
+
+        // F14.3: the reversal flips the original's realized FX
+        // journal too — the allocations are still active here.
+        app(RealizedFxService::class)->reverseForPayment($business, $original, $reversal, $actor, $at);
+
+        return $journal;
     }
 
     /**
      * @return array<int, array{role: string, side: string, amount: string}>
      */
-    public function linesFor(Payment $payment, string $movement, ?WithholdingDeduction $deduction = null): array
+    public function linesFor(Business $business, Payment $payment, string $movement, ?WithholdingDeduction $deduction = null): array
     {
         $payment->loadMissing(['splits.account', 'splits.method']);
 
-        $allocated = (string) $payment->allocations()->where('status', PaymentAllocation::STATUS_ACTIVE)->sum('allocated_amount');
+        // F14.2: the allocated part is measured in the payment
+        // currency. Same-currency allocations pass through; a
+        // foreign document settled by a base-currency payment
+        // converts at the rate in force on the payment date
+        // (the immutable rate history, so the value is
+        // deterministic — a reversal flips these same lines).
+        $allocated = BigDecimal::zero();
+
+        foreach ($payment->allocations()->where('status', PaymentAllocation::STATUS_ACTIVE)->get() as $allocation) {
+            $document = AllocatableDocumentRegistry::resolve($business, $allocation->allocatable_type, $allocation->allocatable_id);
+
+            if ($document === null) {
+                continue;
+            }
+
+            $allocated = $allocated->plus($this->allocationInPaymentCurrency(
+                $business,
+                $payment,
+                $document['currency'],
+                (string) $allocation->allocated_amount,
+            ));
+        }
+
+        $allocated = (string) $allocated->toScale(4, RoundingMode::HalfUp);
         $unapplied = (string) BigDecimal::of($payment->total_amount)->minus(BigDecimal::of($allocated))->toScale(4);
 
         if (($movement === 'refund' || $movement === 'expense') && BigDecimal::of($allocated)->isPositive()) {
@@ -206,5 +245,34 @@ final class PaymentPostingService
         }
 
         return $lines;
+    }
+
+    /**
+     * One allocation expressed in the payment currency, at the rate
+     * in force on the payment date (F14.2 — the mirror of
+     * `RecordPaymentAction::allocationInPaymentCurrency`). Same
+     * currency passes through; a foreign document against a
+     * base-currency payment converts at the payment date's rate.
+     * Foreign <-> foreign cannot be recorded (the guard refuses
+     * it), so it is refused here too rather than converted.
+     */
+    private function allocationInPaymentCurrency(Business $business, Payment $payment, string $documentCurrency, string $amount): BigDecimal
+    {
+        if ($documentCurrency === $payment->currency) {
+            return BigDecimal::of($amount);
+        }
+
+        if ($payment->currency !== $business->base_currency) {
+            throw ValidationException::withMessages([
+                'allocations' => trans('payments.allocation_cross_currency_foreign'),
+            ]);
+        }
+
+        return BigDecimal::of(app(CurrencyConverter::class)->toBase(
+            $business,
+            $documentCurrency,
+            $amount,
+            CarbonImmutable::instance($payment->created_at),
+        ));
     }
 }

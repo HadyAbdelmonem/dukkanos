@@ -22,6 +22,7 @@ final class StoreSalesOrderRequest extends FormRequest
     {
         return [
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'salesperson_id' => ['nullable', 'integer', 'exists:users,id'],
             'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],

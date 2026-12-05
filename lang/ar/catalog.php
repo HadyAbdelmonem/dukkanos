@@ -36,6 +36,8 @@ return [
     'status' => 'الحالة',
     'active' => 'نشط',
     'archived' => 'مؤرشف',
+    'weight_kg' => 'الوزن (كجم)',
+    'volume_m3' => 'الحجم (م³)',
     'minimum_stock' => 'الحد الأدنى للمخزون',
     'reorder_quantity' => 'كمية إعادة الطلب',
     'default_supplier' => 'المورد الافتراضي',

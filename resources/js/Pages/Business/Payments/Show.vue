@@ -58,6 +58,12 @@ const props = defineProps<{
     attachments: { id: number; original_name: string; size: number; created_at: string }[];
     canUpload: boolean;
     canDelete: boolean;
+    realizedFxJournal: {
+        id: number;
+        document_number: string;
+        amount: string;
+        baseCurrency: string;
+    } | null;
 }>();
 
 function reverse(): void {
@@ -133,6 +139,21 @@ function deleteAttachment(attachmentId: number): void {
                     {{ $t("payments.unapplied_amount") }}: {{ props.payment.unapplied_amount }}
                     {{ props.payment.currency }}
                 </p>
+            </section>
+
+            <section v-if="props.realizedFxJournal">
+                <h2 class="text-lg font-semibold">{{ $t("fx.realized_fx") }}</h2>
+                <p class="mt-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                    <a
+                        :href="`/businesses/${props.business.id}/accounting/journals/${props.realizedFxJournal.id}`"
+                        class="font-semibold text-cyan-700 underline"
+                    >
+                        {{ props.realizedFxJournal.document_number }}
+                    </a>
+                    — {{ props.realizedFxJournal.amount }}
+                    {{ props.realizedFxJournal.baseCurrency }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("fx.realized_fx_hint") }}</p>
             </section>
 
             <button

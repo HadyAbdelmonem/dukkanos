@@ -768,7 +768,7 @@ it('gates the GL reconciliation on profit visibility and lists both new reports'
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(65)
+    expect($index)->toHaveCount(68)
         ->and(collect($index)->where('id', 'sales_cash_vs_accrual')->count())->toBe(1)
         ->and(collect($index)->where('id', 'gl_reconciliation')->count())->toBe(1);
 

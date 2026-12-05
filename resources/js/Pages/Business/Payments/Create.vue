@@ -24,7 +24,10 @@ const props = defineProps<{
         name_en: string;
         type: string;
         branch_id: number | null;
+        currency: string;
     }[];
+    currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
+    baseCurrency: string;
     prefill: {
         payment_type: string;
         party_type: string | null;
@@ -67,6 +70,7 @@ const form = useForm({
     party_type: props.prefill.party_type ?? "",
     party_id: props.prefill.party_id !== null ? String(props.prefill.party_id) : "",
     total_amount: "",
+    currency: props.baseCurrency,
     notes: "",
     idempotency_key: crypto.randomUUID(),
     splits: [
@@ -152,6 +156,20 @@ function submit(): void {
             </label>
             <div v-if="form.errors.total_amount">{{ form.errors.total_amount }}</div>
 
+            <label>
+                {{ $t("payments.currency") }}
+                <select v-model="form.currency">
+                    <option
+                        v-for="currency in props.currencies"
+                        :key="currency.code"
+                        :value="currency.code"
+                    >
+                        {{ currency.code }} — {{ currency.name_ar }}
+                    </option>
+                </select>
+            </label>
+            <div v-if="form.errors.currency">{{ form.errors.currency }}</div>
+
             <fieldset>
                 <legend>{{ $t("payments.splits") }}</legend>
                 <div v-for="(split, index) in form.splits" :key="index">
@@ -168,7 +186,7 @@ function submit(): void {
                             :key="account.id"
                             :value="account.id"
                         >
-                            {{ account.name_ar }} / {{ account.name_en }}
+                            {{ account.name_ar }} / {{ account.name_en }} ({{ account.currency }})
                         </option>
                     </select>
                     <input v-model="split.amount" type="number" step="0.01" min="0.01" required />

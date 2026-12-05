@@ -57,10 +57,19 @@ final class ReportController extends Controller
     public function show(int $business, string $report, ShowReportRequest $request): Response|JsonResponse|RedirectResponse
     {
         $businessModel = $this->accessibleBusiness($business);
-        abort_unless($this->permissions->userCan($this->user(), $businessModel, 'reports.view'), 403);
 
         $definition = ReportRegistry::find($report);
         abort_if($definition === null, 404);
+
+        // Installment aging (F15.1) is gated on
+        // `installments.manage`, never on `reports.view`
+        // (the accountant has installments.manage but may
+        // not have reports.view).
+        if (($definition['installments'] ?? false) === true) {
+            abort_unless($this->permissions->userCan($this->user(), $businessModel, 'installments.manage'), 403);
+        } else {
+            abort_unless($this->permissions->userCan($this->user(), $businessModel, 'reports.view'), 403);
+        }
 
         // Link reports already exist as pages — the library is
         // their index, so send the viewer straight there.

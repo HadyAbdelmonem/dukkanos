@@ -79,3 +79,23 @@ require __DIR__.'/../app/Modules/Sales/Routes/web.php';
 // Tax routes (F13.1): VAT returns.
 // They live in the module (app/Modules/Tax/Routes/web.php).
 require __DIR__.'/../app/Modules/Tax/Routes/web.php';
+
+// FX routes (F14.1): exchange rates.
+// They live in the module (app/Modules/Fx/Routes/web.php).
+require __DIR__.'/../app/Modules/Fx/Routes/web.php';
+
+// Landed-cost routes (F14.5).
+// They live in the module (app/Modules/LandedCost/Routes/web.php).
+require __DIR__.'/../app/Modules/LandedCost/Routes/web.php';
+
+// Installment routes (F15.1).
+// They live in the module (app/Modules/Installments/Routes/web.php).
+require __DIR__.'/../app/Modules/Installments/Routes/web.php';
+
+// Project routes (F15.2).
+// They live in the module (app/Modules/Projects/Routes/web.php).
+require __DIR__.'/../app/Modules/Projects/Routes/web.php';
+
+// Consignment (F15.3): receipts and unsold returns.
+// They live in the module (app/Modules/Consignment/Routes/web.php).
+require __DIR__.'/../app/Modules/Consignment/Routes/web.php';

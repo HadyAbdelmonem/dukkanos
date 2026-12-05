@@ -45,7 +45,7 @@ final class ReportRegistry
     public const BASIS_COMPARISON = 'comparison';
 
     /**
-     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool}>
+     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool, installments?: bool, consignment?: bool}>
      */
     public static function definitions(): array
     {
@@ -79,6 +79,13 @@ final class ReportRegistry
             // Aging (point in time).
             ['id' => 'customer_aging', 'group' => self::GROUP_AGING, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
             ['id' => 'supplier_aging', 'group' => self::GROUP_AGING, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
+            // Installment aging (F15.1): open rows of active
+            // plans, gated on `installments.manage`.
+            ['id' => 'installment_ageing', 'group' => self::GROUP_AGING, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner', 'installments' => true],
+            // Consignment (F15.3): on-hand lots + amounts due
+            // to consignors, gated on `consignment.manage`.
+            ['id' => 'consignment_stock', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner', 'consignment' => true],
+            ['id' => 'consignment_due', 'group' => self::GROUP_AGING, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner', 'consignment' => true],
             // Payments & accounts.
             ['id' => 'account_statement', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'link', 'url' => '/cash-accounts'],
             ['id' => 'movements_by_document', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'link', 'url' => '/cash/search'],
@@ -142,7 +149,7 @@ final class ReportRegistry
         ];
     }
 
-    /** @return array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool}|null */
+    /** @return array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool, installments?: bool, consignment?: bool}|null */
     public static function find(string $id): ?array
     {
         foreach (self::definitions() as $definition) {
@@ -160,17 +167,21 @@ final class ReportRegistry
      * unavailable reports stay visible, greyed, with their
      * reason (plan D9/D12).
      *
-     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool}>
+     * @return list<array{id: string, group: string, basis: string, kind: string, url?: string, unavailable_reason?: string, profit?: bool, tax?: bool, installments?: bool, consignment?: bool}>
      */
     public static function visibleFor(User $viewer, Business $business, PermissionService $permissions): array
     {
         $canViewProfit = $permissions->userCan($viewer, $business, 'sales.view_profit');
         $canTax = $permissions->userCan($viewer, $business, 'tax.manage');
+        $canInstallments = $permissions->userCan($viewer, $business, 'installments.manage');
+        $canConsignment = $permissions->userCan($viewer, $business, 'consignment.manage');
 
         return array_values(array_filter(
             self::definitions(),
             fn (array $definition): bool => (($definition['profit'] ?? false) === false || $canViewProfit)
-                && (($definition['tax'] ?? false) === false || $canTax),
+                && (($definition['tax'] ?? false) === false || $canTax)
+                && (($definition['installments'] ?? false) === false || $canInstallments)
+                && (($definition['consignment'] ?? false) === false || $canConsignment),
         ));
     }
 }

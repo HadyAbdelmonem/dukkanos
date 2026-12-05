@@ -34,6 +34,8 @@ const props = defineProps<{
         supplier_id: number;
         warehouse_id: number | null;
         branch_id: number | null;
+        currency: string;
+        exchange_rate: string;
         freight_amount: string;
         freight_allocation: string;
         discount_amount: string;
@@ -41,6 +43,8 @@ const props = defineProps<{
         notes: string | null;
         lines: StoredLine[];
     } | null;
+    currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
+    baseCurrency: string;
     suppliers: { id: number; name: string }[];
     warehouses: { id: number; name: string }[];
     branches: { id: number; name_ar: string }[];
@@ -58,6 +62,8 @@ const form = useForm({
     supplier_id: props.invoice?.supplier_id ?? props.suppliers[0]?.id ?? 0,
     warehouse_id: props.invoice?.warehouse_id ?? props.warehouses[0]?.id ?? null,
     branch_id: props.invoice?.branch_id ?? null,
+    currency: props.invoice?.currency ?? props.baseCurrency,
+    exchange_rate: props.invoice?.exchange_rate ?? "",
     freight_amount: props.invoice?.freight_amount ?? "0",
     freight_allocation: props.invoice?.freight_allocation ?? "by_value",
     discount_amount: props.invoice?.discount_amount ?? "0",
@@ -205,6 +211,22 @@ function submit(): void {
                         {{ branch.name_ar }}
                     </option>
                 </select>
+                <select v-model="form.currency" class="rounded border p-2">
+                    <option
+                        v-for="currency in props.currencies"
+                        :key="currency.code"
+                        :value="currency.code"
+                    >
+                        {{ currency.code }} — {{ currency.name_ar }}
+                    </option>
+                </select>
+                <input
+                    v-model="form.exchange_rate"
+                    type="text"
+                    inputmode="decimal"
+                    :placeholder="$t('purchasing.exchange_rate_hint')"
+                    class="rounded border p-2"
+                />
                 <input
                     v-model="form.freight_amount"
                     type="text"

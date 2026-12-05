@@ -19,6 +19,7 @@ const props = defineProps<{
         is_tax_inclusive: boolean;
         total_amount: string;
         currency: string;
+        exchange_rate: string;
         posted_at: string | null;
         notes: string | null;
         supplier_id: number;
@@ -120,6 +121,7 @@ function deleteAttachment(attachmentId: number): void {
                     {{ $t("purchasing.total_amount") }}: {{ props.invoice.total_amount }}
                     {{ props.invoice.currency }}
                 </p>
+                <p>{{ $t("purchasing.exchange_rate") }}: {{ props.invoice.exchange_rate }}</p>
                 <p>{{ $t("purchasing.allocated") }}: {{ props.allocatedAmount }}</p>
                 <p>
                     {{ $t("purchasing.outstanding") }}:

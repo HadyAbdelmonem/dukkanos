@@ -28,7 +28,7 @@ final class PartyStatementService
 {
     /**
      * @param  string  $partyType  'customer' or 'supplier'.
-     * @return array{party: array{name: string, code: string, opening_balance: string}, opening_balance: string, lines: list<array{date: string, type: string, number: string|null, debit: string, credit: string, running_balance: string}>, closing_balance: string}
+     * @return array{party: array{name: string, code: string, opening_balance: string}, opening_balance: string, lines: list<array{date: string, type: string, number: string|null, debit: string, credit: string, currency: string, running_balance: string}>, closing_balance: string, currency_balances: list<array{currency: string, charges: string, payments: string, closing: string}>}
      */
     public function forParty(Business $business, string $partyType, int $partyId, CarbonImmutable $from, CarbonImmutable $to): array
     {
@@ -37,6 +37,19 @@ final class PartyStatementService
         $lines = [];
         $running = BigDecimal::of($party->opening_balance);
 
+        // F14.2: the per-currency closings — the truth for a party
+        // with documents in more than one currency. The legacy
+        // single running balance below is unchanged.
+        $baseCurrency = $business->base_currency;
+        $currencyTotals = [];
+
+        $currencyTotals[$baseCurrency] = [
+            'currency' => $baseCurrency,
+            'charges' => BigDecimal::zero(),
+            'payments' => BigDecimal::zero(),
+            'closing' => BigDecimal::of($party->opening_balance),
+        ];
+
         // The opening balance is the first line, dated at creation.
         $lines[] = $this->line(
             $party->created_at->toDateString(),
@@ -44,6 +57,7 @@ final class PartyStatementService
             null,
             $partyType === 'customer' ? $party->opening_balance : '0.0000',
             $partyType === 'supplier' ? $party->opening_balance : '0.0000',
+            $baseCurrency,
             $running,
         );
 
@@ -65,12 +79,23 @@ final class PartyStatementService
             // credit (we owe them more).
             $running = $running->plus($amount);
 
+            $currency = $document['currency'];
+            $currencyTotals[$currency] ??= [
+                'currency' => $currency,
+                'charges' => BigDecimal::zero(),
+                'payments' => BigDecimal::zero(),
+                'closing' => BigDecimal::zero(),
+            ];
+            $currencyTotals[$currency]['charges'] = $currencyTotals[$currency]['charges']->plus($amount);
+            $currencyTotals[$currency]['closing'] = $currencyTotals[$currency]['closing']->plus($amount);
+
             $lines[] = $this->line(
                 $issued->toDateString(),
                 'document',
                 $document['document_number'],
                 $partyType === 'customer' ? (string) $amount->toScale(4) : '0.0000',
                 $partyType === 'supplier' ? (string) $amount->toScale(4) : '0.0000',
+                $currency,
                 $running,
             );
         }
@@ -95,6 +120,16 @@ final class PartyStatementService
             // supplier is a debit (we owe less).
             $running = $running->minus($amount);
 
+            $currency = $payment->currency;
+            $currencyTotals[$currency] ??= [
+                'currency' => $currency,
+                'charges' => BigDecimal::zero(),
+                'payments' => BigDecimal::zero(),
+                'closing' => BigDecimal::zero(),
+            ];
+            $currencyTotals[$currency]['payments'] = $currencyTotals[$currency]['payments']->plus($amount);
+            $currencyTotals[$currency]['closing'] = $currencyTotals[$currency]['closing']->minus($amount);
+
             if ($payment->payment_type === Payment::TYPE_RECEIPT) {
                 $debit = '0.0000';
                 $credit = (string) $amount->toScale(4);
@@ -109,6 +144,7 @@ final class PartyStatementService
                 $payment->document_number,
                 $debit,
                 $credit,
+                $currency,
                 $running,
             );
         }
@@ -147,6 +183,15 @@ final class PartyStatementService
             'opening_balance' => $party->opening_balance,
             'lines' => $lines,
             'closing_balance' => (string) $running->toScale(4),
+            'currency_balances' => array_values(array_map(
+                fn (array $row): array => [
+                    'currency' => $row['currency'],
+                    'charges' => (string) $row['charges']->toScale(4),
+                    'payments' => (string) $row['payments']->toScale(4),
+                    'closing' => (string) $row['closing']->toScale(4),
+                ],
+                $currencyTotals,
+            )),
         ];
     }
 
@@ -169,8 +214,8 @@ final class PartyStatementService
         return $model;
     }
 
-    /** @return array{date: string, type: string, number: string|null, debit: string, credit: string, running_balance: string} */
-    private function line(string $date, string $type, ?string $number, string $debit, string $credit, BigDecimal $running): array
+    /** @return array{date: string, type: string, number: string|null, debit: string, credit: string, currency: string, running_balance: string} */
+    private function line(string $date, string $type, ?string $number, string $debit, string $credit, string $currency, BigDecimal $running): array
     {
         return [
             'date' => $date,
@@ -178,6 +223,7 @@ final class PartyStatementService
             'number' => $number,
             'debit' => $debit,
             'credit' => $credit,
+            'currency' => $currency,
             'running_balance' => (string) $running->toScale(4),
         ];
     }

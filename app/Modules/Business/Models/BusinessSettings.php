@@ -108,11 +108,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $accountant_reviewer The F12.14 accountant
  *                                            reviewer named for the
  *                                            Phase 4/11/12 sign-offs.
+ * @property string $late_fee_percent The F15.1 installment late-fee percent (0 by default).
+ * @property int $late_fee_grace_days The F15.1 installment late-fee grace days (0 by default).
  * @property array<string, array{attested_at: string, user_id: int}>|null $pilot_attestations The F12.14 pilot
  *                                                                                            checklist attestations
  *                                                                                            by item id.
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'collection_block_overdue_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block', 'print_footer_text', 'print_logo_path', 'data_retention_years', 'backups_enabled', 'backups_paused_at', 'backup_retention_hourly', 'backup_retention_daily', 'backup_retention_monthly', 'drive_approval_ref', 'drive_approval_recorded_at', 'support_contact_name', 'support_contact_phone', 'accountant_reviewer', 'pilot_attestations'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'collection_block_overdue_days', 'late_fee_percent', 'late_fee_grace_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block', 'print_footer_text', 'print_logo_path', 'data_retention_years', 'backups_enabled', 'backups_paused_at', 'backup_retention_hourly', 'backup_retention_daily', 'backup_retention_monthly', 'drive_approval_ref', 'drive_approval_recorded_at', 'support_contact_name', 'support_contact_phone', 'accountant_reviewer', 'pilot_attestations'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -209,6 +211,8 @@ final class BusinessSettings extends Model
             'discount_limits' => 'array',
             'overdue_block_threshold' => 'decimal:4',
             'collection_block_overdue_days' => 'integer',
+            'late_fee_percent' => 'decimal:2',
+            'late_fee_grace_days' => 'integer',
             'employee_custody_limit' => 'decimal:4',
             'employee_advance_limit' => 'decimal:4',
             'old_custody_alert_days' => 'integer',

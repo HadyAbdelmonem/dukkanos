@@ -12,6 +12,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Services\PriceApprovalService;
+use App\Modules\Sales\Services\SalesCurrencyConverter;
 use App\Modules\Sales\Services\SalesInvoiceLineResolver;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Shared\Audit\AuditLogger;
@@ -39,7 +40,7 @@ final class UpdateSalesInvoiceAction extends Action
     {
         /** @var Business $business */
         /** @var SalesInvoice $invoice */
-        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, currency?: string|null, exchange_rate?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 
@@ -138,7 +139,13 @@ final class UpdateSalesInvoiceAction extends Action
         // An update that sends no discount keeps
         // the draft's stored discount amount —
         // otherwise a customer-only change would
-        // silently drop it.
+        // silently drop it. The stored amount is
+        // in the draft's OLD currency, so it is
+        // converted to base via the old stored rate
+        // before the engine runs (F14.6); a sent
+        // discount is in the (possibly new) invoice
+        // currency and is converted via the new
+        // rate below.
         $invoiceDiscountPercent = isset($data['invoice_discount_percent'])
             ? (string) $data['invoice_discount_percent']
             : null;
@@ -146,8 +153,29 @@ final class UpdateSalesInvoiceAction extends Action
             ? (string) $data['invoice_discount_amount']
             : null;
 
-        if ($invoiceDiscountPercent === null && $invoiceDiscountAmount === null) {
+        $discountSent = $invoiceDiscountPercent !== null || $invoiceDiscountAmount !== null;
+
+        if (! $discountSent) {
             $invoiceDiscountAmount = (string) $invoice->discount_amount;
+        }
+
+        // F14.6: a draft's currency may change — the rate
+        // follows it (an explicit rate wins, else the rate in
+        // force today; a foreign currency with no rate in force
+        // is refused). A header-only edit that does NOT touch
+        // the currency keeps the stored rate.
+        $converter = app(SalesCurrencyConverter::class);
+        ['currency' => $currency, 'exchange_rate' => $exchangeRate] = $converter->resolveRateForUpdate(
+            $business,
+            $invoice,
+            $data['currency'] ?? null,
+            isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null,
+        );
+
+        if ($exchangeRate !== '1.00000000' && $invoiceDiscountAmount !== null) {
+            $invoiceDiscountAmount = $discountSent
+                ? $converter->toBase($invoiceDiscountAmount, $exchangeRate)
+                : $converter->toBase($invoiceDiscountAmount, (string) $invoice->exchange_rate);
         }
 
         $computed = $this->pricing->compute(
@@ -162,12 +190,16 @@ final class UpdateSalesInvoiceAction extends Action
             $warehouseId,
         );
 
+        if ($exchangeRate !== '1.00000000') {
+            $computed = $converter->convertComputed($computed, $exchangeRate);
+        }
+
         // F8.5: a violation needs a verified
         // manager approval before anything
         // is written.
         $approvalResult = $this->priceApprovals->verifyIfNeeded($business, $actor, $computed['violations'], $data['approval'] ?? null);
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $invoice, $customer, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $approvalResult): SalesInvoice {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $invoice, $customer, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $approvalResult, $currency, $exchangeRate): SalesInvoice {
             $invoice->update([
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
@@ -177,6 +209,8 @@ final class UpdateSalesInvoiceAction extends Action
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
                 'total_amount' => $computed['total'],
+                'currency' => $currency,
+                'exchange_rate' => $exchangeRate,
                 'salesperson_id' => $salespersonId,
                 'notes' => $data['notes'] ?? $invoice->notes,
             ]);

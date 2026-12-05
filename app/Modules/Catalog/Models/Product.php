@@ -36,8 +36,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $minimum_stock
  * @property string $reorder_quantity
  * @property int|null $default_supplier_id
+ * @property string $weight_kg
+ * @property string $volume_m3
  */
-#[Fillable(['business_id', 'category_id', 'brand_id', 'name_ar', 'name_en', 'search_text', 'sku', 'barcode', 'product_type', 'status', 'tax_class', 'scale_item_code', 'minimum_stock', 'reorder_quantity', 'default_supplier_id'])]
+#[Fillable(['business_id', 'category_id', 'brand_id', 'name_ar', 'name_en', 'search_text', 'sku', 'barcode', 'product_type', 'status', 'tax_class', 'scale_item_code', 'minimum_stock', 'reorder_quantity', 'default_supplier_id', 'weight_kg', 'volume_m3'])]
 final class Product extends Model
 {
     use BelongsToBusiness;
@@ -64,6 +66,14 @@ final class Product extends Model
     protected static function newFactory(): ProductFactory
     {
         return ProductFactory::new();
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'weight_kg' => 'decimal:3',
+            'volume_m3' => 'decimal:6',
+        ];
     }
 
     /** @return BelongsTo<Business, $this> */

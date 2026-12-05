@@ -60,6 +60,7 @@ return [
     'claim_payable_refused' => 'Only a receivable deduction can be claimed, not a payable one.',
     'claim_not_pending' => 'Only a pending deduction can be claimed.',
     'currency_foreign' => 'Withholding applies only to payments in the business currency.',
+    'cross_currency' => 'Withholding does not apply to a payment settling a document in a different currency.',
     'single_split_required' => 'Withholding requires a payment from a single cash account.',
     'direction_unsupported' => 'Withholding applies only to payments to suppliers and receipts from customers.',
     'rule_unknown' => 'The rule is unknown or inactive.',

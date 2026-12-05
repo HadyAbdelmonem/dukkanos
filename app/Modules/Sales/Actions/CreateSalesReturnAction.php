@@ -10,6 +10,7 @@ use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Projects\Services\ProjectLinkGuard;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesReturn;
 use App\Modules\Sales\Services\SalesReturnLineBuilder;
@@ -34,7 +35,7 @@ use Illuminate\Validation\ValidationException;
  * invoice — there is no account to credit
  * and no proof of purchase.
  *
- * @param  array{customer_id: int, warehouse_id: int, quarantine_warehouse_id?: int|null, disposition: string, reason?: string|null, lines: list<array{sales_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>}  $data
+ * @param  array{customer_id: int, project_id?: int|null, warehouse_id: int, quarantine_warehouse_id?: int|null, disposition: string, reason?: string|null, lines: list<array{sales_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>}  $data
  */
 final class CreateSalesReturnAction extends Action
 {
@@ -46,7 +47,7 @@ final class CreateSalesReturnAction extends Action
     {
         /** @var Business $business */
         /** @var SalesInvoice|null $invoice */
-        /** @var array{customer_id: int, warehouse_id: int, quarantine_warehouse_id?: int|null, disposition: string, reason?: string|null, lines: list<array{sales_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>} $data */
+        /** @var array{customer_id: int, project_id?: int|null, warehouse_id: int, quarantine_warehouse_id?: int|null, disposition: string, reason?: string|null, lines: list<array{sales_invoice_line_id?: int|null, product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 
@@ -106,6 +107,17 @@ final class CreateSalesReturnAction extends Action
             }
         }
 
+        // F15.2: a return from an invoice inherits the invoice's
+        // project (D3); an explicit project that disagrees is
+        // refused, and only an active project accepts new
+        // links (D2).
+        $projectId = app(ProjectLinkGuard::class)
+            ->resolveForLink(
+                $business,
+                ($data['project_id'] ?? null) !== null ? (int) $data['project_id'] : null,
+                $invoice !== null && $invoice->project_id !== null ? (int) $invoice->project_id : null,
+            );
+
         if (! in_array($data['disposition'], SalesReturn::DISPOSITIONS, true)) {
             throw ValidationException::withMessages([
                 'disposition' => trans('sales.return_disposition_unknown'),
@@ -150,12 +162,13 @@ final class CreateSalesReturnAction extends Action
             $businessId, $invoice !== null && $invoice->branch_id !== null ? (int) $invoice->branch_id : null, 'sales_return', 'SRT-', 4,
         );
 
-        return DB::transaction(function () use ($businessId, $invoice, $customer, $warehouse, $quarantine, $data, $actor, $built, $documentNumber): SalesReturn {
+        return DB::transaction(function () use ($businessId, $invoice, $customer, $projectId, $warehouse, $quarantine, $data, $actor, $built, $documentNumber): SalesReturn {
             $salesReturn = SalesReturn::create([
                 'business_id' => $businessId,
                 'branch_id' => $invoice !== null ? $invoice->branch_id : null,
                 'sales_invoice_id' => $invoice !== null ? $invoice->getKey() : null,
                 'customer_id' => $customer->getKey(),
+                'project_id' => $projectId,
                 'warehouse_id' => $warehouse->getKey(),
                 'quarantine_warehouse_id' => $quarantine !== null ? $quarantine->getKey() : null,
                 'document_number' => $documentNumber,

@@ -21,6 +21,8 @@ const form = useForm({
     product_type: "stock",
     minimum_stock: "0",
     reorder_quantity: "0",
+    weight_kg: "0",
+    volume_m3: "0",
     default_supplier_id: "" as string | number,
 });
 
@@ -124,6 +126,20 @@ function submit(): void {
             </label>
             <div v-if="form.errors.reorder_quantity">
                 {{ form.errors.reorder_quantity }}
+            </div>
+            <label>
+                {{ $t("catalog.weight_kg") }}
+                <input v-model="form.weight_kg" type="number" min="0" step="0.001" />
+            </label>
+            <div v-if="form.errors.weight_kg">
+                {{ form.errors.weight_kg }}
+            </div>
+            <label>
+                {{ $t("catalog.volume_m3") }}
+                <input v-model="form.volume_m3" type="number" min="0" step="0.000001" />
+            </label>
+            <div v-if="form.errors.volume_m3">
+                {{ form.errors.volume_m3 }}
             </div>
             <button type="submit" :disabled="form.processing">
                 {{ $t("catalog.create_product") }}

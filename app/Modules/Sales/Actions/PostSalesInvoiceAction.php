@@ -10,15 +10,20 @@ use App\Modules\Accounting\Services\PostingService;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\CableRoll;
+use App\Modules\Consignment\Actions\PostConsignmentPurchaseAction;
+use App\Modules\Consignment\Services\ConsignmentLotService;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Actions\CutCableRollAction;
 use App\Modules\Inventory\Actions\RecordStockMovementAction;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Support\StockBalanceLocker;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Services\CreditControlService;
 use App\Modules\Sales\Services\PriceApprovalService;
+use App\Modules\Sales\Services\SalesCurrencyConverter;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Modules\Tax\Actions\AssessStampDutyAction;
 use App\Shared\Audit\AuditLogger;
@@ -130,6 +135,36 @@ final class PostSalesInvoiceAction extends Action
             ]);
         }
 
+        $warehouse = Warehouse::query()->where('business_id', $businessId)->find((int) $invoice->warehouse_id);
+
+        if ($warehouse === null) {
+            throw ValidationException::withMessages([
+                'warehouse_id' => trans('sales.warehouse_foreign'),
+            ]);
+        }
+
+        $isConsignment = $warehouse->isConsignment();
+
+        if ($isConsignment) {
+            // F15.3 D1/D9: a consignment sale sells the
+            // consignor's stock, in the base currency only.
+            if ($warehouse->supplier === null) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => trans('consignment.warehouse_no_supplier'),
+                ]);
+            }
+
+            $baseCurrency = $business->settings !== null && $business->settings->currency !== ''
+                ? (string) $business->settings->currency
+                : 'EGP';
+
+            if ($invoice->currency !== $baseCurrency) {
+                throw ValidationException::withMessages([
+                    'currency' => trans('consignment.foreign_currency'),
+                ]);
+            }
+        }
+
         $lines = $invoice->lines()->with('product')->get();
 
         if ($lines->isEmpty()) {
@@ -138,8 +173,8 @@ final class PostSalesInvoiceAction extends Action
             ]);
         }
 
-        return DeadlockRetry::run(function () use ($business, $invoice, $idempotencyKey, $actor, $businessId, $lines, $approval, $payingNow, $offsetAmount): SalesInvoice {
-            return DB::transaction(function () use ($business, $invoice, $idempotencyKey, $actor, $businessId, $lines, $approval, $payingNow, $offsetAmount): SalesInvoice {
+        return DeadlockRetry::run(function () use ($business, $invoice, $idempotencyKey, $actor, $businessId, $lines, $approval, $payingNow, $offsetAmount, $warehouse, $isConsignment): SalesInvoice {
+            return DB::transaction(function () use ($business, $invoice, $idempotencyKey, $actor, $businessId, $lines, $approval, $payingNow, $offsetAmount, $warehouse, $isConsignment): SalesInvoice {
                 // ADR-006 sales order: (1) the
                 // document number was allocated at
                 // creation; (2) the customer row;
@@ -174,17 +209,42 @@ final class PostSalesInvoiceAction extends Action
                     ];
                 }
 
+                // F14.6: the posting recomputes the draft — the engine
+                // works in base, so the stored discount (in the invoice
+                // currency) is converted to base first, and the
+                // recomputed amounts are converted back to the invoice
+                // currency at the STORED rate after. The credit check
+                // and the stamp duty both run on the BASE total; the
+                // amounts being paid in the same operation are in the
+                // invoice currency, so they are converted to base too.
+                // Without the conversion a foreign draft would post
+                // its base amounts as if they were foreign.
+                $converter = app(SalesCurrencyConverter::class);
+                $storedRate = (string) $invoice->exchange_rate;
+
+                $discountForCompute = (string) $invoice->discount_amount;
+
+                if ($storedRate !== '1.00000000') {
+                    $discountForCompute = $converter->toBase($discountForCompute, $storedRate);
+                }
+
                 $computed = $this->pricing->compute(
                     $business,
                     $invoice->customer,
                     $pricingLines,
                     null,
-                    (string) $invoice->discount_amount,
+                    $discountForCompute,
                     (bool) $invoice->is_tax_inclusive,
                     CarbonImmutable::today(),
                     $actor,
                     (int) $invoice->warehouse_id,
                 );
+
+                $baseTotal = $computed['total'];
+
+                if ($storedRate !== '1.00000000') {
+                    $computed = $converter->convertComputed($computed, $storedRate);
+                }
 
                 // F8.5: a violation at posting needs
                 // an approval — an approved override
@@ -214,10 +274,10 @@ final class PostSalesInvoiceAction extends Action
                 [, $creditViolations] = $this->credit->check(
                     $business,
                     $invoice->customer,
-                    $computed['total'],
-                    (string) $payingNow,
+                    $baseTotal,
+                    $storedRate !== '1.00000000' ? $converter->toBase((string) $payingNow, $storedRate) : (string) $payingNow,
                     CarbonImmutable::today(),
-                    (string) $offsetAmount,
+                    $storedRate !== '1.00000000' ? $converter->toBase((string) $offsetAmount, $storedRate) : (string) $offsetAmount,
                 );
 
                 if ($creditViolations !== [] && ! $this->credit->hasApprovedOverride($business, $invoice)) {
@@ -260,11 +320,56 @@ final class PostSalesInvoiceAction extends Action
                 // actual goods sold.
                 $cogsTotal = BigDecimal::zero();
                 $rolls = [];
+                $consignmentLines = [];
 
                 foreach ($computed['lines'] as $index => $computedLine) {
                     $line = $lines[$index];
 
-                    if ($line->cable_roll_id !== null) {
+                    if ($isConsignment) {
+                        // F15.3 D3: cable rolls are owned
+                        // stock — no lot model for them in v1.
+                        if ($line->cable_roll_id !== null) {
+                            throw ValidationException::withMessages([
+                                'lines' => trans('consignment.cable_refused'),
+                            ]);
+                        }
+
+                        // The lots are consumed FIFO; the
+                        // line's cost snapshot is the
+                        // FIFO-weighted agreed cost (NOT the
+                        // average), so the return path can
+                        // reverse exactly what was charged.
+                        // The COGS posts on the consignment
+                        // purchase invoice, not here — the
+                        // sales journal has no COGS lines.
+                        $consumed = app(ConsignmentLotService::class)->consume(
+                            $businessId,
+                            (int) $invoice->warehouse_id,
+                            (int) $line->product_id,
+                            $line->variant_id !== null ? (int) $line->variant_id : null,
+                            (string) $line->base_quantity,
+                            (int) $line->getKey(),
+                        );
+
+                        $costSnapshot = BigDecimal::of($consumed['weighted_cost']);
+
+                        // One purchase-invoice line per lot
+                        // drawn — the payable is exact per
+                        // lot (no weighted-average rounding),
+                        // and each line names its lot so a
+                        // customer return can reverse it lot
+                        // by lot.
+                        foreach ($consumed['drawn'] as $draw) {
+                            $consignmentLines[] = [
+                                'product_id' => (int) $line->product_id,
+                                'variant_id' => $line->variant_id !== null ? (int) $line->variant_id : null,
+                                'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
+                                'base_quantity' => $draw['quantity'],
+                                'agreed_unit_cost' => $draw['agreed_unit_cost'],
+                                'consignment_receipt_line_id' => (int) $draw['lot']->getKey(),
+                            ];
+                        }
+                    } elseif ($line->cable_roll_id !== null) {
                         $roll = CableRoll::query()
                             ->where('business_id', $businessId)
                             ->find((int) $line->cable_roll_id);
@@ -290,9 +395,11 @@ final class PostSalesInvoiceAction extends Action
                             : BigDecimal::zero();
                     }
 
-                    $cogsTotal = $cogsTotal->plus(
-                        $costSnapshot->multipliedBy(BigDecimal::of($line->base_quantity))
-                    );
+                    if (! $isConsignment) {
+                        $cogsTotal = $cogsTotal->plus(
+                            $costSnapshot->multipliedBy(BigDecimal::of($line->base_quantity))
+                        );
+                    }
 
                     $line->update([
                         'allocated_discount_amount' => $computedLine['allocated_invoice_discount'],
@@ -371,15 +478,23 @@ final class PostSalesInvoiceAction extends Action
                 }
 
                 if ($cogsTotal->isPositive()) {
+                    // F14.6: the cost snapshot is a BASE amount — the
+                    // journal lines are in the invoice currency, so
+                    // the COGS is converted at the stored rate (the
+                    // base comes back exact through the posting).
+                    $cogsForeign = $storedRate !== '1.00000000'
+                        ? $converter->fromBase((string) $cogsTotal->toScale(4, RoundingMode::HalfUp), $storedRate)
+                        : (string) $cogsTotal->toScale(4, RoundingMode::HalfUp);
+
                     $journalLines[] = [
                         'gl_account_id' => (int) $cogsAccount->getKey(),
-                        'debit' => (string) $cogsTotal->toScale(4, RoundingMode::HalfUp),
+                        'debit' => $cogsForeign,
                         'credit' => '0.0000',
                     ];
                     $journalLines[] = [
                         'gl_account_id' => (int) $inventoryAccount->getKey(),
                         'debit' => '0.0000',
-                        'credit' => (string) $cogsTotal->toScale(4, RoundingMode::HalfUp),
+                        'credit' => $cogsForeign,
                     ];
                 }
 
@@ -428,12 +543,33 @@ final class PostSalesInvoiceAction extends Action
                     $business,
                     'sales_invoice',
                     (int) $invoice->getKey(),
-                    BigDecimal::of((string) $computed['total']),
+                    BigDecimal::of($baseTotal),
                     CarbonImmutable::now(),
                     $actor,
                     $invoice->branch_id,
                     null,
                 );
+
+                // F15.3 D3: the payable for the consumed
+                // stock — a posted consignment purchase
+                // invoice (Dr COGS / Cr Payables, no stock
+                // movement) in the SAME transaction, so
+                // the sale and its payable post together
+                // or neither does.
+                if ($isConsignment) {
+                    /** @var Supplier $consignor */
+                    $consignor = $warehouse->supplier;
+
+                    $purchaseInvoice = app(PostConsignmentPurchaseAction::class)(
+                        $business,
+                        $consignor,
+                        $warehouse,
+                        $consignmentLines,
+                        $actor,
+                    );
+
+                    $invoice->update(['consignment_purchase_invoice_id' => (int) $purchaseInvoice->getKey()]);
+                }
 
                 return $invoice->fresh();
             });

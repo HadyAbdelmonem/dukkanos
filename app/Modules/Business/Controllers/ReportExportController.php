@@ -44,7 +44,11 @@ final class ReportExportController extends Controller
         // Tax reports (F13.5) are gated on `tax.manage`,
         // never on `reports.view` (the cashier has
         // reports.view but must never export tax filings).
-        $permission = ($definition['tax'] ?? false) === true ? 'tax.manage' : 'reports.view';
+        // Installment aging (F15.1) is gated on
+        // `installments.manage` the same way.
+        $permission = ($definition['tax'] ?? false) === true
+            ? 'tax.manage'
+            : ((($definition['installments'] ?? false) === true) ? 'installments.manage' : 'reports.view');
         abort_unless($this->permissions->userCan($this->user(), $businessModel, $permission), 403);
 
         if (($definition['profit'] ?? false) === true) {
@@ -141,14 +145,27 @@ final class ReportExportController extends Controller
 
     /**
      * The permission that gates one report's export: tax
-     * reports need `tax.manage`, everything else needs
-     * `reports.view` (F13.5).
+     * reports need `tax.manage`, installment aging needs
+     * `installments.manage`, everything else needs
+     * `reports.view` (F13.5, F15.1).
      */
     private function permissionFor(string $reportId): string
     {
         $definition = ReportRegistry::find($reportId);
 
-        return ($definition['tax'] ?? false) === true ? 'tax.manage' : 'reports.view';
+        if (($definition['tax'] ?? false) === true) {
+            return 'tax.manage';
+        }
+
+        if (($definition['installments'] ?? false) === true) {
+            return 'installments.manage';
+        }
+
+        if (($definition['consignment'] ?? false) === true) {
+            return 'consignment.manage';
+        }
+
+        return 'reports.view';
     }
 
     private function exportInBusiness(int $businessId, int $exportId): ReportExport

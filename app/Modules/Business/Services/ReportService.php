@@ -28,7 +28,12 @@ use App\Modules\Catalog\Models\PriceHistory;
 use App\Modules\Catalog\Models\PriceList;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductPrice;
+use App\Modules\Consignment\Models\ConsignmentReceipt;
+use App\Modules\Consignment\Models\ConsignmentReceiptLine;
 use App\Modules\Identity\Models\User;
+use App\Modules\Installments\Models\InstallmentPlan;
+use App\Modules\Installments\Models\InstallmentRow;
+use App\Modules\Installments\Services\InstallmentStatusService;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockCostAdjustment;
 use App\Modules\Inventory\Models\StockCostCorrection;
@@ -41,6 +46,7 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentAllocation;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Models\PaymentSplit;
+use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseInvoiceLine;
 use App\Modules\Sales\Models\SalesInvoice;
@@ -83,6 +89,7 @@ final class ReportService
         private readonly PermissionService $permissions,
         private readonly FinancialStatementService $statements,
         private readonly TaxReportService $tax,
+        private readonly InstallmentStatusService $installments,
     ) {}
 
     /**
@@ -124,6 +131,9 @@ final class ReportService
             'dead_stock' => $this->deadStock($business),
             'customer_aging' => $this->customerAging($business, $branchId),
             'supplier_aging' => $this->supplierAging($business, $branchId),
+            'installment_ageing' => $this->installmentAging($business),
+            'consignment_stock' => $this->consignmentStock($business),
+            'consignment_due' => $this->consignmentDue($business),
             'destination_breakdown' => $this->destinationBreakdown($business, $start, $end, $branchId, $viewer),
             'receipts_by_cashier' => $this->receiptsByCashier($business, $start, $end, $branchId, $viewer),
             'unallocated_receipts' => $this->unallocatedReceipts($business, $branchId),
@@ -1548,6 +1558,243 @@ final class ReportService
             'note' => (string) trans('reports.note_aging'),
         ];
     }
+
+    /**
+     * Installment aging (F15.1, D8): one row per customer +
+     * invoice currency, the open rows of ACTIVE plans bucketed
+     * by days past the row due date. Bucket amounts are in the
+     * invoice currency; the base total converts each row at its
+     * invoice's stored exchange rate.
+     *
+     * @return ReportResult
+     */
+    private function installmentAging(Business $business): array
+    {
+        $tz = $business->timezone ?: 'Africa/Cairo';
+        $today = CarbonImmutable::now($tz)->toDateString();
+
+        $plans = InstallmentPlan::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', InstallmentPlan::STATUS_ACTIVE)
+            ->with(['customer', 'salesInvoice', 'rows'])
+            ->orderBy('id')
+            ->get();
+
+        $buckets = ['current', 'bucket_1_30', 'bucket_31_60', 'bucket_61_90', 'bucket_90_plus'];
+        $totals = [];
+        foreach ($buckets as $bucket) {
+            $totals[$bucket] = BigDecimal::zero();
+        }
+        $totals['total_base'] = BigDecimal::zero();
+
+        /** @var array<string, array<string, BigDecimal|string>> $grouped */
+        $grouped = [];
+
+        foreach ($plans as $plan) {
+            $invoice = $plan->salesInvoice;
+            $currency = $invoice === null ? 'EGP' : (string) $invoice->currency;
+            $rate = $invoice === null ? BigDecimal::one() : BigDecimal::of((string) $invoice->exchange_rate);
+            $key = (int) $plan->customer_id.'|'.$currency;
+
+            if (! isset($grouped[$key])) {
+                $customer = $plan->customer;
+                $grouped[$key] = [
+                    'name' => $customer === null ? (string) $plan->customer_id : (string) $customer->name,
+                    'currency' => $currency,
+                    'url' => '/businesses/'.$business->getKey().'/installments/'.$plan->getKey(),
+                    'total_base' => BigDecimal::zero(),
+                ];
+                foreach ($buckets as $bucket) {
+                    $grouped[$key][$bucket] = BigDecimal::zero();
+                }
+            }
+
+            foreach ($plan->rows as $row) {
+                if (! in_array($row->status, [
+                    InstallmentRow::STATUS_PENDING,
+                    InstallmentRow::STATUS_DUE,
+                    InstallmentRow::STATUS_OVERDUE,
+                    InstallmentRow::STATUS_PARTIAL,
+                ], true)) {
+                    continue;
+                }
+
+                $outstanding = $this->installments->outstandingFor($row);
+                if ($outstanding->isZero() || $outstanding->isNegative()) {
+                    continue;
+                }
+
+                $due = $row->due_date->toDateString();
+                $isOverdue = $due < $today;
+                $age = $isOverdue
+                    ? (int) CarbonImmutable::parse($today, $tz)->diffInDays(CarbonImmutable::parse($due, $tz), true)
+                    : 0;
+                $bucket = ! $isOverdue ? 'current' : ($age <= 30 ? 'bucket_1_30' : ($age <= 60 ? 'bucket_31_60' : ($age <= 90 ? 'bucket_61_90' : 'bucket_90_plus')));
+
+                /** @var BigDecimal $groupBucket */
+                $groupBucket = $grouped[$key][$bucket];
+                $grouped[$key][$bucket] = $groupBucket->plus($outstanding);
+                $totals[$bucket] = $totals[$bucket]->plus($outstanding->multipliedBy($rate));
+                $totals['total_base'] = $totals['total_base']->plus($outstanding->multipliedBy($rate));
+
+                /** @var BigDecimal $groupBase */
+                $groupBase = $grouped[$key]['total_base'];
+                $grouped[$key]['total_base'] = $groupBase->plus($outstanding->multipliedBy($rate));
+            }
+        }
+
+        $rows = [];
+        foreach ($grouped as $group) {
+            $total = BigDecimal::zero();
+            foreach ($buckets as $bucket) {
+                /** @var BigDecimal $bucketValue */
+                $bucketValue = $group[$bucket];
+                $total = $total->plus($bucketValue);
+            }
+
+            if ($total->isZero()) {
+                continue;
+            }
+
+            $row = [
+                'name' => $group['name'],
+                'currency' => $group['currency'],
+                'total' => $this->str($total),
+                'total_base' => $this->str($group['total_base']),
+                'url' => $group['url'],
+            ];
+            foreach ($buckets as $bucket) {
+                /** @var BigDecimal $bucketValue */
+                $bucketValue = $group[$bucket];
+                $row[$bucket] = $this->str($bucketValue);
+            }
+            $rows[] = $row;
+        }
+
+        return [
+            'columns' => $this->columns(['name', 'currency', 'current', 'bucket_1_30', 'bucket_31_60', 'bucket_61_90', 'bucket_90_plus', 'total', 'total_base']),
+            'rows' => $rows,
+            'totals' => array_map(fn (BigDecimal $v): string => $this->str($v), $totals),
+            'note' => (string) trans('reports.note_installment_aging'),
+        ];
+    }
+
+    /**
+     * Consignment stock (F15.3 D6): one row per on-hand lot
+     * (received receipt, remaining > 0) with the supplier,
+     * the warehouse, the product, the remaining quantity,
+     * the agreed unit cost and the lot's value. The lots
+     * are the memo record — the stock is not ours, so it
+     * never appears in the inventory valuation.
+     *
+     * @return ReportResult
+     */
+    private function consignmentStock(Business $business): array
+    {
+        $lots = ConsignmentReceiptLine::query()
+            ->join('consignment_receipts', 'consignment_receipts.id', '=', 'consignment_receipt_lines.consignment_receipt_id')
+            ->where('consignment_receipts.business_id', $business->getKey())
+            ->where('consignment_receipts.status', ConsignmentReceipt::STATUS_RECEIVED)
+            ->where('consignment_receipt_lines.quantity_remaining', '>', '0')
+            ->select('consignment_receipt_lines.*')
+            ->with(['receipt:id,document_number,supplier_id,warehouse_id', 'receipt.supplier:id,name', 'receipt.warehouse:id,name', 'product:id,name_ar'])
+            ->orderBy('consignment_receipts.id')
+            ->orderBy('consignment_receipt_lines.sort_order')
+            ->get();
+
+        $rows = [];
+        $totalValue = BigDecimal::zero();
+
+        foreach ($lots as $lot) {
+            $value = BigDecimal::of($lot->quantity_remaining)->multipliedBy(BigDecimal::of($lot->agreed_unit_cost))->toScale(4, RoundingMode::HalfUp);
+            $totalValue = $totalValue->plus($value);
+
+            $rows[] = [
+                'receipt_number' => $lot->receipt->document_number,
+                'supplier' => $lot->receipt->supplier->name,
+                'warehouse' => $lot->receipt->warehouse->name,
+                'product' => $lot->product->name_ar,
+                'on_hand' => $this->str(BigDecimal::of($lot->quantity_remaining)),
+                'agreed_unit_cost' => $this->str(BigDecimal::of($lot->agreed_unit_cost)),
+                'value_amount' => $this->str($value),
+            ];
+        }
+
+        return [
+            'columns' => $this->columns(['receipt_number', 'supplier', 'warehouse', 'product', 'on_hand', 'agreed_unit_cost', 'value_amount']),
+            'rows' => $rows,
+            'totals' => ['value_amount' => $this->str($totalValue)],
+            'note' => (string) trans('reports.note_consignment_stock'),
+        ];
+    }
+
+    /**
+     * Amounts due to consignors (F15.3 D6): one row per
+     * consignment purchase invoice — the total, what
+     * customer returns took back, what was paid, and the
+     * outstanding. The outstanding comes from the
+     * allocatable registry, so it is the same number the
+     * supplier statement and the payment flow see.
+     *
+     * @return ReportResult
+     */
+    private function consignmentDue(Business $business): array
+    {
+        $invoices = PurchaseInvoice::query()
+            ->where('business_id', $business->getKey())
+            ->where('is_consignment', true)
+            ->where('status', PurchaseInvoice::STATUS_POSTED)
+            ->with(['supplier:id,name'])
+            ->orderBy('posted_at')
+            ->orderBy('id')
+            ->get();
+
+        $rows = [];
+        $totals = [
+            'total' => BigDecimal::zero(),
+            'returned' => BigDecimal::zero(),
+            'paid' => BigDecimal::zero(),
+            'outstanding' => BigDecimal::zero(),
+        ];
+
+        foreach ($invoices as $invoice) {
+            $resolved = AllocatableDocumentRegistry::resolve($business, 'purchase_invoice', $invoice->getKey());
+
+            if ($resolved === null) {
+                continue;
+            }
+
+            $total = BigDecimal::of($invoice->total_amount);
+            $netTotal = BigDecimal::of($resolved['total']);
+            $outstanding = BigDecimal::of($resolved['outstanding']);
+            $returned = $total->minus($netTotal);
+            $paid = $netTotal->minus($outstanding);
+
+            $totals['total'] = $totals['total']->plus($total);
+            $totals['returned'] = $totals['returned']->plus($returned);
+            $totals['paid'] = $totals['paid']->plus($paid);
+            $totals['outstanding'] = $totals['outstanding']->plus($outstanding);
+
+            $rows[] = [
+                'document_number' => $invoice->document_number,
+                'supplier' => $invoice->supplier->name,
+                'currency' => (string) $invoice->currency,
+                'total' => $this->str($total),
+                'returned' => $this->str($returned),
+                'paid' => $this->str($paid),
+                'outstanding' => $this->str($outstanding),
+                'url' => '/businesses/'.$business->getKey().'/purchasing/invoices/'.$invoice->getKey(),
+            ];
+        }
+
+        return [
+            'columns' => $this->columns(['document_number', 'supplier', 'currency', 'total', 'returned', 'paid', 'outstanding']),
+            'rows' => $rows,
+            'totals' => array_map(fn (BigDecimal $v): string => $this->str($v), $totals),
+            'note' => (string) trans('reports.note_consignment_due'),
+        ];
+    }
+
     // -- Payments & accounts -------------------------------------------
 
     /** @return ReportResult */

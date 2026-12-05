@@ -11,6 +11,8 @@ use App\Modules\Business\Services\ApprovalService;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Projects\Services\ProjectLinkGuard;
+use App\Modules\Sales\Models\Quotation;
 use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Services\PriceApprovalService;
 use App\Modules\Sales\Services\SalesInvoiceLineResolver;
@@ -39,7 +41,7 @@ use Illuminate\Validation\ValidationException;
  * anything is written, recorded against the
  * order.
  *
- * @param  array{customer_id: int, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, quotation_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, quotation_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class CreateSalesOrderAction extends Action
 {
@@ -53,7 +55,7 @@ final class CreateSalesOrderAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id: int, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, quotation_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, quotation_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -75,6 +77,29 @@ final class CreateSalesOrderAction extends Action
                 'customer_id' => trans('sales.walkin_order_refused'),
             ]);
         }
+
+        // F15.2: an order from a quotation inherits the
+        // quotation's project (D3); an explicit project that
+        // disagrees is refused, and only an active project
+        // accepts new links (D2).
+        $inheritedProjectId = null;
+
+        if (($data['quotation_id'] ?? null) !== null) {
+            $quotation = Quotation::query()
+                ->where('business_id', $businessId)
+                ->find((int) $data['quotation_id']);
+
+            if ($quotation === null) {
+                throw ValidationException::withMessages([
+                    'quotation_id' => trans('sales.quotation_foreign'),
+                ]);
+            }
+
+            $inheritedProjectId = $quotation->project_id !== null ? (int) $quotation->project_id : null;
+        }
+
+        $projectId = app(ProjectLinkGuard::class)
+            ->resolveForLink($business, ($data['project_id'] ?? null) !== null ? (int) $data['project_id'] : null, $inheritedProjectId);
 
         $branchId = ($data['branch_id'] ?? null) !== null ? (int) $data['branch_id'] : null;
 
@@ -145,11 +170,12 @@ final class CreateSalesOrderAction extends Action
             ? $business->settings->currency
             : 'EGP';
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $branchId, $salespersonId, $warehouseId, $computed, $resolved, $documentNumber, $currency, $approvalResult): SalesOrder {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $branchId, $salespersonId, $warehouseId, $computed, $resolved, $documentNumber, $currency, $approvalResult): SalesOrder {
             $order = SalesOrder::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
+                'project_id' => $projectId,
                 'document_number' => $documentNumber,
                 'status' => SalesOrder::STATUS_DRAFT,
                 'quotation_id' => ($data['quotation_id'] ?? null) !== null ? (int) $data['quotation_id'] : null,

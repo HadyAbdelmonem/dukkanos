@@ -115,6 +115,8 @@ const props = defineProps<{
         salesperson_id: number | null;
         discount_amount: string;
         is_tax_inclusive: boolean;
+        currency: string;
+        exchange_rate: string;
         notes: string | null;
         lines: StoredLine[];
     } | null;
@@ -122,6 +124,8 @@ const props = defineProps<{
     warehouses: { id: number; name: string }[];
     branches: { id: number; name_ar: string }[];
     salespeople: { id: number; name: string }[];
+    currencies: string[];
+    baseCurrency: string;
     products: { id: number; name_ar: string; sku: string }[];
     productUnits: {
         product_id: number;
@@ -140,6 +144,8 @@ const form = useForm({
     salesperson_id: props.invoice?.salesperson_id ?? null,
     invoice_discount_amount: props.invoice?.discount_amount ?? "0",
     is_tax_inclusive: props.invoice?.is_tax_inclusive ?? false,
+    currency: props.invoice?.currency ?? props.baseCurrency,
+    exchange_rate: props.invoice?.exchange_rate ?? "",
     notes: props.invoice?.notes ?? "",
     approval: null as { approver_email: string; approver_password: string; reason: string } | null,
     lines: (props.invoice !== null
@@ -365,6 +371,8 @@ async function fetchPreview(): Promise<void> {
                 })),
                 invoice_discount_amount: form.invoice_discount_amount,
                 is_tax_inclusive: form.is_tax_inclusive,
+                currency: form.currency,
+                exchange_rate: form.exchange_rate === "" ? null : form.exchange_rate,
             }),
         });
         if (response.ok) {
@@ -407,6 +415,8 @@ watch(
         () => form.customer_id,
         () => form.invoice_discount_amount,
         () => form.is_tax_inclusive,
+        () => form.currency,
+        () => form.exchange_rate,
     ],
     () => schedulePreview(),
     { deep: true },
@@ -421,6 +431,18 @@ watch(
                 void fetchRolls(index);
             }
         });
+    },
+);
+
+// F14.6: changing the currency clears the explicit rate —
+// the new currency takes the rate in force today unless the
+// user types one.
+watch(
+    () => form.currency,
+    (next, previous) => {
+        if (next !== previous) {
+            form.exchange_rate = "";
+        }
     },
 );
 
@@ -513,6 +535,24 @@ void fetchPreview();
                         {{ person.name }}
                     </option>
                 </select>
+                <label class="flex items-center gap-2">
+                    {{ $t("sales.currency") }}
+                    <select v-model="form.currency" class="rounded border p-2">
+                        <option v-for="code in props.currencies" :key="code" :value="code">
+                            {{ code }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex items-center gap-2">
+                    {{ $t("sales.exchange_rate") }}
+                    <input
+                        v-model="form.exchange_rate"
+                        type="text"
+                        inputmode="decimal"
+                        :placeholder="$t('sales.exchange_rate_today')"
+                        class="w-28 rounded border p-2"
+                    />
+                </label>
                 <label class="flex items-center gap-2">
                     {{ $t("sales.invoice_discount") }}
                     <input

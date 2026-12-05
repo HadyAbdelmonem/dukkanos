@@ -139,6 +139,18 @@ final class CancelSalesInvoiceAction extends Action
                     ]);
                 }
 
+                // F15.3 D5: cancelling a consignment sale
+                // would leave the payable on the
+                // consignment purchase invoice standing
+                // while the sale is undone — correct it
+                // with a sales return instead, which
+                // reverses the payable.
+                if ($invoice->consignment_purchase_invoice_id !== null) {
+                    throw ValidationException::withMessages([
+                        'invoice' => trans('consignment.cancel_refused'),
+                    ]);
+                }
+
                 $keys = [];
 
                 foreach ($lines as $line) {

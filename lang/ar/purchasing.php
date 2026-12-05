@@ -183,12 +183,15 @@ return [
     'resolve' => 'حل',
     'close' => 'إغلاق',
     'currency' => 'العملة',
+    'exchange_rate' => 'سعر الصرف',
+    'exchange_rate_hint' => 'سعر الصرف (اتركه فارغًا لسعر اليوم الساري)',
     'attachment_uploaded' => 'تم إرفاق الملف.',
 
     // Errors
     'supplier_foreign' => 'المورد غير موجود في هذا النشاط.',
     'supplier_blocked' => 'المورد موقوف ولا يمكن الشراء منه.',
     'warehouse_foreign' => 'المخزن غير موجود في هذا النشاط.',
+    'warehouse_consignment' => 'لا يمكن استلام مشتريات عادية في مخزن أمانة — استخدم سند استلام أمانة.',
     'branch_foreign' => 'الفرع غير موجود في هذا النشاط.',
     'lines_empty' => 'أضف بنداً واحداً على الأقل.',
     'line_duplicate_key' => 'لا يمكن تكرار نفس الصنف والمتغير في فاتورة واحدة.',

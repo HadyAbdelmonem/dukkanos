@@ -50,7 +50,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $accrual_journal_entry_id
  * @property int|null $cancel_journal_entry_id
  */
-#[Fillable(['business_id', 'branch_id', 'gl_account_id', 'supplier_id', 'recurring_expense_id', 'expense_number', 'incurred_at', 'occurrence_date', 'total_amount', 'tax_amount', 'currency', 'status', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'accrual_journal_entry_id', 'cancel_journal_entry_id'])]
+#[Fillable(['business_id', 'branch_id', 'gl_account_id', 'supplier_id', 'project_id', 'recurring_expense_id', 'expense_number', 'incurred_at', 'occurrence_date', 'total_amount', 'tax_amount', 'currency', 'status', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'accrual_journal_entry_id', 'cancel_journal_entry_id'])]
 final class Expense extends Model
 {
     use BelongsToBusiness;

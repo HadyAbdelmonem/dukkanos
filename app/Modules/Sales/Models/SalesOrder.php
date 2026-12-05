@@ -54,7 +54,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $cancel_reason
  * @property int $awaiting_lines_count
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
 final class SalesOrder extends Model
 {
     use BelongsToBusiness;

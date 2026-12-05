@@ -13,6 +13,9 @@ return [
     'branch_immutable' => 'A warehouse branch cannot change once set.',
     'warehouse_foreign' => 'The warehouse does not belong to this business.',
     'type_unknown' => 'Unknown warehouse type.',
+    'supplier_required' => 'A consignment warehouse needs one supplier — the owner of the stock.',
+    'supplier_foreign' => 'The supplier does not belong to this business.',
+    'supplier_not_allowed' => 'A supplier is set on consignment warehouses only.',
     'status_unknown' => 'Unknown warehouse status.',
     'status_redundant' => 'The warehouse is already in this status.',
     'types' => [

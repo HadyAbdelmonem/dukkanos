@@ -317,4 +317,7 @@ return [
     'applied_to' => 'مطبق على',
     'exchange_invoice' => 'فاتورة الاستبدال',
     'return_value' => 'قيمة المرتجع',
+    'currency' => 'العملة',
+    'exchange_rate' => 'سعر الصرف',
+    'exchange_rate_today' => 'سعر اليوم',
 ];

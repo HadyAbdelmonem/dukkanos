@@ -49,6 +49,8 @@ return [
         'below_cost_sale' => 'بيع بأقل من التكلفة',
         'cash_variance' => 'فرق صندوق / حساب',
         'backup_missed' => 'نسخة احتياطية فاتت',
+        'installment_due' => 'قسط قرب معاده',
+        'installment_overdue' => 'قسط متأخر',
     ],
 
     'titles' => [
@@ -67,5 +69,7 @@ return [
         'below_cost_sale' => 'بيع بأقل من التكلفة: :number',
         'cash_variance' => 'فرق صندوق / حساب: :number — الفرق :variance',
         'backup_missed' => 'فاتت نسخة احتياطية — آخر نسخة ناجحة قبل :gap دقيقة',
+        'installment_due' => 'قسط قرب معاده: :customer — القسط :number يستحق :due_date بمبلغ :amount',
+        'installment_overdue' => 'قسط متأخر: :customer — القسط :number كان مستحق :due_date بمبلغ :amount',
     ],
 ];

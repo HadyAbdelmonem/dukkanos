@@ -8,6 +8,7 @@ use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Requests\PreviewSalesPricingRequest;
+use App\Modules\Sales\Services\SalesCurrencyConverter;
 use App\Modules\Sales\Services\SalesPricingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
@@ -38,6 +39,24 @@ final class SalesPricingController
         Gate::authorize('preview', [SalesPricingService::class, $businessModel]);
 
         $validated = $request->validated();
+
+        // F14.6: the preview is display only, but it shows the
+        // amounts in the SELECTED currency — the incoming discount
+        // is in that currency, so it is converted to base before
+        // the engine runs, and the computed result is converted
+        // back after. The server recomputes at posting time.
+        $converter = app(SalesCurrencyConverter::class);
+        ['currency' => $currency, 'exchange_rate' => $exchangeRate] = $converter->resolveRate(
+            $businessModel,
+            $validated['currency'] ?? null,
+            isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : null,
+        );
+
+        $invoiceDiscountAmount = isset($validated['invoice_discount_amount']) ? (string) $validated['invoice_discount_amount'] : null;
+
+        if ($invoiceDiscountAmount !== null && $exchangeRate !== '1.00000000') {
+            $invoiceDiscountAmount = $converter->toBase($invoiceDiscountAmount, $exchangeRate);
+        }
 
         $customer = null;
 
@@ -75,12 +94,19 @@ final class SalesPricingController
             $customer,
             $validated['lines'],
             isset($validated['invoice_discount_percent']) ? (string) $validated['invoice_discount_percent'] : null,
-            isset($validated['invoice_discount_amount']) ? (string) $validated['invoice_discount_amount'] : null,
+            $invoiceDiscountAmount,
             $validated['is_tax_inclusive'] ?? null,
             null,
             $request->user(),
             $warehouseId,
         );
+
+        if ($exchangeRate !== '1.00000000') {
+            $result = $converter->convertComputed($result, $exchangeRate);
+        }
+
+        $result['currency'] = $currency;
+        $result['exchange_rate'] = $exchangeRate;
 
         // F8.11: a below-cost entry carries the
         // average cost — a number only

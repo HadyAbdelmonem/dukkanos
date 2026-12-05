@@ -6,6 +6,7 @@ return [
     'type_unknown' => 'نوع الحركة غير معروف.',
     'quantity_zero' => 'كمية الحركة لا يمكن أن تكون صفرًا.',
     'negative_forbidden' => 'لا يُسمح بالرصيد السالب لهذا النشاط.',
+    'consignment_boundary' => 'لا يمكن نقل بضاعة الأمانة بهذه الحركة — استخدم سندات الأمانة.',
     'movement_foreign' => 'الحركة لا تنتمي إلى هذا النشاط.',
     'already_reversed' => 'تم عكس هذه الحركة بالفعل.',
     'movement_types' => [

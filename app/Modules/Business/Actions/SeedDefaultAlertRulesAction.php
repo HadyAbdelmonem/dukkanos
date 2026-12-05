@@ -9,7 +9,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Support\AlertRuleRegistry;
 
 /**
- * Seeds the 15 default alert rules for a business (F10.5).
+ * Seeds the 17 default alert rules for a business (F10.5).
  * Idempotent: existing rule rows are left untouched, so a
  * business that already tuned a threshold never loses it.
  * Called by CreateBusinessAction and by the backfill

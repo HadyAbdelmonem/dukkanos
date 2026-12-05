@@ -17,6 +17,9 @@ final class StoreWarehouseRequest extends FormRequest
             'name' => ['required', 'string', 'max:128'],
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
             'warehouse_type' => ['nullable', 'string', Rule::in(Warehouse::TYPES)],
+            // F15.3: a consignment warehouse belongs to
+            // exactly one supplier — the consignor.
+            'supplier_id' => [Rule::requiredIf(fn (): bool => $this->input('warehouse_type') === Warehouse::TYPE_CONSIGNMENT), 'nullable', 'integer', 'exists:suppliers,id'],
         ];
     }
 }

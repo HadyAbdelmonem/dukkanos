@@ -17,6 +17,9 @@ use App\Modules\Business\Models\DayClose;
 use App\Modules\Business\Models\EmployeeCustody;
 use App\Modules\Business\Support\AlertRuleRegistry;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Installments\Models\InstallmentPlan;
+use App\Modules\Installments\Models\InstallmentRow;
+use App\Modules\Installments\Services\InstallmentStatusService;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockCount;
 use App\Modules\Parties\Models\Customer;
@@ -430,6 +433,104 @@ final class AlertEvaluationService
                     'outstanding' => (string) $row['outstanding'],
                     'max_age_days' => (string) $row['max_age_days'],
                     'invoice_count' => (string) $row['invoice_count'],
+                ],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Installment rows due within the threshold (F15.1, D8):
+     * one alert per open row of an ACTIVE plan, due in
+     * [today, today + days]. The outstanding is computed —
+     * a paid row whose cached status is stale must not alert.
+     *
+     * @return list<AlertMatch>
+     */
+    private function evaluateInstallmentDue(Business $business, AlertRule $rule): array
+    {
+        $base = (int) $business->getKey();
+        $today = $this->today($business)->toDateString();
+        $days = (int) ($rule->thresholds['days'] ?? 3);
+        $limit = $this->today($business)->addDays($days)->toDateString();
+
+        return $this->installmentRowMatches($business, $today, $limit, 'installment_due');
+    }
+
+    /**
+     * Installment rows past due (F15.1, D8): one alert per
+     * open row of an ACTIVE plan, due before today, with a
+     * positive outstanding. Critical — the money is late.
+     *
+     * @return list<AlertMatch>
+     */
+    private function evaluateInstallmentOverdue(Business $business, AlertRule $rule): array
+    {
+        $base = (int) $business->getKey();
+        $today = $this->today($business)->toDateString();
+
+        return $this->installmentRowMatches($business, null, $today, 'installment_overdue', true);
+    }
+
+    /**
+     * Open rows of ACTIVE plans due in [$from, $to] — $from
+     * null means no lower bound (overdue). A row matches only
+     * when its computed outstanding is positive.
+     *
+     * @return list<AlertMatch>
+     */
+    private function installmentRowMatches(Business $business, ?string $from, string $to, string $titleKey, bool $exclusiveTo = false): array
+    {
+        $base = (int) $business->getKey();
+        $statuses = app(InstallmentStatusService::class);
+
+        $query = InstallmentRow::query()
+            ->whereHas('plan', fn ($planQuery) => $planQuery
+                ->where('business_id', $base)
+                ->where('status', InstallmentPlan::STATUS_ACTIVE))
+            ->whereIn('status', [
+                InstallmentRow::STATUS_PENDING,
+                InstallmentRow::STATUS_DUE,
+                InstallmentRow::STATUS_OVERDUE,
+                InstallmentRow::STATUS_PARTIAL,
+            ])
+            ->with(['plan.customer:id,name', 'plan.salesInvoice:id,document_number,currency'])
+            ->orderBy('due_date');
+
+        if ($from !== null) {
+            $query->whereDate('due_date', '>=', $from);
+        }
+
+        $query->whereDate('due_date', $exclusiveTo ? '<' : '<=', $to);
+
+        $out = [];
+
+        foreach ($query->get() as $row) {
+            $outstanding = $statuses->outstandingFor($row);
+
+            if ($outstanding->isZero() || $outstanding->isNegative()) {
+                continue;
+            }
+
+            $plan = $row->plan;
+            $customer = $plan->customer;
+            $invoice = $plan->salesInvoice;
+            $out[] = [
+                'entity_type' => 'installment_row',
+                'entity_id' => (int) $row->getKey(),
+                'title_key' => 'alerts.titles.'.$titleKey,
+                'title_params' => [
+                    'customer' => $customer === null ? '' : (string) $customer->name,
+                    'number' => ($invoice === null ? '' : (string) $invoice->document_number).'-'.(string) $row->number,
+                    'due_date' => $row->due_date->toDateString(),
+                    'amount' => (string) $outstanding->toScale(4, RoundingMode::HalfUp),
+                ],
+                'url' => '/businesses/'.$base.'/installments/'.(int) $plan->getKey(),
+                'meta' => [
+                    'due_date' => $row->due_date->toDateString(),
+                    'outstanding' => (string) $outstanding->toScale(4, RoundingMode::HalfUp),
+                    'currency' => $invoice === null ? 'EGP' : (string) $invoice->currency,
                 ],
             ];
         }

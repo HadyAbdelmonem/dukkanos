@@ -36,6 +36,8 @@ return [
     'status' => 'Status',
     'active' => 'Active',
     'archived' => 'Archived',
+    'weight_kg' => 'Weight (kg)',
+    'volume_m3' => 'Volume (m³)',
     'minimum_stock' => 'Minimum stock',
     'reorder_quantity' => 'Reorder quantity',
     'default_supplier' => 'Default supplier',

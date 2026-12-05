@@ -42,6 +42,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $purchase_order_id
  * @property string $document_number
  * @property string $status
+ * @property bool $is_consignment
  * @property string $freight_amount
  * @property string $freight_allocation
  * @property string $discount_amount
@@ -55,7 +56,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $posted_at
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'freight_amount', 'freight_allocation', 'discount_amount', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
 final class PurchaseInvoice extends Model
 {
     use BelongsToBusiness;
@@ -97,6 +98,7 @@ final class PurchaseInvoice extends Model
             'total_amount' => 'decimal:4',
             'exchange_rate' => 'decimal:8',
             'is_tax_inclusive' => 'boolean',
+            'is_consignment' => 'boolean',
             'posted_at' => 'datetime',
         ];
     }

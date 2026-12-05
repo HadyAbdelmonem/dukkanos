@@ -76,6 +76,29 @@ final class RecordStockMovementAction extends Action
             ]);
         }
 
+        // F15.3 D8: consignment stock and owned stock never
+        // mix. INTO a consignment warehouse only a receipt
+        // from the consignor or a sales return restock may
+        // move stock; OUT of it only the sale itself or an
+        // unsold return. Everything else (ordinary purchase
+        // receipts, transfers, adjustments) is refused here
+        // — the consignment actions are the only writers.
+        if ($warehouse->isConsignment()) {
+            $allowedIn = ['consignment_receipt', 'sales_return'];
+            $allowedOut = ['sales_invoice', 'consignment_return'];
+            $quantity = BigDecimal::of($data['unit_quantity'])->multipliedBy(BigDecimal::of($data['conversion_factor'] ?? '1'));
+
+            $allowed = $quantity->isNegative()
+                ? in_array($data['source_type'], $allowedOut, true)
+                : in_array($data['source_type'], $allowedIn, true);
+
+            if (! $allowed) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => trans('stock.consignment_boundary'),
+                ]);
+            }
+        }
+
         $factor = BigDecimal::of($data['conversion_factor'] ?? '1');
         $unitQuantity = BigDecimal::of($data['unit_quantity']);
         $baseQuantity = $unitQuantity->multipliedBy($factor)->toScale(3, RoundingMode::HalfUp);

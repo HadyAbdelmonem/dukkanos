@@ -23,6 +23,7 @@ final class StoreQuotationRequest extends FormRequest
     {
         return [
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             // The salesperson must exist as a
             // user; the business membership is

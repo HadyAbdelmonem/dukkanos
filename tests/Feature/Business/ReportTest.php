@@ -812,7 +812,7 @@ it('lists the library with unavailable reports greyed, and enforces access', fun
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(65)
+    expect($index)->toHaveCount(68)
         ->and(collect($index)->where('kind', 'unavailable')->pluck('id')->sort()->values()->all())
         ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage'])
         ->and(collect($index)->where('kind', 'link')->pluck('id')->sort()->values()->all())

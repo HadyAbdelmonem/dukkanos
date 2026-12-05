@@ -41,6 +41,8 @@ use Illuminate\Support\Carbon;
  * @property int $business_id
  * @property int|null $branch_id
  * @property int $customer_id
+ * @property int|null $project_id
+ * @property int|null $consignment_purchase_invoice_id
  * @property int|null $warehouse_id
  * @property string $document_number
  * @property string $status
@@ -66,7 +68,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $copied_from_invoice_id
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes'])]
 final class SalesInvoice extends Model
 {
     use BelongsToBusiness;

@@ -10,6 +10,7 @@ use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Services\ApprovalService;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Projects\Services\ProjectLinkGuard;
 use App\Modules\Sales\Models\Quotation;
 use App\Modules\Sales\Services\PriceApprovalService;
 use App\Modules\Sales\Services\SalesInvoiceLineResolver;
@@ -38,7 +39,7 @@ use Illuminate\Validation\ValidationException;
  * approval before anything is written,
  * recorded against the quotation.
  *
- * @param  array{customer_id: int, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class CreateQuotationAction extends Action
 {
@@ -52,7 +53,7 @@ final class CreateQuotationAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id: int, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -68,6 +69,11 @@ final class CreateQuotationAction extends Action
                 'customer_id' => trans('sales.customer_foreign'),
             ]);
         }
+
+        // F15.2: an optional project link, guarded (D2) — only
+        // an active project of this business accepts new links.
+        $projectId = app(ProjectLinkGuard::class)
+            ->resolveForLink($business, ($data['project_id'] ?? null) !== null ? (int) $data['project_id'] : null);
 
         $branchId = ($data['branch_id'] ?? null) !== null ? (int) $data['branch_id'] : null;
 
@@ -139,11 +145,12 @@ final class CreateQuotationAction extends Action
             ? $business->settings->currency
             : 'EGP';
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $approvalResult): Quotation {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $approvalResult): Quotation {
             $quotation = Quotation::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
+                'project_id' => $projectId,
                 'document_number' => $documentNumber,
                 'status' => Quotation::STATUS_DRAFT,
                 'version' => 1,

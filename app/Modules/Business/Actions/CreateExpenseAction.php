@@ -14,6 +14,7 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\Expense;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Projects\Services\ProjectLinkGuard;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
@@ -39,6 +40,7 @@ use Illuminate\Validation\ValidationException;
  *   gl_account_id: int,
  *   branch_id?: int|null,
  *   supplier_id?: int|null,
+ *   project_id?: int|null,
  *   total_amount: string,
  *   tax_amount?: string,
  *   incurred_at: string,
@@ -53,7 +55,7 @@ final class CreateExpenseAction extends Action
     protected function handle(mixed ...$args): Expense
     {
         /** @var Business $business */
-        /** @var array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, total_amount: string, tax_amount?: string, incurred_at: string, notes?: string|null, recurring_expense_id?: int|null, occurrence_date?: string|null, pay_now?: array{cash_account_id: int, amount: string}|null} $data */
+        /** @var array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, project_id?: int|null, total_amount: string, tax_amount?: string, incurred_at: string, notes?: string|null, recurring_expense_id?: int|null, occurrence_date?: string|null, pay_now?: array{cash_account_id: int, amount: string}|null} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -138,12 +140,18 @@ final class CreateExpenseAction extends Action
             PayExpenseAction::assertPayableAccount($payAccount, $business->base_currency);
         }
 
-        return DB::transaction(function () use ($business, $businessId, $category, $branchId, $supplierId, $total, $tax, $incurredAt, $data, $payNow, $payAccount, $actor): Expense {
+        // F15.2: an optional project link, guarded (D2) — only
+        // an active project of this business accepts new links.
+        $projectId = app(ProjectLinkGuard::class)
+            ->resolveForLink($business, ($data['project_id'] ?? null) !== null ? (int) $data['project_id'] : null);
+
+        return DB::transaction(function () use ($business, $businessId, $category, $branchId, $supplierId, $projectId, $total, $tax, $incurredAt, $data, $payNow, $payAccount, $actor): Expense {
             $expense = Expense::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
                 'gl_account_id' => $category->getKey(),
                 'supplier_id' => $supplierId,
+                'project_id' => $projectId,
                 'recurring_expense_id' => $data['recurring_expense_id'] ?? null,
                 'expense_number' => app(DocumentNumberService::class)->next($businessId, null, 'expense', 'EXP-'),
                 'incurred_at' => $incurredAt->toDateString(),

@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Actions;
 use App\Actions\Action;
 use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Fx\Support\CurrencyConverter;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
@@ -15,6 +16,7 @@ use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
 use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * invoice is never edited — correction is a
  * reversal / return (F7.5).
  *
- * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
+ * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
  */
 final class UpdatePurchaseInvoiceAction extends Action
 {
@@ -39,7 +41,7 @@ final class UpdatePurchaseInvoiceAction extends Action
     {
         /** @var Business $business */
         /** @var PurchaseInvoice $invoice */
-        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
+        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 
@@ -106,6 +108,23 @@ final class UpdatePurchaseInvoiceAction extends Action
         $invoiceDiscount = (string) ($data['discount_amount'] ?? $invoice->discount_amount);
         $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? $invoice->is_tax_inclusive);
 
+        // F14.2: a draft's currency may change — the rate follows it
+        // (an explicit rate wins, else the rate in force today; a
+        // foreign currency with no rate in force is refused). A
+        // header-only edit that does NOT touch the currency keeps the
+        // stored rate — the document retains the rate used (E14.1).
+        $currency = array_key_exists('currency', $data) && $data['currency'] !== null
+            ? strtoupper((string) $data['currency'])
+            : (string) $invoice->currency;
+
+        if (($data['exchange_rate'] ?? null) !== null) {
+            $exchangeRate = (string) BigDecimal::of((string) $data['exchange_rate'])->toScale(8, RoundingMode::HalfUp);
+        } elseif ($currency !== (string) $invoice->currency) {
+            $exchangeRate = (string) app(CurrencyConverter::class)->rateFor($business, $currency, CarbonImmutable::today())->toScale(8, RoundingMode::HalfUp);
+        } else {
+            $exchangeRate = (string) $invoice->exchange_rate;
+        }
+
         if ((float) $freightAmount < 0) {
             throw ValidationException::withMessages([
                 'freight_amount' => trans('purchasing.freight_negative'),
@@ -168,7 +187,7 @@ final class UpdatePurchaseInvoiceAction extends Action
             CarbonImmutable::today(),
         );
 
-        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed): PurchaseInvoice {
+        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed, $currency, $exchangeRate): PurchaseInvoice {
             $invoice->update([
                 'supplier_id' => $supplierId,
                 'warehouse_id' => $warehouseId,
@@ -178,6 +197,8 @@ final class UpdatePurchaseInvoiceAction extends Action
                 'discount_amount' => $invoiceDiscount,
                 'is_tax_inclusive' => $isTaxInclusive,
                 'total_amount' => $computed['total'],
+                'currency' => $currency,
+                'exchange_rate' => $exchangeRate,
                 'notes' => $data['notes'] ?? $invoice->notes,
             ]);
 

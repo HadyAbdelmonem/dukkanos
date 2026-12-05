@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $purchase_invoice_id
+ * @property int|null $consignment_receipt_line_id
  * @property int $product_id
  * @property int|null $variant_id
  * @property int|null $unit_id
@@ -43,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $line_total
  * @property string $cost_snapshot
  */
-#[Fillable(['purchase_invoice_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_cost', 'discount_amount', 'allocated_discount_amount', 'allocated_freight_amount', 'tax_amount', 'tax_class', 'line_total', 'cost_snapshot'])]
+#[Fillable(['purchase_invoice_id', 'consignment_receipt_line_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_cost', 'discount_amount', 'allocated_discount_amount', 'allocated_freight_amount', 'tax_amount', 'tax_class', 'line_total', 'cost_snapshot'])]
 final class PurchaseInvoiceLine extends Model
 {
     /** @use HasFactory<PurchaseInvoiceLineFactory> */

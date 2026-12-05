@@ -6,6 +6,7 @@ return [
     'type_unknown' => 'Unknown movement type.',
     'quantity_zero' => 'The movement quantity cannot be zero.',
     'negative_forbidden' => 'Negative stock is not allowed for this business.',
+    'consignment_boundary' => 'Consignment stock cannot move with this movement — use the consignment documents.',
     'movement_foreign' => 'The movement does not belong to this business.',
     'already_reversed' => 'This movement was already reversed.',
     'movement_types' => [
