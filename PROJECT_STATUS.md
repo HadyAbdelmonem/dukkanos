@@ -5317,6 +5317,355 @@ mapper already read `->name_ar`), and the test now asserts
 catches this class of bug too. Deliberate-failure proof: reverting the
 column to `id,name` fails the strengthened test locally (1 failed at
 line 288); restored → green. ProjectsTest: 8 passed (89 assertions).
-Full verification + re-push under the same approval (CI-fix pushes
-follow the CI #13 precedent) are in progress; CI run #21 is the
-verification.
+Full verification on the fix (fresh sqlite, log
+`~/workspace/logs/ci20_pest.log`): **Pest 1547 passed (22056
+assertions)**; Pint PASS 1625; PHPStan OK L6; ESLint 0 errors (21
+warnings — all pre-existing); Prettier clean; vue-tsc clean; Vitest 26
+passed; build 4.75s; migrate:fresh --seed clean (250 migrations). The
+first verification run was interrupted by a platform restart that wiped
+PHP mid-suite (Pint + PHPStan had passed, Pest was partway); PHP was
+restored via the lock-free pounce (8.4.28 + gd/zip confirmed) and the
+full chain re-run from scratch. **Re-pushed 5 Dec 2026 ~10:05 EET under
+the same approval (CI-fix pushes follow the CI #13 precedent): 4 paths,
+remote head `f00c44ee`, snapshot sync entry 25.** CI run #21
+(https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47497345738)
+**GREEN 5 Dec 2026 ~10:26 EET — all 9 jobs passed** (Backend Pest on
+MySQL 8.4, Lint, PHPStan, Vitest, vue-tsc, Vite build, migrate:fresh +
+seed, security audit, E2E smoke; 19m 11s). Phases 14+15 are now verified
+on real MySQL 8.4. The Phase 14/15 gate reviews are the next step.
+
+## 171. Phase 14 gate review — PASSED (5 Dec 2026 ~11:10 EET)
+
+Phase 14 is complete: F14.1–F14.6 Done, E14.1–E14.8 verified — F14.1
+E14.1, F14.2 E14.2, F14.3 E14.3+E14.4, F14.4 E14.5, F14.5
+E14.6+E14.7+E14.8; F14.6 has no dedicated E-case (conditional feature
+per Roadmap §6) and closes via its dedicated tests
+(`tests/Feature/Fx/ForeignSalesTest.php`, 7 tests, 56 assertions).
+Gate criterion (Roadmap §Phase 14 Tests): "rate edge cases, partial
+settlements at different rates, revaluation reversal, landed-cost
+allocation rounding, TB still balanced." It is met: rates are
+effective-dated with history and every document retains the rate used
+at posting (E14.1); foreign purchases settle partially in foreign or
+base currency with per-currency supplier balances and no silent mixing
+(E14.2); realized gain/loss posts per allocation on the settled portion
+only (E14.3); period-end revaluation posts one journal per currency,
+reverses the next day, and re-running is idempotent (E14.4); receipts
+capitalize into base currency at the transaction rate and the moving
+weighted average stays correct across rate changes and partial sales
+(E14.5); landed cost allocates by value, quantity, weight or volume
+with the total exactly equal to the source cost after rounding (last
+non-zero-basis line absorbs the remainder) and the method auditable
+(E14.6); partly-sold receipts get explicit documented cost adjustments
+and posted history is never rewritten (E14.7); inventory valuation,
+landed-cost clearing, FX gain/loss, payables and the trial balance stay
+balanced after every scenario (E14.8). The shared residual — real
+MySQL 8.4 verification — is closed: CI run #21 is GREEN (§170), and
+the comprehensive review §169 PASSED (1547 passed locally). Carried
+residuals (unchanged, not blockers): the F14.6 per-line rounding
+residue (2000.00 / 48.50 = 41.2371, GL and base outstanding carry
+1999.9994, journal balanced in base); no foreign price lists;
+`use_last_price` is currency-blind across currencies; the POS sells in
+base only; no provider adapter (manual rate entry) and no rate-staleness
+alerts; foreign↔foreign settlement refused; withholding refused
+cross-currency. Gates unchanged: Phase 4 OPEN (accountant TBD), Phase
+11 OPEN, Phase 12 OPEN, Phase 13 gate review pending, Alpha Pilot
+explicitly OPEN and blocked. Next: Phase 15 gate (§172).
+
+## 172. Phase 15 gate review — PASSED (5 Dec 2026 ~11:10 EET)
+
+Phase 15 is complete: F15.1–F15.3 Done, E15.0–E15.7 verified — F15.1
+E15.0+E15.1+E15.2+E15.3, F15.2 E15.0+E15.4+E15.5, F15.3
+E15.0+E15.6+E15.7. Gate criterion (Roadmap §Phase 15 Tests): "schedule
+math with rounding, late fees, BOQ progress, consignment settlement
+and returns", plus the E15.0 scope gate (each sub-module confirmed in
+Section 6). E15.0 is satisfied by Hady's own 5 Dec 2026 01:14 EET order
+confirming all three sub-modules (and F14.6). It is met: the schedule
+generates from down payment, count, interval, grace and the fee policy
+with the last row absorbing the remainder so Σ = the contract balance
+exactly, and due/overdue transitions follow allocations + date (E15.1);
+cash/bank/wallet payments allocate to one or more rows, with partial,
+early settlement, late fee and restructure, and the GL reconciles
+(E15.2); over-allocation and duplicate payments are rejected,
+permissions govern fee/restructure actions, and no interest or fees run
+contrary to approved policy — the policy is zero by default per Hady's
+recorded default (E15.3); the BOQ lifecycle runs project → quotation →
+progressive fulfillment with ordered = delivered + remaining, and
+returns reduce delivered quantities (E15.4); project statements and
+profit reconcile with received shown informational only and never
+double-counted, and closing blocks new activity (E15.5); consignment
+receipts create no ordinary payable, with supplier ownership and the
+agreed cost identified per lot (E15.6); consignment sales create the
+payable at the agreed cost, unsold returns reduce consignment stock,
+settlement clears the payable, and stock, payable, reports and journals
+reconcile (E15.7). The shared residual — real MySQL 8.4 verification —
+is closed: CI run #21 GREEN (§170); comprehensive review §169 PASSED.
+Carried residuals (unchanged, not blockers): no settlement discount
+(needs the accountant's policy); the floor/below-cost policy is NOT
+enforced on BOQ → quotation conversion (needs the accountant's
+confirmation); no project reopen action; BOQ prices are base-currency
+(a foreign-currency invoice still fulfills by QUANTITY); the BOQ is not
+a stock reservation; no cable-roll or foreign-currency consignment
+sales (refused at posting); the consignment purchase invoice carries no
+tax; a consignment sales return is restock-only. The two
+accountant-dependent residuals (settlement-discount policy, BOQ floor
+policy) are carried the same way the F8.8 provisional forfeiture was
+carried through the Phase 8/9/10 gates — they do not block this phase
+gate; they are items for the accountant reviewer. Gates unchanged:
+Phase 4 OPEN (accountant TBD), Phase 11 OPEN, Phase 12 OPEN, Phase 13
+gate review pending, Alpha Pilot explicitly OPEN and blocked. Next:
+Alpha Pilot launch readiness (§173).
+
+## 173. Alpha Pilot Launch Readiness (5 Dec 2026 ~11:15 EET)
+
+Recorded per Hady's 5 Dec 2026 instruction: run the Phase 14/15 gate
+reviews (§171/§172, both PASSED), keep Phase 16 deferred per ADR-013
+until after the Alpha Pilot, and list exactly what remains before the
+pilot can start in the shop.
+
+### Phase gates — Phases 0–15
+
+| Phase | Gate status |
+|---|---|
+| Phase 0 — Foundations | APPROVED (1 Dec 2026, decisions G1–G17) |
+| Phase 1 — Scaffold & CI | NOT fully met — F1.3 CI is satisfied in practice (CI runs #11–#21 green on GitHub Actions); E1.1 Docker half + E1.7 remain open and close at deployment on the VPS (his 1 Dec 2026 decision: no Docker in the build VM) |
+| Phase 2 — Identity, security, tenants | PASSED (§29) |
+| Phase 3 — Catalog & units | APPROVED (push `a2d5de9b`) |
+| Phase 4 — Accounting core | OPEN — accountant reviewer Q14 TBD (the gate itself) |
+| Phase 5 — Payments & cash | APPROVED (§78) |
+| Phase 6 — Inventory & warehouses | APPROVED (§78) |
+| Phase 7 — Stock operations | PASSED (§91) |
+| Phase 8 — Sales & POS core | Gate review §106 — criterion met |
+| Phase 9 — Cash, cheques, custody, day close | PASSED (§130) |
+| Phase 10 — Dashboards, reports, alerts | PASSED (§131) |
+| Phase 11 — Financial statements & period close | OPEN — accountant sign-off needed (E11.7) |
+| Phase 12 — UX, printing, security, PDPL, backups, support | OPEN — accountant sign-off + legal review (E12.8) |
+| Phase 13 — Withholding/stamp taxes & e-invoice | OPEN — gate review §174 (feature work complete + verified; held open pending tax specialist + accountant review) |
+| Phase 14 — Foreign currency & landed cost | PASSED (§171) |
+| Phase 15 — Installments, projects/BOQ, consignment | PASSED (§172) |
+
+### Alpha Pilot prerequisites (Roadmap §Alpha Pilot Gate) — status
+
+1. Hourly encrypted tenant-isolated backups + **successful restore
+   drill** vs approved provider object storage — PARTLY DONE. The
+   mechanics are built and tested (F12.11: hourly scheduler, retention,
+   integrity verification, staging restore, pre-restore backup,
+   rollback). Provider now confirmed: **Cloudflare R2** (5 Dec 2026,
+   §175). Still open: the drill itself — there is no production
+   storage yet to drill against. Needs Hady: drill runs after deploy.
+2. Minimum printing — DONE (F12.2: 80 mm Arabic receipt + basic A4
+   invoice + preview).
+3. Minimum reports — DONE (F10.2 subset: stock on hand, item card,
+   daily sales, customer/supplier balances and aging, per-account
+   cash/bank/wallet statements, day-close report).
+4. Accountant review of posting rules for Phases 4–9 (Q14) — OPEN.
+   Needs Hady: name the reviewer.
+5. Security essentials — DONE (F12.9, E12.7 verified; owner 2FA, rate
+   limits, no secrets in repo).
+6. Short Arabic setup/usage guide + rollback plan — DONE as artifacts
+   (F12.7 manual; `docs/support/runbook.md` with rollback). The
+   rehearsal is a checklist attestation (see below).
+7. Pilot opening balances + stock import reconciled/approved, with
+   provenance and a cutover snapshot — OPEN (no pilot business or live
+   data exists yet). Needs Hady: import + reconcile + approve after
+   deploy.
+8. Staff roles, approval paths, support contact, incident/rollback
+   procedure, daily discrepancy log rehearsed — OPEN. Needs Hady:
+   enroll staff, set the support contact, rehearse.
+9. Data privacy/consent + retention reviewed; no production data in a
+   sandbox — OPEN (E12.8 PDPL review pending qualified legal counsel).
+   Needs Hady: legal counsel review.
+
+### The 10-item Pilot Checklist (Support page, F12.14)
+
+Seven LIVE items computed from real pilot-business state + three owner
+ATTESTATIONS (stored with timestamp + user). The checklist REPORTS; it
+never signs a gate. All ten are currently undone for the pilot simply
+because the pilot business does not exist yet — the checklist is
+per-business:
+
+| # | Item | Source | Maps to |
+|---|---|---|---|
+| 1 | Opening balances posted | live (posted `opening_balances` journal) | prereq 7 |
+| 2 | A staff member enrolled | live (active member besides owner) | prereq 8 |
+| 3 | Support contact set | live (`support_contact_name`) | prereq 8 |
+| 4 | Accountant reviewer named | live (`accountant_reviewer`) | prereq 4 |
+| 5 | Successful backup within the last 2 hours | live (latest succeeded `BackupPoint`) | prereq 1 |
+| 6 | Printing configured | live (print footer text set) | prereq 2 |
+| 7 | Owner 2FA confirmed | live (`two_factor_confirmed_at`) | prereq 5 |
+| 8 | Guide read | attestation (owner ticks) | prereq 6 |
+| 9 | Rollback rehearsed | attestation (owner ticks) | prereq 6/8 |
+| 10 | Discrepancy log rehearsed | attestation (owner ticks) | prereq 8 |
+
+### Exact items needed from Hady before launch
+
+1. Name the accountant reviewer (Q14) — unlocks the Phase 4 gate, the
+   Phase 11/12 sign-offs, Alpha prerequisite 4, and the two open
+   policies (installment settlement discount; BOQ floor/below-cost).
+2. Instruct/confirm the PDPL legal-counsel review (E12.8) —
+   prerequisite 9.
+3. Backup provider — **DECIDED: Cloudflare R2** (5 Dec 2026, §175);
+   the restore drill still runs after deploy.
+4. Provision the VPS (Ubuntu 24.04, Docker Compose, Cloudflare SSL)
+   and confirm the deployment target — closes E1.1/E1.7 and is where
+   the restore drill runs.
+5. After deploy: create the pilot business, import the opening balances
+   + stock, reconcile and approve them — prerequisite 7.
+6. Enroll staff with roles; set the support contact name + phone.
+7. Set the print footer text; confirm the 80 mm receipt + A4 invoice
+   print in the shop.
+8. Confirm owner 2FA on the pilot business.
+9. Tick the three attestations on the Support page: guide read,
+   rollback rehearsed, discrepancy log rehearsed.
+10. Run the private, closed 2-week shadow pilot on the first test
+    shop: the old system stays the source of truth; each day compare
+    sales totals, cash/wallet balances and key stock quantities; log
+    every discrepancy as a bug with root cause.
+
+### Judgment flags (not pilot blockers — Hady's call)
+
+- Tax specialist review of Phase 13 (ETA e-invoice, withholding,
+  stamp duty) is **strictly required before commercial/public
+  signups** (§174/§175). The private closed shadow pilot may run
+  without it, since the old system is the source of truth.
+- Q14 as written covers posting rules for Phases 4–9. **Approved 5 Dec
+  2026: the accountant's scope is extended to the new Phase 13–15
+  posting rules** (§175), and the sign-off is strictly required before
+  public signups. The reviewer is still TBD — the gate stays locked
+  until named.
+- Google Drive backup stays DISABLED by default behind its closed
+  legal gate (no Google approval exists) — no action needed; hourly
+  backups run on the chosen provider storage.
+
+### Phase 16 — deferred (confirmed 5 Dec 2026)
+
+Phase 16 stays deferred per ADR-013 until after the Alpha Pilot is
+validated: F16.1 POS suggestions, F16.2 deferred conditionals
+(advanced promotion engine F3.13/F8.13, delivery board F8.14, full
+warranty/service tickets F8.15), F16.3 HR & payroll, F16.4 AI
+supplier-invoice import, F16.5/F16.6 full offline POS & multi-branch
+consolidation, F16.7 SaaS & platform extensions (after pilot validation
+only). FEATURE_LEDGER.md F16 rows remain Not started; nothing in Phase
+16 is built or exposed.
+
+## 174. Phase 13 gate review — OPEN (5 Dec 2026 ~11:20 EET)
+
+Phase 13 is complete as a build: F13.1–F13.5 Done, E13.1–E13.7
+verified — F13.1 E13.1+E13.2, F13.2 E13.3, F13.3 E13.4, F13.4
+E13.5+E13.6, F13.5 E13.7. Gate criterion (Roadmap §Phase 13 Tests):
+"rate changes by effective date, rounding with tax, mixed-rate
+invoices, returns with tax, submission retry/idempotency." The
+technical evidence meets it: effective-dated tax rules apply the
+correct rule per document date and posted historic documents retain
+their original calculation (E13.1); the VAT return ties the tax
+sub-ledger to the GL input/output accounts with mixed rates, credit
+notes and returns reconciling, Art. 22 carry-forward, and filing
+freezes the return (E13.2); withholding attaches at payment on the net
+excluding VAT (minimum EGP 300, accounts 1450/2420/5510, quarterly
+remittance + claim) with unsupported rule combinations rejected instead
+of guessed (E13.3); stamp duty is auto-assessed on sales invoices at
+posting on the gross total (accounts 2430/5520, monthly remittance)
+with rates as configuration, never hard-coded (E13.4); the e-invoice
+adapter runs the real HTTP gateway behind the explicit
+`ETA_USE_REAL_GATEWAY` switch (fake runs until then), encrypted
+per-business credentials, ETA v1.0 JSON with itemCode = the product
+barcode, idempotent submit, polling, hourly retries that refuse a
+different UUID, HMAC webhook, cancel, no journal posted (E13.5);
+timeouts, retries and duplicate webhooks cannot duplicate external
+submissions, invoices or journals, and an invalid signature or unknown
+external status is rejected/logged safely (E13.6); tax reports and
+exports match the source documents and the GL, are gated on
+`tax.manage`, and clearly flag estimates/incomplete data (E13.7). The
+shared residual — real MySQL 8.4 verification — is closed: CI run #19
+GREEN on real MySQL 8.4 (§157 review PASSED, 1449 passed).
+
+**Verdict: the gate stays OPEN.** The Roadmap's Phase 13 header states
+"a tax/accounting specialist must review before commercial use", and
+E13.7 states "Accountant review remains mandatory". By the Phase 11
+precedent (E11.7 is the Phase 11 gate accountant review — open), a
+mandatory specialist/accountant review written into the gate means the
+gate cannot pass until it happens. The gate is held open pending (1)
+the **tax specialist review** of the Phase 13 tax work (VAT returns,
+withholding, stamp duty, e-invoice, tax reports) and (2) the
+**accountant review** of the tax postings. This is a review gate, not a
+build failure: the feature work is complete and verified, and the
+closed shadow pilot may run (see §175) — but **no commercial/public
+signups** until both reviews pass. Carried residuals (unchanged, not
+blockers for the pilot): no ETA credentials/sandbox account/HSM exist —
+the real e-invoice gateway is untested against the live ETA; the exact
+Form 41 file layout is unverified; ETA facts verified from secondary
+sources only (portal not checked); non-resident withholding out of
+scope; no filing/export formats beyond the three tax reports. Gates
+unchanged: Phase 4 OPEN (accountant TBD), Phase 11 OPEN, Phase 12
+OPEN, Phases 14+15 PASSED (§171/§172), Alpha Pilot explicitly OPEN and
+blocked until §175's commercial gates pass. Next: the SaaS commercial
+gates (§175), then the VPS provisioning for the closed pilot.
+
+## 175. DukkanOS is a public multi-tenant SaaS platform — commercial gates (5 Dec 2026 ~11:20 EET)
+
+Clarification recorded per Hady's 5 Dec 2026 instruction: DukkanOS is
+a **public multi-tenant SaaS platform**, not a single-shop internal
+tool. Consequence: the commercial, legal and tax compliance gates are
+strictly enforced before public signups open. The platform is
+tenant-ready (business_id scoping everywhere, tenant-isolated backups,
+per-tenant settings); the SaaS-specific build items (F16.7
+subscriptions/plans/entitlements, platform admin, public API) remain
+Phase 16, deferred until after the pilot.
+
+### Accountant reviewer (Q14) — TBD, scope extended
+
+- **Reviewer: TBD.** Hady has not named the accountant reviewer yet;
+  the gate stays locked until a name is recorded. Nothing in this
+  section invents one.
+- **Scope extension APPROVED (5 Dec 2026):** the accountant review
+  covers the original Q14 scope (posting rules for Phases 4–9) **and**
+  the Phases 13–15 posting rules (VAT, withholding, stamp duty, FX,
+  landed cost, installments, consignment) **and** the two open
+  policies (installment settlement discount; BOQ floor/below-cost).
+- **Accountant sign-off is strictly required before commercial/public
+  signups** — alongside the Phase 13 tax-specialist review (§174) and
+  the PDPL legal review below. The three together are the commercial
+  launch gate.
+
+### Tax specialist review (Phase 13) — strictly required
+
+Per §174, the tax specialist review of the Phase 13 tax work is
+strictly required before commercial/public signups. The closed shadow
+pilot may run without it (old system remains the source of truth).
+
+### PDPL legal counsel review (E12.8) — stays OPEN
+
+E12.8 stays OPEN until a qualified lawyer reviews the **Terms of
+Service, Privacy Policy, and tenant data processing terms** prior to
+the public SaaS launch. No legal-compliance claim is made before that
+review. (E12.8 is also Alpha prerequisite 9 in §173.)
+
+### Cloud backup provider — Cloudflare R2 (confirmed)
+
+**Cloudflare R2** is confirmed for encrypted per-tenant hourly off-site
+backups, alongside Cloudflare SSL. This closes the Phase 0 provider
+choice (R2/B2 was open). The restore drill still runs after deploy
+(Alpha prerequisite 1 in §173).
+
+### Default platform policy decisions (5 Dec 2026)
+
+- **Installment early-settlement discount: 0% by default**,
+  configurable per tenant later. The current build has no settlement
+  discount at all, which matches the 0% default. Per-tenant
+  configurability is a future addition, not built.
+- **Below-cost BOQ lines: BLOCK by default**, unless overridden by the
+  tenant owner. **Enforcement is NOT yet implemented in F15.2** — the
+  current behavior is no floor enforcement (see the §172 residual).
+  This is a follow-up build: it needs the override mechanism designed
+  (per-tenant setting and/or owner override at conversion) and tested.
+  Recorded here as a decided default pending implementation; the code
+  does not yet enforce it, and this section does not claim otherwise.
+
+### Pilot vs public signups
+
+- **Public signups: LOCKED** until the three commercial gates pass:
+  accountant sign-off (extended scope), tax specialist review
+  (§174), PDPL legal review (E12.8).
+- **Private closed 2-week shadow pilot on the first test shop:
+  ALLOWED** in the meantime — one branch, old system as source of
+  truth, daily compare of sales totals, cash/wallet balances and key
+  stock, every discrepancy logged as a bug with root cause.
