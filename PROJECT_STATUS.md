@@ -6023,3 +6023,18 @@ Brands/Index), filter grid `grid-cols-2` →
 `grid-cols-1 sm:grid-cols-2`. Verified in the VM: audit page
 scrollWidth 390 at 390px and 1280 at 1280px, zero overflow,
 no console errors; AuditViewerTest + AuditLoggerTest 16 passed.
+
+## 189. UI batch 2 push DONE (5 Dec 2026 ~18:15 EET)
+
+Hady approved the push ("تمام ارفع كل التعديلات"). Pushed 10
+local commits (e391443 + 3b001fc + ade1686 + a4bb311 + 98cc407 +
+2513485 + 4d99ff8 + 1a5cd5a + 177002c + 80f3b6f), 63 files,
+997,111 bytes: select arrows to the right + locale reload (§185),
+54-page restyle (§186), the 4 pre-existing fixes + Chart/Edit
+name_en (§187), the audit 390px overflow fix (§188), plus the
+full-check record. Remote head verified before the push
+(ea6455e3) and after: new head
+**f6cc3f8ed0ebea7cbb32e31f7c0844dd4fc9abb2**. Sync entry 28
+appended. CI run for the new head pending (check the Actions
+page); a CI failure after a green local suite follows under the
+same approval per the CI #13 precedent.

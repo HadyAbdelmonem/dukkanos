@@ -168,7 +168,7 @@ function isActive(href: string, exact = false): boolean {
     <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900 md:flex-row">
         <aside
             :class="sidebarOpen ? 'flex' : 'hidden'"
-            class="w-full shrink-0 flex-col border-b border-slate-200 bg-white md:flex md:w-64 md:border-b-0 md:border-e"
+            class="w-full shrink-0 flex-col border-b border-slate-200 bg-white md:flex md:w-64 md:border-e md:border-b-0"
         >
             <div class="flex items-center justify-between px-4 py-3">
                 <a href="/" class="text-lg font-bold tracking-tight">
@@ -220,7 +220,7 @@ function isActive(href: string, exact = false): boolean {
                 </div>
 
                 <div>
-                    <p class="px-3 text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <p class="px-3 text-xs font-bold tracking-wide text-slate-500 uppercase">
                         {{ $t("app.nav.general") }}
                     </p>
                     <div class="mt-1 flex flex-col">
@@ -229,7 +229,9 @@ function isActive(href: string, exact = false): boolean {
                                 v-if="item.href === '/' || item.href === '/help/manual' || user"
                                 :href="item.href"
                                 class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                                :class="isActive(item.href, true) ? 'bg-slate-100 font-semibold' : ''"
+                                :class="
+                                    isActive(item.href, true) ? 'bg-slate-100 font-semibold' : ''
+                                "
                             >
                                 {{ $t(item.label) }}
                             </a>
@@ -238,7 +240,7 @@ function isActive(href: string, exact = false): boolean {
                 </div>
 
                 <div v-if="user">
-                    <p class="px-3 text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <p class="px-3 text-xs font-bold tracking-wide text-slate-500 uppercase">
                         {{ $t("app.nav.account") }}
                     </p>
                     <div class="mt-1 flex flex-col">

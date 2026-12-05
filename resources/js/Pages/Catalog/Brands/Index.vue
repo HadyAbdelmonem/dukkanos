@@ -109,7 +109,9 @@ function confirmArchive(): void {
                         >
                             <td class="px-4 py-2 font-medium">{{ brand.name }}</td>
                             <td class="px-4 py-2">
-                                {{ brand.is_active ? $t("catalog.active") : $t("catalog.archived") }}
+                                {{
+                                    brand.is_active ? $t("catalog.active") : $t("catalog.archived")
+                                }}
                             </td>
                             <td class="px-4 py-2">{{ brand.products_count }}</td>
                             <td class="px-4 py-2">
