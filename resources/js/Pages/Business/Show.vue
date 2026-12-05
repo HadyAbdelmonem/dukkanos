@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import { ref } from "vue";
 import AppLayout from "../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../components/ui/EmptyState.vue";
+import { ref } from "vue";
 
 // Business detail (F2.3): identity, settings summary, branches with
 // their settings and archive actions behind confirmations.
@@ -51,6 +51,11 @@ const props = defineProps<{
 const archiveBusiness = ref(false);
 const archiveBranchId = ref<number | null>(null);
 
+// The section links used to live on this page (first as one long
+// non-wrapping pill row, then as three stacked cards). They now live in
+// the AppLayout sidebar as grouped, collapsible sections, so this page
+// keeps only the business itself: settings summary and branches.
+
 function confirmArchiveBusiness(): void {
     router.post(`/businesses/${props.business.id}/archive`, {}, { preserveScroll: true });
     archiveBusiness.value = false;
@@ -89,19 +94,7 @@ function seedDemo(): void {
                         }}
                     </p>
                 </div>
-                <div class="flex shrink-0 gap-2">
-                    <a
-                        :href="`/businesses/${props.business.id}/setup`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("onboarding.setup_title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/privacy`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("privacy.title") }}
-                    </a>
+                <div class="flex shrink-0 flex-wrap gap-2">
                     <button
                         v-if="props.business.is_sandbox"
                         type="button"
@@ -110,84 +103,6 @@ function seedDemo(): void {
                     >
                         {{ $t("onboarding.seed_demo") }}
                     </button>
-                    <a
-                        :href="`/businesses/${props.business.id}/members`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("members.members") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/roles`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("roles.roles") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/audit`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("audit.title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/attachments`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("attachments.title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/cash-accounts`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("cash_accounts.title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/approval-rules`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("approval.title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/products`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("catalog.products") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/categories`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("catalog.categories") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/brands`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("catalog.brands") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/units`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("units.title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/price-lists`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("pricing.title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/bulk-prices`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("pricing.bulk_title") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/search`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("search.title") }}
-                    </a>
                     <a
                         :href="`/businesses/${props.business.id}/edit`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -217,7 +132,7 @@ function seedDemo(): void {
                 </div>
                 <dl
                     v-if="props.settings"
-                    class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                    class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm sm:grid-cols-2"
                 >
                     <div>
                         <dt class="text-slate-500">{{ $t("business.currency") }}</dt>

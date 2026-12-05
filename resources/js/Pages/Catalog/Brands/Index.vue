@@ -52,53 +52,106 @@ function confirmArchive(): void {
 
 <template>
     <AppLayout :title="$t('catalog.brands')">
-        <h1>{{ $t("catalog.brands") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("catalog.brands") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("catalog.name") }}
-                <input v-model="form.name" type="text" required />
-            </label>
-            <div v-if="form.errors.name">{{ form.errors.name }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("catalog.create_brand") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="name" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.name") }}
+                    </label>
+                    <input
+                        id="name"
+                        v-model="form.name"
+                        type="text"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.name" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name }}
+                    </p>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("catalog.create_brand") }}
+                </button>
+            </form>
 
-        <EmptyState v-if="brands.data.length === 0" :title="$t('catalog.no_brands')" />
+            <EmptyState v-if="brands.data.length === 0" :title="$t('catalog.no_brands')" />
 
-        <table v-else>
-            <thead>
-                <tr>
-                    <th>{{ $t("catalog.name") }}</th>
-                    <th>{{ $t("catalog.status") }}</th>
-                    <th>{{ $t("catalog.products") }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="brand in brands.data" :key="brand.id">
-                    <td>{{ brand.name }}</td>
-                    <td>
-                        {{ brand.is_active ? $t("catalog.active") : $t("catalog.archived") }}
-                    </td>
-                    <td>{{ brand.products_count }}</td>
-                    <td>
-                        <a :href="`/businesses/${business.id}/brands/${brand.id}/edit`">{{
-                            $t("app.edit")
-                        }}</a>
-                        <button v-if="brand.is_active" type="button" @click="archiveId = brand.id">
-                            {{ $t("catalog.archive_brand") }}
-                        </button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.name") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.products") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="brand in brands.data"
+                            :key="brand.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2 font-medium">{{ brand.name }}</td>
+                            <td class="px-4 py-2">
+                                {{ brand.is_active ? $t("catalog.active") : $t("catalog.archived") }}
+                            </td>
+                            <td class="px-4 py-2">{{ brand.products_count }}</td>
+                            <td class="px-4 py-2">
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        :href="`/businesses/${business.id}/brands/${brand.id}/edit`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("app.edit") }}
+                                    </a>
+                                    <button
+                                        v-if="brand.is_active"
+                                        type="button"
+                                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                        @click="archiveId = brand.id"
+                                    >
+                                        {{ $t("catalog.archive_brand") }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        <div v-if="brands.last_page > 1">
-            <a v-if="brands.prev_page_url" :href="brands.prev_page_url">{{ $t("app.previous") }}</a>
-            <span>{{ brands.current_page }} / {{ brands.last_page }}</span>
-            <a v-if="brands.next_page_url" :href="brands.next_page_url">{{ $t("app.next") }}</a>
+            <div v-if="brands.last_page > 1" class="flex items-center gap-3 text-sm">
+                <a
+                    v-if="brands.prev_page_url"
+                    :href="brands.prev_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.previous") }}
+                </a>
+                <span>{{ brands.current_page }} / {{ brands.last_page }}</span>
+                <a
+                    v-if="brands.next_page_url"
+                    :href="brands.next_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.next") }}
+                </a>
+            </div>
         </div>
 
         <ConfirmDialog

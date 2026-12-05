@@ -78,114 +78,208 @@ function printLabels(): void {
 
 <template>
     <AppLayout :title="$t('catalog.products')">
-        <h1>{{ $t("catalog.products") }}</h1>
-        <a :href="`/businesses/${business.id}/catalog/imports`">
-            {{ $t("catalog.import") }}
-        </a>
-        <a :href="`/businesses/${business.id}/catalog/export`">
-            {{ $t("catalog.export") }}
-        </a>
-        <a :href="`/businesses/${props.business.id}/search`">{{ $t("search.title") }}</a>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <h1 class="text-2xl font-bold">{{ $t("catalog.products") }}</h1>
+                <a
+                    :href="`/businesses/${business.id}/products/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("catalog.create_product") }}
+                </a>
+            </div>
 
-        <a :href="`/businesses/${business.id}/products/create`">
-            {{ $t("catalog.create_product") }}
-        </a>
-        <a :href="`/businesses/${business.id}/catalog/labels`">
-            {{ $t("catalog.label_templates") }}
-        </a>
+            <div class="flex flex-wrap gap-2">
+                <a
+                    :href="`/businesses/${business.id}/catalog/imports`"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("catalog.import") }}
+                </a>
+                <a
+                    :href="`/businesses/${business.id}/catalog/export`"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("catalog.export") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/search`"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("search.title") }}
+                </a>
+                <a
+                    :href="`/businesses/${business.id}/catalog/labels`"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("catalog.label_templates") }}
+                </a>
+            </div>
 
-        <form @submit.prevent="printLabels">
-            <label>
-                {{ $t("catalog.label_copies") }}
-                <input v-model.number="copies" type="number" min="1" max="99" />
-            </label>
-            <button type="submit" :disabled="selectedIds.length === 0">
-                {{ $t("catalog.label_print") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="printLabels"
+            >
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("catalog.label_copies") }}
+                    <input
+                        v-model.number="copies"
+                        type="number"
+                        min="1"
+                        max="99"
+                        class="mt-1 w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    :disabled="selectedIds.length === 0"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("catalog.label_print") }}
+                </button>
+            </form>
 
-        <form @submit.prevent="applyFilters">
-            <label>
-                {{ $t("catalog.status") }}
-                <select v-model="status">
-                    <option value="">{{ $t("app.all") }}</option>
-                    <option value="active">{{ $t("catalog.active") }}</option>
-                    <option value="archived">{{ $t("catalog.archived") }}</option>
-                </select>
-            </label>
-            <label>
-                {{ $t("catalog.category") }}
-                <select v-model="categoryId">
-                    <option value="">{{ $t("app.all") }}</option>
-                    <option v-for="category in categories" :key="category.id" :value="category.id">
-                        {{ category.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("catalog.product_type") }}
-                <select v-model="type">
-                    <option value="">{{ $t("app.all") }}</option>
-                    <option value="stock">{{ $t("catalog.type_stock") }}</option>
-                    <option value="service">{{ $t("catalog.type_service") }}</option>
-                    <option value="variant">{{ $t("catalog.type_variant") }}</option>
-                </select>
-            </label>
-            <button type="submit">{{ $t("app.filter") }}</button>
-        </form>
-
-        <EmptyState v-if="products.data.length === 0" :title="$t('catalog.no_products')" />
-
-        <table v-else>
-            <thead>
-                <tr>
-                    <th></th>
-                    <th>{{ $t("catalog.name_ar") }}</th>
-                    <th>{{ $t("catalog.sku") }}</th>
-                    <th>{{ $t("catalog.category") }}</th>
-                    <th>{{ $t("catalog.brand") }}</th>
-                    <th>{{ $t("catalog.product_type") }}</th>
-                    <th>{{ $t("catalog.status") }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="product in products.data" :key="product.id">
-                    <td>
-                        <input v-model="selectedIds" type="checkbox" :value="product.id" />
-                    </td>
-                    <td>
-                        <a :href="`/businesses/${business.id}/products/${product.id}`">{{
-                            product.name_ar
-                        }}</a>
-                    </td>
-                    <td>{{ product.sku }}</td>
-                    <td>{{ product.category?.name_ar ?? "—" }}</td>
-                    <td>{{ product.brand?.name ?? "—" }}</td>
-                    <td>{{ product.product_type }}</td>
-                    <td>{{ product.status }}</td>
-                    <td>
-                        <a :href="`/businesses/${business.id}/products/${product.id}/edit`">{{
-                            $t("app.edit")
-                        }}</a>
-                        <button
-                            v-if="product.status === 'active'"
-                            type="button"
-                            @click="archiveId = product.id"
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="applyFilters"
+            >
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("catalog.status") }}
+                    <select
+                        v-model="status"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option value="active">{{ $t("catalog.active") }}</option>
+                        <option value="archived">{{ $t("catalog.archived") }}</option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("catalog.category") }}
+                    <select
+                        v-model="categoryId"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option
+                            v-for="category in categories"
+                            :key="category.id"
+                            :value="category.id"
                         >
-                            {{ $t("catalog.archive_product") }}
-                        </button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                            {{ category.name_ar }}
+                        </option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("catalog.product_type") }}
+                    <select
+                        v-model="type"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option value="stock">{{ $t("catalog.type_stock") }}</option>
+                        <option value="service">{{ $t("catalog.type_service") }}</option>
+                        <option value="variant">{{ $t("catalog.type_variant") }}</option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+            </form>
 
-        <div v-if="products.last_page > 1">
-            <a v-if="products.prev_page_url" :href="products.prev_page_url">{{
-                $t("app.previous")
-            }}</a>
-            <span>{{ products.current_page }} / {{ products.last_page }}</span>
-            <a v-if="products.next_page_url" :href="products.next_page_url">{{ $t("app.next") }}</a>
+            <EmptyState v-if="products.data.length === 0" :title="$t('catalog.no_products')" />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.name_ar") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.sku") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.category") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.brand") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.product_type") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="product in products.data"
+                            :key="product.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                <input v-model="selectedIds" type="checkbox" :value="product.id" />
+                            </td>
+                            <td class="px-4 py-2">
+                                <a
+                                    :href="`/businesses/${business.id}/products/${product.id}`"
+                                    class="font-medium text-slate-900 hover:underline"
+                                >
+                                    {{ product.name_ar }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-2">{{ product.sku }}</td>
+                            <td class="px-4 py-2">{{ product.category?.name_ar ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ product.brand?.name ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ product.product_type }}</td>
+                            <td class="px-4 py-2">{{ product.status }}</td>
+                            <td class="px-4 py-2">
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        :href="`/businesses/${business.id}/products/${product.id}/edit`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("app.edit") }}
+                                    </a>
+                                    <button
+                                        v-if="product.status === 'active'"
+                                        type="button"
+                                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                        @click="archiveId = product.id"
+                                    >
+                                        {{ $t("catalog.archive_product") }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div v-if="products.last_page > 1" class="flex items-center gap-3 text-sm">
+                <a
+                    v-if="products.prev_page_url"
+                    :href="products.prev_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.previous") }}
+                </a>
+                <span>{{ products.current_page }} / {{ products.last_page }}</span>
+                <a
+                    v-if="products.next_page_url"
+                    :href="products.next_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.next") }}
+                </a>
+            </div>
         </div>
 
         <ConfirmDialog

@@ -46,6 +46,8 @@ return [
     // Settings
     'settings' => 'Settings',
     'edit_settings' => 'Edit settings',
+    'nav_sections' => 'Business sections',
+    'nav_finance' => 'Finance',
     'currency' => 'Currency',
     'fiscal_year_start' => 'Fiscal year start (month-day)',
     'fiscal_year_note' => 'Confirm the fiscal year start with your accountant before Phase 4.',

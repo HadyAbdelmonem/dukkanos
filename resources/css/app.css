@@ -1,13 +1,42 @@
 @import "tailwindcss";
 
+/* IBM Plex Sans Arabic + IBM Plex Sans, self-hosted via @fontsource
+   (weights 400/500/600/700 — the only weights the UI uses). The files
+   ship from node_modules and Vite bundles them into public/build, so
+   the font works offline with no Google Fonts CDN dependency (F12.6).
+   Choice (Dec 2026, researched): accounting/fintech type needs tabular
+   figures so columns of amounts align, and the Arabic UI needs a face
+   that stays clear at 14px in dense tables with a matching Latin
+   alphabet. IBM Plex Sans Arabic is the consensus pick for dashboards
+   and dense Arabic UI (clear at small sizes, narrow — more text fits
+   a table cell — Latin digits tabular by default, pairs natively with
+   IBM Plex Sans for English). Tajawal/Almarai/Readex Pro were ruled
+   out: proportional digits only, so price columns do not line up.
+   Cairo is kept as a headings alternative, not the UI face. */
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/700.css";
+
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../../storage/framework/views/*.php";
 
 @theme {
-    /* Instrument Sans is Latin-only; the Arabic-capable system fallbacks
-       (Segoe UI, Tahoma, Arial) render Arabic until a webfont is chosen
-       at the localization audit (F12.2). */
     --font-sans:
-        "Instrument Sans", "Segoe UI", Tahoma, Arial, ui-sans-serif, system-ui, sans-serif,
-        "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, Arial, ui-sans-serif,
+        system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+        "Noto Color Emoji";
+}
+
+@layer base {
+    /* Tabular figures everywhere: in an accounting app every number
+       sits in a column, and equal-width digits keep decimal points and
+       thousands separators aligned down the column. */
+    body {
+        font-variant-numeric: tabular-nums;
+    }
 }

@@ -15,7 +15,6 @@ return [
     'roll_damage' => 'Damage',
     'roll_scrap' => 'Scrap',
     'roll_return' => 'Return',
-    'Catalog',
     'categories' => 'Categories',
     'brands' => 'Brands',
     'products' => 'Products',

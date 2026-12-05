@@ -46,6 +46,8 @@ return [
     // Settings
     'settings' => 'الإعدادات',
     'edit_settings' => 'تعديل الإعدادات',
+    'nav_sections' => 'أقسام النشاط التجاري',
+    'nav_finance' => 'المالية',
     'currency' => 'العملة',
     'fiscal_year_start' => 'بداية السنة المالية (شهر-يوم)',
     'fiscal_year_note' => 'أكّد تاريخ بداية السنة المالية مع المحاسب قبل بدء المرحلة الرابعة.',

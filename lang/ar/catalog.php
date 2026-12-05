@@ -15,7 +15,6 @@ return [
     'roll_damage' => 'تلف',
     'roll_scrap' => 'خردة',
     'roll_return' => 'مرتجع',
-    'الكتالوج',
     'categories' => 'التصنيفات',
     'brands' => 'الماركات',
     'products' => 'المنتجات',

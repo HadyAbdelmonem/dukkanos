@@ -62,74 +62,139 @@ function confirmArchive(): void {
 
 <template>
     <AppLayout :title="$t('catalog.categories')">
-        <h1>{{ $t("catalog.categories") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <h1 class="text-2xl font-bold">{{ $t("catalog.categories") }}</h1>
 
-        <form @submit.prevent="submit">
-            <label>
-                {{ $t("catalog.name_ar") }}
-                <input v-model="form.name_ar" type="text" required />
-            </label>
-            <div v-if="form.errors.name_ar">{{ form.errors.name_ar }}</div>
-            <label>
-                {{ $t("catalog.name_en") }}
-                <input v-model="form.name_en" type="text" />
-            </label>
-            <div v-if="form.errors.name_en">{{ form.errors.name_en }}</div>
-            <label>
-                {{ $t("catalog.parent_category") }}
-                <select v-model="form.parent_id">
-                    <option value="">{{ $t("catalog.no_parent") }}</option>
-                    <option v-for="parent in parents" :key="parent.id" :value="parent.id">
-                        {{ parent.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="form.errors.parent_id">{{ form.errors.parent_id }}</div>
-            <button type="submit" :disabled="form.processing">
-                {{ $t("catalog.create_category") }}
-            </button>
-        </form>
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="name_ar" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.name_ar") }}
+                    </label>
+                    <input
+                        id="name_ar"
+                        v-model="form.name_ar"
+                        type="text"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name_ar }}
+                    </p>
+                </div>
+                <div>
+                    <label for="name_en" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.name_en") }}
+                    </label>
+                    <input
+                        id="name_en"
+                        v-model="form.name_en"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.name_en }}
+                    </p>
+                </div>
+                <div>
+                    <label for="parent_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.parent_category") }}
+                    </label>
+                    <select
+                        id="parent_id"
+                        v-model="form.parent_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("catalog.no_parent") }}</option>
+                        <option v-for="parent in parents" :key="parent.id" :value="parent.id">
+                            {{ parent.name_ar }}
+                        </option>
+                    </select>
+                    <p v-if="form.errors.parent_id" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.parent_id }}
+                    </p>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("catalog.create_category") }}
+                </button>
+            </form>
 
-        <EmptyState v-if="categories.data.length === 0" :title="$t('catalog.no_categories')" />
+            <EmptyState
+                v-if="categories.data.length === 0"
+                :title="$t('catalog.no_categories')"
+            />
 
-        <table v-else>
-            <thead>
-                <tr>
-                    <th>{{ $t("catalog.name_ar") }}</th>
-                    <th>{{ $t("catalog.status") }}</th>
-                    <th>{{ $t("catalog.products") }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="category in categories.data" :key="category.id">
-                    <td>{{ category.name_ar }}</td>
-                    <td>{{ category.status }}</td>
-                    <td>{{ category.products_count }}</td>
-                    <td>
-                        <a :href="`/businesses/${business.id}/categories/${category.id}/edit`">{{
-                            $t("app.edit")
-                        }}</a>
-                        <button
-                            v-if="category.status === 'active'"
-                            type="button"
-                            @click="archiveId = category.id"
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.name_ar") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.products") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="category in categories.data"
+                            :key="category.id"
+                            class="border-t border-slate-200"
                         >
-                            {{ $t("catalog.archive_category") }}
-                        </button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                            <td class="px-4 py-2 font-medium">{{ category.name_ar }}</td>
+                            <td class="px-4 py-2">{{ category.status }}</td>
+                            <td class="px-4 py-2">{{ category.products_count }}</td>
+                            <td class="px-4 py-2">
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        :href="`/businesses/${business.id}/categories/${category.id}/edit`"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("app.edit") }}
+                                    </a>
+                                    <button
+                                        v-if="category.status === 'active'"
+                                        type="button"
+                                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                        @click="archiveId = category.id"
+                                    >
+                                        {{ $t("catalog.archive_category") }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        <div v-if="categories.last_page > 1">
-            <a v-if="categories.prev_page_url" :href="categories.prev_page_url">{{
-                $t("app.previous")
-            }}</a>
-            <span>{{ categories.current_page }} / {{ categories.last_page }}</span>
-            <a v-if="categories.next_page_url" :href="categories.next_page_url">{{
-                $t("app.next")
-            }}</a>
+            <div v-if="categories.last_page > 1" class="flex items-center gap-3 text-sm">
+                <a
+                    v-if="categories.prev_page_url"
+                    :href="categories.prev_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.previous") }}
+                </a>
+                <span>{{ categories.current_page }} / {{ categories.last_page }}</span>
+                <a
+                    v-if="categories.next_page_url"
+                    :href="categories.next_page_url"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.next") }}
+                </a>
+            </div>
         </div>
 
         <ConfirmDialog

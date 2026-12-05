@@ -27,6 +27,9 @@ return [
     'nav' => [
         'home' => 'Home',
         'dashboard' => 'Dashboard',
+        'general' => 'General',
+        'account' => 'My account',
+        'menu' => 'Menu',
         'none' => 'None',
         'branch' => 'Branch',
         'currency' => 'Currency',

@@ -5669,3 +5669,217 @@ choice (R2/B2 was open). The restore drill still runs after deploy
   ALLOWED** in the meantime — one branch, old system as source of
   truth, daily compare of sales totals, cash/wallet balances and key
   stock, every discrepancy logged as a bug with root cause.
+
+## 176. CI run #22 GREEN on the docs push (5 Dec 2026 ~11:39 EET)
+
+Run #22 (https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47504436977)
+on the docs snapshot `968fb19b` (§174/§175): **all 9 jobs passed**
+(Backend Pest on MySQL 8.4: 1547 passed, 22056 assertions; Lint,
+PHPStan, Vitest 26, vue-tsc, Vite build, migrate:fresh + seed, security
+audit, E2E smoke; 10m 24s). The remote repository at `968fb19b` is
+verified on real MySQL 8.4. Recorded locally; rides with the next
+snapshot push.
+
+## 177. Catalog i18n bug — stray bare value broke the whole `catalog.*` namespace (5 Dec 2026 ~14:10 EET)
+
+Spotted from Hady's screenshot of the business page on his local
+machine: the nav pill showed the raw key `catalog.products` (and
+`catalog.categories` / `catalog.brands` the same) instead of Arabic.
+Root cause: `lang/ar/catalog.php:18` carried a stray bare value
+`'الكتالوج',` with no key — a leftover from F3.1 (`cd7b77d`) — and the
+same stray line existed in `lang/en/catalog.php:18` (`'Catalog',`).
+The PHP translator is unaffected by this (a keyed lookup still works),
+but the `laravel-vue-i18n` Vite plugin parses the PHP files with
+`php-parser`, and its `parseItem` only merges an array into an object
+when EVERY item has a key; one keyless item leaves the whole array as
+a JS list of single-key objects, so the flattener emitted
+`catalog.0.catalog`, `catalog.1.roll_cut_positive`, ... (232 mangled
+keys) and every `$t('catalog.*')` in the frontend rendered the raw
+key — business page pills, Products page title, Categories/Brands
+table headers, BulkPrices header. Verified against the generated
+`lang/php_ar.json` (232 mangled keys, no `catalog.products`) and by
+reproducing the parse with the loader directly. Fix: removed the stray
+line from both files. Regression test added to
+`tests/Feature/LocaleTest.php`: every lang file (ar + en) is scanned
+recursively and any bare STRING value inside an array that also has
+string keys fails the test — the rule is precise on purpose, because
+purely numeric arrays are legitimate lists (`digest.weekdays` 0–6)
+and numeric keys mapping to arrays are legitimate too (`errors.php`
+403/404/419/500 → title/message). Deliberate-failure proof: restoring
+the stray line fails the test (1 failed); removed → 6 passed (154
+assertions). Pint PASS on the test file. Frontend rebuild verified:
+the built bundle `public/build/assets/php_ar-*.js` now contains
+`catalog.products: المنتجات` with zero mangled keys. Full suite on the
+fix: **Pest 1549 passed (22189 assertions)**. Local commit pending
+push — Hady pulls + rebuilds (`npm.cmd run build`) to see it.
+
+## 178. Business page redesign — pill soup replaced by grouped cards (5 Dec 2026 ~15:45 EET)
+
+Hady reported from his local run: a scrollbar at the bottom of the
+business page, a broken arrow, and the section menus "stuck together"
+with no usable design — he wants each thing in its own box, stacked
+one under the other, easy to fill in. Root cause found in
+`resources/js/Pages/Business/Show.vue`: the header carried EIGHTEEN
+links/buttons in a single non-wrapping flex row (`flex shrink-0
+gap-2`, no `flex-wrap`) inside a `max-w-3xl` column — on any normal
+screen the row overflowed the page horizontally, which is the bottom
+scrollbar, and the pills sat crammed together with no grouping, which
+is the "stuck together" menus. Fix: the header now keeps only the two
+real actions (edit business, archive); the 18 links moved into a new
+"أقسام النشاط التجاري" section of THREE labelled cards stacked
+vertically — الإعدادات والتنظيم (setup, edit settings, members,
+roles, audit, privacy, attachments + the sandbox demo-data button),
+الكتالوج (products, categories, brands, units, price lists, bulk
+prices, search), المالية (cash accounts, approval rules) — each card
+a white rounded box with its links in a roomy 2-/3-column grid.
+Two new keys (`business.nav_sections`, `business.nav_finance`, ar +
+en). The settings summary grid is now single-column on phones
+(`grid-cols-1 sm:grid-cols-2`). Verification: `php -l` clean on both
+lang files, `vue-tsc` typecheck clean, ESLint clean on Show.vue,
+`npm run build` 7.67s, BusinessTest show test 1 passed (14
+assertions), LocaleTest 6 passed (154 assertions). The built bundle
+contains the new group titles. NOT yet verified visually in a browser
+— Hady will judge it live after pull + rebuild. OPEN: the "broken
+arrow" — there is no chevron/arrow icon anywhere in the Vue code
+(grepped) and the screenshots Hady sent with his message did not
+arrive in this chat, so the arrow is unidentified; asked him to
+resend the screenshots and point at the arrow. Local commit pending
+push together with the i18n fix (§177).
+
+## 179. Header overflow on narrow screens — the real bottom scrollbar (5 Dec 2026 ~16:05 EET)
+
+Hady's screenshots still would not deliver, so the app was inspected
+directly in this VM instead: a local run (Playwright + Chromium) of
+the real pages, logged in as the Test User, business created through
+the UI exactly like Hady did. Two separate horizontal-overflow causes
+found. (1) Desktop: the 18-pill row (§178, fixed). (2) Narrow
+screens: the `AppLayout` header nav — `flex items-center gap-4`
+with NO wrapping — measured 631px wide at a 390px viewport and forced
+the whole page to 751px wide, i.e. the bottom scrollbar on a phone or
+narrow window. Fix: `flex-wrap` on the header container and on the
+nav, so the links flow onto extra lines instead of pushing the page
+wider. Verified: business page at 390px now scrollW 390
+(hScroll false, was 751) and at 1280px scrollW 1280; the mobile
+screenshot shows the header wrapping into tidy lines with every link
+visible. The "broken arrow" is most plausibly the logout arrow icon
+in that same header — it was measured off-screen (left −114px) while
+the nav overflowed, i.e. cut off / half-visible; it is back on screen
+after the fix. Hady to confirm after pull + rebuild whether that was
+the arrow he meant. Also observed during the visual run: creating a
+business redirects the owner to 2FA enrollment (QR + 6-digit code) and
+every business page redirects there until enrollment is confirmed —
+Hady must already have completed it, since he reached the business
+page. Verification: `npm run build` 6.10s, ESLint clean on AppLayout,
+BusinessTest 7 passed (61 assertions). Local commit pending push
+together with §177 + §178.
+
+## 180. Catalog list pages restyled — Products / Brands / Categories (5 Dec 2026 ~16:20 EET)
+
+Hady's screenshots showed the three catalog list pages were completely
+unstyled: no Tailwind classes on ANY element (bare h1/form/label/
+input/select/button/table). On the Products page the whole toolbar ran
+together with zero gaps (`catalog.create_productcatalog.label_templates
+بحث في المنتجاتcatalog.importcatalog.export`), and the filter selects
+were bare text with a detached native chevron — that is the "broken
+arrow": a select with no border or padding, so its chevron floats on
+bare text instead of sitting inside a proper box. The Brands page
+showed the same crammed create row. Fix (logic/routes/labels all
+unchanged, classes + structure only, following the Members page
+pattern): Products — title row with a dark "منتج جديد" button, a
+spaced actions row (import/export/search/label templates), a labels
+card (copies input + print button), a filters card (three styled
+selects + تصفية button), a styled table inside a bordered card with
+horizontal-scroll containment, styled pagination. Brands / Categories
+— create form in a card (label above input, error text, dark submit),
+styled table card, styled pagination. Verification: `vue-tsc`
+typecheck clean, ESLint clean on all three files, `npm run build`
+8.04s, BrandTest + CategoryTest + ProductTest 18 passed (96
+assertions). Visual check in this VM (Playwright, real pages):
+Products/Brands/Categories at 1280px and Products at 390px all have
+zero horizontal overflow; the screenshots show spaced buttons, the
+selects as proper bordered boxes with their chevrons inside, and all
+labels in Arabic (the §177 i18n fix live in the build). The Members
+page Hady sent needs no change — it already follows this pattern and
+was the model. Local commit pending push together with §177–§179.
+
+## 181. Sidebar navigation + full-program overflow sweep (5 Dec 2026 ~16:25 EET)
+
+Hady approved the batch and asked for (1) a check of the whole
+program, (2) the bottom scrollbar gone everywhere, (3) the menus on
+the side, organized, with dropdown groups. Sidebar built in
+`resources/js/Layouts/AppLayout.vue`: the top nav row is gone; the
+menus now live in a sidebar on the side (right in RTL, `md:w-64`,
+sticky by layout) with grouped, collapsible sections — the business
+name at the top, then الإعدادات / الكتالوج / المالية (the same 18
+links, each group folding via its chevron), then عام (home,
+businesses, invites, help) and حسابي (profile, sessions, 2FA,
+logout). Business-aware: the business groups appear only on
+`/businesses/{id}/...` pages, derived from the URL + the page's
+business prop; the current link is highlighted. On mobile the sidebar
+hides behind a القائمة toggle in the slim header (language switch
+stays in the header). The business page's stacked nav-cards section
+was removed (the sidebar replaces it); the sandbox demo-data button
+moved back into the page header. Three new keys in `app.nav`
+(general/account/menu, ar + en). Overflow sweep in this VM
+(Playwright, real pages, 14 routes × 1280px + 390px = 28 checks):
+ZERO horizontal overflow anywhere — the bottom scrollbar is gone on
+every checked page. Verification so far: `php -l` clean, `vue-tsc`
+typecheck clean, ESLint clean, `npm run build` 7.01s, BusinessTest +
+LocaleTest 13 passed (215 assertions). Full program check (full Pest
+suite) running in the background at commit time; Pint + PHPStan +
+ESLint + Vitest follow after it. Local commit pending push together
+with §177–§180 — Hady reviews the sidebar screenshot first.
+
+## 182. UI font — IBM Plex Sans Arabic + IBM Plex Sans (5 Dec 2026 ~16:30 EET)
+
+Hady asked for a clear font fit for customers and what accounting
+programs use best. Researched (Dec 2026 guides, tested in real
+dashboards): financial/fintech type needs tabular figures — equal
+-width digits so amount columns align — and the Arabic UI needs a
+face that stays clear at 14px in dense tables with a matching Latin
+alphabet. The consensus pick for dashboards/dense Arabic UI is
+**IBM Plex Sans Arabic** (clear at small sizes, narrow so more text
+fits a table cell, Latin digits tabular by default, pairs natively
+with IBM Plex Sans for English, OFL free for commercial use).
+Ruled out: Tajawal / Almarai / Readex Pro (proportional digits only
+— price columns do not line up); Cairo is a headings font, not the
+UI face. This also settles the webfont choice deferred at F12.2
+(app.css carried a note that Instrument Sans is Latin-only and the
+Arabic fell back to Segoe UI/Tahoma). Implementation: self-hosted via
+`@fontsource/ibm-plex-sans-arabic` + `@fontsource/ibm-plex-sans`
+(weights 400/500/600/700), imported in `resources/css/app.css`,
+`--font-sans` set to the Plex stack, `font-variant-numeric:
+tabular-nums` on body so every number column aligns. No CDN
+dependency — the font works offline (F12.6) and Vite bundles the
+files into public/build (80 Plex woff2 files in the build).
+Verification: build 10.91s, Prettier clean, Playwright real-page
+check — `document.fonts.check('IBM Plex Sans Arabic')` true, body
+font-family starts with IBM Plex Sans Arabic, tabular-nums applied,
+no horizontal overflow; screenshots show the new letterforms.
+(The standalone "IBM Plex Sans" family reports not-loaded in the
+check because the Arabic family already supplies the identical Plex
+Latin glyphs, so the browser never needs the second file.)
+Full program check: full Pest suite **1549 passed (22199
+assertions)** on the sidebar tree; Pint + PHPStan + ESLint + Vitest
+running at commit time. Local commit pending push together with
+§177–§181 — Hady reviews the font preview first.
+
+## 183. Full program check COMPLETE — one real bug found and fixed (5 Dec 2026 ~16:40 EET)
+
+The full check Hady asked for (§181) finished: full Pest suite
+**1549 passed (22199 assertions)**; Pint **PASS, 1625 files**;
+PHPStan **0 errors**; ESLint **0 errors, 21 warnings — all
+pre-existing, none in the changed files** (Reconciliation props,
+CashSessions attribute order, PartyShow block order, Products/Show
+props, one test file); `npm run build` green; Vitest **27 passed**
+after one fix. The check earned its keep: Vitest caught a real bug
+my sidebar introduced — `AppLayout.vue` read `page.url` directly,
+and the AppLayout unit test mounts with a minimal `usePage` mock
+that has no `url`, so the layout crashed with `TypeError: Cannot
+read properties of undefined (reading 'match')`. Fix: the layout
+now reads the URL defensively (`page.url ?? ""`) and the test mock
+carries a `url`, plus a new test asserting the business sidebar
+groups (settings / catalog / finance) render on a business page.
+Verification after the fix: Vitest 14 files / 27 tests all passed,
+`vue-tsc` clean, ESLint clean on the touched files, build 5.76s.
+Local commit pending push together with §177–§182.

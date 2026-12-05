@@ -27,6 +27,9 @@ return [
     'nav' => [
         'home' => 'الرئيسية',
         'dashboard' => 'لوحة التحكم',
+        'general' => 'عام',
+        'account' => 'حسابي',
+        'menu' => 'القائمة',
         'none' => 'بدون',
         'branch' => 'الفرع',
         'currency' => 'العملة',
