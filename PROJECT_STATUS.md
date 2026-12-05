@@ -5287,3 +5287,36 @@ without `->nullable()` in 000230–000247; no TODO/FIXME/stub markers in
 changed files (the single grep hit is ISO code `XXX` as a test fixture);
 `IndexNameLengthTest` + `ForeignKeyNullabilityTest` green (part of the
 1547). Real MySQL 8.4 verification waits for CI after the push.
+
+## 170. CI run #20 — one MySQL-only failure, fixed (5 Dec 2026 ~09:50 EET)
+
+CI run #20 (https://github.com/HadyAbdelmonem/dukkanos/actions/runs/47494414892)
+on the Phases 14+15 push (`3d7b3fd6`): **8 of 9 jobs passed** (Lint,
+PHPStan, Vitest, vue-tsc, Vite build, migrate:fresh + seed, security
+audit, E2E smoke). The Backend job failed with **1 failed, 1546 passed
+(22038 assertions)**: `ProjectsTest` — "a project is created with a BOQ
+line and the code is sequential" — the project show page returned HTTP
+500 on MySQL: `SQLSTATE[42S22]: Column not found: 1054 Unknown column
+'name' in 'field list'` — `select id, name from products where
+products.id in (...)`, from `ProjectController::show` line 108 loading
+`boqLines.product:id,name`. The Product model has no `name` column (it
+is `name_ar` / `name_en`); every other product eager-load in the
+codebase already uses `name_ar` — this one line was missed in F15.2.
+
+Why it passed locally: SQLite's double-quoted-string fallback. Eloquent
+quotes identifiers with `"..."`, and when the quoted name matches no
+column SQLite treats it as a string literal instead of erroring — the
+query returned the literal `'name'` per row, the model loaded with
+`name_ar` null, and the test (which did not assert the product name)
+passed. Verified by direct query against the sqlite test schema.
+Lesson recorded in `~/AGENTS.md`.
+
+Fix: the eager load is now `boqLines.product:id,name_ar` (the progress
+mapper already read `->name_ar`), and the test now asserts
+`boq.0.product_name` equals the fixture product's `name_ar`, so SQLite
+catches this class of bug too. Deliberate-failure proof: reverting the
+column to `id,name` fails the strengthened test locally (1 failed at
+line 288); restored → green. ProjectsTest: 8 passed (89 assertions).
+Full verification + re-push under the same approval (CI-fix pushes
+follow the CI #13 precedent) are in progress; CI run #21 is the
+verification.

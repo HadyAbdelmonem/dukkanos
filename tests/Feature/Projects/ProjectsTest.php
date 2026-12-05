@@ -288,6 +288,7 @@ test('a project is created with a BOQ line and the code is sequential', function
     $response->assertInertia(fn ($page) => $page
         ->where('project.code', 'PRJ-0001')
         ->where('boq.0.description', 'Copper wire 3mm')
+        ->where('boq.0.product_name', $product->name_ar)
         ->where('boq.0.ordered', '10.000')
         ->where('boq.0.delivered', '0.000')
         ->where('boq.0.status', 'pending'));

@@ -105,7 +105,7 @@ final class ProjectController extends Controller
         $projectModel = $this->projectInBusiness((int) $businessModel->getKey(), $project);
         Gate::authorize('view', [Project::class, $businessModel, $projectModel]);
 
-        $projectModel->load(['customer:id,name,phone', 'boqLines.product:id,name', 'boqLines.unit:id,name_ar']);
+        $projectModel->load(['customer:id,name,phone', 'boqLines.product:id,name_ar', 'boqLines.unit:id,name_ar']);
         $fulfillment = app(ProjectFulfillmentService::class);
         $statement = app(ProjectStatementService::class)->statement($projectModel);
 
