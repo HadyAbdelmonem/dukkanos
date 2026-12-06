@@ -60,59 +60,81 @@ function receive(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ props.transfer.transfer_number }} —
-                {{ $t(`stock.statuses.${props.transfer.status}`) }}
-            </h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ props.transfer.transfer_number }} —
+                    {{ $t(`stock.statuses.${props.transfer.status}`) }}
+                </h1>
+            </div>
 
-            <ul class="flex flex-col gap-2">
-                <li v-for="line in props.transfer.lines" :key="line.id">
-                    {{ $t("stock.product") }} #{{ line.product_id }} — {{ $t("stock.quantity") }}:
-                    {{ line.quantity }} — {{ $t("stock.received") }}: {{ line.received_quantity }} —
-                    {{ $t("stock.damaged") }}: {{ line.damaged_quantity }} —
-                    {{ $t("stock.quarantined") }}: {{ line.quarantined_quantity }}
-                </li>
-            </ul>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <ul class="flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="line in props.transfer.lines"
+                        :key="line.id"
+                        class="rounded-lg bg-slate-50 px-3 py-2 font-medium"
+                    >
+                        {{ $t("stock.product") }} #{{ line.product_id }} —
+                        {{ $t("stock.quantity") }}: {{ line.quantity }} —
+                        {{ $t("stock.received") }}: {{ line.received_quantity }} —
+                        {{ $t("stock.damaged") }}: {{ line.damaged_quantity }} —
+                        {{ $t("stock.quarantined") }}: {{ line.quarantined_quantity }}
+                    </li>
+                </ul>
+            </div>
 
-            <div v-if="props.transfer.status === 'in_transit'" class="flex flex-col gap-4">
-                <div v-for="line in props.transfer.lines" :key="line.id" class="flex gap-2">
-                    <input
-                        v-model="receipts[line.id].received_quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('stock.received')"
-                        class="rounded border p-2"
-                    />
-                    <input
-                        v-model="receipts[line.id].damaged_quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('stock.damaged')"
-                        class="rounded border p-2"
-                    />
-                    <input
-                        v-model="receipts[line.id].quarantined_quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('stock.quarantined')"
-                        class="rounded border p-2"
-                    />
+            <div
+                v-if="props.transfer.status === 'in_transit'"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <div
+                    v-for="line in props.transfer.lines"
+                    :key="line.id"
+                    class="grid grid-cols-1 gap-3 sm:grid-cols-3"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("stock.received") }}
+                        <input
+                            v-model="receipts[line.id].received_quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("stock.damaged") }}
+                        <input
+                            v-model="receipts[line.id].damaged_quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("stock.quarantined") }}
+                        <input
+                            v-model="receipts[line.id].quarantined_quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
                 </div>
                 <button
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="receive"
                 >
                     {{ $t("stock.received") }}
                 </button>
             </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <button
                     v-if="props.transfer.status === 'pending_approval'"
                     type="button"
-                    class="rounded border px-2 py-1"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="post('approve')"
                 >
                     {{ $t("app.actions.approve") }}
@@ -120,7 +142,7 @@ function receive(): void {
                 <button
                     v-if="props.transfer.status === 'approved'"
                     type="button"
-                    class="rounded border px-2 py-1"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="post('dispatch')"
                 >
                     {{ $t("app.actions.dispatch") }}
@@ -132,7 +154,7 @@ function receive(): void {
                         props.transfer.status === 'approved'
                     "
                     type="button"
-                    class="rounded border px-2 py-1"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="post('cancel')"
                 >
                     {{ $t("app.actions.cancel") }}
@@ -140,7 +162,7 @@ function receive(): void {
                 <button
                     v-if="props.transfer.status === 'completed'"
                     type="button"
-                    class="rounded border px-2 py-1"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="post('reverse')"
                 >
                     {{ $t("app.actions.reverse") }}

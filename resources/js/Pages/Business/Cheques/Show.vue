@@ -184,13 +184,15 @@ function submitAttach() {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <h1 class="text-2xl font-bold">{{ props.cheque.document_number }}</h1>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                >
-                    {{ $t(`cheques.${props.cheque.status}`) }}
-                </span>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <h1 class="text-2xl font-bold">{{ props.cheque.document_number }}</h1>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`cheques.${props.cheque.status}`) }}
+                    </span>
+                </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -260,7 +262,7 @@ function submitAttach() {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("cheques.allocations") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.allocations") }}</h2>
                 <ul v-if="props.allocations.length > 0" class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="allocation in props.allocations"
@@ -278,7 +280,7 @@ function submitAttach() {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("cheques.movements") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.movements") }}</h2>
                 <ul v-if="props.movements.length > 0" class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="movement in props.movements"
@@ -301,7 +303,7 @@ function submitAttach() {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("cheques.journal") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.journal") }}</h2>
                 <div class="mt-2 flex flex-col gap-1 text-sm">
                     <a
                         v-if="props.receiptJournal"
@@ -336,7 +338,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitAttach"
             >
-                <h2 class="font-semibold">{{ $t("cheques.attachments") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.attachments") }}</h2>
                 <ul v-if="props.attachments.length > 0" class="flex flex-col gap-2 text-sm">
                     <li v-for="attachment in props.attachments" :key="attachment.id">
                         <a :href="attachment.download_url" class="underline">
@@ -377,7 +379,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitDeposit"
             >
-                <h2 class="font-semibold">{{ $t("cheques.deposit") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.deposit") }}</h2>
                 <select
                     v-model="depositForm.deposit_account_id"
                     required
@@ -406,7 +408,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitCollect"
             >
-                <h2 class="font-semibold">{{ $t("cheques.collect") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.collect") }}</h2>
                 <button
                     type="submit"
                     :disabled="collectForm.processing"
@@ -421,7 +423,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitBounce"
             >
-                <h2 class="font-semibold">{{ $t("cheques.bounce") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.bounce") }}</h2>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.reason") }}
@@ -459,7 +461,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitReturn"
             >
-                <h2 class="font-semibold">{{ $t("cheques.return") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.return") }}</h2>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.reason") }}
@@ -485,7 +487,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitEndorse"
             >
-                <h2 class="font-semibold">{{ $t("cheques.endorse") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.endorse") }}</h2>
                 <select
                     v-model="endorseForm.supplier_id"
                     required
@@ -564,7 +566,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitCancel"
             >
-                <h2 class="font-semibold">{{ $t("cheques.cancel") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.cancel") }}</h2>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.reason") }}
@@ -590,7 +592,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitClear"
             >
-                <h2 class="font-semibold">{{ $t("cheques.clear") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cheques.clear") }}</h2>
                 <button
                     type="submit"
                     :disabled="clearForm.processing"

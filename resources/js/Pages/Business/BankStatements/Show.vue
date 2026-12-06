@@ -94,8 +94,8 @@ function complete(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("bank_statements.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.account.name_ar }} · {{ props.statement.period_from }} —
@@ -112,70 +112,89 @@ function complete(): void {
                 </p>
             </div>
 
-            <table class="w-full border-collapse text-sm">
-                <thead>
-                    <tr class="border-b text-start">
-                        <th class="p-2 text-start">{{ $t("bank_statements.date") }}</th>
-                        <th class="p-2 text-start">{{ $t("bank_statements.reference") }}</th>
-                        <th class="p-2 text-start">{{ $t("bank_statements.description") }}</th>
-                        <th class="p-2 text-end">{{ $t("bank_statements.amount") }}</th>
-                        <th class="p-2 text-start">{{ $t("bank_statements.status") }}</th>
-                        <th class="p-2 text-start"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="item in props.items" :key="item.id" class="border-b">
-                        <td class="p-2">{{ item.occurred_on }}</td>
-                        <td class="p-2">{{ item.reference ?? "—" }}</td>
-                        <td class="p-2">{{ item.description ?? "—" }}</td>
-                        <td class="p-2 text-end">{{ item.amount }}</td>
-                        <td class="p-2">
-                            {{
-                                item.match
-                                    ? $t("bank_statements.matched")
-                                    : $t("bank_statements.unmatched")
-                            }}
-                        </td>
-                        <td class="p-2">
-                            <button
-                                v-if="
-                                    props.canManage &&
-                                    props.statement.status === 'draft' &&
-                                    !item.match
-                                "
-                                type="button"
-                                class="text-sm text-cyan-700"
-                                @click="pickItem(item.id)"
-                            >
-                                {{ $t("bank_statements.match") }}
-                            </button>
-                            <button
-                                v-if="
-                                    props.canManage &&
-                                    props.statement.status === 'draft' &&
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("bank_statements.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("bank_statements.reference") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("bank_statements.description") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("bank_statements.amount") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("bank_statements.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="item in props.items"
+                            :key="item.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ item.occurred_on }}</td>
+                            <td class="px-4 py-2">{{ item.reference ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ item.description ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ item.amount }}</td>
+                            <td class="px-4 py-2">
+                                {{
                                     item.match
-                                "
-                                type="button"
-                                class="text-sm text-red-600"
-                                @click="unmatchLine(item.id)"
-                            >
-                                {{ $t("bank_statements.unmatch") }}
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                                        ? $t("bank_statements.matched")
+                                        : $t("bank_statements.unmatched")
+                                }}
+                            </td>
+                            <td class="px-4 py-2">
+                                <button
+                                    v-if="
+                                        props.canManage &&
+                                        props.statement.status === 'draft' &&
+                                        !item.match
+                                    "
+                                    type="button"
+                                    class="text-sm text-cyan-700"
+                                    @click="pickItem(item.id)"
+                                >
+                                    {{ $t("bank_statements.match") }}
+                                </button>
+                                <button
+                                    v-if="
+                                        props.canManage &&
+                                        props.statement.status === 'draft' &&
+                                        item.match
+                                    "
+                                    type="button"
+                                    class="text-sm text-red-600"
+                                    @click="unmatchLine(item.id)"
+                                >
+                                    {{ $t("bank_statements.unmatch") }}
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-            <div v-if="props.selectedItemId !== null && props.statement.status === 'draft'">
-                <h2 class="font-semibold">{{ $t("bank_statements.candidates") }}</h2>
-                <p v-if="props.candidates.length === 0" class="mt-1 text-sm text-slate-500">
+            <div
+                v-if="props.selectedItemId !== null && props.statement.status === 'draft'"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <h2 class="text-base font-semibold">{{ $t("bank_statements.candidates") }}</h2>
+                <p v-if="props.candidates.length === 0" class="mt-3 text-sm text-slate-500">
                     {{ $t("bank_statements.no_candidates") }}
                 </p>
-                <ul v-else class="mt-2 flex flex-col gap-2">
+                <ul v-else class="mt-3 flex flex-col gap-2">
                     <li
                         v-for="candidate in props.candidates"
                         :key="candidate.id"
-                        class="flex items-center justify-between rounded border p-3 text-sm"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm"
                     >
                         <span>
                             {{ candidate.movement_number }} · {{ candidate.transaction_at }} ·
@@ -185,7 +204,7 @@ function complete(): void {
                         <button
                             v-if="props.canManage"
                             type="button"
-                            class="rounded bg-cyan-600 px-3 py-1 text-sm font-semibold text-white"
+                            class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
                             @click="matchLine(props.selectedItemId as number, candidate.id)"
                         >
                             {{ $t("bank_statements.match") }}
@@ -196,42 +215,42 @@ function complete(): void {
 
             <form
                 v-if="props.canManage && props.statement.status === 'draft'"
-                class="flex flex-col gap-4 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="addLine"
             >
-                <h2 class="font-semibold">{{ $t("bank_statements.add_line") }}</h2>
-                <div class="flex flex-wrap gap-3">
-                    <label class="flex flex-col gap-1 text-sm">
+                <h2 class="text-base font-semibold">{{ $t("bank_statements.add_line") }}</h2>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.date") }}
                         <input
                             v-model="addForm.occurred_on"
                             type="date"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <label class="flex flex-col gap-1 text-sm">
+                    <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.reference") }}
                         <input
                             v-model="addForm.reference"
                             type="text"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <label class="flex flex-col gap-1 text-sm">
+                    <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.description") }}
                         <input
                             v-model="addForm.description"
                             type="text"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <label class="flex flex-col gap-1 text-sm">
+                    <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.amount") }}
                         <input
                             v-model="addForm.amount"
                             type="number"
                             step="0.0001"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                 </div>
@@ -240,7 +259,7 @@ function complete(): void {
                 </span>
                 <button
                     type="submit"
-                    class="w-fit rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="addForm.processing"
                 >
                     {{ $t("bank_statements.add_line") }}
@@ -260,7 +279,7 @@ function complete(): void {
                 <button
                     v-else
                     type="button"
-                    class="rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="complete"
                 >
                     {{ $t("bank_statements.complete") }}

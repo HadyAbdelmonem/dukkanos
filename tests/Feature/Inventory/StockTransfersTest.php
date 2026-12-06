@@ -8,6 +8,7 @@ use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Support\RoleTemplates;
+use App\Modules\Catalog\Models\Product;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Actions\ApproveStockTransferAction;
 use App\Modules\Inventory\Actions\CancelStockTransferAction;
@@ -322,4 +323,29 @@ it('renders the transfers pages and refuses a user without stock.manage', functi
     get("/businesses/{$business->getKey()}/inventory/transfers")->assertForbidden();
 
     actingAs($owner);
+});
+
+it('lists the active products for the picker and hides archived ones', function (): void {
+    [$business] = stockTransfersBusiness();
+
+    $product = createProduct([
+        'business_id' => $business->getKey(),
+        'name_ar' => 'لمبة LED',
+        'sku' => 'LED-9W',
+    ]);
+    createProduct([
+        'business_id' => $business->getKey(),
+        'name_ar' => 'لمبة قديمة',
+        'sku' => 'LED-OLD',
+        'status' => Product::STATUS_ARCHIVED,
+    ]);
+
+    get("/businesses/{$business->getKey()}/inventory/transfers/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Inventory/TransferCreate')
+            ->has('products', 1)
+            ->where('products.0.id', (int) $product->getKey())
+            ->where('products.0.name_ar', 'لمبة LED')
+            ->where('products.0.sku', 'LED-9W'));
 });

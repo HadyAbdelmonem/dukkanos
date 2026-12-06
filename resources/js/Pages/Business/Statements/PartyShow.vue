@@ -65,7 +65,7 @@ function printStatement(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h1 class="text-2xl font-bold">{{ $t("statements.statement") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.statement.party.name }} ({{ props.statement.party.code }})
@@ -73,7 +73,7 @@ function printStatement(): void {
                 <p class="mt-1 text-sm text-slate-500">{{ props.from }} — {{ props.to }}</p>
                 <button
                     type="button"
-                    class="no-print mt-3 rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="no-print mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="printStatement"
                 >
                     {{ $t("statements.print") }}
@@ -82,14 +82,14 @@ function printStatement(): void {
                     v-if="props.whatsappUrl !== null"
                     :href="props.whatsappUrl"
                     target="_blank"
-                    class="no-print mt-3 inline-block rounded border px-4 py-2 text-sm"
+                    class="no-print mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("statements.share_whatsapp") }}
                 </a>
                 <a
                     :href="`/businesses/${props.business.id}/parties/${props.partyType}/${props.partyId}/statement/pdf?from=${props.from}&to=${props.to}`"
                     target="_blank"
-                    class="no-print mt-3 inline-block rounded border px-4 py-2 text-sm"
+                    class="no-print mt-3 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("statements.statement_pdf") }}
                 </a>
@@ -101,32 +101,50 @@ function printStatement(): void {
                 message=""
             />
 
-            <table v-else class="w-full border-collapse text-sm">
-                <thead>
-                    <tr class="border-b text-start">
-                        <th class="py-2 text-start">{{ $t("app.date") }}</th>
-                        <th class="py-2 text-start">{{ $t("statements.document") }}</th>
-                        <th class="py-2 text-start">{{ $t("statements.currency") }}</th>
-                        <th class="py-2 text-end">{{ $t("app.debit") }}</th>
-                        <th class="py-2 text-end">{{ $t("app.credit") }}</th>
-                        <th class="py-2 text-end">{{ $t("statements.running_balance") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="(line, index) in props.statement.lines"
-                        :key="index"
-                        class="border-b"
-                    >
-                        <td class="py-2">{{ line.date }}</td>
-                        <td class="py-2">{{ line.number ?? $t(`statements.${line.type}`) }}</td>
-                        <td class="py-2">{{ line.currency }}</td>
-                        <td class="py-2 text-end">{{ line.debit }}</td>
-                        <td class="py-2 text-end">{{ line.credit }}</td>
-                        <td class="py-2 text-end font-semibold">{{ line.running_balance }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("app.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("statements.document") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("statements.currency") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("app.debit") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("app.credit") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("statements.running_balance") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="(line, index) in props.statement.lines"
+                            :key="index"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ line.date }}</td>
+                            <td class="px-4 py-2">
+                                {{ line.number ?? $t(`statements.${line.type}`) }}
+                            </td>
+                            <td class="px-4 py-2">{{ line.currency }}</td>
+                            <td class="px-4 py-2 text-end">{{ line.debit }}</td>
+                            <td class="px-4 py-2 text-end">{{ line.credit }}</td>
+                            <td class="px-4 py-2 text-end font-semibold">
+                                {{ line.running_balance }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <p class="text-sm font-semibold">
                 {{ $t("statements.closing_balance") }}: {{ props.statement.closing_balance }}
@@ -136,28 +154,38 @@ function printStatement(): void {
                 <h2 class="mb-2 text-sm font-semibold">
                     {{ $t("statements.currency_balances") }}
                 </h2>
-                <table class="w-full border-collapse text-sm">
-                    <thead>
-                        <tr class="border-b text-start">
-                            <th class="py-2 text-start">{{ $t("statements.currency") }}</th>
-                            <th class="py-2 text-end">{{ $t("statements.charges") }}</th>
-                            <th class="py-2 text-end">{{ $t("statements.payments") }}</th>
-                            <th class="py-2 text-end">{{ $t("statements.closing") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in props.statement.currency_balances"
-                            :key="row.currency"
-                            class="border-b"
-                        >
-                            <td class="py-2">{{ row.currency }}</td>
-                            <td class="py-2 text-end">{{ row.charges }}</td>
-                            <td class="py-2 text-end">{{ row.payments }}</td>
-                            <td class="py-2 text-end font-semibold">{{ row.closing }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <table class="w-full border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("statements.currency") }}
+                                </th>
+                                <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                    {{ $t("statements.charges") }}
+                                </th>
+                                <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                    {{ $t("statements.payments") }}
+                                </th>
+                                <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                    {{ $t("statements.closing") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in props.statement.currency_balances"
+                                :key="row.currency"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">{{ row.currency }}</td>
+                                <td class="px-4 py-2 text-end">{{ row.charges }}</td>
+                                <td class="px-4 py-2 text-end">{{ row.payments }}</td>
+                                <td class="px-4 py-2 text-end font-semibold">{{ row.closing }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </AppLayout>

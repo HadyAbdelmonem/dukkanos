@@ -34,10 +34,16 @@ interface PreviewRow {
     clamped: boolean;
 }
 
+interface SupplierOption {
+    id: number;
+    name: string;
+}
+
 const props = defineProps<{
     business: { id: number; name: string };
     categories: CategoryOption[];
     brands: BrandOption[];
+    suppliers: SupplierOption[];
     batches: BatchRow[];
     preview?: PreviewRow[];
     previewInput?: Record<string, unknown>;
@@ -46,7 +52,7 @@ const props = defineProps<{
 const form = useForm({
     category_id: "",
     brand_id: "",
-    supplier_id: "",
+    supplier_id: "" as string | number,
     mode: "percentage",
     amount: "",
     rounding_step: "0.5",
@@ -84,8 +90,10 @@ function confirmUndo(): void {
 
 <template>
     <AppLayout :title="$t('pricing.bulk_title')">
-        <div class="mx-auto flex max-w-5xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("pricing.bulk_title") }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("pricing.bulk_title") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -126,13 +134,20 @@ function confirmUndo(): void {
                         <label for="supplier_id" class="block text-sm font-medium text-slate-700">
                             {{ $t("pricing.filter_supplier") }}
                         </label>
-                        <input
+                        <select
                             id="supplier_id"
                             v-model="form.supplier_id"
-                            type="number"
-                            min="1"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        >
+                            <option value="">—</option>
+                            <option
+                                v-for="supplier in suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
                     </div>
                     <div>
                         <label for="mode" class="block text-sm font-medium text-slate-700">
@@ -279,7 +294,7 @@ function confirmUndo(): void {
         <ConfirmDialog
             :open="undoBatchId !== null"
             :title="$t('pricing.undo')"
-            :message="$t('pricing.undo')"
+            :message="$t('pricing.undo_confirm')"
             @cancel="undoBatchId = null"
             @confirm="confirmUndo"
         />

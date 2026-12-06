@@ -90,12 +90,17 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-md flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ $t("business.edit_settings") }} — {{ props.business.name }}
-            </h1>
+        <div class="mx-auto flex w-full max-w-md flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ $t("business.edit_settings") }} — {{ props.business.name }}
+                </h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
                 <div>
                     <label for="currency" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.currency") }}
@@ -545,7 +550,7 @@ function submit(): void {
                     </p>
                 </div>
 
-                <h2 class="text-lg font-semibold text-slate-900">
+                <h2 class="text-base font-semibold">
                     {{ $t("business.print_section") }}
                 </h2>
 

@@ -147,29 +147,31 @@ const cancelPromise = (promiseId: number): void => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold">
-                        {{ props.customer.name }}
-                    </h1>
-                    <p class="text-sm text-slate-500">
-                        {{ $t("collections.outstanding") }}:
-                        {{ props.outstanding }}
-                    </p>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold">
+                            {{ props.customer.name }}
+                        </h1>
+                        <p class="text-sm text-slate-500">
+                            {{ $t("collections.outstanding") }}:
+                            {{ props.outstanding }}
+                        </p>
+                    </div>
+                    <a
+                        :href="`/businesses/${props.business.id}/collections`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
+                    >
+                        {{ $t("collections.worklist") }}
+                    </a>
                 </div>
-                <a
-                    :href="`/businesses/${props.business.id}/collections`"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
-                >
-                    {{ $t("collections.worklist") }}
-                </a>
             </div>
 
             <div
                 v-if="props.overdue"
                 class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-                <h2 class="font-bold">{{ $t("collections.worklist") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.worklist") }}</h2>
                 <div
                     v-for="invoice in props.overdue.invoices"
                     :key="invoice.id"
@@ -194,7 +196,7 @@ const cancelPromise = (promiseId: number): void => {
                 v-if="props.canManage"
                 class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-                <h2 class="font-bold">{{ $t("collections.new_promise") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.new_promise") }}</h2>
                 <form class="mt-3 grid grid-cols-2 gap-3 text-sm" @submit.prevent="submitPromise">
                     <div>
                         <label class="block text-xs text-slate-500">{{
@@ -246,7 +248,7 @@ const cancelPromise = (promiseId: number): void => {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-bold">{{ $t("collections.promises") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.promises") }}</h2>
                 <div
                     v-for="promise in props.promises"
                     :key="promise.id"
@@ -283,7 +285,7 @@ const cancelPromise = (promiseId: number): void => {
                 v-if="props.canManage"
                 class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-                <h2 class="font-bold">{{ $t("collections.new_note") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.new_note") }}</h2>
                 <form class="mt-3 grid grid-cols-2 gap-3 text-sm" @submit.prevent="submitNote">
                     <div>
                         <label class="block text-xs text-slate-500">{{
@@ -339,7 +341,7 @@ const cancelPromise = (promiseId: number): void => {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-bold">{{ $t("collections.notes") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.notes") }}</h2>
                 <div
                     v-for="note in props.notes"
                     :key="note.id"
@@ -357,7 +359,7 @@ const cancelPromise = (promiseId: number): void => {
                 v-if="props.canManage"
                 class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-                <h2 class="font-bold">{{ $t("collections.new_reminder") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.new_reminder") }}</h2>
                 <form class="mt-3 grid grid-cols-2 gap-3 text-sm" @submit.prevent="submitReminder">
                     <div>
                         <label class="block text-xs text-slate-500">{{
@@ -399,7 +401,7 @@ const cancelPromise = (promiseId: number): void => {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-bold">{{ $t("collections.reminders") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("collections.reminders") }}</h2>
                 <div
                     v-for="reminder in props.reminders"
                     :key="reminder.id"

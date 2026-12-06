@@ -79,8 +79,10 @@ function clearFilters(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div
+                class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <div>
                     <h1 class="text-2xl font-bold">{{ $t("audit.title") }}</h1>
                     <p class="mt-1 text-sm text-slate-500">{{ $t("audit.subtitle") }}</p>
@@ -210,16 +212,16 @@ function clearFilters(): void {
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("audit.date") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("audit.actor") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("audit.action") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("audit.entity") }}
                             </th>
                         </tr>

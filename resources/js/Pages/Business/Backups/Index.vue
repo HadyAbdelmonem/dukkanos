@@ -99,8 +99,10 @@ function testDrive(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("backups.title") }}</h1>
+        <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("backups.title") }}</h1>
+            </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
                 <p class="text-slate-600">{{ $t("backups.destination") }}: {{ destination }}</p>
@@ -251,25 +253,25 @@ function testDrive(): void {
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("backups.intended_at") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("backups.status") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("backups.size") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("backups.checksum") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("backups.drive") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("backups.failure_reason") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700"></th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
                         </tr>
                     </thead>
                     <tbody>

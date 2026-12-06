@@ -102,26 +102,28 @@ const nextStatuses: Record<string, string[]> = {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ props.warranty.warranty_number }}</h1>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <a
                         :href="`/businesses/${props.business.id}/sales/warranties/${props.warranty.id}/print`"
                         target="_blank"
-                        class="rounded border px-4 py-2"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("warranty.print_card") }}
                     </a>
                     <a
                         :href="`/businesses/${props.business.id}/sales/warranties`"
-                        class="rounded border px-4 py-2"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("warranty.warranties") }}
                     </a>
                 </div>
             </div>
 
-            <div class="rounded border p-4">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <p>
                     <span class="font-bold">{{ $t("warranty.status") }}: </span>
                     <span v-if="props.warranty.status === 'voided'">{{
@@ -176,15 +178,15 @@ const nextStatuses: Record<string, string[]> = {
                 </p>
             </div>
 
-            <div class="rounded border p-4">
-                <h2 class="mb-3 text-lg font-bold">{{ $t("warranty.claims") }}</h2>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="mb-3 text-base font-semibold">{{ $t("warranty.claims") }}</h2>
                 <p v-if="props.warranty.claims.length === 0" class="text-sm text-slate-500">
                     {{ $t("warranty.no_claims") }}
                 </p>
                 <div
                     v-for="claim in props.warranty.claims"
                     :key="claim.id"
-                    class="mb-3 rounded border p-3"
+                    class="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <p>
                         <span class="font-bold">{{ $t(`warranty.${claim.status}`) }}</span>
@@ -193,12 +195,12 @@ const nextStatuses: Record<string, string[]> = {
                     <p v-if="claim.resolution_notes !== null" class="text-sm">
                         {{ claim.resolution_notes }}
                     </p>
-                    <div v-if="props.canManage" class="mt-2 flex gap-2">
+                    <div v-if="props.canManage" class="mt-2 flex flex-wrap gap-2">
                         <button
                             v-for="next in nextStatuses[claim.status] ?? []"
                             :key="next"
                             type="button"
-                            class="rounded border px-3 py-1 text-sm"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="changeClaimStatus(claim.id, next)"
                         >
                             {{ $t(`warranty.${next}`) }}
@@ -215,7 +217,7 @@ const nextStatuses: Record<string, string[]> = {
                         {{ $t("warranty.description") }}
                         <textarea
                             v-model="claimForm.description"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             rows="2"
                         ></textarea>
                     </label>
@@ -225,7 +227,7 @@ const nextStatuses: Record<string, string[]> = {
                     <button
                         type="submit"
                         :disabled="claimForm.processing || claimForm.description.trim() === ''"
-                        class="w-fit rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                        class="w-fit rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                         {{ $t("warranty.file_claim") }}
                     </button>
@@ -234,28 +236,32 @@ const nextStatuses: Record<string, string[]> = {
 
             <form
                 v-if="props.canManage && props.warranty.status === 'active'"
-                class="flex flex-col gap-4 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="saveEdit"
             >
-                <h2 class="text-lg font-bold">{{ $t("sales.edit") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.edit") }}</h2>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.serial_number") }}
                     <input
                         v-model="editForm.serial_number"
                         type="text"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.lot_number") }}
-                    <input v-model="editForm.lot_number" type="text" class="rounded border p-2" />
+                    <input
+                        v-model="editForm.lot_number"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_start_date") }}
                     <input
                         v-model="editForm.coverage_start_date"
                         type="date"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
@@ -263,14 +269,14 @@ const nextStatuses: Record<string, string[]> = {
                     <input
                         v-model="editForm.coverage_end_date"
                         type="date"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.terms") }}
                     <textarea
                         v-model="editForm.terms"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="3"
                     ></textarea>
                 </label>
@@ -283,7 +289,7 @@ const nextStatuses: Record<string, string[]> = {
                 <button
                     type="submit"
                     :disabled="editForm.processing"
-                    class="w-fit rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                    class="w-fit rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("app.save") }}
                 </button>
@@ -291,13 +297,17 @@ const nextStatuses: Record<string, string[]> = {
 
             <form
                 v-if="props.canManage && props.warranty.status === 'active'"
-                class="flex flex-col gap-2 rounded border p-4"
+                class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="voidCard"
             >
-                <h2 class="text-lg font-bold">{{ $t("warranty.void_warranty") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("warranty.void_warranty") }}</h2>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.void_reason") }}
-                    <input v-model="voidForm.void_reason" type="text" class="rounded border p-2" />
+                    <input
+                        v-model="voidForm.void_reason"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
                 <div v-if="voidForm.errors.void_reason" class="text-sm text-red-600">
                     {{ voidForm.errors.void_reason }}
@@ -305,7 +315,7 @@ const nextStatuses: Record<string, string[]> = {
                 <button
                     type="submit"
                     :disabled="voidForm.processing || voidForm.void_reason.trim() === ''"
-                    class="w-fit rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50"
+                    class="w-fit rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
                     {{ $t("warranty.void_warranty") }}
                 </button>

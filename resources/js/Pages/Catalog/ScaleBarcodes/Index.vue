@@ -60,8 +60,10 @@ function submitParse(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("catalog.scale_barcodes") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("catalog.scale_barcodes") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -166,6 +168,9 @@ function submitParse(): void {
                 @submit.prevent="submitParse"
             >
                 <div>
+                    <label for="parse_barcode" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.barcode") }}
+                    </label>
                     <input
                         id="parse_barcode"
                         v-model="parseForm.barcode"

@@ -41,7 +41,9 @@ function seed(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("accounting.account_mappings") }}</h1>
                 <div class="flex gap-2">
                     <button
@@ -60,7 +62,9 @@ function seed(): void {
                 </div>
             </div>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">
                     {{ $t("accounting.mapping_group_control") }}
                 </h2>
@@ -73,9 +77,11 @@ function seed(): void {
                         />
                     </li>
                 </ul>
-            </div>
+            </section>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">
                     {{ $t("accounting.mapping_group_cash_account") }}
                 </h2>
@@ -88,7 +94,7 @@ function seed(): void {
                         />
                     </li>
                 </ul>
-            </div>
+            </section>
         </div>
     </AppLayout>
 </template>

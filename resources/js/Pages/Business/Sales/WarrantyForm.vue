@@ -85,12 +85,20 @@ function submit(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("warranty.register") }}</h1>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("warranty.register") }}</h1>
+            </div>
 
-            <form class="flex flex-col gap-4 rounded border p-4" @submit.prevent="submit">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.invoice") }}
-                    <select class="rounded border p-2" @change="onInvoiceChange">
+                    <select
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        @change="onInvoiceChange"
+                    >
                         <option value="0">{{ $t("warranty.choose_invoice") }}</option>
                         <option
                             v-for="invoice in props.invoices"
@@ -104,7 +112,10 @@ function submit(): void {
 
                 <label v-if="selectedInvoiceId !== null" class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.choose_line") }}
-                    <select v-model.number="form.sales_invoice_line_id" class="rounded border p-2">
+                    <select
+                        v-model.number="form.sales_invoice_line_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="0">{{ $t("warranty.choose_line") }}</option>
                         <option v-for="line in invoiceLines" :key="line.id" :value="line.id">
                             {{ line.product?.name_ar }} — {{ line.unit_quantity }}
@@ -119,18 +130,26 @@ function submit(): void {
 
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.serial_number") }}
-                    <input v-model="form.serial_number" type="text" class="rounded border p-2" />
+                    <input
+                        v-model="form.serial_number"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.lot_number") }}
-                    <input v-model="form.lot_number" type="text" class="rounded border p-2" />
+                    <input
+                        v-model="form.lot_number"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_start_date") }}
                     <input
                         v-model="form.coverage_start_date"
                         type="date"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
@@ -138,12 +157,16 @@ function submit(): void {
                     <input
                         v-model="form.coverage_end_date"
                         type="date"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.terms") }}
-                    <textarea v-model="form.terms" class="rounded border p-2" rows="3"></textarea>
+                    <textarea
+                        v-model="form.terms"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        rows="3"
+                    ></textarea>
                 </label>
 
                 <div v-if="form.errors.sales_invoice_line_id" class="text-sm text-red-600">
@@ -159,7 +182,7 @@ function submit(): void {
                 <button
                     type="submit"
                     :disabled="form.processing || form.sales_invoice_line_id === 0"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("warranty.register") }}
                 </button>

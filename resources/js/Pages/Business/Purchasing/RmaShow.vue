@@ -80,80 +80,146 @@ function deleteAttachment(attachmentId: number): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ props.rma.document_number }}</h1>
-            <p>{{ $t("purchasing.status") }}: {{ $t(`purchasing.${props.rma.status}`) }}</p>
-            <p>{{ $t("purchasing.supplier") }}: {{ props.rma.supplier?.name ?? "—" }}</p>
-            <p>{{ $t("purchasing.warehouse") }}: {{ props.rma.warehouse?.name ?? "—" }}</p>
-            <p v-if="props.rma.quarantine_warehouse !== null">
-                {{ $t("purchasing.quarantine_warehouse") }}:
-                {{ props.rma.quarantine_warehouse.name }}
-            </p>
-            <p>{{ $t("purchasing.total_amount") }}: {{ props.rma.total_amount }}</p>
-            <p v-if="props.rma.reason">{{ $t("purchasing.reason") }}: {{ props.rma.reason }}</p>
-            <p v-if="props.rma.customer_return_reference">
-                {{ $t("purchasing.customer_return_reference") }}:
-                {{ props.rma.customer_return_reference }}
-            </p>
-            <p v-if="props.rma.warranty_until">
-                {{ $t("purchasing.warranty_until") }}: {{ props.rma.warranty_until }}
-            </p>
-            <p v-if="props.rma.out_of_warranty">
-                {{ $t("purchasing.out_of_warranty") }}:
-                {{ props.rma.out_of_warranty_reason ?? "—" }}
-            </p>
-            <p v-if="props.rma.rejected_disposition">
-                {{ $t("purchasing.rejected_disposition") }}:
-                {{ $t(`purchasing.${props.rma.rejected_disposition}`) }}
-            </p>
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <h1 class="text-2xl font-bold">{{ props.rma.document_number }}</h1>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`purchasing.${props.rma.status}`) }}
+                    </span>
+                </div>
+                <dl
+                    class="mt-4 grid grid-cols-[140px_1fr] gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-sm"
+                >
+                    <dt class="text-slate-500">{{ $t("purchasing.supplier") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.rma.supplier?.name ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.warehouse") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.rma.warehouse?.name ?? "—" }}
+                    </dd>
+                    <dt v-if="props.rma.quarantine_warehouse !== null" class="text-slate-500">
+                        {{ $t("purchasing.quarantine_warehouse") }}
+                    </dt>
+                    <dd
+                        v-if="props.rma.quarantine_warehouse !== null"
+                        class="font-medium text-slate-900"
+                    >
+                        {{ props.rma.quarantine_warehouse.name }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.total_amount") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ props.rma.total_amount }}</dd>
+                    <dt v-if="props.rma.reason" class="text-slate-500">
+                        {{ $t("purchasing.reason") }}
+                    </dt>
+                    <dd v-if="props.rma.reason" class="font-medium text-slate-900">
+                        {{ props.rma.reason }}
+                    </dd>
+                    <dt v-if="props.rma.customer_return_reference" class="text-slate-500">
+                        {{ $t("purchasing.customer_return_reference") }}
+                    </dt>
+                    <dd
+                        v-if="props.rma.customer_return_reference"
+                        class="font-medium text-slate-900"
+                    >
+                        {{ props.rma.customer_return_reference }}
+                    </dd>
+                    <dt v-if="props.rma.warranty_until" class="text-slate-500">
+                        {{ $t("purchasing.warranty_until") }}
+                    </dt>
+                    <dd v-if="props.rma.warranty_until" class="font-medium text-slate-900">
+                        {{ props.rma.warranty_until }}
+                    </dd>
+                    <dt v-if="props.rma.out_of_warranty" class="text-slate-500">
+                        {{ $t("purchasing.out_of_warranty") }}
+                    </dt>
+                    <dd v-if="props.rma.out_of_warranty" class="font-medium text-slate-900">
+                        {{ props.rma.out_of_warranty_reason ?? "—" }}
+                    </dd>
+                    <dt v-if="props.rma.rejected_disposition" class="text-slate-500">
+                        {{ $t("purchasing.rejected_disposition") }}
+                    </dt>
+                    <dd v-if="props.rma.rejected_disposition" class="font-medium text-slate-900">
+                        {{ $t(`purchasing.${props.rma.rejected_disposition}`) }}
+                    </dd>
+                </dl>
+            </div>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("purchasing.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.cost_snapshot") }}</th>
-                        <th class="border p-2 text-start">
-                            {{ $t("purchasing.defect_description") }}
-                        </th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.serial_number") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.rma.lines" :key="line.id">
-                        <td class="border p-2">{{ line.product?.name_ar ?? "—" }}</td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.cost_snapshot }}</td>
-                        <td class="border p-2">{{ line.defect_description ?? "—" }}</td>
-                        <td class="border p-2">{{ line.serial_number ?? "—" }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.lines") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.product") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.quantity") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.cost_snapshot") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.defect_description") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.serial_number") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in props.rma.lines"
+                                :key="line.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">{{ line.product?.name_ar ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                                <td class="px-4 py-2">{{ line.cost_snapshot }}</td>
+                                <td class="px-4 py-2">{{ line.defect_description ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ line.serial_number ?? "—" }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-            <div v-if="props.attachments.length > 0">
-                <h2 class="font-bold">{{ $t("attachments.title") }}</h2>
-                <ul>
+            <section
+                v-if="props.attachments.length > 0"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <h2 class="text-base font-semibold">{{ $t("attachments.title") }}</h2>
+                <ul class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="attachment in props.attachments"
                         :key="attachment.id"
-                        class="flex items-center gap-2"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
-                        {{ attachment.original_name }}
+                        <span class="font-medium">{{ attachment.original_name }}</span>
                         <button
                             v-if="props.canDelete"
                             type="button"
-                            class="text-red-700 underline"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteAttachment(attachment.id)"
                         >
-                            ✕
+                            {{ $t("app.delete") }}
                         </button>
                     </li>
                 </ul>
-            </div>
+            </section>
 
-            <form v-if="props.canManage" class="flex gap-2" @submit.prevent="upload">
+            <form
+                v-if="props.canManage"
+                class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="upload"
+            >
                 <input
                     type="file"
+                    class="text-sm"
                     @change="
                         (event) => {
                             const target = event.target as HTMLInputElement;
@@ -161,7 +227,10 @@ function deleteAttachment(attachmentId: number): void {
                         }
                     "
                 />
-                <button type="submit" class="rounded border px-3 py-1">
+                <button
+                    type="submit"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
                     {{ $t("purchasing.upload_attachment") }}
                 </button>
             </form>
@@ -170,7 +239,7 @@ function deleteAttachment(attachmentId: number): void {
                 <button
                     v-if="props.rma.status === 'draft'"
                     type="button"
-                    class="rounded bg-cyan-700 px-3 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="log"
                 >
                     {{ $t("purchasing.log") }}
@@ -178,34 +247,49 @@ function deleteAttachment(attachmentId: number): void {
                 <button
                     v-if="props.rma.status === 'logged'"
                     type="button"
-                    class="rounded bg-cyan-700 px-3 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="send"
                 >
                     {{ $t("purchasing.send") }}
                 </button>
                 <form
                     v-if="props.rma.status === 'sent'"
-                    class="flex flex-wrap items-center gap-2"
+                    class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                     @submit.prevent="resolve"
                 >
-                    <select v-model="resolveForm.outcome" class="rounded border p-2">
-                        <option value="replaced">{{ $t("purchasing.replaced") }}</option>
-                        <option value="credited">{{ $t("purchasing.credited") }}</option>
-                        <option value="repaired">{{ $t("purchasing.repaired") }}</option>
-                        <option value="rejected">{{ $t("purchasing.rejected") }}</option>
-                    </select>
-                    <select
-                        v-if="resolveForm.outcome === 'rejected'"
-                        v-model="resolveForm.disposition"
-                        class="rounded border p-2"
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.outcome") }}
+                        </label>
+                        <select
+                            v-model="resolveForm.outcome"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="replaced">{{ $t("purchasing.replaced") }}</option>
+                            <option value="credited">{{ $t("purchasing.credited") }}</option>
+                            <option value="repaired">{{ $t("purchasing.repaired") }}</option>
+                            <option value="rejected">{{ $t("purchasing.rejected") }}</option>
+                        </select>
+                    </div>
+                    <div v-if="resolveForm.outcome === 'rejected'">
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.disposition") }}
+                        </label>
+                        <select
+                            v-model="resolveForm.disposition"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="write_off">{{ $t("purchasing.write_off") }}</option>
+                            <option value="return_to_customer">
+                                {{ $t("purchasing.return_to_customer") }}
+                            </option>
+                            <option value="sell_as_is">{{ $t("purchasing.sell_as_is") }}</option>
+                        </select>
+                    </div>
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     >
-                        <option value="write_off">{{ $t("purchasing.write_off") }}</option>
-                        <option value="return_to_customer">
-                            {{ $t("purchasing.return_to_customer") }}
-                        </option>
-                        <option value="sell_as_is">{{ $t("purchasing.sell_as_is") }}</option>
-                    </select>
-                    <button type="submit" class="rounded bg-cyan-700 px-3 py-2 text-white">
                         {{ $t("purchasing.resolve") }}
                     </button>
                 </form>
@@ -214,7 +298,7 @@ function deleteAttachment(attachmentId: number): void {
                         ['replaced', 'credited', 'repaired', 'rejected'].includes(props.rma.status)
                     "
                     type="button"
-                    class="rounded border px-3 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="close"
                 >
                     {{ $t("purchasing.close") }}

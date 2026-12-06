@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
+import AppLayout from "../../../../Layouts/AppLayout.vue";
 
 interface RateRow {
     rate: string | null;
@@ -86,226 +87,286 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
 </script>
 
 <template>
-    <div class="space-y-6 p-6">
-        <div>
-            <h1 class="text-2xl font-bold">{{ $t("vat_returns.title") }}</h1>
-            <p class="text-sm text-slate-500">{{ $t("vat_returns.subtitle") }}</p>
-        </div>
-
-        <div
-            v-if="!vatEnabled"
-            class="rounded border border-amber-200 bg-amber-50 p-4 text-amber-800"
-        >
-            {{ $t("vat_returns.vat_disabled") }}
-        </div>
-
-        <template v-else>
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">{{ $t("vat_returns.period") }}</div>
-                    <div class="font-semibold">
-                        {{ props.return.period_start }} — {{ props.return.period_end }}
-                    </div>
-                    <div class="text-sm text-slate-500">
-                        {{ $t("vat_returns.due_date") }}: {{ props.return.due_date }}
-                    </div>
-                </div>
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">{{ $t("vat_returns.status") }}</div>
-                    <div class="font-semibold">{{ $t(`vat_returns.${props.return.status}`) }}</div>
-                    <div v-if="props.return.filed_at" class="text-sm text-slate-500">
-                        {{ $t("vat_returns.filed_at") }}: {{ props.return.filed_at }}
-                    </div>
-                </div>
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">{{ $t("vat_returns.output_vat") }}</div>
-                    <div class="font-semibold">{{ props.return.output.total }}</div>
-                    <div class="text-sm text-slate-500">
-                        {{ $t("vat_returns.gl_output") }}: {{ props.return.gl.output }}
-                    </div>
-                </div>
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">{{ $t("vat_returns.input_vat") }}</div>
-                    <div class="font-semibold">{{ props.return.input.total }}</div>
-                    <div class="text-sm text-slate-500">
-                        {{ $t("vat_returns.gl_input") }}: {{ props.return.gl.input }}
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">
-                        {{ $t("vat_returns.carried_forward_in") }}
-                    </div>
-                    <div class="font-semibold">{{ props.return.carried_forward_in }}</div>
-                </div>
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">
-                        {{ $t("vat_returns.carried_forward_out") }}
-                    </div>
-                    <div class="font-semibold">{{ props.return.carried_forward_out }}</div>
-                </div>
-                <div class="rounded border p-4">
-                    <div class="text-sm text-slate-500">{{ $t("vat_returns.net_payable") }}</div>
-                    <div class="text-xl font-bold">{{ props.return.net_payable }}</div>
-                </div>
+    <AppLayout>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("vat_returns.title") }}</h1>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("vat_returns.subtitle") }}</p>
             </div>
 
             <div
-                class="rounded border p-4"
-                :class="
-                    props.return.reconciled
-                        ? 'border-emerald-200 bg-emerald-50'
-                        : 'border-red-200 bg-red-50'
-                "
+                v-if="!vatEnabled"
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
             >
-                <div class="font-semibold">
-                    {{
+                {{ $t("vat_returns.vat_disabled") }}
+            </div>
+
+            <template v-else>
+                <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">{{ $t("vat_returns.period") }}</div>
+                        <div class="font-semibold">
+                            {{ props.return.period_start }} — {{ props.return.period_end }}
+                        </div>
+                        <div class="text-sm text-slate-500">
+                            {{ $t("vat_returns.due_date") }}: {{ props.return.due_date }}
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">{{ $t("vat_returns.status") }}</div>
+                        <div class="font-semibold">
+                            {{ $t(`vat_returns.${props.return.status}`) }}
+                        </div>
+                        <div v-if="props.return.filed_at" class="text-sm text-slate-500">
+                            {{ $t("vat_returns.filed_at") }}: {{ props.return.filed_at }}
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">{{ $t("vat_returns.output_vat") }}</div>
+                        <div class="font-semibold">{{ props.return.output.total }}</div>
+                        <div class="text-sm text-slate-500">
+                            {{ $t("vat_returns.gl_output") }}: {{ props.return.gl.output }}
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">{{ $t("vat_returns.input_vat") }}</div>
+                        <div class="font-semibold">{{ props.return.input.total }}</div>
+                        <div class="text-sm text-slate-500">
+                            {{ $t("vat_returns.gl_input") }}: {{ props.return.gl.input }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">
+                            {{ $t("vat_returns.carried_forward_in") }}
+                        </div>
+                        <div class="font-semibold">{{ props.return.carried_forward_in }}</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">
+                            {{ $t("vat_returns.carried_forward_out") }}
+                        </div>
+                        <div class="font-semibold">{{ props.return.carried_forward_out }}</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                        <div class="text-sm text-slate-500">
+                            {{ $t("vat_returns.net_payable") }}
+                        </div>
+                        <div class="text-xl font-bold">{{ props.return.net_payable }}</div>
+                    </div>
+                </div>
+
+                <div
+                    class="rounded-xl border px-4 py-4"
+                    :class="
                         props.return.reconciled
-                            ? $t("vat_returns.reconciled")
-                            : $t("vat_returns.not_reconciled")
-                    }}
-                </div>
-                <div class="text-sm">
-                    {{ $t("vat_returns.difference") }} — {{ $t("vat_returns.output_vat") }}:
-                    {{ props.return.differences.output }}, {{ $t("vat_returns.input_vat") }}:
-                    {{ props.return.differences.input }}
-                </div>
-            </div>
-
-            <div class="rounded border p-4">
-                <h2 class="mb-2 font-semibold">
-                    {{ $t("vat_returns.by_rate") }} — {{ $t("vat_returns.output_vat") }}
-                </h2>
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-start text-slate-500">
-                            <th class="py-1">{{ trans("vat_returns.rate_taxed") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.net") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.tax") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in props.return.output.by_rate"
-                            :key="`${row.rate}-${row.label}`"
-                            class="border-t"
-                        >
-                            <td class="py-1">
-                                {{
-                                    row.rate === null
-                                        ? $t("vat_returns.rate_no_rate")
-                                        : `${row.rate}% (${$t(`vat_returns.rate_${row.label}`)})`
-                                }}
-                            </td>
-                            <td class="py-1">{{ row.net }}</td>
-                            <td class="py-1">{{ row.tax }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="rounded border p-4">
-                <h2 class="mb-2 font-semibold">
-                    {{ $t("vat_returns.by_rate") }} — {{ $t("vat_returns.input_vat") }}
-                </h2>
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-start text-slate-500">
-                            <th class="py-1">{{ trans("vat_returns.rate_taxed") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.net") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.tax") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in props.return.input.by_rate"
-                            :key="`${row.rate}-${row.label}`"
-                            class="border-t"
-                        >
-                            <td class="py-1">
-                                {{
-                                    row.rate === null
-                                        ? $t("vat_returns.rate_no_rate")
-                                        : `${row.rate}% (${$t(`vat_returns.rate_${row.label}`)})`
-                                }}
-                            </td>
-                            <td class="py-1">{{ row.net }}</td>
-                            <td class="py-1">{{ row.tax }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div v-for="key in sourceKeys" :key="key" class="rounded border p-4">
-                <h2 class="mb-2 font-semibold">
-                    {{ $t(`vat_returns.${key}`) }} — {{ sourceTotal(key) }}
-                </h2>
-                <table v-if="documentsFor(key).length > 0" class="w-full text-sm">
-                    <thead>
-                        <tr class="text-start text-slate-500">
-                            <th class="py-1">{{ $t("vat_returns.document_number") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.date") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.net") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.tax") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="doc in documentsFor(key)" :key="doc.id" class="border-t">
-                            <td class="py-1">{{ doc.document_number }}</td>
-                            <td class="py-1">{{ doc.date }}</td>
-                            <td class="py-1">{{ doc.net }}</td>
-                            <td class="py-1">{{ doc.tax }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p v-else class="text-sm text-slate-500">—</p>
-            </div>
-
-            <div
-                v-if="props.return.unmatched_gl_lines.length > 0"
-                class="rounded border border-red-200 bg-red-50 p-4"
-            >
-                <h2 class="mb-1 font-semibold">{{ $t("vat_returns.unmatched_gl_lines") }}</h2>
-                <p class="mb-2 text-sm">{{ $t("vat_returns.unmatched_gl_lines_hint") }}</p>
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-start text-slate-500">
-                            <th class="py-1">{{ $t("vat_returns.document_number") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.date") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.source_type") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.debit") }}</th>
-                            <th class="py-1">{{ $t("vat_returns.credit") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="line in props.return.unmatched_gl_lines"
-                            :key="line.entry_id"
-                            class="border-t"
-                        >
-                            <td class="py-1">{{ line.document_number }}</td>
-                            <td class="py-1">{{ line.date }}</td>
-                            <td class="py-1">{{ line.source_type }}</td>
-                            <td class="py-1">{{ line.debit }}</td>
-                            <td class="py-1">{{ line.credit }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div v-if="props.return.status === 'draft'" class="rounded border p-4">
-                <p class="mb-3 text-sm text-slate-600">{{ $t("vat_returns.file_confirm") }}</p>
-                <button
-                    type="button"
-                    class="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
-                    :disabled="fileForm.processing"
-                    @click="fileReturn"
+                            ? 'border-emerald-200 bg-emerald-50'
+                            : 'border-red-200 bg-red-50'
+                    "
                 >
-                    {{ $t("vat_returns.file") }}
-                </button>
-            </div>
-        </template>
-    </div>
+                    <div class="font-semibold">
+                        {{
+                            props.return.reconciled
+                                ? $t("vat_returns.reconciled")
+                                : $t("vat_returns.not_reconciled")
+                        }}
+                    </div>
+                    <div class="text-sm">
+                        {{ $t("vat_returns.difference") }} — {{ $t("vat_returns.output_vat") }}:
+                        {{ props.return.differences.output }}, {{ $t("vat_returns.input_vat") }}:
+                        {{ props.return.differences.input }}
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                    <h2 class="text-base font-semibold">
+                        {{ $t("vat_returns.by_rate") }} — {{ $t("vat_returns.output_vat") }}
+                    </h2>
+                    <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-start">
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ trans("vat_returns.rate_taxed") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.net") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.tax") }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="row in props.return.output.by_rate"
+                                    :key="`${row.rate}-${row.label}`"
+                                    class="border-t border-slate-200"
+                                >
+                                    <td class="px-4 py-2">
+                                        {{
+                                            row.rate === null
+                                                ? $t("vat_returns.rate_no_rate")
+                                                : `${row.rate}% (${$t(`vat_returns.rate_${row.label}`)})`
+                                        }}
+                                    </td>
+                                    <td class="px-4 py-2">{{ row.net }}</td>
+                                    <td class="px-4 py-2">{{ row.tax }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                    <h2 class="text-base font-semibold">
+                        {{ $t("vat_returns.by_rate") }} — {{ $t("vat_returns.input_vat") }}
+                    </h2>
+                    <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-start">
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ trans("vat_returns.rate_taxed") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.net") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.tax") }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="row in props.return.input.by_rate"
+                                    :key="`${row.rate}-${row.label}`"
+                                    class="border-t border-slate-200"
+                                >
+                                    <td class="px-4 py-2">
+                                        {{
+                                            row.rate === null
+                                                ? $t("vat_returns.rate_no_rate")
+                                                : `${row.rate}% (${$t(`vat_returns.rate_${row.label}`)})`
+                                        }}
+                                    </td>
+                                    <td class="px-4 py-2">{{ row.net }}</td>
+                                    <td class="px-4 py-2">{{ row.tax }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div
+                    v-for="key in sourceKeys"
+                    :key="key"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+                >
+                    <h2 class="text-base font-semibold">
+                        {{ $t(`vat_returns.${key}`) }} — {{ sourceTotal(key) }}
+                    </h2>
+                    <div
+                        v-if="documentsFor(key).length > 0"
+                        class="mt-3 overflow-x-auto rounded-xl border border-slate-200"
+                    >
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-start">
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.document_number") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.date") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.net") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.tax") }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="doc in documentsFor(key)"
+                                    :key="doc.id"
+                                    class="border-t border-slate-200"
+                                >
+                                    <td class="px-4 py-2">{{ doc.document_number }}</td>
+                                    <td class="px-4 py-2">{{ doc.date }}</td>
+                                    <td class="px-4 py-2">{{ doc.net }}</td>
+                                    <td class="px-4 py-2">{{ doc.tax }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else class="mt-3 text-sm text-slate-500">—</p>
+                </div>
+
+                <div
+                    v-if="props.return.unmatched_gl_lines.length > 0"
+                    class="rounded-xl border border-red-200 bg-red-50 px-4 py-4"
+                >
+                    <h2 class="text-base font-semibold">
+                        {{ $t("vat_returns.unmatched_gl_lines") }}
+                    </h2>
+                    <p class="mb-2 text-sm">{{ $t("vat_returns.unmatched_gl_lines_hint") }}</p>
+                    <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-start">
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.document_number") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.date") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.source_type") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.debit") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.credit") }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="line in props.return.unmatched_gl_lines"
+                                    :key="line.entry_id"
+                                    class="border-t border-slate-200"
+                                >
+                                    <td class="px-4 py-2">{{ line.document_number }}</td>
+                                    <td class="px-4 py-2">{{ line.date }}</td>
+                                    <td class="px-4 py-2">{{ line.source_type }}</td>
+                                    <td class="px-4 py-2">{{ line.debit }}</td>
+                                    <td class="px-4 py-2">{{ line.credit }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div
+                    v-if="props.return.status === 'draft'"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+                >
+                    <p class="mb-3 text-sm text-slate-600">{{ $t("vat_returns.file_confirm") }}</p>
+                    <button
+                        type="button"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                        :disabled="fileForm.processing"
+                        @click="fileReturn"
+                    >
+                        {{ $t("vat_returns.file") }}
+                    </button>
+                </div>
+            </template>
+        </div>
+    </AppLayout>
 </template>

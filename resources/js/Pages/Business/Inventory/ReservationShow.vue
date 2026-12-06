@@ -29,37 +29,49 @@ function post(action: string, data: { quantity?: string } = {}): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ props.reservation.reservation_number }} —
-                {{ $t(`stock.statuses.${props.reservation.status}`) }}
-            </h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ props.reservation.reservation_number }} —
+                    {{ $t(`stock.statuses.${props.reservation.status}`) }}
+                </h1>
+            </div>
 
-            <p>
-                {{ $t("stock.quantity") }}: {{ props.reservation.quantity }} —
-                {{ $t("stock.released") }}: {{ props.reservation.released_quantity }} —
-                {{ $t("stock.consumed") }}: {{ props.reservation.consumed_quantity }}
-            </p>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <p class="text-sm">
+                    {{ $t("stock.quantity") }}:
+                    <span class="font-medium">{{ props.reservation.quantity }}</span> —
+                    {{ $t("stock.released") }}:
+                    <span class="font-medium">{{ props.reservation.released_quantity }}</span> —
+                    {{ $t("stock.consumed") }}:
+                    <span class="font-medium">{{ props.reservation.consumed_quantity }}</span>
+                </p>
+            </div>
 
-            <div v-if="props.reservation.status === 'active'" class="flex flex-col gap-4">
-                <div class="flex gap-2">
-                    <input
-                        v-model="quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('stock.quantity')"
-                        class="rounded border p-2"
-                    />
+            <div
+                v-if="props.reservation.status === 'active'"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto]">
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("stock.quantity") }}
+                        <input
+                            v-model="quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
                     <button
                         type="button"
-                        class="rounded border px-2 py-1"
+                        class="self-end rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="post('release', { quantity })"
                     >
                         {{ $t("stock.release") }}
                     </button>
                     <button
                         type="button"
-                        class="rounded bg-cyan-700 px-4 py-2 text-white"
+                        class="self-end rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                         @click="post('consume', { quantity })"
                     >
                         {{ $t("stock.consume") }}
@@ -67,7 +79,7 @@ function post(action: string, data: { quantity?: string } = {}): void {
                 </div>
                 <button
                     type="button"
-                    class="w-fit rounded border px-2 py-1"
+                    class="w-fit rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="post('cancel')"
                 >
                     {{ $t("app.actions.cancel") }}

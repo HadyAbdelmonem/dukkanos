@@ -39,16 +39,16 @@ function reverse(movement: MovementRow): void {
                 <li
                     v-for="movement in props.movements.data"
                     :key="movement.id"
-                    class="flex items-center justify-between gap-2"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                 >
-                    <span>
+                    <span class="text-sm font-medium">
                         {{ $t(`stock.movement_types.${movement.movement_type}`) }} —
                         {{ movement.base_quantity }}
                     </span>
                     <button
                         v-if="props.canManage"
                         type="button"
-                        class="rounded border px-2 py-1"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="reverse(movement)"
                     >
                         {{ $t("app.actions.reverse") }}
@@ -58,6 +58,7 @@ function reverse(movement: MovementRow): void {
 
             <Link
                 :href="`/businesses/${props.business.id}/warehouses/${props.warehouse.id}/balances`"
+                class="text-sm font-medium text-cyan-700 hover:underline"
             >
                 {{ $t("stock.balances") }}
             </Link>

@@ -83,13 +83,15 @@ function submitAttach() {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <h1 class="text-2xl font-bold">{{ props.record.document_number }}</h1>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                >
-                    {{ $t(`owner_transactions.${props.record.status}`) }}
-                </span>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <h1 class="text-2xl font-bold">{{ props.record.document_number }}</h1>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`owner_transactions.${props.record.status}`) }}
+                    </span>
+                </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -154,7 +156,7 @@ function submitAttach() {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("owner_transactions.movements") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("owner_transactions.movements") }}</h2>
                 <ul class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="movement in props.movements"
@@ -177,7 +179,7 @@ function submitAttach() {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("owner_transactions.journal") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("owner_transactions.journal") }}</h2>
                 <div class="mt-2 flex flex-col gap-1 text-sm">
                     <a
                         v-if="props.journal"
@@ -203,10 +205,10 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitAttach"
             >
-                <h2 class="font-semibold">{{ $t("owner_transactions.attachments") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("owner_transactions.attachments") }}</h2>
                 <ul v-if="props.attachments.length > 0" class="flex flex-col gap-2 text-sm">
                     <li v-for="attachment in props.attachments" :key="attachment.id">
-                        <a :href="attachment.download_url" class="underline">
+                        <a :href="attachment.download_url" class="text-cyan-700 underline">
                             {{ attachment.original_name }}
                         </a>
                         <span class="text-xs text-slate-500">
@@ -244,7 +246,7 @@ function submitAttach() {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitReverse"
             >
-                <h2 class="font-semibold">{{ $t("owner_transactions.reverse") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("owner_transactions.reverse") }}</h2>
                 <div>
                     <label for="reason" class="block text-sm font-medium text-slate-700">
                         {{ $t("owner_transactions.reverse_reason") }}

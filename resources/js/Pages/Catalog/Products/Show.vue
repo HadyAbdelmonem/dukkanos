@@ -286,7 +286,7 @@ function submitSupplierCode(): void {
     supplierCodeForm
         .transform((data) => ({
             ...data,
-            supplier_id: data.supplier_id.trim() === "" ? null : Number(data.supplier_id),
+            supplier_id: data.supplier_id === "" ? null : Number(data.supplier_id),
             supplier_name: data.supplier_name.trim() === "" ? null : data.supplier_name.trim(),
         }))
         .post(`${base}/supplier-codes`, {
@@ -959,11 +959,19 @@ function confirmDeleteAlias(): void {
                 >
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("catalog.supplier_id") }}
-                        <input
+                        <select
                             v-model="supplierCodeForm.supplier_id"
-                            type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        >
+                            <option value="">—</option>
+                            <option
+                                v-for="supplier in suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("catalog.supplier_code") }}

@@ -38,26 +38,31 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("warranty.warranties") }}</h1>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <a
                         v-if="props.canManage"
                         :href="`/businesses/${props.business.id}/sales/warranties/create`"
-                        class="rounded bg-cyan-700 px-4 py-2 text-white"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     >
                         {{ $t("warranty.register") }}
                     </a>
                     <a
                         :href="`/businesses/${props.business.id}/sales/invoices`"
-                        class="rounded border px-4 py-2"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("sales.invoices") }}
                     </a>
                 </div>
             </div>
 
-            <form method="get" class="flex flex-wrap items-end gap-2 rounded border p-3">
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.search_placeholder") }}
                     <input
@@ -65,12 +70,15 @@ const props = defineProps<{
                         name="q"
                         :value="props.filters.q ?? ''"
                         :placeholder="$t('warranty.search_placeholder')"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.status") }}
-                    <select name="status" class="rounded border p-2">
+                    <select
+                        name="status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("sales.all") }}</option>
                         <option
                             v-for="status in props.statuses"
@@ -84,7 +92,10 @@ const props = defineProps<{
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.expired_label") }}
-                    <select name="expired" class="rounded border p-2">
+                    <select
+                        name="expired"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("sales.all") }}</option>
                         <option value="1" :selected="props.filters.expired === '1'">
                             {{ $t("warranty.expired_label") }}
@@ -94,63 +105,87 @@ const props = defineProps<{
                         </option>
                     </select>
                 </label>
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.filters") }}
                 </button>
             </form>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("warranty.warranty_number") }}</th>
-                        <th class="border p-2 text-start">{{ $t("warranty.customer") }}</th>
-                        <th class="border p-2 text-start">{{ $t("warranty.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("warranty.invoice") }}</th>
-                        <th class="border p-2 text-start">{{ $t("warranty.serial_number") }}</th>
-                        <th class="border p-2 text-start">{{ $t("warranty.coverage") }}</th>
-                        <th class="border p-2 text-start">{{ $t("warranty.status") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="warranty in props.warranties.data" :key="warranty.id">
-                        <td class="border p-2">
-                            <a
-                                :href="`/businesses/${props.business.id}/sales/warranties/${warranty.id}`"
-                                class="text-cyan-700 underline"
-                            >
-                                {{ warranty.warranty_number }}
-                            </a>
-                        </td>
-                        <td class="border p-2">{{ warranty.customer?.name }}</td>
-                        <td class="border p-2">{{ warranty.product?.name_ar }}</td>
-                        <td class="border p-2">
-                            <a
-                                v-if="warranty.invoice !== null"
-                                :href="`/businesses/${props.business.id}/sales/invoices/${warranty.invoice.id}`"
-                                class="text-cyan-700 underline"
-                            >
-                                {{ warranty.invoice.document_number }}
-                            </a>
-                            <span v-else>—</span>
-                        </td>
-                        <td class="border p-2">{{ warranty.serial_number ?? "—" }}</td>
-                        <td class="border p-2">
-                            {{ warranty.coverage_start_date }} — {{ warranty.coverage_end_date }}
-                        </td>
-                        <td class="border p-2">
-                            <span v-if="warranty.status === 'voided'">{{
-                                $t("warranty.voided_label")
-                            }}</span>
-                            <span v-else-if="warranty.is_expired">{{
-                                $t("warranty.expired_label")
-                            }}</span>
-                            <span v-else>{{ $t("warranty.active") }}</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.warranty_number") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.customer") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.invoice") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.serial_number") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.coverage") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("warranty.status") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="warranty in props.warranties.data"
+                            :key="warranty.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                <a
+                                    :href="`/businesses/${props.business.id}/sales/warranties/${warranty.id}`"
+                                    class="text-cyan-700 underline"
+                                >
+                                    {{ warranty.warranty_number }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-2">{{ warranty.customer?.name }}</td>
+                            <td class="px-4 py-2">{{ warranty.product?.name_ar }}</td>
+                            <td class="px-4 py-2">
+                                <a
+                                    v-if="warranty.invoice !== null"
+                                    :href="`/businesses/${props.business.id}/sales/invoices/${warranty.invoice.id}`"
+                                    class="text-cyan-700 underline"
+                                >
+                                    {{ warranty.invoice.document_number }}
+                                </a>
+                                <span v-else>—</span>
+                            </td>
+                            <td class="px-4 py-2">{{ warranty.serial_number ?? "—" }}</td>
+                            <td class="px-4 py-2">
+                                {{ warranty.coverage_start_date }} —
+                                {{ warranty.coverage_end_date }}
+                            </td>
+                            <td class="px-4 py-2">
+                                <span v-if="warranty.status === 'voided'">{{
+                                    $t("warranty.voided_label")
+                                }}</span>
+                                <span v-else-if="warranty.is_expired">{{
+                                    $t("warranty.expired_label")
+                                }}</span>
+                                <span v-else>{{ $t("warranty.active") }}</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a
                     v-for="link in props.warranties.links"
                     :key="link.label"

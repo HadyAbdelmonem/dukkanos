@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\CableRollEvent;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Identity\Models\User;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\actingAs;
@@ -259,4 +260,23 @@ it('shows the roll detail with its events', function () {
             ->where('roll.roll_code', 'ROLL-0001')
             ->where('roll.status', 'opened')
             ->has('events', 2));
+});
+
+it('passes active suppliers to the cable roll create page', function () {
+    [$business, $owner, $product] = rollProduct();
+    actingAs($owner);
+
+    Supplier::factory()->create(['business_id' => $business->getKey(), 'name' => 'Active Supplier']);
+    Supplier::factory()->create([
+        'business_id' => $business->getKey(),
+        'name' => 'Blocked Supplier',
+        'status' => Supplier::STATUS_BLOCKED,
+    ]);
+
+    get(rollsUrl($business->getKey()).'/create')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Catalog/CableRolls/Create')
+            ->has('suppliers', 1)
+            ->where('suppliers.0.name', 'Active Supplier'));
 });

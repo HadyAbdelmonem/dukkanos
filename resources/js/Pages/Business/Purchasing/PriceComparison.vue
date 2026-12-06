@@ -27,21 +27,31 @@ const props = defineProps<{
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-5xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("purchasing.price_comparison") }}</h1>
                 <a
                     :href="`/businesses/${props.business.id}/purchasing/price-comparison/export`"
-                    class="rounded border px-3 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("app.export") }}
                 </a>
             </div>
 
-            <form method="get" class="flex flex-wrap gap-4">
-                <label class="flex flex-col gap-1">
-                    <span>{{ $t("purchasing.product") }}</span>
-                    <select name="product_id" class="rounded border p-2">
+            <form
+                method="get"
+                class="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 sm:grid-cols-3"
+            >
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.product") }}
+                    </label>
+                    <select
+                        name="product_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("purchasing.product") }}</option>
                         <option
                             v-for="product in props.products"
@@ -52,10 +62,15 @@ const props = defineProps<{
                             {{ product.name_ar }}
                         </option>
                     </select>
-                </label>
-                <label class="flex flex-col gap-1">
-                    <span>{{ $t("catalog.category") }}</span>
-                    <select name="category_id" class="rounded border p-2">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.category") }}
+                    </label>
+                    <select
+                        name="category_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("catalog.category") }}</option>
                         <option
                             v-for="category in props.categories"
@@ -66,34 +81,53 @@ const props = defineProps<{
                             {{ category.name_ar }}
                         </option>
                     </select>
-                </label>
-                <button type="submit" class="self-end rounded bg-cyan-700 px-3 py-2 text-white">
-                    {{ $t("app.filter") }}
-                </button>
+                </div>
+                <div class="flex items-end">
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("app.filter") }}
+                    </button>
+                </div>
             </form>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("purchasing.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.last_from_any") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.lowest_12m") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.average_cost") }}</th>
-                        <th class="border p-2 text-start">
-                            {{ $t("purchasing.lowest_verified_quote") }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="row in props.rows" :key="row.product_id">
-                        <td class="border p-2">{{ row.product_name }} ({{ row.sku }})</td>
-                        <td class="border p-2">{{ row.last_from_any?.cost ?? "—" }}</td>
-                        <td class="border p-2">{{ row.lowest_12m ?? "—" }}</td>
-                        <td class="border p-2">{{ row.average_cost ?? "—" }}</td>
-                        <td class="border p-2">{{ row.lowest_verified_quote ?? "—" }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.last_from_any") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.lowest_12m") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.average_cost") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.lowest_verified_quote") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in props.rows"
+                            :key="row.product_id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ row.product_name }} ({{ row.sku }})</td>
+                            <td class="px-4 py-2">{{ row.last_from_any?.cost ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ row.lowest_12m ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ row.average_cost ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ row.lowest_verified_quote ?? "—" }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </AppLayout>
 </template>

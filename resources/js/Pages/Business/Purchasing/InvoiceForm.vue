@@ -180,187 +180,290 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ props.invoice !== null ? $t("purchasing.edit") : $t("purchasing.create") }}
-            </h1>
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ props.invoice !== null ? $t("purchasing.edit") : $t("purchasing.create") }}
+                </h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <select v-model="form.supplier_id" class="rounded border p-2">
-                    <option
-                        v-for="supplier in props.suppliers"
-                        :key="supplier.id"
-                        :value="supplier.id"
-                    >
-                        {{ supplier.name }}
-                    </option>
-                </select>
-                <select v-model="form.warehouse_id" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option
-                        v-for="warehouse in props.warehouses"
-                        :key="warehouse.id"
-                        :value="warehouse.id"
-                    >
-                        {{ warehouse.name }}
-                    </option>
-                </select>
-                <select v-model="form.branch_id" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option v-for="branch in props.branches" :key="branch.id" :value="branch.id">
-                        {{ branch.name_ar }}
-                    </option>
-                </select>
-                <select v-model="form.currency" class="rounded border p-2">
-                    <option
-                        v-for="currency in props.currencies"
-                        :key="currency.code"
-                        :value="currency.code"
-                    >
-                        {{ currency.code }} — {{ currency.name_ar }}
-                    </option>
-                </select>
-                <input
-                    v-model="form.exchange_rate"
-                    type="text"
-                    inputmode="decimal"
-                    :placeholder="$t('purchasing.exchange_rate_hint')"
-                    class="rounded border p-2"
-                />
-                <input
-                    v-model="form.freight_amount"
-                    type="text"
-                    inputmode="decimal"
-                    :placeholder="$t('purchasing.freight_amount')"
-                    class="rounded border p-2"
-                />
-                <select v-model="form.freight_allocation" class="rounded border p-2">
-                    <option value="by_value">{{ $t("purchasing.by_value") }}</option>
-                    <option value="by_quantity">{{ $t("purchasing.by_quantity") }}</option>
-                </select>
-                <input
-                    v-model="form.discount_amount"
-                    type="text"
-                    inputmode="decimal"
-                    :placeholder="$t('purchasing.discount_amount')"
-                    class="rounded border p-2"
-                />
-                <label class="flex items-center gap-2">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.supplier") }}
+                        </label>
+                        <select
+                            v-model="form.supplier_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="supplier in props.suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.warehouse") }}
+                        </label>
+                        <select
+                            v-model="form.warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option :value="null">—</option>
+                            <option
+                                v-for="warehouse in props.warehouses"
+                                :key="warehouse.id"
+                                :value="warehouse.id"
+                            >
+                                {{ warehouse.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.branch") }}
+                        </label>
+                        <select
+                            v-model="form.branch_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option :value="null">—</option>
+                            <option
+                                v-for="branch in props.branches"
+                                :key="branch.id"
+                                :value="branch.id"
+                            >
+                                {{ branch.name_ar }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.currency") }}
+                        </label>
+                        <select
+                            v-model="form.currency"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="currency in props.currencies"
+                                :key="currency.code"
+                                :value="currency.code"
+                            >
+                                {{ currency.code }} — {{ currency.name_ar }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.exchange_rate") }}
+                        </label>
+                        <input
+                            v-model="form.exchange_rate"
+                            type="text"
+                            inputmode="decimal"
+                            :placeholder="$t('purchasing.exchange_rate_hint')"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.freight_amount") }}
+                        </label>
+                        <input
+                            v-model="form.freight_amount"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.freight_allocation") }}
+                        </label>
+                        <select
+                            v-model="form.freight_allocation"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="by_value">{{ $t("purchasing.by_value") }}</option>
+                            <option value="by_quantity">
+                                {{ $t("purchasing.by_quantity") }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.discount_amount") }}
+                        </label>
+                        <input
+                            v-model="form.discount_amount"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                     <input v-model="form.is_tax_inclusive" type="checkbox" />
                     {{ $t("purchasing.is_tax_inclusive") }}
                 </label>
-                <textarea
-                    v-model="form.notes"
-                    :placeholder="$t('purchasing.notes')"
-                    class="rounded border p-2"
-                />
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.notes") }}
+                    </label>
+                    <textarea
+                        v-model="form.notes"
+                        rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
 
                 <div class="flex flex-col gap-3">
                     <div
                         v-for="(line, index) in form.lines"
                         :key="index"
-                        class="flex flex-wrap items-center gap-2 rounded border p-3"
+                        class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
                     >
-                        <select
-                            v-model="line.product_id"
-                            class="rounded border p-2"
-                            @change="line.unit_id = null"
-                        >
-                            <option :value="0">—</option>
-                            <option
-                                v-for="product in props.products"
-                                :key="product.id"
-                                :value="product.id"
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.product") }}
+                            </label>
+                            <select
+                                v-model="line.product_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                @change="line.unit_id = null"
                             >
-                                {{ product.name_ar }} ({{ product.sku }})
-                            </option>
-                        </select>
-                        <select v-model="line.unit_id" class="rounded border p-2">
-                            <option :value="null">—</option>
-                            <option
-                                v-for="unit in unitsFor(line.product_id)"
-                                :key="unit.unit_id"
-                                :value="unit.unit_id"
+                                <option :value="0">—</option>
+                                <option
+                                    v-for="product in props.products"
+                                    :key="product.id"
+                                    :value="product.id"
+                                >
+                                    {{ product.name_ar }} ({{ product.sku }})
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.unit") }}
+                            </label>
+                            <select
+                                v-model="line.unit_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
-                                {{ unit.unit_name }}
-                            </option>
-                        </select>
-                        <input
-                            v-model="line.unit_quantity"
-                            type="text"
-                            inputmode="decimal"
-                            :placeholder="$t('purchasing.quantity')"
-                            class="w-24 rounded border p-2"
-                        />
-                        <input
-                            v-model="line.unit_cost"
-                            type="text"
-                            inputmode="decimal"
-                            :placeholder="$t('purchasing.unit_cost')"
-                            class="w-28 rounded border p-2"
-                            @change="fetchIntelligence(index)"
-                        />
+                                <option :value="null">—</option>
+                                <option
+                                    v-for="unit in unitsFor(line.product_id)"
+                                    :key="unit.unit_id"
+                                    :value="unit.unit_id"
+                                >
+                                    {{ unit.unit_name }}
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.quantity") }}
+                            </label>
+                            <input
+                                v-model="line.unit_quantity"
+                                type="text"
+                                inputmode="decimal"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.unit_cost") }}
+                            </label>
+                            <input
+                                v-model="line.unit_cost"
+                                type="text"
+                                inputmode="decimal"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                @change="fetchIntelligence(index)"
+                            />
+                        </div>
                         <button
                             type="button"
-                            class="rounded border px-2 py-1 text-xs"
-                            @click="fetchIntelligence(index)"
-                        >
-                            {{ $t("purchasing.supplier_prices") }}
-                        </button>
-                        <p
-                            v-if="intelligence[index] !== undefined"
-                            class="w-full text-xs"
-                            :class="intelligence[index].flagged ? 'text-red-700' : 'text-slate-600'"
-                        >
-                            {{ $t("purchasing.last_from_supplier") }}:
-                            {{ intelligence[index].summary.last_from_supplier?.cost ?? "—" }}
-                            ·
-                            {{ $t("purchasing.last_from_any") }}:
-                            {{ intelligence[index].summary.last_from_any?.cost ?? "—" }}
-                            ·
-                            {{ $t("purchasing.lowest_12m") }}:
-                            {{ intelligence[index].summary.lowest_12m ?? "—" }}
-                            ·
-                            {{ $t("purchasing.average_cost") }}:
-                            {{ intelligence[index].summary.average_cost ?? "—" }}
-                            <span v-if="intelligence[index].change_percent !== null">
-                                ·
-                                {{ $t("purchasing.price_change") }}:
-                                {{ intelligence[index].change_percent }}%
-                                <span v-if="intelligence[index].flagged">
-                                    ({{ $t("purchasing.price_flagged") }})
-                                </span>
-                            </span>
-                        </p>
-                        <input
-                            v-model="line.discount_amount"
-                            type="text"
-                            inputmode="decimal"
-                            :placeholder="$t('purchasing.line_discount')"
-                            class="w-28 rounded border p-2"
-                        />
-                        <button
-                            type="button"
-                            class="rounded border px-2 py-1"
+                            class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="removeLine(index)"
                         >
                             ✕
                         </button>
+                        <div class="sm:col-span-2 lg:col-span-full">
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="fetchIntelligence(index)"
+                            >
+                                {{ $t("purchasing.supplier_prices") }}
+                            </button>
+                            <p
+                                v-if="intelligence[index] !== undefined"
+                                class="mt-2 text-xs"
+                                :class="
+                                    intelligence[index].flagged ? 'text-red-700' : 'text-slate-600'
+                                "
+                            >
+                                {{ $t("purchasing.last_from_supplier") }}:
+                                {{ intelligence[index].summary.last_from_supplier?.cost ?? "—" }}
+                                ·
+                                {{ $t("purchasing.last_from_any") }}:
+                                {{ intelligence[index].summary.last_from_any?.cost ?? "—" }}
+                                ·
+                                {{ $t("purchasing.lowest_12m") }}:
+                                {{ intelligence[index].summary.lowest_12m ?? "—" }}
+                                ·
+                                {{ $t("purchasing.average_cost") }}:
+                                {{ intelligence[index].summary.average_cost ?? "—" }}
+                                <span v-if="intelligence[index].change_percent !== null">
+                                    ·
+                                    {{ $t("purchasing.price_change") }}:
+                                    {{ intelligence[index].change_percent }}%
+                                    <span v-if="intelligence[index].flagged">
+                                        ({{ $t("purchasing.price_flagged") }})
+                                    </span>
+                                </span>
+                            </p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.line_discount") }}
+                            </label>
+                            <input
+                                v-model="line.discount_amount"
+                                type="text"
+                                inputmode="decimal"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
                     </div>
                     <button
                         type="button"
-                        class="self-start rounded border px-3 py-1"
+                        class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="addLine"
                     >
                         + {{ $t("purchasing.lines") }}
                     </button>
                 </div>
 
-                <p class="text-sm text-slate-600">
+                <p class="text-base font-semibold">
                     {{ $t("purchasing.total_amount") }}: {{ estimatedTotal }}
                 </p>
 
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
                     {{ $t("app.save") }}
                 </button>
             </form>

@@ -135,6 +135,8 @@ return [
     'export_on_hand' => 'تصدير الرصيد المتاح',
     'date' => 'التاريخ',
     'warehouse' => 'المخزن',
+    'from_warehouse' => 'من المخزن',
+    'to_warehouse' => 'إلى المخزن',
     'movement_type' => 'نوع الحركة',
     'document' => 'المستند',
     'quantity_in' => 'وارد',
@@ -151,4 +153,5 @@ return [
     'product' => 'الصنف',
     'choose_product' => 'اختر الصنف',
     'quantity' => 'الكمية',
+    'expires_at' => 'تاريخ الانتهاء',
 ];

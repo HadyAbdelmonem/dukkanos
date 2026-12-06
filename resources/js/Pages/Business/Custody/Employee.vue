@@ -66,7 +66,9 @@ const statusLabel = (status: string): string => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">
                     {{ props.employee.name }}
                 </h1>

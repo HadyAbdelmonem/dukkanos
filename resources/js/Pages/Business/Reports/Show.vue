@@ -159,8 +159,10 @@ async function requestExport(): Promise<void> {
 
 <template>
     <AppLayout :title="$t(`reports.title_${report.id}`)">
-        <div class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t(`reports.title_${report.id}`) }}</h1>
                 <EstimateBadge
                     v-if="props.estimates.total > 0"
@@ -172,27 +174,40 @@ async function requestExport(): Promise<void> {
                               })
                     "
                 />
-                <span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                <span
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                >
                     {{ $t("reports.basis") }}: {{ $t(`reports.basis_${report.basis}`) }} ·
                     {{ report.currency }}
                 </span>
             </div>
 
             <form
-                class="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-3 shadow-sm"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="applyFilter"
             >
-                <label class="flex flex-col text-sm">
+                <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.from") }}
-                    <input v-model="filterForm.from" type="date" class="rounded border px-2 py-1" />
+                    <input
+                        v-model="filterForm.from"
+                        type="date"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
-                <label class="flex flex-col text-sm">
+                <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.to") }}
-                    <input v-model="filterForm.to" type="date" class="rounded border px-2 py-1" />
+                    <input
+                        v-model="filterForm.to"
+                        type="date"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
-                <label class="flex flex-col text-sm">
+                <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.branch") }}
-                    <select v-model="filterForm.branch_id" class="rounded border px-2 py-1">
+                    <select
+                        v-model="filterForm.branch_id"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("reports.all_branches") }}</option>
                         <option
                             v-for="branch in branches"
@@ -203,18 +218,24 @@ async function requestExport(): Promise<void> {
                         </option>
                     </select>
                 </label>
-                <button type="submit" class="rounded bg-slate-900 px-4 py-1.5 text-white">
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("reports.filter") }}
                 </button>
             </form>
 
             <form
-                class="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-3 shadow-sm"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="requestExport"
             >
-                <label class="flex flex-col text-sm">
+                <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.export_format") }}
-                    <select v-model="exportFormat" class="rounded border px-2 py-1">
+                    <select
+                        v-model="exportFormat"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="csv">{{ $t("reports.export_csv") }}</option>
                         <option value="xlsx">{{ $t("reports.export_xlsx") }}</option>
                         <option value="pdf">{{ $t("reports.export_pdf") }}</option>
@@ -223,7 +244,7 @@ async function requestExport(): Promise<void> {
                 <button
                     type="submit"
                     :disabled="exporting"
-                    class="rounded bg-slate-900 px-4 py-1.5 text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("reports.export_request") }}
                 </button>
@@ -237,7 +258,7 @@ async function requestExport(): Promise<void> {
                         exported.download_url !== null
                     "
                     :href="exported.download_url"
-                    class="text-sm font-medium text-sky-700 underline"
+                    class="text-sm font-medium text-cyan-700 underline"
                 >
                     {{ $t("reports.export_download") }}
                 </a>
@@ -256,19 +277,19 @@ async function requestExport(): Promise<void> {
 
             <div
                 v-if="report.rows.length === 0"
-                class="rounded-lg border bg-white p-6 text-center text-slate-500 shadow-sm"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
             >
                 {{ $t("reports.no_rows") }}
             </div>
 
-            <div v-else class="overflow-x-auto rounded-lg border bg-white shadow-sm">
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="border-b bg-slate-50 text-start">
+                        <tr class="border-b border-slate-200 bg-slate-50 text-start">
                             <th
                                 v-for="column in report.columns"
                                 :key="column.key"
-                                class="px-3 py-2 font-semibold"
+                                class="px-4 py-2 text-start font-medium text-slate-500"
                             >
                                 {{ column.label }}
                             </th>
@@ -287,7 +308,7 @@ async function requestExport(): Promise<void> {
                             <td
                                 v-for="column in report.columns"
                                 :key="column.key"
-                                class="px-3 py-2"
+                                class="px-4 py-2"
                             >
                                 <a
                                     v-if="
@@ -296,7 +317,7 @@ async function requestExport(): Promise<void> {
                                         row.url !== ''
                                     "
                                     :href="row.url"
-                                    class="font-medium text-sky-700 underline"
+                                    class="font-medium text-cyan-700 underline"
                                 >
                                     {{ cellText(row[column.key]) }}
                                 </a>
@@ -309,7 +330,7 @@ async function requestExport(): Promise<void> {
                             <td
                                 v-for="column in report.columns"
                                 :key="column.key"
-                                class="px-3 py-2"
+                                class="px-4 py-2"
                             >
                                 <template v-if="column.key === report.columns[0].key">{{
                                     $t("reports.totals")

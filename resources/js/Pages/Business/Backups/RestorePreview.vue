@@ -38,8 +38,10 @@ function confirmRestore(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("backups.restore_preview") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("backups.restore_preview") }}</h1>
+            </div>
             <p
                 class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
             >

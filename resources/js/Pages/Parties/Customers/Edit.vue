@@ -118,10 +118,12 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ props.customer.code }} — {{ props.customer.name }}
-            </h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ props.customer.code }} — {{ props.customer.name }}
+                </h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -297,32 +299,40 @@ function submit(): void {
                         class="flex flex-col gap-3 rounded-lg border border-slate-200 px-4 py-3"
                     >
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <input
-                                v-model="contact.name"
-                                type="text"
-                                :placeholder="$t('parties.customer_contact_name')"
-                                required
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="contact.role"
-                                type="text"
-                                :placeholder="$t('parties.customer_contact_role')"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="contact.phone"
-                                type="tel"
-                                :placeholder="$t('parties.customer_contact_phone')"
-                                required
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="contact.email"
-                                type="email"
-                                :placeholder="$t('parties.customer_contact_email')"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_contact_name") }}
+                                <input
+                                    v-model="contact.name"
+                                    type="text"
+                                    required
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_contact_role") }}
+                                <input
+                                    v-model="contact.role"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_contact_phone") }}
+                                <input
+                                    v-model="contact.phone"
+                                    type="tel"
+                                    required
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_contact_email") }}
+                                <input
+                                    v-model="contact.email"
+                                    type="email"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
                         </div>
                         <div class="flex items-center justify-between gap-2">
                             <label
@@ -361,31 +371,39 @@ function submit(): void {
                         class="flex flex-col gap-3 rounded-lg border border-slate-200 px-4 py-3"
                     >
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <input
-                                v-model="address.label"
-                                type="text"
-                                :placeholder="$t('parties.customer_address_label')"
-                                required
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="address.governorate"
-                                type="text"
-                                :placeholder="$t('parties.customer_address_governorate')"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="address.city"
-                                type="text"
-                                :placeholder="$t('parties.customer_address_city')"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="address.address"
-                                type="text"
-                                :placeholder="$t('parties.customer_address')"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_address_label") }}
+                                <input
+                                    v-model="address.label"
+                                    type="text"
+                                    required
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_address_governorate") }}
+                                <input
+                                    v-model="address.governorate"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_address_city") }}
+                                <input
+                                    v-model="address.city"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("parties.customer_address") }}
+                                <input
+                                    v-model="address.address"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
                         </div>
                         <div class="flex items-center justify-between gap-2">
                             <label

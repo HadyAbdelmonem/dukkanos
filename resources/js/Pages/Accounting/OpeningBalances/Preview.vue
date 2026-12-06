@@ -44,8 +44,8 @@ function confirm(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("opening_import.preview_title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("opening_import.preview_intro") }}</p>
                 <p
@@ -74,26 +74,43 @@ function confirm(): void {
                 </ul>
             </div>
 
-            <table v-if="props.parsed.rows.length > 0" class="w-full text-sm">
-                <thead>
-                    <tr class="border-b text-start">
-                        <th class="py-2 text-start">#</th>
-                        <th class="py-2 text-start">{{ $t("accounting.chart_account") }}</th>
-                        <th class="py-2 text-start">{{ $t("opening_import.side") }}</th>
-                        <th class="py-2 text-end">{{ $t("opening_import.amount") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="row in props.parsed.rows" :key="row.line" class="border-b">
-                        <td class="py-2">{{ row.line }}</td>
-                        <td class="py-2">{{ row.code }} — {{ row.account_name }}</td>
-                        <td class="py-2">{{ row.side }}</td>
-                        <td class="py-2 text-end">{{ row.amount }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div
+                v-if="props.parsed.rows.length > 0"
+                class="overflow-x-auto rounded-xl border border-slate-200 bg-white"
+            >
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">#</th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("accounting.chart_account") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("opening_import.side") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("opening_import.amount") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in props.parsed.rows"
+                            :key="row.line"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ row.line }}</td>
+                            <td class="px-4 py-2">{{ row.code }} — {{ row.account_name }}</td>
+                            <td class="px-4 py-2">{{ row.side }}</td>
+                            <td class="px-4 py-2 text-end">{{ row.amount }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-            <div class="flex flex-col gap-1 text-sm">
+            <div
+                class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+            >
                 <p>{{ $t("opening_import.debit_total") }}: {{ props.parsed.debit_total }}</p>
                 <p>{{ $t("opening_import.credit_total") }}: {{ props.parsed.credit_total }}</p>
                 <p>

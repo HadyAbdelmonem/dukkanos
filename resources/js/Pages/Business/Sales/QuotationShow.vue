@@ -146,16 +146,22 @@ function destroy(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">
                     {{ props.quotation.document_number }}
                 </h1>
-                <span class="rounded border px-2 py-1">
+                <span
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                >
                     {{ $t(`sales.${props.quotation.status}`) }}
                 </span>
             </div>
 
-            <div class="flex flex-col gap-1">
+            <div
+                class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
+            >
                 <p>{{ $t("sales.customer") }}: {{ props.quotation.customer?.name }}</p>
                 <p v-if="props.quotation.branch">
                     {{ $t("sales.branch") }}: {{ props.quotation.branch.name_ar }}
@@ -212,43 +218,59 @@ function destroy(): void {
                 </p>
             </div>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("sales.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.unit_price") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.tax") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.quotation.lines" :key="line.id">
-                        <td class="border p-2">
-                            {{ line.product?.name_ar }}
-                            <span v-if="line.variant">— {{ line.variant.name }}</span>
-                            <span v-if="line.unit">({{ line.unit.name_ar }})</span>
-                        </td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.unit_price }}</td>
-                        <td class="border p-2">{{ line.tax_amount }}</td>
-                        <td class="border p-2">{{ line.line_total }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.quantity") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.unit_price") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.tax") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.total") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in props.quotation.lines"
+                            :key="line.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                {{ line.product?.name_ar }}
+                                <span v-if="line.variant">— {{ line.variant.name }}</span>
+                                <span v-if="line.unit">({{ line.unit.name_ar }})</span>
+                            </td>
+                            <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                            <td class="px-4 py-2">{{ line.unit_price }}</td>
+                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
+                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <div class="flex flex-wrap gap-2">
                 <a
                     :href="`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}/print`"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.quotation_print") }}
                 </a>
                 <a
                     :href="`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}/pdf`"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.quotation_pdf") }}
                 </a>
@@ -256,7 +278,7 @@ function destroy(): void {
                     v-if="props.whatsappUrl !== null"
                     :href="props.whatsappUrl"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.quotation_share_whatsapp") }}
                 </a>
@@ -266,7 +288,7 @@ function destroy(): void {
                 <button
                     v-if="props.canSend && props.quotation.status === 'draft'"
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="send"
                 >
                     {{ $t("sales.quotation_send") }}
@@ -274,7 +296,7 @@ function destroy(): void {
                 <button
                     v-if="props.canAccept && props.quotation.status === 'sent'"
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="accept"
                 >
                     {{ $t("sales.quotation_accept") }}
@@ -282,7 +304,7 @@ function destroy(): void {
                 <button
                     v-if="props.canReject && props.quotation.status === 'sent'"
                     type="button"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="reject"
                 >
                     {{ $t("sales.quotation_reject") }}
@@ -293,14 +315,14 @@ function destroy(): void {
                         (props.quotation.status === 'draft' || props.quotation.status === 'sent')
                     "
                     :href="`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}/edit`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.edit") }}
                 </a>
                 <button
                     v-if="props.canDelete && props.quotation.status === 'draft'"
                     type="button"
-                    class="rounded border px-4 py-2 text-red-700"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                     @click="destroy"
                 >
                     {{ $t("app.actions.delete") }}
@@ -314,13 +336,16 @@ function destroy(): void {
                     props.quotation.converted_invoice_id === null &&
                     props.quotation.converted_order_id === null
                 "
-                class="flex flex-col gap-3 rounded border p-3"
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="convert"
             >
-                <h2 class="font-bold">{{ $t("sales.quotation_convert") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.quotation_convert") }}</h2>
                 <label class="flex items-center gap-2 text-sm">
                     {{ $t("sales.warehouse") }}
-                    <select v-model="convertForm.warehouse_id" class="rounded border p-2">
+                    <select
+                        v-model="convertForm.warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option :value="null">—</option>
                         <option
                             v-for="warehouse in props.warehouses"
@@ -341,7 +366,7 @@ function destroy(): void {
                             v-model="convertApprovalForm.approver_email"
                             type="email"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -351,7 +376,7 @@ function destroy(): void {
                             type="password"
                             required
                             autocomplete="off"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -360,14 +385,17 @@ function destroy(): void {
                             v-model="convertApprovalForm.reason"
                             type="text"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <p v-if="convertForm.errors.approval" class="text-sm text-red-700">
                         {{ convertForm.errors.approval }}
                     </p>
                 </div>
-                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.quotation_convert") }}
                 </button>
             </form>
@@ -379,13 +407,16 @@ function destroy(): void {
                     props.quotation.converted_invoice_id === null &&
                     props.quotation.converted_order_id === null
                 "
-                class="flex flex-col gap-3 rounded border p-3"
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="convertToOrder"
             >
-                <h2 class="font-bold">{{ $t("sales.order_convert_to_order") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.order_convert_to_order") }}</h2>
                 <label class="flex items-center gap-2 text-sm">
                     {{ $t("sales.warehouse") }}
-                    <select v-model="convertToOrderForm.warehouse_id" class="rounded border p-2">
+                    <select
+                        v-model="convertToOrderForm.warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option :value="null">—</option>
                         <option
                             v-for="warehouse in props.warehouses"
@@ -406,7 +437,7 @@ function destroy(): void {
                             v-model="convertToOrderApprovalForm.approver_email"
                             type="email"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -416,7 +447,7 @@ function destroy(): void {
                             type="password"
                             required
                             autocomplete="off"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -425,24 +456,27 @@ function destroy(): void {
                             v-model="convertToOrderApprovalForm.reason"
                             type="text"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <p v-if="convertToOrderForm.errors.approval" class="text-sm text-red-700">
                         {{ convertToOrderForm.errors.approval }}
                     </p>
                 </div>
-                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.order_convert_to_order") }}
                 </button>
             </form>
 
             <div v-if="props.quotation.revisions.length > 0" class="flex flex-col gap-2">
-                <h2 class="text-lg font-bold">{{ $t("sales.quotation_revisions") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.quotation_revisions") }}</h2>
                 <div
                     v-for="revision in props.quotation.revisions"
                     :key="revision.id"
-                    class="rounded border p-3"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <p class="text-sm font-bold">
                         {{ $t("sales.quotation_version") }} {{ revision.version }} ·

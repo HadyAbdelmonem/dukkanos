@@ -55,8 +55,8 @@ function approveTransfer(transfer: PendingTransfer): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-2xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-2xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("mobile.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.business.name }} · {{ props.today }}
@@ -64,30 +64,30 @@ function approveTransfer(transfer: PendingTransfer): void {
                 <p class="mt-1 text-sm text-slate-500">{{ $t("mobile.install_hint") }}</p>
             </div>
 
-            <section>
-                <h2 class="text-lg font-semibold">{{ $t("mobile.today") }}</h2>
-                <dl class="mt-2 grid grid-cols-2 gap-3">
-                    <div class="rounded-lg border p-3">
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("mobile.today") }}</h2>
+                <dl class="mt-3 grid grid-cols-2 gap-3">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
                         <dt class="text-sm text-slate-500">{{ $t("mobile.net_sales") }}</dt>
                         <dd class="text-lg font-bold">{{ props.dashboard.sales.net_sales }}</dd>
                     </div>
-                    <div class="rounded-lg border p-3">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
                         <dt class="text-sm text-slate-500">{{ $t("mobile.collections") }}</dt>
                         <dd class="text-lg font-bold">{{ props.dashboard.collections.total }}</dd>
                     </div>
-                    <div class="rounded-lg border p-3">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
                         <dt class="text-sm text-slate-500">{{ $t("mobile.receivables") }}</dt>
                         <dd class="text-lg font-bold">{{ props.dashboard.receivables }}</dd>
                     </div>
-                    <div class="rounded-lg border p-3">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
                         <dt class="text-sm text-slate-500">{{ $t("mobile.payables") }}</dt>
                         <dd class="text-lg font-bold">{{ props.dashboard.payables }}</dd>
                     </div>
-                    <div class="rounded-lg border p-3">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
                         <dt class="text-sm text-slate-500">{{ $t("mobile.expenses") }}</dt>
                         <dd class="text-lg font-bold">{{ props.dashboard.expenses }}</dd>
                     </div>
-                    <div class="rounded-lg border p-3">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2">
                         <dt class="text-sm text-slate-500">{{ $t("mobile.due_cheques") }}</dt>
                         <dd class="text-lg font-bold">
                             {{ props.dashboard.due_cheques.count }} ·
@@ -96,23 +96,23 @@ function approveTransfer(transfer: PendingTransfer): void {
                     </div>
                 </dl>
                 <Link
-                    class="mt-3 inline-block text-sm underline"
+                    class="mt-3 inline-block text-sm font-medium text-cyan-700 hover:underline"
                     :href="`/businesses/${props.business.id}/dashboard`"
                 >
                     {{ $t("mobile.view_dashboard") }}
                 </Link>
             </section>
 
-            <section>
-                <h2 class="text-lg font-semibold">{{ $t("mobile.alerts") }}</h2>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("mobile.alerts") }}</h2>
                 <p v-if="props.alerts.length === 0" class="mt-2 text-sm text-slate-500">
                     {{ $t("mobile.no_alerts") }}
                 </p>
-                <ul v-else class="mt-2 flex flex-col gap-2">
+                <ul v-else class="mt-3 flex flex-col gap-2">
                     <li
                         v-for="alert in props.alerts"
                         :key="alert.id"
-                        class="rounded-lg border p-3 text-sm"
+                        class="rounded-lg bg-slate-50 px-3 py-2 text-sm"
                     >
                         <a v-if="alert.url" :href="alert.url" class="underline">{{
                             alert.title
@@ -121,23 +121,23 @@ function approveTransfer(transfer: PendingTransfer): void {
                     </li>
                 </ul>
                 <Link
-                    class="mt-3 inline-block text-sm underline"
+                    class="mt-3 inline-block text-sm font-medium text-cyan-700 hover:underline"
                     :href="`/businesses/${props.business.id}/alerts`"
                 >
                     {{ $t("mobile.view_alerts") }}
                 </Link>
             </section>
 
-            <section>
-                <h2 class="text-lg font-semibold">{{ $t("mobile.pending_approvals") }}</h2>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("mobile.pending_approvals") }}</h2>
                 <p v-if="props.pendingTransfers.length === 0" class="mt-2 text-sm text-slate-500">
                     {{ $t("mobile.no_pending") }}
                 </p>
-                <ul v-else class="mt-2 flex flex-col gap-2">
+                <ul v-else class="mt-3 flex flex-col gap-2">
                     <li
                         v-for="transfer in props.pendingTransfers"
                         :key="transfer.id"
-                        class="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+                        class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm"
                     >
                         <span>
                             {{ transfer.transfer_number }} · {{ transfer.amount }}
@@ -146,7 +146,7 @@ function approveTransfer(transfer: PendingTransfer): void {
                         </span>
                         <button
                             type="button"
-                            class="rounded-lg bg-slate-900 px-3 py-1 text-sm font-semibold text-white"
+                            class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
                             @click="approveTransfer(transfer)"
                         >
                             {{ $t("mobile.approve") }}
@@ -155,18 +155,18 @@ function approveTransfer(transfer: PendingTransfer): void {
                 </ul>
             </section>
 
-            <section>
-                <h2 class="text-lg font-semibold">{{ $t("mobile.recent_overrides") }}</h2>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("mobile.recent_overrides") }}</h2>
                 <p v-if="props.recentOverrides.length === 0" class="mt-2 text-sm text-slate-500">
                     {{ $t("mobile.no_overrides") }}
                 </p>
-                <ul v-else class="mt-2 flex flex-col gap-1 text-sm">
+                <ul v-else class="mt-3 flex flex-col gap-1 text-sm">
                     <li v-for="override in props.recentOverrides" :key="override.id">
                         {{ override.amount }} · {{ override.decided_at }}
                     </li>
                 </ul>
                 <Link
-                    class="mt-3 inline-block text-sm underline"
+                    class="mt-3 inline-block text-sm font-medium text-cyan-700 hover:underline"
                     :href="`/businesses/${props.business.id}/reports`"
                 >
                     {{ $t("mobile.view_reports") }}

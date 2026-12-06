@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from "vue";
+import AppLayout from "../../../../Layouts/AppLayout.vue";
 
 interface TaxReport {
     id: string;
@@ -118,136 +119,192 @@ async function requestExport(reportId: string): Promise<void> {
 </script>
 
 <template>
-    <div class="space-y-6 p-6">
-        <div>
-            <h1 class="text-2xl font-bold">{{ $t("tax_reports.title") }}</h1>
-            <p class="text-sm text-slate-500">{{ $t("tax_reports.subtitle") }}</p>
-        </div>
+    <AppLayout>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("tax_reports.title") }}</h1>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("tax_reports.subtitle") }}</p>
+            </div>
 
-        <div class="rounded border p-4">
-            <h2 class="mb-2 font-semibold">{{ $t("tax_reports.reports") }}</h2>
-            <div class="mb-4 flex flex-wrap items-end gap-3">
-                <label class="text-sm">
-                    <span class="block text-slate-500">{{ $t("tax_reports.from") }}</span>
-                    <input v-model="exportFrom" type="date" class="rounded border px-2 py-1" />
-                </label>
-                <label class="text-sm">
-                    <span class="block text-slate-500">{{ $t("tax_reports.to") }}</span>
-                    <input v-model="exportTo" type="date" class="rounded border px-2 py-1" />
-                </label>
-                <label class="text-sm">
-                    <span class="block text-slate-500">{{ $t("tax_reports.format") }}</span>
-                    <select v-model="exportFormat" class="rounded border px-2 py-1">
-                        <option value="csv">CSV</option>
-                        <option value="xlsx">XLSX</option>
-                        <option value="pdf">PDF</option>
-                    </select>
-                </label>
-            </div>
-            <div
-                v-if="exportError"
-                class="mb-3 rounded border border-red-200 bg-red-50 p-3 text-red-800"
-            >
-                {{ $t("tax_reports.export_error") }}
-            </div>
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="border-b text-start">
-                        <th class="py-2 text-start">{{ $t("tax_reports.report") }}</th>
-                        <th class="py-2 text-start"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="report in props.reports" :key="report.id" class="border-b">
-                        <td class="py-2">
-                            <div class="font-semibold">{{ $t(`reports.title_${report.id}`) }}</div>
-                            <div v-if="report.id === 'tax_form_41'" class="text-xs text-amber-700">
-                                {{ $t("tax_reports.form41_note") }}
-                            </div>
-                        </td>
-                        <td class="py-2 text-end">
-                            <button
-                                type="button"
-                                class="rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50"
-                                :disabled="exportingId !== null"
-                                @click="void requestExport(report.id)"
-                            >
-                                {{
-                                    exportingId === report.id
-                                        ? $t("tax_reports.exporting")
-                                        : $t("tax_reports.export")
-                                }}
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <div v-if="exported && exported.status === 'ready'" class="mt-3">
-                <a
-                    :href="`/businesses/${props.business.id}/report-exports/${exported.id}/download`"
-                    class="text-sm font-semibold text-sky-700 underline"
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("tax_reports.reports") }}</h2>
+                <div class="mt-3 mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("tax_reports.from") }}
+                        <input
+                            v-model="exportFrom"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("tax_reports.to") }}
+                        <input
+                            v-model="exportTo"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("tax_reports.format") }}
+                        <select
+                            v-model="exportFormat"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="csv">CSV</option>
+                            <option value="xlsx">XLSX</option>
+                            <option value="pdf">PDF</option>
+                        </select>
+                    </label>
+                </div>
+                <div
+                    v-if="exportError"
+                    class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
                 >
-                    {{ $t("tax_reports.download") }}
-                </a>
+                    {{ $t("tax_reports.export_error") }}
+                </div>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.report") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="report in props.reports"
+                                :key="report.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">
+                                    <div class="font-semibold">
+                                        {{ $t(`reports.title_${report.id}`) }}
+                                    </div>
+                                    <div
+                                        v-if="report.id === 'tax_form_41'"
+                                        class="text-xs text-amber-700"
+                                    >
+                                        {{ $t("tax_reports.form41_note") }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-2 text-end">
+                                    <button
+                                        type="button"
+                                        class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                                        :disabled="exportingId !== null"
+                                        @click="void requestExport(report.id)"
+                                    >
+                                        {{
+                                            exportingId === report.id
+                                                ? $t("tax_reports.exporting")
+                                                : $t("tax_reports.export")
+                                        }}
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-if="exported && exported.status === 'ready'" class="mt-3">
+                    <a
+                        :href="`/businesses/${props.business.id}/report-exports/${exported.id}/download`"
+                        class="text-sm font-semibold text-cyan-700 underline"
+                    >
+                        {{ $t("tax_reports.download") }}
+                    </a>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("tax_reports.filed_returns") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.period") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.net_payable") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.filed_at") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="ret in props.filedReturns"
+                                :key="ret.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">
+                                    {{ ret.period_start }} — {{ ret.period_end }}
+                                </td>
+                                <td class="px-4 py-2">{{ ret.net_payable }}</td>
+                                <td class="px-4 py-2">{{ ret.filed_at ?? "—" }}</td>
+                            </tr>
+                            <tr v-if="props.filedReturns.length === 0">
+                                <td class="px-4 py-2 text-slate-500" colspan="3">—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("tax_reports.exports") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.report") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.format") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.status") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.created_at") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="exp in props.exports"
+                                :key="exp.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">
+                                    {{ $t(`reports.title_${exp.report_id}`) }}
+                                </td>
+                                <td class="px-4 py-2">{{ exp.format }}</td>
+                                <td class="px-4 py-2">{{ exp.status }}</td>
+                                <td class="px-4 py-2">{{ exp.created_at ?? "—" }}</td>
+                                <td class="px-4 py-2 text-end">
+                                    <a
+                                        v-if="exp.status === 'ready'"
+                                        :href="`/businesses/${props.business.id}/report-exports/${exp.id}/download`"
+                                        class="font-semibold text-cyan-700 underline"
+                                    >
+                                        {{ $t("tax_reports.download") }}
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr v-if="props.exports.length === 0">
+                                <td class="px-4 py-2 text-slate-500" colspan="5">—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
-
-        <div class="rounded border p-4">
-            <h2 class="mb-2 font-semibold">{{ $t("tax_reports.filed_returns") }}</h2>
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="border-b text-start">
-                        <th class="py-2 text-start">{{ $t("tax_reports.period") }}</th>
-                        <th class="py-2 text-start">{{ $t("tax_reports.net_payable") }}</th>
-                        <th class="py-2 text-start">{{ $t("tax_reports.filed_at") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="ret in props.filedReturns" :key="ret.id" class="border-b">
-                        <td class="py-2">{{ ret.period_start }} — {{ ret.period_end }}</td>
-                        <td class="py-2">{{ ret.net_payable }}</td>
-                        <td class="py-2">{{ ret.filed_at ?? "—" }}</td>
-                    </tr>
-                    <tr v-if="props.filedReturns.length === 0">
-                        <td class="py-2 text-slate-500" colspan="3">—</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <div class="rounded border p-4">
-            <h2 class="mb-2 font-semibold">{{ $t("tax_reports.exports") }}</h2>
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="border-b text-start">
-                        <th class="py-2 text-start">{{ $t("tax_reports.report") }}</th>
-                        <th class="py-2 text-start">{{ $t("tax_reports.format") }}</th>
-                        <th class="py-2 text-start">{{ $t("tax_reports.status") }}</th>
-                        <th class="py-2 text-start">{{ $t("tax_reports.created_at") }}</th>
-                        <th class="py-2 text-start"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="exp in props.exports" :key="exp.id" class="border-b">
-                        <td class="py-2">{{ $t(`reports.title_${exp.report_id}`) }}</td>
-                        <td class="py-2">{{ exp.format }}</td>
-                        <td class="py-2">{{ exp.status }}</td>
-                        <td class="py-2">{{ exp.created_at ?? "—" }}</td>
-                        <td class="py-2 text-end">
-                            <a
-                                v-if="exp.status === 'ready'"
-                                :href="`/businesses/${props.business.id}/report-exports/${exp.id}/download`"
-                                class="font-semibold text-sky-700 underline"
-                            >
-                                {{ $t("tax_reports.download") }}
-                            </a>
-                        </td>
-                    </tr>
-                    <tr v-if="props.exports.length === 0">
-                        <td class="py-2 text-slate-500" colspan="5">—</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    </AppLayout>
 </template>

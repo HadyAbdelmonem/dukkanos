@@ -96,7 +96,9 @@ function submit(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("accounting.opening_balances") }}</h1>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("accounting.opening_balances") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -151,39 +153,54 @@ function submit(): void {
                 <div
                     v-for="(line, index) in form.other_lines"
                     :key="index"
-                    class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center"
+                    class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end"
                 >
-                    <select
-                        v-model="line.gl_account_id"
-                        required
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
-                    >
-                        <option value="">{{ $t("accounting.chart_of_accounts") }}</option>
-                        <option
-                            v-for="account in props.accounts.filter((a) => a.is_active)"
-                            :key="account.id"
-                            :value="account.id"
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.chart_account") }}
+                        </label>
+                        <select
+                            v-model="line.gl_account_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            {{ account.code }} — {{ account.name_ar }}
-                        </option>
-                    </select>
-                    <select
-                        v-model="line.side"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
-                    >
-                        <option value="debit">{{ $t("accounting.debit") }}</option>
-                        <option value="credit">{{ $t("accounting.credit") }}</option>
-                    </select>
-                    <input
-                        v-model="line.amount"
-                        type="number"
-                        step="any"
-                        min="0"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
-                    />
+                            <option value="">{{ $t("accounting.chart_of_accounts") }}</option>
+                            <option
+                                v-for="account in props.accounts.filter((a) => a.is_active)"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.code }} — {{ account.name_ar }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("opening_import.side") }}
+                        </label>
+                        <select
+                            v-model="line.side"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="debit">{{ $t("accounting.debit") }}</option>
+                            <option value="credit">{{ $t("accounting.credit") }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("opening_import.amount") }}
+                        </label>
+                        <input
+                            v-model="line.amount"
+                            type="number"
+                            step="any"
+                            min="0"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
                     <button
                         type="button"
-                        class="shrink-0 rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                        class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                         @click="removeOtherLine(index)"
                     >
                         {{ $t("app.actions.remove") }}

@@ -72,13 +72,16 @@ const props = defineProps<{
                 method="get"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
-                <input
-                    type="search"
-                    name="q"
-                    :value="props.filters.q"
-                    :placeholder="$t('cash_accounts.search_placeholder')"
-                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("cash_accounts.search_placeholder") }}
+                    <input
+                        type="search"
+                        name="q"
+                        :value="props.filters.q"
+                        :placeholder="$t('cash_accounts.search_placeholder')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
                 <div class="flex flex-wrap items-end gap-3">
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.account") }}

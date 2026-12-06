@@ -19,7 +19,7 @@ const sections = [
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("manual.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("manual.intro") }}</p>
             </div>
@@ -29,7 +29,7 @@ const sections = [
                 :key="key"
                 class="rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
-                <h2 class="text-lg font-semibold">{{ $t(`manual.sections.${key}.title`) }}</h2>
+                <h2 class="text-base font-semibold">{{ $t(`manual.sections.${key}.title`) }}</h2>
                 <p class="mt-1 text-sm leading-6 text-slate-700">
                     {{ $t(`manual.sections.${key}.body`) }}
                 </p>

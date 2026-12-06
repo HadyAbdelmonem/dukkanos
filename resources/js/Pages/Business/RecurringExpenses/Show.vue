@@ -64,20 +64,22 @@ function setStatus(status: string) {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold">{{ props.template.recurring_number }}</h1>
-                    <p class="mt-1 text-sm text-slate-500">
-                        {{ props.template.category?.name_ar ?? "—" }} · {{ props.template.amount }}
-                        {{ props.template.currency }} /
-                        {{ $t(`expenses.${props.template.frequency}`) }}
-                    </p>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ props.template.recurring_number }}</h1>
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ props.template.category?.name_ar ?? "—" }} ·
+                            {{ props.template.amount }} {{ props.template.currency }} /
+                            {{ $t(`expenses.${props.template.frequency}`) }}
+                        </p>
+                    </div>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`expenses.${props.template.status}`) }}
+                    </span>
                 </div>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                >
-                    {{ $t(`expenses.${props.template.status}`) }}
-                </span>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
@@ -134,7 +136,7 @@ function setStatus(status: string) {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("expenses.generated") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("expenses.generated") }}</h2>
                 <EmptyState
                     v-if="props.generated.data.length === 0"
                     :title="$t('expenses.no_expenses')"
@@ -148,7 +150,7 @@ function setStatus(status: string) {
                     >
                         <a
                             :href="`/businesses/${props.business.id}/expenses/${expense.id}`"
-                            class="text-blue-700 underline"
+                            class="text-cyan-700 underline"
                         >
                             {{ expense.expense_number }}
                         </a>

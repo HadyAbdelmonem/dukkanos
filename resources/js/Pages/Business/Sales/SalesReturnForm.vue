@@ -227,9 +227,11 @@ function submit(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ isEdit ? $t("sales.edit") : $t("sales.sales_return") }}
-            </h1>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ isEdit ? $t("sales.edit") : $t("sales.sales_return") }}
+                </h1>
+            </div>
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
                 <div class="flex gap-4">
@@ -255,7 +257,7 @@ function submit(): void {
                     {{ $t("sales.linked_invoice") }}
                     <select
                         v-model="selectedInvoiceId"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         :disabled="isEdit"
                     >
                         <option :value="null">{{ $t("sales.select_invoice") }}</option>
@@ -274,7 +276,7 @@ function submit(): void {
                     {{ $t("sales.customer") }}
                     <select
                         v-model="form.customer_id"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         :disabled="mode === 'linked'"
                     >
                         <option
@@ -290,7 +292,10 @@ function submit(): void {
                 <div class="flex flex-wrap gap-2">
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.warehouse") }}
-                        <select v-model="form.warehouse_id" class="rounded border p-2">
+                        <select
+                            v-model="form.warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="warehouse in props.warehouses"
                                 :key="warehouse.id"
@@ -302,7 +307,10 @@ function submit(): void {
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.disposition") }}
-                        <select v-model="form.disposition" class="rounded border p-2">
+                        <select
+                            v-model="form.disposition"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option value="restock">{{ $t("sales.disposition_restock") }}</option>
                             <option value="damaged">{{ $t("sales.disposition_damaged") }}</option>
                             <option value="quarantine">
@@ -315,7 +323,10 @@ function submit(): void {
                         class="flex flex-col gap-1 text-sm"
                     >
                         {{ $t("sales.disposition_quarantine") }}
-                        <select v-model="form.quarantine_warehouse_id" class="rounded border p-2">
+                        <select
+                            v-model="form.quarantine_warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option :value="null">—</option>
                             <option
                                 v-for="warehouse in props.quarantineWarehouses"
@@ -332,11 +343,11 @@ function submit(): void {
                     v-if="mode === 'linked' && invoiceLines.length > 0"
                     class="flex flex-col gap-2"
                 >
-                    <h2 class="font-semibold">{{ $t("sales.return_lines") }}</h2>
+                    <h2 class="text-base font-semibold">{{ $t("sales.return_lines") }}</h2>
                     <div
                         v-for="line in invoiceLines"
                         :key="line.id"
-                        class="flex flex-wrap items-center gap-2 rounded border p-3 text-sm"
+                        class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
                     >
                         <span class="font-medium">
                             {{ line.product?.name_ar ?? "" }}
@@ -354,21 +365,21 @@ function submit(): void {
                             type="text"
                             inputmode="decimal"
                             :placeholder="$t('sales.quantity')"
-                            class="w-20 rounded border p-2"
+                            class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </div>
                 </div>
 
                 <div v-if="mode === 'no_invoice'" class="flex flex-col gap-2">
-                    <h2 class="font-semibold">{{ $t("sales.return_lines") }}</h2>
+                    <h2 class="text-base font-semibold">{{ $t("sales.return_lines") }}</h2>
                     <div
                         v-for="(row, index) in freeRows"
                         :key="index"
-                        class="flex flex-wrap items-center gap-2 rounded border p-3"
+                        class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                     >
                         <select
                             v-model="row.product_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             @change="onFreeProductChange(index)"
                         >
                             <option :value="0">—</option>
@@ -380,7 +391,10 @@ function submit(): void {
                                 {{ product.name_ar }} ({{ product.sku }})
                             </option>
                         </select>
-                        <select v-model="row.variant_id" class="rounded border p-2">
+                        <select
+                            v-model="row.variant_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option :value="null">—</option>
                             <option
                                 v-for="variant in variantsFor(row.product_id)"
@@ -390,7 +404,10 @@ function submit(): void {
                                 {{ variant.name }}
                             </option>
                         </select>
-                        <select v-model="row.unit_id" class="rounded border p-2">
+                        <select
+                            v-model="row.unit_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option :value="null">—</option>
                             <option
                                 v-for="unit in unitsFor(row.product_id)"
@@ -405,13 +422,13 @@ function submit(): void {
                             type="text"
                             inputmode="decimal"
                             :placeholder="$t('sales.quantity')"
-                            class="w-20 rounded border p-2"
+                            class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <button type="button" @click="removeFreeRow(index)">✕</button>
                     </div>
                     <button
                         type="button"
-                        class="self-start rounded border px-3 py-1"
+                        class="self-start rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="addFreeRow"
                     >
                         + {{ $t("app.actions.add_line") }}
@@ -420,10 +437,17 @@ function submit(): void {
 
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.return_reason") }}
-                    <textarea v-model="form.reason" class="rounded border p-2" rows="2" />
+                    <textarea
+                        v-model="form.reason"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        rows="2"
+                    />
                 </label>
 
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("app.actions.save") }}
                 </button>
             </form>

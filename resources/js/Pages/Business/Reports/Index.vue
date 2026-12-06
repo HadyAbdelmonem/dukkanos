@@ -32,23 +32,23 @@ const reportUrl = (report: ReportDefinition): string =>
 
 <template>
     <AppLayout :title="$t('reports.library_title')">
-        <div class="space-y-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("reports.library_title") }}</h1>
-                <p class="text-slate-500">{{ $t("reports.library_subtitle") }}</p>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("reports.library_subtitle") }}</p>
             </div>
 
             <section
                 v-for="group in groups"
                 :key="group"
-                class="rounded-lg border bg-white p-4 shadow-sm"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
             >
-                <h2 class="mb-3 text-lg font-semibold">{{ $t(`reports.group_${group}`) }}</h2>
-                <ul class="grid gap-2 md:grid-cols-2">
+                <h2 class="text-base font-semibold">{{ $t(`reports.group_${group}`) }}</h2>
+                <ul class="mt-3 grid gap-2 md:grid-cols-2">
                     <li
                         v-for="report in reportsIn(group)"
                         :key="report.id"
-                        class="rounded border p-3"
+                        class="rounded-lg border border-slate-200 px-3 py-2"
                         :class="
                             report.kind === 'unavailable'
                                 ? 'bg-slate-50 text-slate-400'
@@ -63,7 +63,9 @@ const reportUrl = (report: ReportDefinition): string =>
                             <span class="font-medium text-slate-900">{{
                                 $t(`reports.title_${report.id}`)
                             }}</span>
-                            <span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                            <span
+                                class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                            >
                                 {{ $t("reports.basis") }}: {{ $t(`reports.basis_${report.basis}`) }}
                             </span>
                         </a>

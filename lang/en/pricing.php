@@ -11,6 +11,7 @@ return [
     'prices_count' => 'Prices',
     'save' => 'Save',
     'archive' => 'Archive',
+    'archive_confirm' => 'Are you sure you want to archive this price list?',
     'price_list_created' => 'Price list created.',
     'price_list_updated' => 'Price list updated.',
     'price_list_archived' => 'Price list archived.',
@@ -57,6 +58,7 @@ return [
     'clamped' => 'Raised to the floor',
     'batches' => 'Previous batches',
     'undo' => 'Undo',
+    'undo_confirm' => 'Are you sure you want to undo this bulk price update batch?',
     'no_preview' => 'No preview yet.',
     'suggested_price' => 'Suggested price',
 ];

@@ -54,30 +54,83 @@ function destroy(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
-                <h1 class="text-2xl font-bold">{{ props.purchaseReturn.document_number }}</h1>
-                <div class="flex gap-2">
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">
+                            {{ props.purchaseReturn.document_number }}
+                        </h1>
+                        <p v-if="props.purchaseReturn.reason" class="mt-1 text-sm text-slate-500">
+                            {{ props.purchaseReturn.reason }}
+                        </p>
+                    </div>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`purchasing.${props.purchaseReturn.status}`) }}
+                    </span>
+                </div>
+                <dl
+                    class="mt-4 grid grid-cols-[140px_1fr] gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-sm"
+                >
+                    <dt class="text-slate-500">{{ $t("purchasing.supplier") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.purchaseReturn.supplier?.name ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.invoice") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.purchaseReturn.invoice?.document_number ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.warehouse") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.purchaseReturn.warehouse?.name ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.disposition") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ $t(`purchasing.disposition_${props.purchaseReturn.disposition}`) }}
+                    </dd>
+                    <dt
+                        v-if="props.purchaseReturn.quarantineWarehouse !== null"
+                        class="text-slate-500"
+                    >
+                        {{ $t("purchasing.quarantine_warehouse") }}
+                    </dt>
+                    <dd
+                        v-if="props.purchaseReturn.quarantineWarehouse !== null"
+                        class="font-medium text-slate-900"
+                    >
+                        {{ props.purchaseReturn.quarantineWarehouse.name }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.return_total") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.purchaseReturn.total_amount }}
+                    </dd>
+                </dl>
+                <div
+                    v-if="props.canManage"
+                    class="mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-4"
+                >
                     <a
-                        v-if="props.canManage && props.purchaseReturn.status === 'draft'"
+                        v-if="props.purchaseReturn.status === 'draft'"
                         :href="`/businesses/${props.business.id}/purchasing/returns/${props.purchaseReturn.id}/edit`"
-                        class="rounded border px-3 py-2"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("app.edit") }}
                     </a>
                     <button
-                        v-if="props.canManage && props.purchaseReturn.status === 'draft'"
+                        v-if="props.purchaseReturn.status === 'draft'"
                         type="button"
-                        class="rounded bg-cyan-700 px-3 py-2 text-white"
+                        class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                         :disabled="postForm.processing"
                         @click="post"
                     >
                         {{ $t("purchasing.post_return") }}
                     </button>
                     <button
-                        v-if="props.canManage && props.purchaseReturn.status === 'draft'"
+                        v-if="props.purchaseReturn.status === 'draft'"
                         type="button"
-                        class="rounded border px-3 py-2 text-red-700"
+                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                         :disabled="deleteForm.processing"
                         @click="destroy"
                     >
@@ -86,52 +139,49 @@ function destroy(): void {
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-4">
-                <p>{{ $t("purchasing.supplier") }}: {{ props.purchaseReturn.supplier?.name }}</p>
-                <p>
-                    {{ $t("purchasing.invoice") }}:
-                    {{ props.purchaseReturn.invoice?.document_number ?? "—" }}
-                </p>
-                <p>{{ $t("purchasing.warehouse") }}: {{ props.purchaseReturn.warehouse?.name }}</p>
-                <p>
-                    {{ $t("purchasing.disposition") }}:
-                    {{ $t(`purchasing.disposition_${props.purchaseReturn.disposition}`) }}
-                </p>
-                <p v-if="props.purchaseReturn.quarantineWarehouse !== null">
-                    {{ $t("purchasing.quarantine_warehouse") }}:
-                    {{ props.purchaseReturn.quarantineWarehouse.name }}
-                </p>
-                <p>
-                    {{ $t("purchasing.status") }}:
-                    {{ $t(`purchasing.${props.purchaseReturn.status}`) }}
-                </p>
-                <p>{{ $t("purchasing.return_total") }}: {{ props.purchaseReturn.total_amount }}</p>
-            </div>
-
-            <p v-if="props.purchaseReturn.reason !== null">{{ props.purchaseReturn.reason }}</p>
-
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("purchasing.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.unit") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.cost_snapshot") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.tax_amount") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.line_total") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.purchaseReturn.lines" :key="line.id">
-                        <td class="border p-2">{{ line.product?.name_ar }}</td>
-                        <td class="border p-2">{{ line.unit?.name_ar }}</td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.cost_snapshot }}</td>
-                        <td class="border p-2">{{ line.tax_amount }}</td>
-                        <td class="border p-2">{{ line.line_total }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.lines") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.product") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.unit") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.quantity") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.cost_snapshot") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.tax_amount") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.line_total") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in props.purchaseReturn.lines"
+                                :key="line.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">{{ line.product?.name_ar }}</td>
+                                <td class="px-4 py-2">{{ line.unit?.name_ar }}</td>
+                                <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                                <td class="px-4 py-2">{{ line.cost_snapshot }}</td>
+                                <td class="px-4 py-2">{{ line.tax_amount }}</td>
+                                <td class="px-4 py-2">{{ line.line_total }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
     </AppLayout>
 </template>

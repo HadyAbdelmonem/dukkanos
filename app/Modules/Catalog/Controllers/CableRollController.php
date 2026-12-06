@@ -13,6 +13,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Requests\ChangeCableRollStatusRequest;
 use App\Modules\Catalog\Requests\CreateCableRollRequest;
 use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -93,6 +94,12 @@ final class CableRollController extends Controller
                     'name_ar' => $product->name_ar,
                     'sku' => $product->sku,
                 ])->all(),
+            'suppliers' => Supplier::query()
+                ->where('business_id', $business->getKey())
+                ->where('status', Supplier::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
         ]);
     }
 

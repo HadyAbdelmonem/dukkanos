@@ -23,18 +23,30 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("warehouses.create_warehouse") }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("warehouses.create_warehouse") }}</h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <label class="flex flex-col gap-1">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("warehouses.name") }}
-                    <input v-model="form.name" type="text" class="rounded border p-2" />
+                    <input
+                        v-model="form.name"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
 
-                <label class="flex flex-col gap-1">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("warehouses.branch") }}
-                    <select v-model="form.branch_id" class="rounded border p-2">
+                    <select
+                        v-model="form.branch_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option
                             v-for="branch in props.branches"
                             :key="branch.id"
@@ -45,9 +57,12 @@ function submit(): void {
                     </select>
                 </label>
 
-                <label class="flex flex-col gap-1">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("warehouses.type") }}
-                    <select v-model="form.warehouse_type" class="rounded border p-2">
+                    <select
+                        v-model="form.warehouse_type"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="sellable">{{ $t("warehouses.types.sellable") }}</option>
                         <option value="quarantine">{{ $t("warehouses.types.quarantine") }}</option>
                         <option value="damaged">{{ $t("warehouses.types.damaged") }}</option>
@@ -55,7 +70,11 @@ function submit(): void {
                     </select>
                 </label>
 
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
                     {{ $t("app.actions.save") }}
                 </button>
             </form>

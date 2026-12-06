@@ -32,8 +32,12 @@ defineProps<{
 
 <template>
     <AppLayout :title="$t('pricing.history')">
-        <div class="mx-auto flex max-w-5xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("pricing.history") }} — {{ product.name_ar }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ $t("pricing.history") }} — {{ product.name_ar }}
+                </h1>
+            </div>
 
             <EmptyState v-if="history.data.length === 0" :title="$t('pricing.empty_history')" />
 

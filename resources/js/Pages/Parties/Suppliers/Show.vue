@@ -64,8 +64,10 @@ defineProps<{
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-start justify-between gap-4">
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div
+                class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ supplier.code }} — {{ supplier.name }}</h1>
                 <Link
                     :href="`/businesses/${business.id}/parties/suppliers/${supplier.id}/edit`"
@@ -97,7 +99,9 @@ defineProps<{
                 </p>
             </div>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">{{ $t("parties.supplier_contacts") }}</h2>
                 <EmptyState
                     v-if="supplier.contacts.length === 0"
@@ -115,9 +119,11 @@ defineProps<{
                         >
                     </li>
                 </ul>
-            </div>
+            </section>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">{{ $t("parties.supplier_addresses") }}</h2>
                 <EmptyState
                     v-if="supplier.addresses.length === 0"
@@ -136,10 +142,14 @@ defineProps<{
                         >
                     </li>
                 </ul>
-            </div>
+            </section>
 
-            <div class="flex flex-col gap-3">
-                <h2 class="text-base font-semibold">{{ $t("parties.supplier_product_codes") }}</h2>
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <h2 class="text-base font-semibold">
+                    {{ $t("parties.supplier_product_codes") }}
+                </h2>
                 <EmptyState
                     v-if="productCodes.length === 0"
                     :title="$t('parties.no_supplier_product_codes')"
@@ -154,7 +164,7 @@ defineProps<{
                         {{ code.product?.name_ar }}
                     </li>
                 </ul>
-            </div>
+            </section>
 
             <LinkedRecords v-if="linkedRecords" :records="linkedRecords" />
         </div>

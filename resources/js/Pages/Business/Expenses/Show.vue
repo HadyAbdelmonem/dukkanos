@@ -97,19 +97,21 @@ function submitAttach() {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold">{{ props.expense.expense_number }}</h1>
-                    <p class="mt-1 text-sm text-slate-500">
-                        {{ props.expense.incurred_at }} ·
-                        {{ props.expense.category?.name_ar ?? "—" }}
-                    </p>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ props.expense.expense_number }}</h1>
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ props.expense.incurred_at }} ·
+                            {{ props.expense.category?.name_ar ?? "—" }}
+                        </p>
+                    </div>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`expenses.${props.expense.status}`) }}
+                    </span>
                 </div>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                >
-                    {{ $t(`expenses.${props.expense.status}`) }}
-                </span>
             </div>
 
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -159,7 +161,7 @@ function submitAttach() {
                             <a
                                 v-if="props.accrualJournal"
                                 :href="`/businesses/${props.business.id}/accounting/journals/${props.accrualJournal.id}`"
-                                class="text-blue-700 underline"
+                                class="text-cyan-700 underline"
                             >
                                 {{ props.accrualJournal.document_number }}
                             </a>
@@ -187,7 +189,7 @@ function submitAttach() {
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitPay"
             >
-                <h2 class="font-semibold">{{ $t("expenses.pay_expense") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("expenses.pay_expense") }}</h2>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="pay_account" class="block text-sm font-medium text-slate-700">
@@ -241,7 +243,7 @@ function submitAttach() {
             </form>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("expenses.payments") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("expenses.payments") }}</h2>
                 <p v-if="props.payments.length === 0" class="mt-2 text-sm text-slate-500">—</p>
                 <ul v-else class="mt-2 flex flex-col gap-2 text-sm">
                     <li
@@ -256,7 +258,7 @@ function submitAttach() {
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 class="font-semibold">{{ $t("expenses.attachments") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("expenses.attachments") }}</h2>
                 <form
                     v-if="props.canManage"
                     class="mt-3 flex items-center gap-2"
@@ -286,7 +288,7 @@ function submitAttach() {
                 </p>
                 <ul v-if="props.attachments.length > 0" class="mt-3 flex flex-col gap-2 text-sm">
                     <li v-for="attachment in props.attachments" :key="attachment.id">
-                        <a :href="attachment.download_url" class="text-blue-700 underline">
+                        <a :href="attachment.download_url" class="text-cyan-700 underline">
                             {{ attachment.original_name }}
                         </a>
                         <span class="text-xs text-slate-500">
@@ -301,7 +303,7 @@ function submitAttach() {
                 class="flex flex-col gap-4 rounded-xl border border-red-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submitCancel"
             >
-                <h2 class="font-semibold">{{ $t("expenses.cancel") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("expenses.cancel") }}</h2>
                 <div>
                     <label for="cancel_reason" class="block text-sm font-medium text-slate-700">
                         {{ $t("expenses.cancel_reason") }}

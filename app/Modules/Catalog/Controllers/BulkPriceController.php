@@ -15,6 +15,7 @@ use App\Modules\Catalog\Models\PriceHistory;
 use App\Modules\Catalog\Requests\BulkPriceApplyRequest;
 use App\Modules\Catalog\Requests\BulkPricePreviewRequest;
 use App\Modules\Catalog\Support\BulkPriceUpdateService;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -126,11 +127,17 @@ final class BulkPriceController extends Controller
             ->where('business_id', $business->getKey())
             ->orderBy('name')
             ->get(['id', 'name']);
+        $suppliers = Supplier::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', Supplier::STATUS_ACTIVE)
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         return [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'categories' => $categories,
             'brands' => $brands,
+            'suppliers' => $suppliers,
             'batches' => $batches,
         ];
     }

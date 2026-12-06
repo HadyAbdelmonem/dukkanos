@@ -32,11 +32,11 @@ function submitPassword(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-md flex-col gap-10">
-            <section>
+        <div class="mx-auto flex max-w-md flex-col gap-6">
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h1 class="text-2xl font-bold">{{ $t("auth.profile") }}</h1>
 
-                <form class="mt-6 flex flex-col gap-4" @submit.prevent="submitProfile">
+                <form class="mt-4 flex flex-col gap-4" @submit.prevent="submitProfile">
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">
                             {{ $t("auth.name") }}
@@ -81,10 +81,10 @@ function submitPassword(): void {
                 </form>
             </section>
 
-            <section>
-                <h2 class="text-xl font-bold">{{ $t("auth.change_password") }}</h2>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("auth.change_password") }}</h2>
 
-                <form class="mt-6 flex flex-col gap-4" @submit.prevent="submitPassword">
+                <form class="mt-4 flex flex-col gap-4" @submit.prevent="submitPassword">
                     <div>
                         <label
                             for="current_password"

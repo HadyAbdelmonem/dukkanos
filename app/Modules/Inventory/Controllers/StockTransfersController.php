@@ -6,6 +6,7 @@ namespace App\Modules\Inventory\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
+use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Actions\ApproveStockTransferAction;
 use App\Modules\Inventory\Actions\CancelStockTransferAction;
 use App\Modules\Inventory\Actions\CreateStockTransferAction;
@@ -58,6 +59,15 @@ final class StockTransfersController
         return Inertia::render('Business/Inventory/TransferCreate', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
+            // Active products for the picker: the form used
+            // to take a raw product id typed by hand, which
+            // no one can know by heart.
+            'products' => Product::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('status', Product::STATUS_ACTIVE)
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar', 'sku'])
+                ->all(),
         ]);
     }
 

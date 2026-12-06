@@ -37,18 +37,21 @@ function revoke(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto max-w-2xl">
-            <h1 class="text-2xl font-bold">{{ $t("auth.sessions") }}</h1>
-            <p class="mt-2 text-sm text-slate-600">{{ $t("auth.sessions_description") }}</p>
+        <div class="mx-auto flex max-w-2xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("auth.sessions") }}</h1>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $t("auth.sessions_description") }}
+                </p>
+            </div>
 
             <EmptyState
                 v-if="sessions.length === 0"
                 :title="$t('auth.no_sessions')"
                 :message="''"
-                class="mt-6"
             />
 
-            <ul v-else class="mt-6 flex flex-col gap-3">
+            <ul v-else class="flex flex-col gap-3">
                 <li
                     v-for="session in sessions"
                     :key="session.id"

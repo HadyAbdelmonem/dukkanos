@@ -33,15 +33,20 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("internal_transfers.create") }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("internal_transfers.create") }}</h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <label class="flex flex-col gap-1 text-sm font-semibold">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("internal_transfers.from_account") }}
                     <select
                         v-model="form.from_account_id"
-                        class="rounded-lg border border-slate-300 px-3 py-2 font-normal"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
                         <option
                             v-for="account in props.accounts"
@@ -53,11 +58,11 @@ function submit(): void {
                     </select>
                 </label>
 
-                <label class="flex flex-col gap-1 text-sm font-semibold">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("internal_transfers.to_account") }}
                     <select
                         v-model="form.to_account_id"
-                        class="rounded-lg border border-slate-300 px-3 py-2 font-normal"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
                         <option
                             v-for="account in props.accounts"
@@ -69,7 +74,7 @@ function submit(): void {
                     </select>
                 </label>
 
-                <label class="flex flex-col gap-1 text-sm font-semibold">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("internal_transfers.amount") }}
                     <input
                         v-model="form.amount"
@@ -77,22 +82,22 @@ function submit(): void {
                         step="0.0001"
                         min="0"
                         required
-                        class="rounded-lg border border-slate-300 px-3 py-2 font-normal"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
 
-                <label class="flex flex-col gap-1 text-sm font-semibold">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("internal_transfers.fee_amount") }}
                     <input
                         v-model="form.fee_amount"
                         type="number"
                         step="0.0001"
                         min="0"
-                        class="rounded-lg border border-slate-300 px-3 py-2 font-normal"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
 
-                <label class="flex items-center gap-2 text-sm font-semibold">
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                     <input v-model="form.in_transit" type="checkbox" class="size-4" />
                     {{ $t("internal_transfers.in_transit") }}
                 </label>
@@ -100,7 +105,7 @@ function submit(): void {
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("internal_transfers.create") }}
                 </button>

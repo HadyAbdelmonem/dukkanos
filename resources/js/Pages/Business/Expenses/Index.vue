@@ -50,22 +50,24 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <h1 class="text-2xl font-bold">{{ $t("expenses.title") }}</h1>
-                <div class="flex gap-2">
-                    <a
-                        :href="`/businesses/${props.business.id}/recurring-expenses`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
-                    >
-                        {{ $t("expenses.recurring") }}
-                    </a>
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/expenses/create`"
-                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
-                    >
-                        {{ $t("expenses.new_expense") }}
-                    </a>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <h1 class="text-2xl font-bold">{{ $t("expenses.title") }}</h1>
+                    <div class="flex gap-2">
+                        <a
+                            :href="`/businesses/${props.business.id}/recurring-expenses`"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
+                        >
+                            {{ $t("expenses.recurring") }}
+                        </a>
+                        <a
+                            v-if="props.canManage"
+                            :href="`/businesses/${props.business.id}/expenses/create`"
+                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+                        >
+                            {{ $t("expenses.new_expense") }}
+                        </a>
+                    </div>
                 </div>
             </div>
 

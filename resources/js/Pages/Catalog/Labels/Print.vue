@@ -53,25 +53,37 @@ function printSheet(): void {
 
 <template>
     <AppLayout>
-        <div class="label-controls">
-            <h1>{{ $t("catalog.label_print") }}</h1>
-            <label>
-                {{ $t("catalog.label_template") }}
-                <select :value="props.template.id" @change="changeTemplate">
-                    <option v-for="t in props.templates" :key="t.id" :value="t.id">
-                        {{ t.name }}
-                    </option>
-                </select>
-            </label>
-            <button type="button" @click="printSheet">
-                {{ $t("catalog.label_print") }}
-            </button>
-            <p v-if="props.skipped.length > 0">
-                {{ $t("catalog.label_skipped") }}:
-                <span v-for="item in props.skipped" :key="item.product_id">
-                    {{ item.name_ar ?? item.product_id }} — {{ item.reason }}
-                </span>
-            </p>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div
+                class="label-controls flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h1 class="text-2xl font-bold">{{ $t("catalog.label_print") }}</h1>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("catalog.label_template") }}
+                    <select
+                        :value="props.template.id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        @change="changeTemplate"
+                    >
+                        <option v-for="t in props.templates" :key="t.id" :value="t.id">
+                            {{ t.name }}
+                        </option>
+                    </select>
+                </label>
+                <button
+                    type="button"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    @click="printSheet"
+                >
+                    {{ $t("catalog.label_print") }}
+                </button>
+                <p v-if="props.skipped.length > 0" class="text-sm text-slate-500">
+                    {{ $t("catalog.label_skipped") }}:
+                    <span v-for="item in props.skipped" :key="item.product_id">
+                        {{ item.name_ar ?? item.product_id }} — {{ item.reason }}
+                    </span>
+                </p>
+            </div>
         </div>
 
         <div

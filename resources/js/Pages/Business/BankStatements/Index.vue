@@ -27,14 +27,14 @@ const props = defineProps<{
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("bank_statements.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.account.name_ar }} / {{ props.account.name_en }}
                 </p>
                 <a
-                    class="mt-3 inline-block rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements/create`"
                 >
                     {{ $t("bank_statements.import") }}
@@ -51,7 +51,7 @@ const props = defineProps<{
                 <li
                     v-for="statement in props.statements.data"
                     :key="statement.id"
-                    class="rounded border p-4"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <a
                         :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements/${statement.id}`"
@@ -69,21 +69,23 @@ const props = defineProps<{
                 </li>
             </ul>
 
-            <div class="flex gap-4">
+            <div class="flex items-center justify-between text-sm text-slate-500">
                 <a
                     v-if="props.statements.prev_page_url"
                     :href="props.statements.prev_page_url"
-                    class="text-sm text-cyan-700"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"
                 >
                     ←
                 </a>
+                <span v-else />
                 <a
                     v-if="props.statements.next_page_url"
                     :href="props.statements.next_page_url"
-                    class="text-sm text-cyan-700"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"
                 >
                     →
                 </a>
+                <span v-else />
             </div>
         </div>
     </AppLayout>

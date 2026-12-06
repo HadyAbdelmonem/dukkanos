@@ -75,14 +75,16 @@ const quickFilterHref = (minAge: number | null): string => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <h1 class="text-2xl font-bold">{{ $t("collections.title") }}</h1>
-                <a
-                    :href="`/businesses/${props.business.id}/collections/reports`"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
-                >
-                    {{ $t("collections.reports") }}
-                </a>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <h1 class="text-2xl font-bold">{{ $t("collections.title") }}</h1>
+                    <a
+                        :href="`/businesses/${props.business.id}/collections/reports`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
+                    >
+                        {{ $t("collections.reports") }}
+                    </a>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">

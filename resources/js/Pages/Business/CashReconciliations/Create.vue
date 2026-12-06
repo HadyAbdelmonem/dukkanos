@@ -25,8 +25,8 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("statements.reconciliation") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.account.name_ar }} / {{ props.account.name_en }}
@@ -37,34 +37,41 @@ function submit(): void {
                 </p>
             </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <label class="flex flex-col gap-1 text-sm">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("app.date") }}
                     <input
                         v-model="form.reconciliation_date"
                         type="date"
-                        class="rounded border px-3 py-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
 
-                <label class="flex flex-col gap-1 text-sm">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("statements.counted_closing") }}
                     <input
                         v-model="form.counted_closing"
                         type="text"
                         inputmode="decimal"
-                        class="rounded border px-3 py-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
 
-                <label class="flex flex-col gap-1 text-sm">
+                <label class="block text-sm font-medium text-slate-700">
                     {{ $t("app.notes") }}
-                    <textarea v-model="form.notes" class="rounded border px-3 py-2" rows="3" />
+                    <textarea
+                        v-model="form.notes"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        rows="3"
+                    />
                 </label>
 
                 <button
                     type="submit"
-                    class="rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="form.processing"
                 >
                     {{ $t("app.save") }}

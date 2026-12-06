@@ -138,6 +138,8 @@ return [
     'label_templates' => 'قوالب الملصقات',
     'label_print' => 'طباعة ملصقات',
     'label_template' => 'قالب الملصق',
+    'label_size' => 'المقاس (مم)',
+    'label_columns' => 'عدد الأعمدة',
     'label_copies' => 'عدد النسخ',
     'label_template_created' => 'تم إنشاء قالب الملصق.',
     'label_template_updated' => 'تم تحديث قالب الملصق.',

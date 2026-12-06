@@ -39,7 +39,7 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("statements.aging") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">{{ props.asOf }}</p>
             </div>
@@ -50,29 +50,43 @@ const props = defineProps<{
                 message=""
             />
 
-            <div v-for="party in props.parties" :key="party.party.code" class="rounded border p-4">
+            <div
+                v-for="party in props.parties"
+                :key="party.party.code"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <p class="font-semibold">{{ party.party.name }} ({{ party.party.code }})</p>
                 <table class="mt-3 w-full border-collapse text-sm">
                     <thead>
-                        <tr class="border-b text-start">
-                            <th class="py-2 text-start">{{ $t("statements.bucket_current") }}</th>
-                            <th class="py-2 text-end">{{ $t("statements.bucket_days_1_30") }}</th>
-                            <th class="py-2 text-end">{{ $t("statements.bucket_days_31_60") }}</th>
-                            <th class="py-2 text-end">{{ $t("statements.bucket_days_61_90") }}</th>
-                            <th class="py-2 text-end">
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("statements.bucket_current") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("statements.bucket_days_1_30") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("statements.bucket_days_31_60") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("statements.bucket_days_61_90") }}
+                            </th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
                                 {{ $t("statements.bucket_days_90_plus") }}
                             </th>
-                            <th class="py-2 text-end">{{ $t("statements.closing_balance") }}</th>
+                            <th class="px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("statements.closing_balance") }}
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td class="py-2">{{ party.buckets.current }}</td>
-                            <td class="py-2 text-end">{{ party.buckets.days_1_30 }}</td>
-                            <td class="py-2 text-end">{{ party.buckets.days_31_60 }}</td>
-                            <td class="py-2 text-end">{{ party.buckets.days_61_90 }}</td>
-                            <td class="py-2 text-end">{{ party.buckets.days_90_plus }}</td>
-                            <td class="py-2 text-end font-semibold">
+                            <td class="px-4 py-2">{{ party.buckets.current }}</td>
+                            <td class="px-4 py-2 text-end">{{ party.buckets.days_1_30 }}</td>
+                            <td class="px-4 py-2 text-end">{{ party.buckets.days_31_60 }}</td>
+                            <td class="px-4 py-2 text-end">{{ party.buckets.days_61_90 }}</td>
+                            <td class="px-4 py-2 text-end">{{ party.buckets.days_90_plus }}</td>
+                            <td class="px-4 py-2 text-end font-semibold">
                                 {{ party.total_outstanding }}
                             </td>
                         </tr>

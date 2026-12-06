@@ -34,69 +34,96 @@ const createClose = (): void => {
 
 <template>
     <AppLayout :title="$t('day_close.title')">
-        <h1 class="text-xl font-bold">{{ $t("day_close.title") }}</h1>
-        <p class="text-sm text-slate-500">{{ props.business.name }}</p>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("day_close.title") }}</h1>
+                <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
+            </div>
 
-        <form v-if="props.canLock" class="mt-4 flex items-end gap-2" @submit.prevent="createClose">
-            <label class="text-sm">
-                {{ $t("day_close.date") }}
-                <input
-                    v-model="createForm.date"
-                    type="date"
-                    class="mt-1 block rounded border px-2 py-1"
-                />
-            </label>
-            <button
-                type="submit"
-                class="rounded bg-sky-700 px-3 py-1.5 text-sm text-white"
-                :disabled="createForm.processing"
+            <form
+                v-if="props.canLock"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="createClose"
             >
-                {{ $t("day_close.create_close") }}
-            </button>
-        </form>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("day_close.date") }}
+                    <input
+                        v-model="createForm.date"
+                        type="date"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    :disabled="createForm.processing"
+                >
+                    {{ $t("day_close.create_close") }}
+                </button>
+            </form>
 
-        <div v-if="props.closes.length === 0" class="mt-6">
-            <EmptyState :title="$t('day_close.no_closes')" />
+            <EmptyState v-if="props.closes.length === 0" :title="$t('day_close.no_closes')" />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("day_close.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("day_close.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("day_close.accounts") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("day_close.locked_by") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("day_close.locked_at") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("day_close.note") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="close in props.closes"
+                            :key="close.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                <a
+                                    :href="`/businesses/${props.business.id}/day-closes/${close.id}`"
+                                    class="font-medium text-cyan-700 underline"
+                                >
+                                    {{ close.date }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-2">
+                                <span
+                                    v-if="close.status === 'locked'"
+                                    class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800"
+                                >
+                                    {{ $t("day_close.locked") }}
+                                </span>
+                                <span
+                                    v-else
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                >
+                                    {{ $t("day_close.open") }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2">{{ close.accounts_count }}</td>
+                            <td class="px-4 py-2">{{ close.locked_by ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ close.locked_at ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ close.note ?? "—" }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-
-        <table v-else class="mt-6 w-full border-collapse text-sm">
-            <thead>
-                <tr class="text-start">
-                    <th class="border px-2 py-1">{{ $t("day_close.date") }}</th>
-                    <th class="border px-2 py-1">{{ $t("day_close.status") }}</th>
-                    <th class="border px-2 py-1">{{ $t("day_close.accounts") }}</th>
-                    <th class="border px-2 py-1">{{ $t("day_close.locked_by") }}</th>
-                    <th class="border px-2 py-1">{{ $t("day_close.locked_at") }}</th>
-                    <th class="border px-2 py-1">{{ $t("day_close.note") }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="close in props.closes" :key="close.id">
-                    <td class="border px-2 py-1">
-                        <a
-                            :href="`/businesses/${props.business.id}/day-closes/${close.id}`"
-                            class="text-sky-700 underline"
-                        >
-                            {{ close.date }}
-                        </a>
-                    </td>
-                    <td class="border px-2 py-1">
-                        <span
-                            v-if="close.status === 'locked'"
-                            class="rounded bg-red-100 px-2 py-0.5 text-red-800"
-                        >
-                            {{ $t("day_close.locked") }}
-                        </span>
-                        <span v-else class="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
-                            {{ $t("day_close.open") }}
-                        </span>
-                    </td>
-                    <td class="border px-2 py-1">{{ close.accounts_count }}</td>
-                    <td class="border px-2 py-1">{{ close.locked_by ?? "—" }}</td>
-                    <td class="border px-2 py-1">{{ close.locked_at ?? "—" }}</td>
-                    <td class="border px-2 py-1">{{ close.note ?? "—" }}</td>
-                </tr>
-            </tbody>
-        </table>
     </AppLayout>
 </template>

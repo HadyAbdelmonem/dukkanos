@@ -4,7 +4,7 @@ import Show from "../Pages/Catalog/Products/Show.vue";
 
 // Product detail rendering (F3.1). The variant form only appears
 // for variant-type products; attribute values render as text.
-function mountShow(productType = "variant") {
+function mountShow(productType = "variant", suppliers: { id: number; name: string }[] = []) {
     return mount(Show, {
         props: {
             business: { id: 1, name: "Shop" },
@@ -51,7 +51,7 @@ function mountShow(productType = "variant") {
             duplicate_candidates: [],
             relationships: [],
             relationshipTypes: ["substitute", "complement", "accessory", "compatible", "upgrade"],
-            suppliers: [],
+            suppliers,
             supplier_prices: {
                 summary: {
                     last_from_supplier: null,
@@ -106,6 +106,19 @@ describe("Catalog/Products/Show", () => {
 
         expect(variantWrapper.text()).toContain("catalog.add_variant");
         expect(stockWrapper.text()).not.toContain("catalog.add_variant");
+    });
+
+    it("picks the supplier code's supplier from a list instead of a typed id", () => {
+        const wrapper = mountShow("stock", [{ id: 7, name: "ABB" }]);
+
+        const form = wrapper
+            .findAll("form")
+            .find((candidate) => candidate.text().includes("catalog.add_supplier_code"));
+        expect(form?.exists()).toBe(true);
+
+        const select = form?.find("select");
+        expect(select?.exists()).toBe(true);
+        expect(select?.text()).toContain("ABB");
     });
 
     it("renders supplier codes with the supplier number and name (F3.5)", () => {

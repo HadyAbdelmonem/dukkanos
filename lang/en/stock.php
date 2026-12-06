@@ -135,6 +135,8 @@ return [
     'export_on_hand' => 'Export on-hand',
     'date' => 'Date',
     'warehouse' => 'Warehouse',
+    'from_warehouse' => 'From warehouse',
+    'to_warehouse' => 'To warehouse',
     'movement_type' => 'Movement type',
     'document' => 'Document',
     'quantity_in' => 'In',
@@ -151,4 +153,5 @@ return [
     'product' => 'Product',
     'choose_product' => 'Choose a product',
     'quantity' => 'Quantity',
+    'expires_at' => 'Expires at',
 ];

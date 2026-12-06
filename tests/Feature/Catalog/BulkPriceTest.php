@@ -8,8 +8,10 @@ use App\Modules\Catalog\Models\PriceHistory;
 use App\Modules\Catalog\Models\ProductPrice;
 use App\Modules\Catalog\Support\BulkPriceUpdateService;
 use App\Modules\Catalog\Support\PriceHistoryService;
+use App\Modules\Parties\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
+use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 
 uses(RefreshDatabase::class);
@@ -180,4 +182,23 @@ it('refuses a bulk update that would produce a negative price', function () {
 
     expect(ProductPrice::query()->where('unit_id', $piece->getKey())->firstOrFail()->price)
         ->toBe('10.0000');
+});
+
+it('passes active suppliers to the bulk prices page for the supplier filter', function () {
+    [$product] = pricedProduct();
+    $businessId = $product->business_id;
+
+    Supplier::factory()->create(['business_id' => $businessId, 'name' => 'Active Supplier']);
+    Supplier::factory()->create([
+        'business_id' => $businessId,
+        'name' => 'Blocked Supplier',
+        'status' => Supplier::STATUS_BLOCKED,
+    ]);
+
+    get("/businesses/{$businessId}/bulk-prices")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Catalog/BulkPrices/Index')
+            ->has('suppliers', 1)
+            ->where('suppliers.0.name', 'Active Supplier'));
 });

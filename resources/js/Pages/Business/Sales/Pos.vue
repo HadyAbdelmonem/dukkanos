@@ -834,7 +834,9 @@ onUnmounted(() => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("sales.pos") }}</h1>
                 <span
                     v-if="dirty"
@@ -845,47 +847,72 @@ onUnmounted(() => {
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <select v-model="customerId" class="rounded border p-2">
-                    <option
-                        v-for="customer in props.customers"
-                        :key="customer.id"
-                        :value="customer.id"
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.customer") }}
+                    <select
+                        v-model="customerId"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        {{ customer.name }}
-                        <span v-if="customer.is_walk_in">({{ customer.code }})</span>
-                    </option>
-                </select>
-                <select v-model="warehouseId" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option
-                        v-for="warehouse in props.warehouses"
-                        :key="warehouse.id"
-                        :value="warehouse.id"
+                        <option
+                            v-for="customer in props.customers"
+                            :key="customer.id"
+                            :value="customer.id"
+                        >
+                            {{ customer.name }}
+                            <span v-if="customer.is_walk_in">({{ customer.code }})</span>
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.warehouse") }}
+                    <select
+                        v-model="warehouseId"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        {{ warehouse.name }}
-                    </option>
-                </select>
-                <select v-model="branchId" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option v-for="branch in props.branches" :key="branch.id" :value="branch.id">
-                        {{ branch.name_ar }}
-                    </option>
-                </select>
+                        <option :value="null">—</option>
+                        <option
+                            v-for="warehouse in props.warehouses"
+                            :key="warehouse.id"
+                            :value="warehouse.id"
+                        >
+                            {{ warehouse.name }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.branch") }}
+                    <select
+                        v-model="branchId"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option :value="null">—</option>
+                        <option
+                            v-for="branch in props.branches"
+                            :key="branch.id"
+                            :value="branch.id"
+                        >
+                            {{ branch.name_ar }}
+                        </option>
+                    </select>
+                </label>
             </div>
 
             <div class="flex flex-col gap-2">
-                <div class="flex gap-2">
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("sales.search_placeholder") }}
+                </label>
+                <div class="flex flex-wrap gap-2">
                     <input
                         ref="searchInput"
                         v-model="searchQuery"
                         type="text"
                         :placeholder="$t('sales.search_placeholder')"
-                        class="flex-1 rounded border p-2"
+                        class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         @keyup.enter="runLookup"
                     />
                     <button
                         type="button"
-                        class="rounded border px-3 py-2"
+                        class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         :disabled="searching"
                         @click="runLookup"
                     >
@@ -897,7 +924,7 @@ onUnmounted(() => {
                     <li
                         v-for="product in searchResults"
                         :key="product.id"
-                        class="flex items-center justify-between rounded border p-2"
+                        class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
                     >
                         <button type="button" class="text-start" @click="pickResult(product)">
                             {{ product.name_ar }} ({{ product.sku }})
@@ -909,100 +936,116 @@ onUnmounted(() => {
                 </ul>
             </div>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("sales.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.unit") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.line_discount") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.unit_price") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
-                        <th class="border p-2"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template v-for="(line, index) in cart" :key="index">
-                        <tr>
-                            <td class="border p-2">
-                                {{ line.product_name }}
-                                <span v-if="line.variant_name">— {{ line.variant_name }}</span>
-                                <span v-if="line.on_hand !== null">
-                                    ({{ $t("sales.on_hand") }}: {{ line.on_hand }})
-                                </span>
-                            </td>
-                            <td class="border p-2">{{ line.unit_name ?? "—" }}</td>
-                            <td class="border p-2">
-                                <input
-                                    v-model="line.unit_quantity"
-                                    type="text"
-                                    inputmode="decimal"
-                                    class="w-20 rounded border p-1"
-                                />
-                            </td>
-                            <td class="border p-2">
-                                <input
-                                    v-model="line.discount_percent"
-                                    type="text"
-                                    inputmode="decimal"
-                                    class="w-16 rounded border p-1"
-                                />
-                            </td>
-                            <td class="border p-2">
-                                {{ preview?.lines[index]?.unit_price ?? "—" }}
-                            </td>
-                            <td class="border p-2">
-                                {{ preview?.lines[index]?.line_total ?? "—" }}
-                            </td>
-                            <td class="border p-2">
-                                <button type="button" @click="removeLine(index)">✕</button>
-                            </td>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.unit") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.quantity") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.line_discount") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.unit_price") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.total") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
                         </tr>
-                        <tr v-if="line.last_price !== null">
-                            <td colspan="7" class="border p-2 text-sm">
-                                <span v-if="line.last_price.last !== null">
-                                    {{ $t("sales.last_price") }}:
-                                    {{ line.last_price.last.unit_price }}
-                                    ({{ line.last_price.last.date }}، {{ $t("sales.quantity") }}:
-                                    {{ line.last_price.last.unit_quantity }}) ·
-                                    {{ $t("sales.last_price_average") }}:
-                                    {{ line.last_price.average }}
-                                    <span
-                                        v-for="(point, pointIndex) in line.last_price.last_three"
-                                        :key="pointIndex"
-                                    >
-                                        <span v-if="pointIndex > 0"> · </span
-                                        >{{ point.unit_price }} ({{ point.date }})
+                    </thead>
+                    <tbody>
+                        <template v-for="(line, index) in cart" :key="index">
+                            <tr class="border-t border-slate-200">
+                                <td class="px-4 py-2">
+                                    {{ line.product_name }}
+                                    <span v-if="line.variant_name">— {{ line.variant_name }}</span>
+                                    <span v-if="line.on_hand !== null">
+                                        ({{ $t("sales.on_hand") }}: {{ line.on_hand }})
                                     </span>
-                                </span>
-                                <span v-else>{{ $t("sales.last_price_none") }}</span>
-                                <button
-                                    v-if="line.last_price.last !== null && !line.use_last_price"
-                                    type="button"
-                                    class="ms-2 rounded border px-2 py-1"
-                                    @click="applyLastPrice(index)"
-                                >
-                                    {{ $t("sales.last_price_apply") }}
-                                </button>
-                                <span
-                                    v-if="line.use_last_price"
-                                    class="ms-2 rounded bg-cyan-100 px-2 py-1 text-cyan-800"
-                                >
-                                    {{ $t("sales.last_price_applied") }}
-                                </span>
-                                <button
-                                    v-if="line.use_last_price"
-                                    type="button"
-                                    class="ms-2 rounded border px-2 py-1"
-                                    @click="clearLastPrice(index)"
-                                >
-                                    {{ $t("sales.last_price_clear") }}
-                                </button>
-                            </td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
+                                </td>
+                                <td class="px-4 py-2">{{ line.unit_name ?? "—" }}</td>
+                                <td class="px-4 py-2">
+                                    <input
+                                        v-model="line.unit_quantity"
+                                        type="text"
+                                        inputmode="decimal"
+                                        class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
+                                </td>
+                                <td class="px-4 py-2">
+                                    <input
+                                        v-model="line.discount_percent"
+                                        type="text"
+                                        inputmode="decimal"
+                                        class="w-16 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
+                                </td>
+                                <td class="px-4 py-2">
+                                    {{ preview?.lines[index]?.unit_price ?? "—" }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    {{ preview?.lines[index]?.line_total ?? "—" }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    <button type="button" @click="removeLine(index)">✕</button>
+                                </td>
+                            </tr>
+                            <tr v-if="line.last_price !== null" class="border-t border-slate-200">
+                                <td colspan="7" class="px-4 py-2 text-sm">
+                                    <span v-if="line.last_price.last !== null">
+                                        {{ $t("sales.last_price") }}:
+                                        {{ line.last_price.last.unit_price }}
+                                        ({{ line.last_price.last.date }}،
+                                        {{ $t("sales.quantity") }}:
+                                        {{ line.last_price.last.unit_quantity }}) ·
+                                        {{ $t("sales.last_price_average") }}:
+                                        {{ line.last_price.average }}
+                                        <span
+                                            v-for="(point, pointIndex) in line.last_price
+                                                .last_three"
+                                            :key="pointIndex"
+                                        >
+                                            <span v-if="pointIndex > 0"> · </span
+                                            >{{ point.unit_price }} ({{ point.date }})
+                                        </span>
+                                    </span>
+                                    <span v-else>{{ $t("sales.last_price_none") }}</span>
+                                    <button
+                                        v-if="line.last_price.last !== null && !line.use_last_price"
+                                        type="button"
+                                        class="ms-2 rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                        @click="applyLastPrice(index)"
+                                    >
+                                        {{ $t("sales.last_price_apply") }}
+                                    </button>
+                                    <span
+                                        v-if="line.use_last_price"
+                                        class="ms-2 rounded bg-cyan-100 px-2 py-1 text-cyan-800"
+                                    >
+                                        {{ $t("sales.last_price_applied") }}
+                                    </span>
+                                    <button
+                                        v-if="line.use_last_price"
+                                        type="button"
+                                        class="ms-2 rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                        @click="clearLastPrice(index)"
+                                    >
+                                        {{ $t("sales.last_price_clear") }}
+                                    </button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
 
             <div class="flex flex-wrap items-center gap-4">
                 <label class="flex items-center gap-2">
@@ -1011,7 +1054,7 @@ onUnmounted(() => {
                         v-model="invoiceDiscountAmount"
                         type="text"
                         inputmode="decimal"
-                        class="w-28 rounded border p-2"
+                        class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex items-center gap-2">
@@ -1065,18 +1108,22 @@ onUnmounted(() => {
             <div class="flex flex-wrap gap-2">
                 <button
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="!canManage || cart.length === 0 || saving"
                     @click="saveCart"
                 >
                     {{ $t("sales.hold_cart") }}
                 </button>
-                <button type="button" class="rounded border px-4 py-2" @click="newCart">
+                <button
+                    type="button"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    @click="newCart"
+                >
                     {{ $t("sales.new_cart") }}
                 </button>
                 <button
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="!canManage || cart.length === 0 || savedDraftId === null || dirty"
                     @click="openCheckout"
                 >
@@ -1092,8 +1139,8 @@ onUnmounted(() => {
                 v-if="approvalOpen"
                 class="fixed inset-0 flex items-center justify-center bg-black/40 p-4"
             >
-                <div class="flex w-full max-w-md flex-col gap-4 rounded bg-white p-6">
-                    <h2 class="text-xl font-bold">{{ $t("sales.price_approval_title") }}</h2>
+                <div class="flex w-full max-w-md flex-col gap-4 rounded-xl bg-white p-6">
+                    <h2 class="text-base font-semibold">{{ $t("sales.price_approval_title") }}</h2>
                     <p class="text-sm text-slate-600">{{ $t("sales.price_approval_required") }}</p>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.price_approval_approver") }}
@@ -1101,7 +1148,7 @@ onUnmounted(() => {
                             v-model="approvalForm.approver_email"
                             type="email"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -1111,7 +1158,7 @@ onUnmounted(() => {
                             type="password"
                             required
                             autocomplete="off"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -1120,20 +1167,20 @@ onUnmounted(() => {
                             v-model="approvalForm.reason"
                             type="text"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <button
                             type="button"
-                            class="rounded bg-cyan-700 px-4 py-2 text-white"
+                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                             @click="submitApproval"
                         >
                             {{ $t("sales.price_approval_apply") }}
                         </button>
                         <button
                             type="button"
-                            class="rounded border px-4 py-2"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="approvalOpen = false"
                         >
                             {{ $t("app.actions.cancel") }}
@@ -1143,12 +1190,12 @@ onUnmounted(() => {
             </div>
 
             <div class="flex flex-col gap-2">
-                <h2 class="text-lg font-bold">{{ $t("sales.held_carts") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.held_carts") }}</h2>
                 <ul class="flex flex-col gap-1">
                     <li
                         v-for="draft in props.heldCarts"
                         :key="draft.id"
-                        class="flex items-center justify-between rounded border p-2"
+                        class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
                     >
                         <button type="button" @click="openHeldCart(draft)">
                             {{ draft.document_number }} · {{ draft.customer?.name }} ·
@@ -1178,10 +1225,10 @@ onUnmounted(() => {
                 class="fixed inset-0 flex items-center justify-center bg-black/40 p-4"
             >
                 <div
-                    class="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-auto rounded bg-white p-6"
+                    class="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-auto rounded-xl bg-white p-6"
                 >
                     <div class="flex items-center justify-between">
-                        <h2 class="text-xl font-bold">{{ $t("sales.checkout") }}</h2>
+                        <h2 class="text-base font-semibold">{{ $t("sales.checkout") }}</h2>
                         <button type="button" @click="checkoutOpen = false">✕</button>
                     </div>
 
@@ -1212,8 +1259,13 @@ onUnmounted(() => {
                         }}
                     </p>
 
-                    <div v-if="creditNeedsApproval" class="flex flex-col gap-3 rounded border p-3">
-                        <h3 class="font-bold">{{ $t("sales.price_approval_title") }}</h3>
+                    <div
+                        v-if="creditNeedsApproval"
+                        class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                    >
+                        <h3 class="text-base font-semibold">
+                            {{ $t("sales.price_approval_title") }}
+                        </h3>
                         <p class="text-sm text-slate-600">
                             {{ $t("sales.credit_approval_required") }}
                         </p>
@@ -1223,7 +1275,7 @@ onUnmounted(() => {
                                 v-model="checkoutApprovalForm.approver_email"
                                 type="email"
                                 required
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
@@ -1233,7 +1285,7 @@ onUnmounted(() => {
                                 type="password"
                                 required
                                 autocomplete="off"
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
@@ -1242,7 +1294,7 @@ onUnmounted(() => {
                                 v-model="checkoutApprovalForm.reason"
                                 type="text"
                                 required
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <p v-if="checkoutForm.errors.approval" class="text-sm text-red-700">
@@ -1254,9 +1306,12 @@ onUnmounted(() => {
                         <div
                             v-for="(split, index) in checkoutForm.splits"
                             :key="index"
-                            class="flex flex-wrap items-center gap-2 rounded border p-3"
+                            class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                         >
-                            <select v-model="split.payment_method_id" class="rounded border p-2">
+                            <select
+                                v-model="split.payment_method_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
                                 <option
                                     v-for="method in props.paymentMethods"
                                     :key="method.id"
@@ -1265,7 +1320,10 @@ onUnmounted(() => {
                                     {{ method.name_ar }}
                                 </option>
                             </select>
-                            <select v-model="split.cash_account_id" class="rounded border p-2">
+                            <select
+                                v-model="split.cash_account_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
                                 <option
                                     v-for="account in props.cashAccounts"
                                     :key="account.id"
@@ -1279,19 +1337,19 @@ onUnmounted(() => {
                                 type="text"
                                 inputmode="decimal"
                                 :placeholder="$t('sales.amount')"
-                                class="w-28 rounded border p-2"
+                                class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                             <input
                                 v-model="split.external_reference"
                                 type="text"
                                 :placeholder="$t('sales.reference')"
-                                class="w-32 rounded border p-2"
+                                class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                             <button type="button" @click="removeSplit(index)">✕</button>
                         </div>
                         <button
                             type="button"
-                            class="self-start rounded border px-3 py-1"
+                            class="self-start rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="addSplit"
                         >
                             + {{ $t("sales.add_split") }}
@@ -1306,13 +1364,15 @@ onUnmounted(() => {
                             v-model="checkoutForm.cash_tendered"
                             type="text"
                             inputmode="decimal"
-                            class="w-32 rounded border p-2"
+                            class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <p>{{ $t("sales.change_due") }}: {{ changeDue.toFixed(4) }}</p>
 
-                    <div class="flex flex-col gap-1 rounded border p-3">
-                        <h3 class="font-bold">{{ $t("sales.receipt") }}</h3>
+                    <div
+                        class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    >
+                        <h3 class="text-base font-semibold">{{ $t("sales.receipt") }}</h3>
                         <p
                             v-for="(split, index) in checkoutForm.splits"
                             :key="index"
@@ -1340,11 +1400,11 @@ onUnmounted(() => {
                                 {{ $t("connectivity.not_posted_yet") }}
                             </p>
                         </template>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <button
                                 v-if="checkoutState === 'failed'"
                                 type="button"
-                                class="rounded bg-cyan-700 px-4 py-2 text-white"
+                                class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                                 @click="confirmCheckout"
                             >
                                 {{ $t("connectivity.retry_checkout") }}
@@ -1352,7 +1412,7 @@ onUnmounted(() => {
                             <button
                                 v-else
                                 type="button"
-                                class="rounded bg-cyan-700 px-4 py-2 text-white disabled:opacity-50"
+                                class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                                 :disabled="checkoutState === 'submitting'"
                                 @click="confirmCheckout"
                             >
@@ -1360,7 +1420,7 @@ onUnmounted(() => {
                             </button>
                             <button
                                 type="button"
-                                class="rounded border px-4 py-2"
+                                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 @click="checkoutOpen = false"
                             >
                                 {{ $t("app.actions.cancel") }}

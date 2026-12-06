@@ -42,7 +42,7 @@ const props = defineProps<{
             <h1 class="text-2xl font-bold">{{ $t("installments.contract") }}</h1>
             <button
                 type="button"
-                class="rounded border px-3 py-2 text-sm print:hidden"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 print:hidden"
                 onclick="window.print()"
             >
                 {{ $t("installments.print_contract") }}

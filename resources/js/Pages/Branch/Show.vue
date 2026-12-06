@@ -58,40 +58,42 @@ function confirmArchive(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-8">
-            <div class="flex items-start justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold">
-                        {{ props.branch.name_ar }} · {{ props.branch.name_en }}
-                    </h1>
-                    <p class="mt-1 text-sm text-slate-500">
-                        {{ props.business.name }} · {{ props.branch.effective_timezone }} ·
-                        {{
-                            props.branch.status === "active"
-                                ? $t("business.status_active")
-                                : $t("business.status_archived")
-                        }}
-                    </p>
-                </div>
-                <div class="flex shrink-0 gap-2">
-                    <a
-                        :href="`/businesses/${props.business.id}/branches/${props.branch.id}/edit`"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("business.edit") }}
-                    </a>
-                    <button
-                        v-if="props.branch.status === 'active'"
-                        type="button"
-                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
-                        @click="archiveBranch = true"
-                    >
-                        {{ $t("business.archive") }}
-                    </button>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold">
+                            {{ props.branch.name_ar }} · {{ props.branch.name_en }}
+                        </h1>
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ props.business.name }} · {{ props.branch.effective_timezone }} ·
+                            {{
+                                props.branch.status === "active"
+                                    ? $t("business.status_active")
+                                    : $t("business.status_archived")
+                            }}
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        <a
+                            :href="`/businesses/${props.business.id}/branches/${props.branch.id}/edit`"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            {{ $t("business.edit") }}
+                        </a>
+                        <button
+                            v-if="props.branch.status === 'active'"
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="archiveBranch = true"
+                        >
+                            {{ $t("business.archive") }}
+                        </button>
+                    </div>
                 </div>
             </div>
 
             <section>
-                <h2 class="text-xl font-bold">{{ $t("business.branch_settings") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("business.branch_settings") }}</h2>
 
                 <EmptyState
                     v-if="props.settings.length === 0"

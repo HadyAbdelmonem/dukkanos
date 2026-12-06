@@ -61,51 +61,89 @@ const labelsUrl = computed(() => {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
-                <h1 class="text-2xl font-bold">
-                    {{ props.receipt.document_number }}
-                </h1>
-                <span>{{ $t(`purchasing.${props.receipt.status}`) }}</span>
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">
+                            {{ props.receipt.document_number }}
+                        </h1>
+                        <p v-if="props.receipt.notes" class="mt-1 text-sm text-slate-500">
+                            {{ props.receipt.notes }}
+                        </p>
+                    </div>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`purchasing.${props.receipt.status}`) }}
+                    </span>
+                </div>
+                <dl
+                    class="mt-4 grid grid-cols-[140px_1fr] gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-sm"
+                >
+                    <dt class="text-slate-500">{{ $t("purchasing.order") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.receipt.order?.document_number ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.warehouse") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.receipt.warehouse?.name ?? "—" }}
+                    </dd>
+                </dl>
             </div>
 
-            <p>
-                {{ props.receipt.order?.document_number }} —
-                {{ props.receipt.warehouse?.name }}
-            </p>
-
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("purchasing.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.unit") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.unit_cost") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.receipt.lines" :key="line.id">
-                        <td class="border p-2">
-                            {{ line.product?.name_ar }}
-                            <span v-if="line.variant">— {{ line.variant.name_ar }}</span>
-                        </td>
-                        <td class="border p-2">{{ line.unit?.name_ar }}</td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.unit_cost }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.lines") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.product") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.unit") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.quantity") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.unit_cost") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in props.receipt.lines"
+                                :key="line.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">
+                                    {{ line.product?.name_ar }}
+                                    <span v-if="line.variant">— {{ line.variant.name_ar }}</span>
+                                </td>
+                                <td class="px-4 py-2">{{ line.unit?.name_ar }}</td>
+                                <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                                <td class="px-4 py-2">{{ line.unit_cost }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <div v-if="props.canManage" class="flex flex-wrap gap-2">
                 <button
                     v-if="props.receipt.status === 'draft'"
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="post"
                 >
                     {{ $t("purchasing.receipt_posted") }}
                 </button>
-                <a :href="labelsUrl" class="rounded border px-4 py-2">
+                <a
+                    :href="labelsUrl"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
                     {{ $t("purchasing.print_labels") }}
                 </a>
             </div>

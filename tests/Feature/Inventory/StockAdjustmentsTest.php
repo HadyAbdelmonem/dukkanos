@@ -10,6 +10,7 @@ use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Support\RoleTemplates;
+use App\Modules\Catalog\Models\Product;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Actions\ApproveStockAdjustmentAction;
 use App\Modules\Inventory\Actions\CreateStockAdjustmentAction;
@@ -248,4 +249,29 @@ it('renders the adjustments pages and refuses a user without stock.manage', func
     get("/businesses/{$business->getKey()}/inventory/adjustments")->assertForbidden();
 
     actingAs($owner);
+});
+
+it('lists the active products for the picker and hides archived ones', function (): void {
+    [$business] = adjustmentsBusiness();
+
+    $product = createProduct([
+        'business_id' => $business->getKey(),
+        'name_ar' => 'لمبة LED',
+        'sku' => 'LED-9W',
+    ]);
+    createProduct([
+        'business_id' => $business->getKey(),
+        'name_ar' => 'لمبة قديمة',
+        'sku' => 'LED-OLD',
+        'status' => Product::STATUS_ARCHIVED,
+    ]);
+
+    get("/businesses/{$business->getKey()}/inventory/adjustments/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Inventory/AdjustmentCreate')
+            ->has('products', 1)
+            ->where('products.0.id', (int) $product->getKey())
+            ->where('products.0.name_ar', 'لمبة LED')
+            ->where('products.0.sku', 'LED-9W'));
 });

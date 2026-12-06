@@ -120,7 +120,9 @@ const submitAdvance = (): void => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("custody.title") }}</h1>
                 <a
                     v-if="props.canManage"
@@ -316,7 +318,7 @@ const submitAdvance = (): void => {
                     <button
                         type="submit"
                         :disabled="custodyForm.processing"
-                        class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                         {{ $t("custody.issue_custody") }}
                     </button>
@@ -448,7 +450,7 @@ const submitAdvance = (): void => {
                     <button
                         type="submit"
                         :disabled="advanceForm.processing"
-                        class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                         {{ $t("custody.issue_advance") }}
                     </button>

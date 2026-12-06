@@ -11,6 +11,7 @@ use App\Modules\Business\Actions\ReviewCashSessionAction;
 use App\Modules\Business\Actions\SubmitCashSessionCloseAction;
 use App\Modules\Business\Actions\SubmitCashSessionHandoverAction;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashSession;
 use App\Modules\Business\Models\CashSessionHandover;
@@ -85,6 +86,7 @@ final class CashSessionsController extends Controller
             'movements' => $this->sessions->windowMovements($session),
             'expectedClosing' => $showExpected ? $this->sessions->expectedClosing($session) : null,
             'denominations' => CashSessionService::DENOMINATIONS,
+            'members' => $this->memberOptions($business->getKey()),
             'canManage' => $this->permissions->userCan(
                 $this->user(), $business, 'cash_session.manage', cashAccountId: $account->getKey()
             ),
@@ -263,6 +265,24 @@ final class CashSessionsController extends Controller
             'currency' => $account->currency,
             'type' => $account->type,
         ];
+    }
+
+    /** @return array<int, array{id: int, name: string}> */
+    private function memberOptions(int $businessId): array
+    {
+        return BusinessMember::query()
+            ->where('business_id', $businessId)
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->with('user:id,name')
+            ->get()
+            ->map(fn (BusinessMember $member) => [
+                'id' => $member->user_id,
+                'name' => $member->user->name,
+            ])
+            ->filter(fn (array $row) => $row['name'] !== '')
+            ->sortBy(fn (array $row) => $row['name'])
+            ->values()
+            ->all();
     }
 
     private function authorizeManage(Business $business, CashAccount $account): void

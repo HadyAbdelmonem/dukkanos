@@ -71,116 +71,196 @@ function applyBulk(): void {
 
 <template>
     <AppLayout>
-        <h1>{{ $t("parties.customers") }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("parties.customers") }}</h1>
+            </div>
 
-        <form @submit.prevent="applyFilters">
-            <label>
-                {{ $t("parties.customer_group") }}
-                <select v-model="filters.group_id">
-                    <option value="">{{ $t("app.none") }}</option>
-                    <option v-for="group in props.groups" :key="group.id" :value="group.id">
-                        {{ group.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("parties.customer_status") }}
-                <select v-model="filters.status">
-                    <option value="">{{ $t("app.none") }}</option>
-                    <option value="active">{{ $t("parties.customer_active") }}</option>
-                    <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
-                </select>
-            </label>
-            <label>
-                {{ $t("parties.customer_search") }}
-                <input v-model="filters.q" type="search" />
-            </label>
-            <button type="submit">{{ $t("app.actions.search") }}</button>
-        </form>
-
-        <p>{{ props.customers.total }}</p>
-
-        <form
-            v-if="selected.size > 0"
-            class="my-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            @submit.prevent="applyBulk"
-        >
-            <p class="text-sm font-medium">
-                {{ $t("parties.bulk_edit") }} —
-                {{ $t("parties.bulk_selected", { count: String(selected.size) }) }}
-            </p>
-            <label class="text-sm">
-                {{ $t("parties.customer_group") }}
-                <select v-model="bulkForm.group_id" class="ms-1 rounded border px-2 py-1">
-                    <option value="">{{ $t("app.none") }}</option>
-                    <option v-for="group in props.groups" :key="group.id" :value="group.id">
-                        {{ group.name_ar }}
-                    </option>
-                </select>
-            </label>
-            <label class="text-sm">
-                {{ $t("parties.customer_credit_limit") }}
-                <input
-                    v-model="bulkForm.credit_limit"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    class="ms-1 w-28 rounded border px-2 py-1"
-                />
-            </label>
-            <label class="text-sm">
-                {{ $t("parties.customer_payment_terms") }}
-                <input
-                    v-model="bulkForm.payment_terms_days"
-                    type="number"
-                    min="0"
-                    max="365"
-                    class="ms-1 w-20 rounded border px-2 py-1"
-                />
-            </label>
-            <label class="text-sm">
-                {{ $t("parties.customer_status") }}
-                <select v-model="bulkForm.status" class="ms-1 rounded border px-2 py-1">
-                    <option value="">{{ $t("app.none") }}</option>
-                    <option value="active">{{ $t("parties.customer_active") }}</option>
-                    <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
-                </select>
-            </label>
-            <button
-                type="submit"
-                :disabled="bulkForm.processing"
-                class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyFilters"
             >
-                {{ $t("parties.bulk_apply") }}
-            </button>
-        </form>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                        <label for="group_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_group") }}
+                        </label>
+                        <select
+                            id="group_id"
+                            v-model="filters.group_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("app.none") }}</option>
+                            <option v-for="group in props.groups" :key="group.id" :value="group.id">
+                                {{ group.name_ar }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_status") }}
+                        </label>
+                        <select
+                            id="status"
+                            v-model="filters.status"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("app.none") }}</option>
+                            <option value="active">{{ $t("parties.customer_active") }}</option>
+                            <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="q" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.customer_search") }}
+                        </label>
+                        <input
+                            id="q"
+                            v-model="filters.q"
+                            type="search"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.actions.search") }}
+                </button>
+            </form>
 
-        <ul>
-            <li v-for="customer in props.customers.data" :key="customer.id">
-                <input
-                    type="checkbox"
-                    :disabled="customer.is_walk_in"
-                    :checked="selected.has(customer.id)"
-                    @change="toggleSelect(customer.id, ($event.target as HTMLInputElement).checked)"
-                />
-                <Link :href="`/businesses/${props.business.id}/parties/customers/${customer.id}`">
-                    {{ customer.code }} — {{ customer.name }}
+            <p class="text-sm text-slate-500">{{ props.customers.total }}</p>
+
+            <form
+                v-if="selected.size > 0"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyBulk"
+            >
+                <p class="w-full text-sm font-medium">
+                    {{ $t("parties.bulk_edit") }} —
+                    {{ $t("parties.bulk_selected", { count: String(selected.size) }) }}
+                </p>
+                <div>
+                    <label for="bulk_group_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("parties.customer_group") }}
+                    </label>
+                    <select
+                        id="bulk_group_id"
+                        v-model="bulkForm.group_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-40"
+                    >
+                        <option value="">{{ $t("app.none") }}</option>
+                        <option v-for="group in props.groups" :key="group.id" :value="group.id">
+                            {{ group.name_ar }}
+                        </option>
+                    </select>
+                </div>
+                <div>
+                    <label for="bulk_credit_limit" class="block text-sm font-medium text-slate-700">
+                        {{ $t("parties.customer_credit_limit") }}
+                    </label>
+                    <input
+                        id="bulk_credit_limit"
+                        v-model="bulkForm.credit_limit"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
+                    />
+                </div>
+                <div>
+                    <label
+                        for="bulk_payment_terms_days"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("parties.customer_payment_terms") }}
+                    </label>
+                    <input
+                        id="bulk_payment_terms_days"
+                        v-model="bulkForm.payment_terms_days"
+                        type="number"
+                        min="0"
+                        max="365"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-24"
+                    />
+                </div>
+                <div>
+                    <label for="bulk_status" class="block text-sm font-medium text-slate-700">
+                        {{ $t("parties.customer_status") }}
+                    </label>
+                    <select
+                        id="bulk_status"
+                        v-model="bulkForm.status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
+                    >
+                        <option value="">{{ $t("app.none") }}</option>
+                        <option value="active">{{ $t("parties.customer_active") }}</option>
+                        <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
+                    </select>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="bulkForm.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("parties.bulk_apply") }}
+                </button>
+            </form>
+
+            <ul class="flex flex-col gap-2">
+                <li
+                    v-for="customer in props.customers.data"
+                    :key="customer.id"
+                    class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                >
+                    <input
+                        type="checkbox"
+                        :disabled="customer.is_walk_in"
+                        :checked="selected.has(customer.id)"
+                        @change="
+                            toggleSelect(customer.id, ($event.target as HTMLInputElement).checked)
+                        "
+                    />
+                    <Link
+                        :href="`/businesses/${props.business.id}/parties/customers/${customer.id}`"
+                        class="font-medium text-slate-900 hover:underline"
+                    >
+                        {{ customer.code }} — {{ customer.name }}
+                    </Link>
+                    <span class="text-slate-500">— {{ customer.phone }}</span>
+                    <span
+                        v-if="customer.status === 'active'"
+                        class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+                    >
+                        {{ $t("parties.customer_active") }}
+                    </span>
+                    <span
+                        v-else
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t("parties.customer_blocked") }}
+                    </span>
+                    <span v-if="customer.is_walk_in" class="text-slate-500">
+                        ({{ $t("parties.walk_in_customer") }})
+                    </span>
+                    <span v-if="customer.group" class="text-slate-500">
+                        — {{ customer.group.name_ar }}
+                    </span>
+                </li>
+            </ul>
+
+            <nav v-if="props.customers.links.length > 0" class="flex flex-wrap items-center gap-2">
+                <Link
+                    v-for="link in props.customers.links"
+                    :key="link.label"
+                    :href="link.url ?? ''"
+                    :class="{ 'border-slate-900 bg-slate-900 text-white': link.active }"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ link.label }}
                 </Link>
-                — {{ customer.phone }} — {{ customer.status }}
-                <span v-if="customer.is_walk_in">({{ $t("parties.walk_in_customer") }})</span>
-                <span v-if="customer.group">— {{ customer.group.name_ar }}</span>
-            </li>
-        </ul>
-
-        <nav>
-            <Link
-                v-for="link in props.customers.links"
-                :key="link.label"
-                :href="link.url ?? ''"
-                :class="{ active: link.active }"
-            >
-                {{ link.label }}
-            </Link>
-        </nav>
+            </nav>
+        </div>
     </AppLayout>
 </template>

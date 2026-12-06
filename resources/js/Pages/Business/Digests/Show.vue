@@ -83,114 +83,131 @@ const visibleAccounts = props.delivery.payload.accounts.filter(
 
 <template>
     <AppLayout>
-        <div class="p-6">
-            <Link
-                :href="`/businesses/${business.id}/digests`"
-                class="text-sm text-sky-700 underline"
-            >
-                ‹ {{ $t("digest.title") }}
-            </Link>
-            <h1 class="mt-2 text-xl font-bold">{{ delivery.subject }}</h1>
-            <EstimateBadge
-                v-if="delivery.payload.has_estimates"
-                :reason="$t('estimates.digest_estimates')"
-                class="mt-2"
-            />
-            <p class="mt-1 text-sm text-slate-500">
-                {{ delivery.user?.name ?? "—" }} · {{ $t(`digest.${delivery.status}`) }} ·
-                {{ delivery.sent_at ?? "—" }}
-            </p>
-            <p class="mt-1 text-sm text-slate-500">{{ $t("digest.sales_basis") }}</p>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <Link
+                    :href="`/businesses/${business.id}/digests`"
+                    class="text-sm text-sky-700 underline"
+                >
+                    ‹ {{ $t("digest.title") }}
+                </Link>
+                <h1 class="mt-2 text-2xl font-bold">{{ delivery.subject }}</h1>
+                <EstimateBadge
+                    v-if="delivery.payload.has_estimates"
+                    :reason="$t('estimates.digest_estimates')"
+                    class="mt-2"
+                />
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ delivery.user?.name ?? "—" }} · {{ $t(`digest.${delivery.status}`) }} ·
+                    {{ delivery.sent_at ?? "—" }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("digest.sales_basis") }}</p>
+            </div>
 
-            <table class="mt-6 w-full max-w-2xl text-sm">
-                <tbody>
-                    <tr class="border-b">
-                        <td class="py-2">{{ $t("digest.net_sales") }}</td>
-                        <td class="py-2 text-end">
-                            <strong>{{ delivery.payload.sales.net_sales }}</strong>
-                            ({{
-                                $t("digest.invoices_count", {
-                                    count: String(delivery.payload.sales.invoice_count),
-                                })
-                            }})
-                        </td>
-                    </tr>
-                    <tr class="border-b">
-                        <td class="py-2">{{ $t("digest.collections") }}</td>
-                        <td class="py-2 text-end">
-                            <strong>{{ delivery.payload.collections.total }}</strong>
-                        </td>
-                    </tr>
-                    <tr
-                        v-for="method in delivery.payload.collections.by_method"
-                        :key="method.code"
-                        class="border-b text-slate-600"
-                    >
-                        <td class="py-2 ps-4">— {{ method.name_ar }}</td>
-                        <td class="py-2 text-end">{{ method.total }}</td>
-                    </tr>
-                    <tr class="border-b">
-                        <td class="py-2">{{ $t("digest.expenses") }}</td>
-                        <td class="py-2 text-end">
-                            <strong>{{ delivery.payload.expenses }}</strong>
-                        </td>
-                    </tr>
-                    <tr v-if="delivery.payload.gross_profit !== null" class="border-b">
-                        <td class="py-2">{{ $t("digest.gross_profit") }}</td>
-                        <td class="py-2 text-end">
-                            <strong>{{ delivery.payload.gross_profit }}</strong>
-                        </td>
-                    </tr>
-                    <tr class="border-b">
-                        <td class="py-2">{{ $t("digest.receivables") }}</td>
-                        <td class="py-2 text-end">{{ delivery.payload.receivables }}</td>
-                    </tr>
-                    <tr class="border-b">
-                        <td class="py-2">{{ $t("digest.payables") }}</td>
-                        <td class="py-2 text-end">{{ delivery.payload.payables }}</td>
-                    </tr>
-                    <tr v-for="account in visibleAccounts" :key="account.id" class="border-b">
-                        <td class="py-2">{{ account.name_ar }}</td>
-                        <td class="py-2 text-end">{{ account.balance }} {{ account.currency }}</td>
-                    </tr>
-                    <tr v-if="delivery.payload.due_cheques.count > 0" class="border-b">
-                        <td class="py-2">{{ $t("digest.due_cheques") }}</td>
-                        <td class="py-2 text-end">
-                            {{ delivery.payload.due_cheques.count }} ({{
-                                delivery.payload.due_cheques.total
-                            }})
-                        </td>
-                    </tr>
-                    <tr v-if="delivery.payload.open_alerts > 0" class="border-b">
-                        <td class="py-2">{{ $t("digest.open_alerts") }}</td>
-                        <td class="py-2 text-end">{{ delivery.payload.open_alerts }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <table class="w-full text-sm">
+                    <tbody>
+                        <tr>
+                            <td class="px-4 py-2">{{ $t("digest.net_sales") }}</td>
+                            <td class="px-4 py-2 text-end">
+                                <strong>{{ delivery.payload.sales.net_sales }}</strong>
+                                ({{
+                                    $t("digest.invoices_count", {
+                                        count: String(delivery.payload.sales.invoice_count),
+                                    })
+                                }})
+                            </td>
+                        </tr>
+                        <tr class="border-t border-slate-200">
+                            <td class="px-4 py-2">{{ $t("digest.collections") }}</td>
+                            <td class="px-4 py-2 text-end">
+                                <strong>{{ delivery.payload.collections.total }}</strong>
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="method in delivery.payload.collections.by_method"
+                            :key="method.code"
+                            class="border-t border-slate-200 text-slate-600"
+                        >
+                            <td class="px-4 py-2">— {{ method.name_ar }}</td>
+                            <td class="px-4 py-2 text-end">{{ method.total }}</td>
+                        </tr>
+                        <tr class="border-t border-slate-200">
+                            <td class="px-4 py-2">{{ $t("digest.expenses") }}</td>
+                            <td class="px-4 py-2 text-end">
+                                <strong>{{ delivery.payload.expenses }}</strong>
+                            </td>
+                        </tr>
+                        <tr
+                            v-if="delivery.payload.gross_profit !== null"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ $t("digest.gross_profit") }}</td>
+                            <td class="px-4 py-2 text-end">
+                                <strong>{{ delivery.payload.gross_profit }}</strong>
+                            </td>
+                        </tr>
+                        <tr class="border-t border-slate-200">
+                            <td class="px-4 py-2">{{ $t("digest.receivables") }}</td>
+                            <td class="px-4 py-2 text-end">{{ delivery.payload.receivables }}</td>
+                        </tr>
+                        <tr class="border-t border-slate-200">
+                            <td class="px-4 py-2">{{ $t("digest.payables") }}</td>
+                            <td class="px-4 py-2 text-end">{{ delivery.payload.payables }}</td>
+                        </tr>
+                        <tr
+                            v-for="account in visibleAccounts"
+                            :key="account.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ account.name_ar }}</td>
+                            <td class="px-4 py-2 text-end">
+                                {{ account.balance }} {{ account.currency }}
+                            </td>
+                        </tr>
+                        <tr v-if="delivery.payload.due_cheques.count > 0" class="border-b">
+                            <td class="px-4 py-2">{{ $t("digest.due_cheques") }}</td>
+                            <td class="px-4 py-2 text-end">
+                                {{ delivery.payload.due_cheques.count }} ({{
+                                    delivery.payload.due_cheques.total
+                                }})
+                            </td>
+                        </tr>
+                        <tr v-if="delivery.payload.open_alerts > 0" class="border-b">
+                            <td class="px-4 py-2">{{ $t("digest.open_alerts") }}</td>
+                            <td class="px-4 py-2 text-end">{{ delivery.payload.open_alerts }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-            <h2 class="mt-8 text-lg font-semibold">{{ $t("digest.top_exceptions") }}</h2>
-            <p v-if="delivery.payload.top_exceptions.length === 0" class="mt-2 text-sm">
-                {{ $t("digest.no_exceptions") }}
-            </p>
-            <ul v-else class="mt-2 list-disc ps-5 text-sm">
-                <li v-for="exception in delivery.payload.top_exceptions" :key="exception.user">
-                    {{ exception.user }} — {{ exception.score }} {{ $t("digest.points") }}
-                </li>
-            </ul>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("digest.top_exceptions") }}</h2>
+                <p v-if="delivery.payload.top_exceptions.length === 0" class="mt-2 text-sm">
+                    {{ $t("digest.no_exceptions") }}
+                </p>
+                <ul v-else class="mt-2 list-disc ps-5 text-sm">
+                    <li v-for="exception in delivery.payload.top_exceptions" :key="exception.user">
+                        {{ exception.user }} — {{ exception.score }} {{ $t("digest.points") }}
+                    </li>
+                </ul>
+            </section>
 
-            <h2 class="mt-8 text-lg font-semibold">{{ $t("digest.whatsapp_text") }}</h2>
-            <pre
-                class="mt-2 max-w-2xl rounded border bg-slate-50 p-3 text-sm whitespace-pre-wrap"
-                >{{ delivery.whatsapp_text }}</pre>
-            <p class="mt-2 text-xs text-slate-500">{{ $t("digest.whatsapp_note") }}</p>
-            <a
-                :href="delivery.whatsapp_url"
-                target="_blank"
-                rel="noopener"
-                class="mt-3 inline-block rounded bg-emerald-600 px-3 py-1 text-sm text-white"
-            >
-                {{ $t("digest.share_on_whatsapp") }}
-            </a>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("digest.whatsapp_text") }}</h2>
+                <pre
+                    class="mt-2 max-w-2xl rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm whitespace-pre-wrap"
+                    >{{ delivery.whatsapp_text }}</pre>
+                <p class="mt-2 text-xs text-slate-500">{{ $t("digest.whatsapp_note") }}</p>
+                <a
+                    :href="delivery.whatsapp_url"
+                    target="_blank"
+                    rel="noopener"
+                    class="mt-3 inline-block rounded bg-emerald-600 px-3 py-1 text-sm text-white"
+                >
+                    {{ $t("digest.share_on_whatsapp") }}
+                </a>
+            </section>
         </div>
     </AppLayout>
 </template>

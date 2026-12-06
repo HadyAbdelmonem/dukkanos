@@ -47,26 +47,31 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("sales.returns") }}</h1>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <a
                         v-if="props.canManage"
                         :href="`/businesses/${props.business.id}/sales/returns/create`"
-                        class="rounded bg-cyan-700 px-4 py-2 text-white"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     >
                         {{ $t("sales.create") }}
                     </a>
                     <a
                         :href="`/businesses/${props.business.id}/sales/invoices`"
-                        class="rounded border px-4 py-2"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("sales.invoices") }}
                     </a>
                 </div>
             </div>
 
-            <form method="get" class="flex flex-wrap items-end gap-2 rounded border p-3">
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.document_number") }}
                     <input
@@ -74,12 +79,15 @@ const props = defineProps<{
                         name="q"
                         :value="props.filters.q ?? ''"
                         :placeholder="$t('sales.search_document')"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}
-                    <select name="customer_id" class="rounded border p-2">
+                    <select
+                        name="customer_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("sales.all") }}</option>
                         <option
                             v-for="customer in props.customers"
@@ -93,7 +101,10 @@ const props = defineProps<{
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.status") }}
-                    <select name="status" class="rounded border p-2">
+                    <select
+                        name="status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("sales.all") }}</option>
                         <option
                             v-for="status in props.statuses"
@@ -107,7 +118,10 @@ const props = defineProps<{
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.return_type") }}
-                    <select name="return_type" class="rounded border p-2">
+                    <select
+                        name="return_type"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("sales.all") }}</option>
                         <option
                             v-for="type in props.returnTypes"
@@ -121,7 +135,10 @@ const props = defineProps<{
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.disposition") }}
-                    <select name="disposition" class="rounded border p-2">
+                    <select
+                        name="disposition"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="">{{ $t("sales.all") }}</option>
                         <option
                             v-for="disposition in props.dispositions"
@@ -139,7 +156,7 @@ const props = defineProps<{
                         type="date"
                         name="date_from"
                         :value="props.filters.date_from ?? ''"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
@@ -148,73 +165,100 @@ const props = defineProps<{
                         type="date"
                         name="date_to"
                         :value="props.filters.date_to ?? ''"
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.filters") }}
                 </button>
             </form>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("sales.document_number") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.customer") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.linked_invoice") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.return_type") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.disposition") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.status") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.settlement") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.created_at") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="salesReturn in props.returns.data" :key="salesReturn.id">
-                        <td class="border p-2">
-                            <a
-                                :href="`/businesses/${props.business.id}/sales/returns/${salesReturn.id}`"
-                                class="text-cyan-700 underline"
-                            >
-                                {{ salesReturn.document_number }}
-                            </a>
-                            <a
-                                v-if="props.canManage && salesReturn.status === 'draft'"
-                                :href="`/businesses/${props.business.id}/sales/returns/${salesReturn.id}/edit`"
-                                class="ms-2 text-sm text-cyan-700 underline"
-                            >
-                                {{ $t("sales.edit") }}
-                            </a>
-                        </td>
-                        <td class="border p-2">{{ salesReturn.customer?.name }}</td>
-                        <td class="border p-2">
-                            <a
-                                v-if="salesReturn.invoice !== null"
-                                :href="`/businesses/${props.business.id}/sales/invoices/${salesReturn.invoice.id}`"
-                                class="text-cyan-700 underline"
-                            >
-                                {{ salesReturn.invoice.document_number }}
-                            </a>
-                            <span v-else>—</span>
-                        </td>
-                        <td class="border p-2">
-                            {{ $t(`sales.return_${salesReturn.return_type}`) }}
-                        </td>
-                        <td class="border p-2">
-                            {{ $t(`sales.disposition_${salesReturn.disposition}`) }}
-                        </td>
-                        <td class="border p-2">{{ $t(`sales.${salesReturn.status}`) }}</td>
-                        <td class="border p-2">
-                            {{ $t(`sales.settlement_${salesReturn.settlement}`) }}
-                        </td>
-                        <td class="border p-2">{{ salesReturn.total_amount }}</td>
-                        <td class="border p-2">{{ salesReturn.created_at }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.document_number") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.customer") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.linked_invoice") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.return_type") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.disposition") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.status") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.settlement") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.total") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.created_at") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="salesReturn in props.returns.data"
+                            :key="salesReturn.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                <a
+                                    :href="`/businesses/${props.business.id}/sales/returns/${salesReturn.id}`"
+                                    class="text-cyan-700 underline"
+                                >
+                                    {{ salesReturn.document_number }}
+                                </a>
+                                <a
+                                    v-if="props.canManage && salesReturn.status === 'draft'"
+                                    :href="`/businesses/${props.business.id}/sales/returns/${salesReturn.id}/edit`"
+                                    class="ms-2 text-sm text-cyan-700 underline"
+                                >
+                                    {{ $t("sales.edit") }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-2">{{ salesReturn.customer?.name }}</td>
+                            <td class="px-4 py-2">
+                                <a
+                                    v-if="salesReturn.invoice !== null"
+                                    :href="`/businesses/${props.business.id}/sales/invoices/${salesReturn.invoice.id}`"
+                                    class="text-cyan-700 underline"
+                                >
+                                    {{ salesReturn.invoice.document_number }}
+                                </a>
+                                <span v-else>—</span>
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ $t(`sales.return_${salesReturn.return_type}`) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ $t(`sales.disposition_${salesReturn.disposition}`) }}
+                            </td>
+                            <td class="px-4 py-2">{{ $t(`sales.${salesReturn.status}`) }}</td>
+                            <td class="px-4 py-2">
+                                {{ $t(`sales.settlement_${salesReturn.settlement}`) }}
+                            </td>
+                            <td class="px-4 py-2">{{ salesReturn.total_amount }}</td>
+                            <td class="px-4 py-2">{{ salesReturn.created_at }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a
                     v-for="link in props.returns.links"
                     :key="link.label"

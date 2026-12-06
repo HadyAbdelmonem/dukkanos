@@ -53,7 +53,9 @@ const submit = (): void => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">
                     {{ $t("custody.charge_shortage") }}
                 </h1>
@@ -228,7 +230,7 @@ const submit = (): void => {
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("custody.charge_shortage") }}
                 </button>

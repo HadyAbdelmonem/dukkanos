@@ -51,8 +51,8 @@ const disposeForm = useForm({
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ props.asset.name }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ $t(`fixed_assets.category_${props.asset.category}`) }}
@@ -60,93 +60,118 @@ const disposeForm = useForm({
                 </p>
             </div>
 
-            <dl class="grid grid-cols-2 gap-x-4 gap-y-1 rounded border p-4 text-sm">
+            <dl
+                class="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
+            >
                 <dt class="text-slate-500">{{ $t("fixed_assets.acquisition_date") }}</dt>
-                <dd>{{ props.asset.acquisition_date }}</dd>
+                <dd class="font-medium">{{ props.asset.acquisition_date }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.cost") }}</dt>
-                <dd>{{ props.asset.cost }}</dd>
+                <dd class="font-medium">{{ props.asset.cost }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.salvage_value") }}</dt>
-                <dd>{{ props.asset.salvage_value }}</dd>
+                <dd class="font-medium">{{ props.asset.salvage_value }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.useful_life_months") }}</dt>
-                <dd>{{ props.asset.useful_life_months }}</dd>
+                <dd class="font-medium">{{ props.asset.useful_life_months }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.depreciated") }}</dt>
-                <dd>{{ props.asset.depreciated }}</dd>
+                <dd class="font-medium">{{ props.asset.depreciated }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.book_value") }}</dt>
                 <dd class="font-semibold">{{ props.asset.book_value }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.status") }}</dt>
-                <dd>{{ $t(`fixed_assets.status_${props.asset.status}`) }}</dd>
+                <dd class="font-medium">{{ $t(`fixed_assets.status_${props.asset.status}`) }}</dd>
             </dl>
 
-            <div>
-                <h2 class="text-lg font-semibold">{{ $t("fixed_assets.schedule") }}</h2>
-                <table class="mt-2 w-full text-sm">
-                    <thead>
-                        <tr class="border-b text-start">
-                            <th class="py-1 text-start">{{ $t("fixed_assets.period") }}</th>
-                            <th class="py-1 text-start">{{ $t("fixed_assets.amount") }}</th>
-                            <th class="py-1 text-start">{{ $t("fixed_assets.status") }}</th>
-                            <th class="py-1 text-start">{{ $t("fixed_assets.journal") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="row in props.schedule" :key="row.period" class="border-b">
-                            <td class="py-1">{{ row.period }}</td>
-                            <td class="py-1">{{ row.amount }}</td>
-                            <td class="py-1">{{ $t(`fixed_assets.${row.status}`) }}</td>
-                            <td class="py-1">
-                                <a
-                                    v-if="row.journal_id"
-                                    class="text-cyan-700"
-                                    :href="`/businesses/${props.business.id}/accounting/journals/${row.journal_id}`"
-                                >
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("fixed_assets.schedule") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("fixed_assets.period") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("fixed_assets.amount") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("fixed_assets.status") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("fixed_assets.journal") }}
-                                </a>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in props.schedule"
+                                :key="row.period"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">{{ row.period }}</td>
+                                <td class="px-4 py-2">{{ row.amount }}</td>
+                                <td class="px-4 py-2">{{ $t(`fixed_assets.${row.status}`) }}</td>
+                                <td class="px-4 py-2">
+                                    <a
+                                        v-if="row.journal_id"
+                                        class="font-medium text-cyan-700 hover:underline"
+                                        :href="`/businesses/${props.business.id}/accounting/journals/${row.journal_id}`"
+                                    >
+                                        {{ $t("fixed_assets.journal") }}
+                                    </a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <form
                 v-if="props.canManage && props.asset.status !== 'disposed'"
-                class="flex flex-col gap-4 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="
                     disposeForm.post(
                         `/businesses/${props.business.id}/accounting/fixed-assets/${props.asset.id}/dispose`,
                     )
                 "
             >
-                <h2 class="text-lg font-semibold">{{ $t("fixed_assets.dispose") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("fixed_assets.dispose") }}</h2>
                 <p class="text-sm text-slate-500">
                     {{ $t("fixed_assets.disposal_hint") }}
                 </p>
 
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.disposal_date") }}
+                <div>
+                    <label for="disposal_date" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.disposal_date") }}
+                    </label>
                     <input
+                        id="disposal_date"
                         v-model="disposeForm.disposal_date"
                         type="date"
-                        class="rounded border px-2 py-1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                </label>
+                </div>
 
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.sale_amount") }}
+                <div>
+                    <label for="sale_amount" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.sale_amount") }}
+                    </label>
                     <input
+                        id="sale_amount"
                         v-model="disposeForm.sale_amount"
                         type="number"
                         step="0.0001"
                         min="0"
-                        class="rounded border px-2 py-1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                </label>
+                </div>
 
-                <label
-                    v-if="Number(disposeForm.sale_amount) > 0"
-                    class="flex flex-col gap-1 text-sm"
-                >
-                    {{ $t("fixed_assets.cash_account") }}
-                    <select v-model="disposeForm.cash_account_id" class="rounded border px-2 py-1">
+                <div v-if="Number(disposeForm.sale_amount) > 0">
+                    <label for="cash_account_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.cash_account") }}
+                    </label>
+                    <select
+                        id="cash_account_id"
+                        v-model="disposeForm.cash_account_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option
                             v-for="account in props.cashAccounts"
                             :key="account.id"
@@ -155,11 +180,11 @@ const disposeForm = useForm({
                             {{ account.name_ar }}
                         </option>
                     </select>
-                </label>
+                </div>
 
                 <button
                     type="submit"
-                    class="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="self-start rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                     :disabled="disposeForm.processing"
                 >
                     {{ $t("fixed_assets.dispose") }}

@@ -45,8 +45,8 @@ function submit(action: string): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-2xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-2xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("approval.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
             </div>
@@ -61,7 +61,10 @@ function submit(action: string): void {
                     {{ $t(`approval.actions.${rule.action}`) }}
                 </h2>
                 <div>
-                    <label :for="`threshold-${rule.action}`" class="mb-1 block text-sm font-medium">
+                    <label
+                        :for="`threshold-${rule.action}`"
+                        class="mb-1 block text-sm font-medium text-slate-700"
+                    >
                         {{ $t("approval.threshold_amount") }}
                     </label>
                     <input
@@ -70,7 +73,7 @@ function submit(action: string): void {
                         type="number"
                         min="0"
                         step="0.01"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <p
                         v-if="forms.get(rule.action)!.errors.threshold_amount"

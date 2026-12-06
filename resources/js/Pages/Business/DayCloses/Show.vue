@@ -89,146 +89,175 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
 
 <template>
     <AppLayout :title="$t('day_close.title')">
-        <h1 class="text-xl font-bold">{{ $t("day_close.title") }} — {{ props.close.date }}</h1>
-        <p class="text-sm text-slate-500">{{ props.business.name }}</p>
-        <p class="mt-1 text-sm">
-            <span v-if="isLocked" class="rounded bg-red-100 px-2 py-0.5 text-red-800">{{
-                $t("day_close.locked")
-            }}</span>
-            <span v-else class="rounded bg-slate-100 px-2 py-0.5 text-slate-700">{{
-                $t("day_close.open")
-            }}</span>
-            <span v-if="props.close.locked_by" class="ms-2"
-                >{{ $t("day_close.locked_by") }}: {{ props.close.locked_by }}</span
-            >
-            <span v-if="props.close.locked_at" class="ms-2">{{ props.close.locked_at }}</span>
-        </p>
-        <p v-if="props.close.note" class="mt-1 text-sm">
-            {{ $t("day_close.note") }}: {{ props.close.note }}
-        </p>
-
-        <div class="mt-4 flex gap-2">
-            <a
-                :href="`/businesses/${props.business.id}/day-closes/${props.close.id}/print`"
-                target="_blank"
-                class="rounded border px-3 py-1.5 text-sm"
-            >
-                {{ $t("day_close.print") }}
-            </a>
-            <a
-                :href="`/businesses/${props.business.id}/day-closes/${props.close.id}/export`"
-                class="rounded border px-3 py-1.5 text-sm"
-            >
-                {{ $t("day_close.export") }}
-            </a>
-        </div>
-
-        <div
-            v-if="props.hasDrift"
-            class="mt-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-        >
-            {{ $t("day_close.drift_warning") }}
-        </div>
-
-        <p class="mt-4 text-xs text-slate-500">{{ $t("day_close.transfers_note") }}</p>
-
-        <div v-for="line in props.lines" :key="line.id" class="mt-4 rounded border p-4">
-            <h2 class="font-bold">
-                {{ line.cash_account.name_ar ?? line.cash_account.name_en ?? line.cash_account.id }}
-                <span class="text-sm font-normal text-slate-500"
-                    >({{ line.cash_account.currency }} — {{ line.cash_account.type }})</span
-                >
-            </h2>
-
-            <dl class="mt-2 text-sm">
-                <div class="flex justify-between py-0.5">
-                    <dt>{{ $t("day_close.opening_balance") }}</dt>
-                    <dd>{{ line.opening_balance }}</dd>
-                </div>
-                <div
-                    v-for="category in line.categories"
-                    :key="category.category"
-                    class="flex justify-between py-0.5"
-                >
-                    <dt>
-                        <a :href="category.drill_down_url" class="text-sky-700 underline">
-                            {{ $t("day_close.category_" + category.category) }}
-                        </a>
-                    </dt>
-                    <dd>{{ category.total }}</dd>
-                </div>
-                <div class="flex justify-between border-t py-0.5 font-bold">
-                    <dt>{{ $t("day_close.expected_close") }}</dt>
-                    <dd>{{ line.expected_close }}</dd>
-                </div>
-                <div class="flex justify-between py-0.5">
-                    <dt>{{ $t("day_close.actual_close") }}</dt>
-                    <dd>{{ line.actual_close ?? $t("day_close.unmeasured") }}</dd>
-                </div>
-                <div class="flex justify-between py-0.5">
-                    <dt>{{ $t("day_close.variance") }}</dt>
-                    <dd :class="varianceClass(line.variance)">{{ line.variance ?? "—" }}</dd>
-                </div>
-                <div
-                    v-if="props.hasDrift && driftFor(line.cash_account.id)"
-                    class="flex justify-between py-0.5 text-amber-800"
-                >
-                    <dt>{{ $t("day_close.drift") }}</dt>
-                    <dd>{{ (driftFor(line.cash_account.id) as DriftRow).drift }}</dd>
-                </div>
-            </dl>
-        </div>
-
-        <form
-            v-if="!isLocked && props.canLock"
-            class="mt-6 rounded border p-4"
-            @submit.prevent="saveActuals"
-        >
-            <h2 class="font-bold">{{ $t("day_close.record_actuals") }}</h2>
-            <div
-                v-for="(row, index) in actualsForm.actuals"
-                :key="row.cash_account_id"
-                class="mt-2 flex items-center gap-2 text-sm"
-            >
-                <label class="w-64">{{
-                    props.lines[index]?.cash_account.name_ar ?? row.cash_account_id
-                }}</label>
-                <input
-                    v-model="actualsForm.actuals[index].actual_close"
-                    type="number"
-                    step="0.0001"
-                    class="rounded border px-2 py-1"
-                />
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ $t("day_close.title") }} — {{ props.close.date }}
+                </h1>
+                <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
+                <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span
+                        v-if="isLocked"
+                        class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800"
+                        >{{ $t("day_close.locked") }}</span
+                    >
+                    <span
+                        v-else
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >{{ $t("day_close.open") }}</span
+                    >
+                    <span v-if="props.close.locked_by"
+                        >{{ $t("day_close.locked_by") }}: {{ props.close.locked_by }}</span
+                    >
+                    <span v-if="props.close.locked_at">{{ props.close.locked_at }}</span>
+                </p>
+                <p v-if="props.close.note" class="mt-1 text-sm text-slate-500">
+                    {{ $t("day_close.note") }}: {{ props.close.note }}
+                </p>
             </div>
-            <button
-                type="submit"
-                class="mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm text-white"
-                :disabled="actualsForm.processing"
-            >
-                {{ $t("day_close.record_actuals") }}
-            </button>
-        </form>
 
-        <form
-            v-if="!isLocked && props.canLock"
-            class="mt-4 flex items-end gap-2"
-            @submit.prevent="lockDay"
-        >
-            <label class="text-sm">
-                {{ $t("day_close.note") }}
-                <input
-                    v-model="lockForm.note"
-                    type="text"
-                    class="mt-1 block rounded border px-2 py-1"
-                />
-            </label>
-            <button
-                type="submit"
-                class="rounded bg-red-700 px-3 py-1.5 text-sm text-white"
-                :disabled="lockForm.processing"
+            <div class="flex flex-wrap gap-2">
+                <a
+                    :href="`/businesses/${props.business.id}/day-closes/${props.close.id}/print`"
+                    target="_blank"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("day_close.print") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/day-closes/${props.close.id}/export`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("day_close.export") }}
+                </a>
+            </div>
+
+            <div
+                v-if="props.hasDrift"
+                class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
-                {{ $t("day_close.lock") }}
-            </button>
-        </form>
+                {{ $t("day_close.drift_warning") }}
+            </div>
+
+            <p class="text-xs text-slate-500">{{ $t("day_close.transfers_note") }}</p>
+
+            <div
+                v-for="line in props.lines"
+                :key="line.id"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <h2 class="text-base font-semibold">
+                    {{
+                        line.cash_account.name_ar ??
+                        line.cash_account.name_en ??
+                        line.cash_account.id
+                    }}
+                    <span class="text-sm font-normal text-slate-500"
+                        >({{ line.cash_account.currency }} — {{ line.cash_account.type }})</span
+                    >
+                </h2>
+
+                <dl class="mt-3 text-sm">
+                    <div class="flex justify-between gap-4 py-0.5">
+                        <dt class="text-slate-500">{{ $t("day_close.opening_balance") }}</dt>
+                        <dd class="font-medium">{{ line.opening_balance }}</dd>
+                    </div>
+                    <div
+                        v-for="category in line.categories"
+                        :key="category.category"
+                        class="flex justify-between gap-4 py-0.5"
+                    >
+                        <dt>
+                            <a
+                                :href="category.drill_down_url"
+                                class="font-medium text-cyan-700 underline"
+                            >
+                                {{ $t("day_close.category_" + category.category) }}
+                            </a>
+                        </dt>
+                        <dd class="font-medium">{{ category.total }}</dd>
+                    </div>
+                    <div
+                        class="flex justify-between gap-4 border-t border-slate-200 py-0.5 font-bold"
+                    >
+                        <dt>{{ $t("day_close.expected_close") }}</dt>
+                        <dd>{{ line.expected_close }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4 py-0.5">
+                        <dt class="text-slate-500">{{ $t("day_close.actual_close") }}</dt>
+                        <dd class="font-medium">
+                            {{ line.actual_close ?? $t("day_close.unmeasured") }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4 py-0.5">
+                        <dt class="text-slate-500">{{ $t("day_close.variance") }}</dt>
+                        <dd :class="varianceClass(line.variance)">
+                            {{ line.variance ?? "—" }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="props.hasDrift && driftFor(line.cash_account.id)"
+                        class="flex justify-between gap-4 py-0.5 text-amber-800"
+                    >
+                        <dt>{{ $t("day_close.drift") }}</dt>
+                        <dd class="font-medium">
+                            {{ (driftFor(line.cash_account.id) as DriftRow).drift }}
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+
+            <form
+                v-if="!isLocked && props.canLock"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="saveActuals"
+            >
+                <h2 class="text-base font-semibold">{{ $t("day_close.record_actuals") }}</h2>
+                <div
+                    v-for="(row, index) in actualsForm.actuals"
+                    :key="row.cash_account_id"
+                    class="grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[16rem_1fr]"
+                >
+                    <label class="font-medium text-slate-700">{{
+                        props.lines[index]?.cash_account.name_ar ?? row.cash_account_id
+                    }}</label>
+                    <input
+                        v-model="actualsForm.actuals[index].actual_close"
+                        type="number"
+                        step="0.0001"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    :disabled="actualsForm.processing"
+                >
+                    {{ $t("day_close.record_actuals") }}
+                </button>
+            </form>
+
+            <form
+                v-if="!isLocked && props.canLock"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="lockDay"
+            >
+                <label class="block min-w-44 flex-1 text-sm font-medium text-slate-700">
+                    {{ $t("day_close.note") }}
+                    <input
+                        v-model="lockForm.note"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    :disabled="lockForm.processing"
+                >
+                    {{ $t("day_close.lock") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

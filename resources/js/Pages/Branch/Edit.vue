@@ -33,9 +33,14 @@ function submit(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-md flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("business.edit_branch") }}</h1>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("business.edit_branch") }}</h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
                 <div>
                     <label for="name_ar" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.name_ar") }}

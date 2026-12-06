@@ -138,6 +138,8 @@ return [
     'label_templates' => 'Label templates',
     'label_print' => 'Print labels',
     'label_template' => 'Label template',
+    'label_size' => 'Size (mm)',
+    'label_columns' => 'Columns',
     'label_copies' => 'Copies',
     'label_template_created' => 'Label template created.',
     'label_template_updated' => 'Label template updated.',

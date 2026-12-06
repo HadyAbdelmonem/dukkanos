@@ -217,16 +217,22 @@ function cancel(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">
                     {{ props.order.document_number }}
                 </h1>
-                <span class="rounded border px-2 py-1">
+                <span
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                >
                     {{ $t(`sales.${props.order.status}`) }}
                 </span>
             </div>
 
-            <div class="flex flex-col gap-1">
+            <div
+                class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
+            >
                 <p>{{ $t("sales.customer") }}: {{ props.order.customer?.name }}</p>
                 <p v-if="props.order.branch">
                     {{ $t("sales.branch") }}: {{ props.order.branch.name_ar }}
@@ -268,60 +274,80 @@ function cancel(): void {
                 <p v-if="props.order.notes">{{ $t("sales.notes") }}: {{ props.order.notes }}</p>
             </div>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("sales.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.fulfilled") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.remaining") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.unit_price") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.tax") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.order.lines" :key="line.id">
-                        <td class="border p-2">
-                            {{ line.product?.name_ar }}
-                            <span v-if="line.variant">— {{ line.variant.name }}</span>
-                            <span v-if="line.unit">({{ line.unit.name_ar }})</span>
-                            <span
-                                v-if="line.awaiting_arrival"
-                                class="rounded bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800"
-                            >
-                                {{ $t("sales.awaiting_arrival") }}
-                            </span>
-                        </td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.fulfilled_quantity }}</td>
-                        <td class="border p-2">{{ remainingOf(line) }}</td>
-                        <td class="border p-2">{{ line.unit_price }}</td>
-                        <td class="border p-2">{{ line.tax_amount }}</td>
-                        <td class="border p-2">{{ line.line_total }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.quantity") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.fulfilled") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.remaining") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.unit_price") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.tax") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.total") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in props.order.lines"
+                            :key="line.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                {{ line.product?.name_ar }}
+                                <span v-if="line.variant">— {{ line.variant.name }}</span>
+                                <span v-if="line.unit">({{ line.unit.name_ar }})</span>
+                                <span
+                                    v-if="line.awaiting_arrival"
+                                    class="rounded bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800"
+                                >
+                                    {{ $t("sales.awaiting_arrival") }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                            <td class="px-4 py-2">{{ line.fulfilled_quantity }}</td>
+                            <td class="px-4 py-2">{{ remainingOf(line) }}</td>
+                            <td class="px-4 py-2">{{ line.unit_price }}</td>
+                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
+                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <div class="flex flex-wrap gap-2">
                 <a
                     :href="`/businesses/${props.business.id}/sales/orders/${props.order.id}/print`"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.order_print") }}
                 </a>
                 <a
                     v-if="props.canManage && props.order.status === 'draft'"
                     :href="`/businesses/${props.business.id}/sales/orders/${props.order.id}/edit`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.edit") }}
                 </a>
                 <button
                     v-if="props.canConfirm && props.order.status === 'draft'"
                     type="button"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="confirmOrder"
                 >
                     {{ $t("sales.order_confirm") }}
@@ -329,7 +355,7 @@ function cancel(): void {
                 <button
                     v-if="props.canDelete && props.order.status === 'draft'"
                     type="button"
-                    class="rounded border px-4 py-2 text-red-700"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                     @click="destroy"
                 >
                     {{ $t("app.actions.delete") }}
@@ -338,14 +364,17 @@ function cancel(): void {
 
             <form
                 v-if="props.canDeposit && orderOpen"
-                class="flex flex-col gap-3 rounded border p-3"
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="recordDeposit"
             >
-                <h2 class="font-bold">{{ $t("sales.order_deposit") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.order_deposit") }}</h2>
                 <div class="flex flex-wrap gap-2">
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.payment_method") }}
-                        <select v-model="depositForm.payment_method_id" class="rounded border p-2">
+                        <select
+                            v-model="depositForm.payment_method_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="method in props.paymentMethods"
                                 :key="method.id"
@@ -357,7 +386,10 @@ function cancel(): void {
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.cash_account") }}
-                        <select v-model="depositForm.cash_account_id" class="rounded border p-2">
+                        <select
+                            v-model="depositForm.cash_account_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="account in props.cashAccounts"
                                 :key="account.id"
@@ -374,75 +406,99 @@ function cancel(): void {
                             type="text"
                             inputmode="decimal"
                             required
-                            class="w-28 rounded border p-2"
+                            class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                 </div>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.notes") }}
-                    <textarea v-model="depositForm.notes" class="rounded border p-2" rows="2" />
+                    <textarea
+                        v-model="depositForm.notes"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        rows="2"
+                    />
                 </label>
                 <p v-if="depositForm.errors.amount" class="text-sm text-red-700">
                     {{ depositForm.errors.amount }}
                 </p>
-                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.order_deposit_record") }}
                 </button>
             </form>
 
             <div v-if="props.order.deposits.length > 0" class="flex flex-col gap-2">
-                <h2 class="text-lg font-bold">{{ $t("sales.order_deposits") }}</h2>
-                <table class="w-full border">
-                    <thead>
-                        <tr class="bg-slate-100">
-                            <th class="border p-2 text-start">{{ $t("sales.payment") }}</th>
-                            <th class="border p-2 text-start">{{ $t("sales.amount") }}</th>
-                            <th class="border p-2 text-start">{{ $t("sales.deposit_applied") }}</th>
-                            <th class="border p-2 text-start">
-                                {{ $t("sales.deposit_refunded") }}
-                            </th>
-                            <th class="border p-2 text-start">
-                                {{ $t("sales.deposit_forfeited") }}
-                            </th>
-                            <th class="border p-2 text-start">
-                                {{ $t("sales.deposit_remainder") }}
-                            </th>
-                            <th class="border p-2 text-start">{{ $t("sales.status") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="deposit in props.order.deposits" :key="deposit.id">
-                            <td class="border p-2">{{ deposit.payment?.document_number }}</td>
-                            <td class="border p-2">{{ deposit.payment?.total_amount }}</td>
-                            <td class="border p-2">{{ deposit.applied_amount }}</td>
-                            <td class="border p-2">
-                                {{ deposit.refunded_amount }}
-                                <span v-if="deposit.refund_payment">
-                                    ({{ deposit.refund_payment.document_number }})
-                                </span>
-                            </td>
-                            <td class="border p-2">
-                                {{ deposit.forfeited_amount }}
-                                <span v-if="deposit.forfeit_journal_entry">
-                                    ({{ deposit.forfeit_journal_entry.document_number }})
-                                </span>
-                            </td>
-                            <td class="border p-2">{{ depositRemainder(deposit) }}</td>
-                            <td class="border p-2">{{ $t(`sales.${deposit.status}`) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <h2 class="text-base font-semibold">{{ $t("sales.order_deposits") }}</h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.payment") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.amount") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.deposit_applied") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.deposit_refunded") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.deposit_forfeited") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.deposit_remainder") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("sales.status") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="deposit in props.order.deposits"
+                                :key="deposit.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">{{ deposit.payment?.document_number }}</td>
+                                <td class="px-4 py-2">{{ deposit.payment?.total_amount }}</td>
+                                <td class="px-4 py-2">{{ deposit.applied_amount }}</td>
+                                <td class="px-4 py-2">
+                                    {{ deposit.refunded_amount }}
+                                    <span v-if="deposit.refund_payment">
+                                        ({{ deposit.refund_payment.document_number }})
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2">
+                                    {{ deposit.forfeited_amount }}
+                                    <span v-if="deposit.forfeit_journal_entry">
+                                        ({{ deposit.forfeit_journal_entry.document_number }})
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2">{{ depositRemainder(deposit) }}</td>
+                                <td class="px-4 py-2">{{ $t(`sales.${deposit.status}`) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <form
                 v-if="props.canFulfill && orderOpen && fulfillableLines.length > 0"
-                class="flex flex-col gap-3 rounded border p-3"
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="fulfill"
             >
-                <h2 class="font-bold">{{ $t("sales.order_fulfill") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.order_fulfill") }}</h2>
                 <label class="flex items-center gap-2 text-sm">
                     {{ $t("sales.warehouse") }}
-                    <select v-model="fulfillForm.warehouse_id" class="rounded border p-2">
+                    <select
+                        v-model="fulfillForm.warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option :value="null">—</option>
                         <option
                             v-for="warehouse in props.warehouses"
@@ -456,7 +512,7 @@ function cancel(): void {
                 <div
                     v-for="(line, index) in fulfillForm.lines"
                     :key="line.sales_order_line_id"
-                    class="flex flex-wrap items-center gap-2 rounded border p-3"
+                    class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 >
                     <span class="text-sm">
                         {{
@@ -470,13 +526,13 @@ function cancel(): void {
                         type="text"
                         inputmode="decimal"
                         :placeholder="$t('sales.quantity')"
-                        class="w-20 rounded border p-2"
+                        class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <label class="flex items-center gap-1 text-sm text-slate-600">
                         {{ $t("sales.cable_roll") }}
                         <select
                             v-model="line.cable_roll_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             @focus="fetchRolls(index)"
                         >
                             <option :value="null">—</option>
@@ -496,7 +552,7 @@ function cancel(): void {
                             v-model="fulfillApprovalForm.approver_email"
                             type="email"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -506,7 +562,7 @@ function cancel(): void {
                             type="password"
                             required
                             autocomplete="off"
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
@@ -515,7 +571,7 @@ function cancel(): void {
                             v-model="fulfillApprovalForm.reason"
                             type="text"
                             required
-                            class="rounded border px-3 py-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
                     <p v-if="fulfillForm.errors.approval" class="text-sm text-red-700">
@@ -525,13 +581,16 @@ function cancel(): void {
                 <p v-if="fulfillForm.errors.lines" class="text-sm text-red-700">
                     {{ fulfillForm.errors.lines }}
                 </p>
-                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.order_fulfill") }}
                 </button>
             </form>
 
             <div v-if="props.invoices.length > 0" class="flex flex-col gap-2">
-                <h2 class="text-lg font-bold">{{ $t("sales.invoices") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.invoices") }}</h2>
                 <p v-for="invoice in props.invoices" :key="invoice.id" class="text-sm">
                     <a
                         :href="`/businesses/${props.business.id}/sales/invoices/${invoice.id}`"
@@ -545,10 +604,10 @@ function cancel(): void {
 
             <form
                 v-if="props.canCancel && orderOpen"
-                class="flex flex-col gap-3 rounded border p-3"
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="cancel"
             >
-                <h2 class="font-bold">{{ $t("sales.order_cancel") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.order_cancel") }}</h2>
                 <p class="text-sm text-slate-600">
                     {{ $t("business.deposit_policy") }}:
                     {{
@@ -565,7 +624,7 @@ function cancel(): void {
                     <textarea
                         v-model="cancelForm.reason"
                         required
-                        class="rounded border p-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="2"
                     />
                 </label>
@@ -574,7 +633,7 @@ function cancel(): void {
                         {{ $t("sales.refund_payment_method") }}
                         <select
                             v-model="cancelForm.refund_payment_method_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option :value="null">—</option>
                             <option
@@ -590,7 +649,7 @@ function cancel(): void {
                         {{ $t("sales.refund_cash_account") }}
                         <select
                             v-model="cancelForm.refund_cash_account_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option :value="null">—</option>
                             <option
@@ -606,7 +665,10 @@ function cancel(): void {
                 <p v-if="cancelForm.errors.reason" class="text-sm text-red-700">
                     {{ cancelForm.errors.reason }}
                 </p>
-                <button type="submit" class="self-start rounded border px-4 py-2 text-red-700">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                >
                     {{ $t("sales.order_cancel") }}
                 </button>
             </form>

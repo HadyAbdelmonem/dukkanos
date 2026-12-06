@@ -38,17 +38,19 @@ function setActive(method: MethodRow, isActive: boolean): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold">{{ $t("payment_methods.title") }}</h1>
-                    <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ $t("payment_methods.title") }}</h1>
+                        <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
+                    </div>
+                    <a
+                        :href="`/businesses/${props.business.id}/payment-methods/create`"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                    >
+                        {{ $t("payment_methods.create_method") }}
+                    </a>
                 </div>
-                <a
-                    :href="`/businesses/${props.business.id}/payment-methods/create`"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-                >
-                    {{ $t("payment_methods.create_method") }}
-                </a>
             </div>
 
             <EmptyState

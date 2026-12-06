@@ -39,6 +39,7 @@ return [
     'receipt_not_draft' => 'The consignment receipt is not a draft.',
     'return_foreign' => 'The consignment return does not exist in this business.',
     'return_not_draft' => 'The consignment return is not a draft.',
+    'lot' => 'Lot',
     'lot_foreign' => 'The consignment lot does not exist in this warehouse.',
     'lot_insufficient' => 'The quantity is greater than the lot\'s remaining quantity.',
     'lots_insufficient' => 'The consignment balance does not cover the requested quantity.',

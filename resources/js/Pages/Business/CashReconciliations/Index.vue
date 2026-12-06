@@ -27,14 +27,14 @@ const props = defineProps<{
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("statements.reconciliations") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.account.name_ar }} / {{ props.account.name_en }}
                 </p>
                 <a
-                    class="mt-3 inline-block rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/reconciliations/create`"
                 >
                     {{ $t("statements.reconciliation") }}
@@ -51,7 +51,7 @@ const props = defineProps<{
                 <li
                     v-for="reconciliation in props.reconciliations.data"
                     :key="reconciliation.id"
-                    class="rounded border p-4"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <a
                         :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/reconciliations/${reconciliation.id}`"

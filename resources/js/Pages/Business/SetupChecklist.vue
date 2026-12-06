@@ -20,8 +20,8 @@ const props = defineProps<{
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("onboarding.setup_title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("onboarding.setup_intro") }}</p>
                 <p class="mt-2 text-sm font-semibold">

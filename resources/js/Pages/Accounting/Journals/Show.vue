@@ -59,7 +59,9 @@ function reverse(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-            <div class="flex items-start justify-between gap-4">
+            <div
+                class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <div>
                     <h1 class="text-2xl font-bold">{{ props.entry.document_number }}</h1>
                     <p class="mt-1 text-sm text-slate-500">

@@ -22,8 +22,8 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("opening_import.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("opening_import.intro") }}</p>
                 <p class="mt-1 text-sm font-medium text-slate-700">
@@ -31,7 +31,10 @@ function submit(): void {
                 </p>
             </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
                 <div>
                     <label for="file" class="block text-sm font-medium text-slate-700">
                         {{ $t("opening_import.upload") }}
@@ -58,7 +61,7 @@ function submit(): void {
                         v-model="form.posted_at"
                         type="date"
                         required
-                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <p v-if="form.errors.posted_at" class="mt-1 text-sm text-red-600">
                         {{ form.errors.posted_at }}

@@ -28,26 +28,30 @@ function approve(adjustment: AdjustmentRow): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("stock.adjustments") }}</h1>
-
-            <Link :href="`/businesses/${props.business.id}/inventory/adjustments/create`">
-                {{ $t("app.create") }}
-            </Link>
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <h1 class="text-2xl font-bold">{{ $t("stock.adjustments") }}</h1>
+                <Link
+                    :href="`/businesses/${props.business.id}/inventory/adjustments/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.create") }}
+                </Link>
+            </div>
 
             <ul class="flex flex-col gap-2">
                 <li
                     v-for="adjustment in props.adjustments.data"
                     :key="adjustment.id"
-                    class="flex items-center justify-between gap-2"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                 >
-                    <span>
+                    <span class="text-sm font-medium">
                         {{ $t(`stock.reasons.${adjustment.reason}`) }} — {{ adjustment.quantity }} —
                         {{ $t(`stock.statuses.${adjustment.status}`) }}
                     </span>
                     <button
                         v-if="adjustment.status === 'pending_approval'"
                         type="button"
-                        class="rounded border px-2 py-1"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="approve(adjustment)"
                     >
                         {{ $t("app.actions.approve") }}

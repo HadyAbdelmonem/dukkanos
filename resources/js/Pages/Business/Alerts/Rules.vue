@@ -104,73 +104,109 @@ const thresholdLabel = (key: string): string =>
 
 <template>
     <AppLayout>
-        <div class="page-head">
-            <div>
-                <h1>{{ $t("alerts.rules_title") }}</h1>
-                <p class="muted">{{ $t("alerts.rules_subtitle") }}</p>
-            </div>
-            <Link :href="`/businesses/${business.id}/alerts`" class="btn">{{
-                $t("alerts.center_title")
-            }}</Link>
-        </div>
-
-        <ul class="rule-list">
-            <li v-for="rule in rules" :key="rule.key" :class="{ unavailable: !rule.available }">
-                <div class="rule-head">
-                    <strong>{{ rule.name }}</strong>
-                    <span
-                        :class="[
-                            'badge',
-                            rule.severity === 'critical' ? 'badge-critical' : 'badge-warning',
-                        ]"
-                    >
-                        {{ rule.severity }}
-                    </span>
-                    <span v-if="!rule.available" class="badge">{{ $t("alerts.unavailable") }}</span>
-                    <span class="muted">{{
-                        $t("alerts.open_count", { count: String(rule.open_count) })
-                    }}</span>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <div>
+                    <h1 class="text-2xl font-bold">{{ $t("alerts.rules_title") }}</h1>
+                    <p class="mt-1 text-sm text-slate-500">{{ $t("alerts.rules_subtitle") }}</p>
                 </div>
-                <p v-if="!rule.available" class="muted">
-                    {{ $t("alerts.unavailable_reason", { reason: rule.unavailable_reason ?? "" }) }}
-                </p>
-                <div v-if="rule.available" class="rule-body">
-                    <label v-if="canManage" class="check">
-                        <input
-                            v-model="rule.enabled"
-                            type="checkbox"
-                            :disabled="saving[rule.key]"
-                            @change="saveRule(rule)"
-                        />
-                        {{ rule.enabled ? $t("alerts.enabled") : $t("alerts.disabled") }}
-                    </label>
-                    <span v-else class="muted">{{
-                        rule.enabled ? $t("alerts.enabled") : $t("alerts.disabled")
-                    }}</span>
-                    <template v-for="key in Object.keys(thresholds[rule.key])" :key="key">
-                        <label>
-                            {{ $t(`alerts.${thresholdLabel(key)}`) }}
+                <Link
+                    :href="`/businesses/${business.id}/alerts`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("alerts.center_title") }}
+                </Link>
+            </div>
+
+            <ul class="flex flex-col gap-3">
+                <li
+                    v-for="rule in rules"
+                    :key="rule.key"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+                    :class="{ 'bg-slate-50 text-slate-400': !rule.available }"
+                >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <strong class="text-base font-semibold text-slate-900">{{
+                            rule.name
+                        }}</strong>
+                        <span
+                            :class="
+                                rule.severity === 'critical'
+                                    ? 'rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800'
+                                    : 'rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800'
+                            "
+                        >
+                            {{ rule.severity }}
+                        </span>
+                        <span
+                            v-if="!rule.available"
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t("alerts.unavailable") }}
+                        </span>
+                        <span class="text-sm text-slate-500">{{
+                            $t("alerts.open_count", { count: String(rule.open_count) })
+                        }}</span>
+                    </div>
+                    <p v-if="!rule.available" class="mt-2 text-sm text-slate-500">
+                        {{
+                            $t("alerts.unavailable_reason", {
+                                reason: rule.unavailable_reason ?? "",
+                            })
+                        }}
+                    </p>
+                    <div v-if="rule.available" class="mt-4 flex flex-col gap-4">
+                        <label
+                            v-if="canManage"
+                            class="flex items-center gap-2 text-sm font-medium text-slate-700"
+                        >
                             <input
-                                v-model.number="thresholds[rule.key][key]"
-                                type="number"
-                                min="0"
-                                step="1"
-                                :disabled="!canManage || saving[rule.key]"
+                                v-model="rule.enabled"
+                                type="checkbox"
+                                :disabled="saving[rule.key]"
                                 @change="saveRule(rule)"
                             />
+                            {{ rule.enabled ? $t("alerts.enabled") : $t("alerts.disabled") }}
                         </label>
-                    </template>
-                    <label class="check">
-                        <input
-                            v-model="subscriptions[rule.key]"
-                            type="checkbox"
-                            @change="toggleSubscription(rule)"
-                        />
-                        {{ $t("alerts.subscription") }}
-                    </label>
-                    <p v-if="errors[rule.key] !== null" class="error">{{ errors[rule.key] }}</p>
-                </div>
-            </li>
-        </ul>
+                        <span v-else class="text-sm text-slate-500">{{
+                            rule.enabled ? $t("alerts.enabled") : $t("alerts.disabled")
+                        }}</span>
+                        <template v-for="key in Object.keys(thresholds[rule.key])" :key="key">
+                            <div>
+                                <label
+                                    :for="`threshold-${rule.key}-${key}`"
+                                    class="block text-sm font-medium text-slate-700"
+                                >
+                                    {{ $t(`alerts.${thresholdLabel(key)}`) }}
+                                </label>
+                                <input
+                                    :id="`threshold-${rule.key}-${key}`"
+                                    v-model.number="thresholds[rule.key][key]"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    :disabled="!canManage || saving[rule.key]"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                                    @change="saveRule(rule)"
+                                />
+                            </div>
+                        </template>
+                        <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                            <input
+                                v-model="subscriptions[rule.key]"
+                                type="checkbox"
+                                @change="toggleSubscription(rule)"
+                            />
+                            {{ $t("alerts.subscription") }}
+                        </label>
+                        <p v-if="errors[rule.key] !== null" class="text-sm text-red-600">
+                            {{ errors[rule.key] }}
+                        </p>
+                    </div>
+                </li>
+            </ul>
+        </div>
     </AppLayout>
 </template>

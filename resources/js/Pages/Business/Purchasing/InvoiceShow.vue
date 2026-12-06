@@ -104,89 +104,133 @@ function deleteAttachment(attachmentId: number): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
-                <h1 class="text-2xl font-bold">
-                    {{ props.invoice.document_number }}
-                </h1>
-                <span class="rounded border px-2 py-1">
-                    {{ $t(`purchasing.${props.invoice.status}`) }}
-                </span>
-            </div>
-
-            <div class="flex flex-col gap-1">
-                <p>{{ $t("purchasing.supplier") }}: {{ props.invoice.supplier?.name }}</p>
-                <p>{{ $t("purchasing.warehouse") }}: {{ props.invoice.warehouse?.name }}</p>
-                <p>
-                    {{ $t("purchasing.total_amount") }}: {{ props.invoice.total_amount }}
-                    {{ props.invoice.currency }}
-                </p>
-                <p>{{ $t("purchasing.exchange_rate") }}: {{ props.invoice.exchange_rate }}</p>
-                <p>{{ $t("purchasing.allocated") }}: {{ props.allocatedAmount }}</p>
-                <p>
-                    {{ $t("purchasing.outstanding") }}:
-                    {{
-                        (
-                            Number(props.invoice.total_amount) -
-                            Number(props.allocatedAmount) -
-                            Number(props.returnedAmount)
-                        ).toFixed(4)
-                    }}
-                </p>
-                <p v-if="props.invoice.posted_at">
-                    {{ $t("purchasing.posted_at") }}: {{ props.invoice.posted_at }}
-                </p>
-                <p v-if="props.invoice.receipt">
-                    {{ $t("purchasing.receipt") }}:
-                    {{ props.invoice.receipt.document_number }}
-                </p>
-                <p v-if="props.journalEntry">
-                    {{ $t("purchasing.journal") }}:
-                    <a
-                        :href="`/businesses/${props.business.id}/accounting/journals/${props.journalEntry.id}`"
-                        class="text-cyan-700 underline"
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">
+                            {{ props.invoice.document_number }}
+                        </h1>
+                        <p v-if="props.invoice.notes" class="mt-1 text-sm text-slate-500">
+                            {{ props.invoice.notes }}
+                        </p>
+                    </div>
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                     >
-                        {{ props.journalEntry.document_number }}
-                    </a>
-                </p>
+                        {{ $t(`purchasing.${props.invoice.status}`) }}
+                    </span>
+                </div>
+                <dl
+                    class="mt-4 grid grid-cols-[140px_1fr] gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-sm"
+                >
+                    <dt class="text-slate-500">{{ $t("purchasing.supplier") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.invoice.supplier?.name ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.warehouse") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.invoice.warehouse?.name ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.total_amount") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ props.invoice.total_amount }} {{ props.invoice.currency }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.exchange_rate") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ props.invoice.exchange_rate }}</dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.allocated") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ props.allocatedAmount }}</dd>
+                    <dt class="text-slate-500">{{ $t("purchasing.outstanding") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{
+                            (
+                                Number(props.invoice.total_amount) -
+                                Number(props.allocatedAmount) -
+                                Number(props.returnedAmount)
+                            ).toFixed(4)
+                        }}
+                    </dd>
+                    <dt v-if="props.invoice.posted_at" class="text-slate-500">
+                        {{ $t("purchasing.posted_at") }}
+                    </dt>
+                    <dd v-if="props.invoice.posted_at" class="font-medium text-slate-900">
+                        {{ props.invoice.posted_at }}
+                    </dd>
+                    <dt v-if="props.invoice.receipt" class="text-slate-500">
+                        {{ $t("purchasing.receipt") }}
+                    </dt>
+                    <dd v-if="props.invoice.receipt" class="font-medium text-slate-900">
+                        {{ props.invoice.receipt.document_number }}
+                    </dd>
+                    <dt v-if="props.journalEntry" class="text-slate-500">
+                        {{ $t("purchasing.journal") }}
+                    </dt>
+                    <dd v-if="props.journalEntry" class="font-medium text-slate-900">
+                        <a
+                            :href="`/businesses/${props.business.id}/accounting/journals/${props.journalEntry.id}`"
+                            class="text-cyan-700 underline"
+                        >
+                            {{ props.journalEntry.document_number }}
+                        </a>
+                    </dd>
+                </dl>
             </div>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("purchasing.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.unit_cost") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.tax_amount") }}</th>
-                        <th class="border p-2 text-start">{{ $t("purchasing.line_total") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.invoice.lines" :key="line.id">
-                        <td class="border p-2">
-                            {{ line.product?.name_ar }}
-                            <span v-if="line.variant">— {{ line.variant.name_ar }}</span>
-                            <span v-if="line.unit">({{ line.unit.name_ar }})</span>
-                        </td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.unit_cost }}</td>
-                        <td class="border p-2">{{ line.tax_amount }}</td>
-                        <td class="border p-2">{{ line.line_total }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.lines") }}</h2>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.product") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.quantity") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.unit_cost") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.tax_amount") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.line_total") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in props.invoice.lines"
+                                :key="line.id"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">
+                                    {{ line.product?.name_ar }}
+                                    <span v-if="line.variant">— {{ line.variant.name_ar }}</span>
+                                    <span v-if="line.unit">({{ line.unit.name_ar }})</span>
+                                </td>
+                                <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                                <td class="px-4 py-2">{{ line.unit_cost }}</td>
+                                <td class="px-4 py-2">{{ line.tax_amount }}</td>
+                                <td class="px-4 py-2">{{ line.line_total }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <div
                 v-if="props.costChanges.some((change) => change.flagged)"
-                class="rounded border border-amber-300 bg-amber-50 p-3"
+                class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-4"
             >
-                <p class="font-bold">{{ $t("purchasing.cost_changed") }}</p>
+                <p class="text-base font-semibold">{{ $t("purchasing.cost_changed") }}</p>
                 <div
                     v-for="change in props.costChanges.filter((c) => c.flagged)"
                     :key="change.product_id"
-                    class="mt-2 flex flex-wrap items-center gap-2"
+                    class="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm"
                 >
-                    <span>{{ change.product_name }}</span>
+                    <span class="font-medium">{{ change.product_name }}</span>
                     <span>{{ change.previous_cost ?? "—" }} → {{ change.cost }}</span>
                     <span>({{ change.change_percent }}%)</span>
                     <span v-if="change.suggested_price !== null">
@@ -196,7 +240,7 @@ function deleteAttachment(attachmentId: number): void {
                     <button
                         v-if="change.suggested_price !== null"
                         type="button"
-                        class="rounded bg-cyan-700 px-3 py-1 text-white"
+                        class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
                         @click="updateSellingPrice(change)"
                     >
                         {{ $t("purchasing.update_selling_price") }}
@@ -204,67 +248,75 @@ function deleteAttachment(attachmentId: number): void {
                 </div>
             </div>
 
-            <div v-if="props.canPay || props.canReturn" class="flex gap-2">
+            <div v-if="props.canPay || props.canReturn" class="flex flex-wrap gap-2">
                 <a
                     v-if="props.canPay"
                     :href="`/businesses/${props.business.id}/payments/create?party_type=supplier&party_id=${props.invoice.supplier_id}&allocatable_type=purchase_invoice&allocatable_id=${props.invoice.id}`"
-                    class="rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                 >
                     {{ $t("purchasing.pay_supplier") }}
                 </a>
                 <a
                     v-if="props.canReturn"
                     :href="`/businesses/${props.business.id}/purchasing/returns/create?purchase_invoice_id=${props.invoice.id}`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("purchasing.create_return") }}
                 </a>
                 <a
                     v-if="props.canReturn"
                     :href="`/businesses/${props.business.id}/purchasing/rmas/create?purchase_invoice_id=${props.invoice.id}`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("purchasing.create_rma") }}
                 </a>
             </div>
 
-            <div v-if="props.canManage" class="flex gap-2">
+            <div v-if="props.canManage" class="flex flex-wrap gap-2">
                 <a
                     v-if="props.invoice.status === 'draft'"
                     :href="`/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/edit`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("app.edit") }}
                 </a>
                 <form v-if="props.invoice.status === 'draft'" @submit.prevent="post">
-                    <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
                         {{ $t("purchasing.post") }}
                     </button>
                 </form>
             </div>
 
-            <div class="flex flex-col gap-2">
-                <h2 class="text-lg font-bold">{{ $t("purchasing.attachments") }}</h2>
-                <ul class="flex flex-col gap-1">
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.attachments") }}</h2>
+                <ul v-if="props.attachments.length > 0" class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="attachment in props.attachments"
                         :key="attachment.id"
-                        class="flex items-center gap-2"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
-                        <span>{{ attachment.original_name }}</span>
+                        <span class="font-medium">{{ attachment.original_name }}</span>
                         <button
                             v-if="props.canManage"
                             type="button"
-                            class="text-red-700 underline"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteAttachment(attachment.id)"
                         >
-                            ✕
+                            {{ $t("app.delete") }}
                         </button>
                     </li>
                 </ul>
-                <form v-if="props.canManage" class="flex gap-2" @submit.prevent="upload">
+                <form
+                    v-if="props.canManage"
+                    class="mt-4 flex flex-wrap items-center gap-2"
+                    @submit.prevent="upload"
+                >
                     <input
                         type="file"
+                        class="text-sm"
                         @change="
                             (event) => {
                                 const target = event.target as HTMLInputElement;
@@ -272,11 +324,14 @@ function deleteAttachment(attachmentId: number): void {
                             }
                         "
                     />
-                    <button type="submit" class="rounded border px-3 py-1">
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
                         {{ $t("purchasing.upload_attachment") }}
                     </button>
                 </form>
-            </div>
+            </section>
         </div>
     </AppLayout>
 </template>

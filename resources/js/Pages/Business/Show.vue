@@ -80,8 +80,10 @@ function seedDemo(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-8">
-            <div class="flex items-start justify-between gap-4">
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div
+                class="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <div>
                     <h1 class="text-2xl font-bold">{{ props.business.name }}</h1>
                     <p class="mt-1 text-sm text-slate-500">
@@ -122,7 +124,7 @@ function seedDemo(): void {
 
             <section>
                 <div class="flex items-center justify-between">
-                    <h2 class="text-xl font-bold">{{ $t("business.settings") }}</h2>
+                    <h2 class="text-base font-semibold">{{ $t("business.settings") }}</h2>
                     <a
                         :href="`/businesses/${props.business.id}/settings/edit`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -183,7 +185,7 @@ function seedDemo(): void {
 
             <section>
                 <div class="flex items-center justify-between">
-                    <h2 class="text-xl font-bold">{{ $t("business.branches") }}</h2>
+                    <h2 class="text-base font-semibold">{{ $t("business.branches") }}</h2>
                     <a
                         :href="`/businesses/${props.business.id}/branches/create`"
                         class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"

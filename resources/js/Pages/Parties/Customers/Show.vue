@@ -79,8 +79,10 @@ function anonymize(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-start justify-between gap-4">
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div
+                class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <div>
                     <h1 class="text-2xl font-bold">{{ customer.code }} — {{ customer.name }}</h1>
                     <p v-if="customer.is_walk_in" class="mt-1 text-sm text-slate-500">
@@ -152,7 +154,9 @@ function anonymize(): void {
                 </p>
             </div>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">{{ $t("parties.customer_contacts") }}</h2>
                 <EmptyState
                     v-if="customer.contacts.length === 0"
@@ -170,9 +174,11 @@ function anonymize(): void {
                         >
                     </li>
                 </ul>
-            </div>
+            </section>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">{{ $t("parties.customer_addresses") }}</h2>
                 <EmptyState
                     v-if="customer.addresses.length === 0"
@@ -191,7 +197,7 @@ function anonymize(): void {
                         >
                     </li>
                 </ul>
-            </div>
+            </section>
 
             <LinkedRecords v-if="linkedRecords" :records="linkedRecords" />
         </div>

@@ -39,15 +39,15 @@ const runForm = useForm({
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("fixed_assets.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ $t("fixed_assets.run_depreciation_hint") }}
                 </p>
                 <a
                     v-if="props.canManage"
-                    class="mt-3 inline-block rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     :href="`/businesses/${props.business.id}/accounting/fixed-assets/create`"
                 >
                     {{ $t("fixed_assets.add_asset") }}
@@ -56,32 +56,35 @@ const runForm = useForm({
 
             <form
                 v-if="props.canManage"
-                class="flex flex-wrap items-end gap-3 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="
                     runForm.post(
                         `/businesses/${props.business.id}/accounting/fixed-assets/run-depreciation`,
                     )
                 "
             >
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.run_depreciation") }}
+                <div>
+                    <label for="period" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.run_depreciation") }}
+                    </label>
                     <input
+                        id="period"
                         v-model="runForm.period"
                         type="month"
                         :max="props.currentMonth"
-                        class="rounded border px-2 py-1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                </label>
+                    <span v-if="runForm.errors.period" class="mt-1 text-sm text-red-600">
+                        {{ runForm.errors.period }}
+                    </span>
+                </div>
                 <button
                     type="submit"
-                    class="rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="runForm.processing"
                 >
                     {{ $t("fixed_assets.run_depreciation") }}
                 </button>
-                <span v-if="runForm.errors.period" class="text-sm text-red-600">
-                    {{ runForm.errors.period }}
-                </span>
             </form>
 
             <EmptyState
@@ -91,19 +94,25 @@ const runForm = useForm({
             />
 
             <ul v-else class="flex flex-col gap-3">
-                <li v-for="asset in props.assets.data" :key="asset.id" class="rounded border p-4">
-                    <a :href="asset.url" class="font-semibold text-cyan-700">
+                <li
+                    v-for="asset in props.assets.data"
+                    :key="asset.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+                >
+                    <a :href="asset.url" class="font-medium text-cyan-700 hover:underline">
                         {{ asset.name }}
                     </a>
                     <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                         <dt class="text-slate-500">{{ $t("fixed_assets.category") }}</dt>
-                        <dd>{{ $t(`fixed_assets.category_${asset.category}`) }}</dd>
+                        <dd class="font-medium">
+                            {{ $t(`fixed_assets.category_${asset.category}`) }}
+                        </dd>
                         <dt class="text-slate-500">{{ $t("fixed_assets.cost") }}</dt>
-                        <dd>{{ asset.cost }}</dd>
+                        <dd class="font-medium">{{ asset.cost }}</dd>
                         <dt class="text-slate-500">{{ $t("fixed_assets.book_value") }}</dt>
-                        <dd>{{ asset.book_value }}</dd>
+                        <dd class="font-medium">{{ asset.book_value }}</dd>
                         <dt class="text-slate-500">{{ $t("fixed_assets.status") }}</dt>
-                        <dd>{{ $t(`fixed_assets.status_${asset.status}`) }}</dd>
+                        <dd class="font-medium">{{ $t(`fixed_assets.status_${asset.status}`) }}</dd>
                     </dl>
                 </li>
             </ul>

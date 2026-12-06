@@ -51,15 +51,17 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between gap-4">
-                <h1 class="text-2xl font-bold">{{ $t("owner_transactions.title") }}</h1>
-                <a
-                    v-if="props.canManage"
-                    :href="`/businesses/${props.business.id}/owner-transactions/create`"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
-                >
-                    {{ $t("owner_transactions.new_record") }}
-                </a>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div class="flex items-center justify-between gap-4">
+                    <h1 class="text-2xl font-bold">{{ $t("owner_transactions.title") }}</h1>
+                    <a
+                        v-if="props.canManage"
+                        :href="`/businesses/${props.business.id}/owner-transactions/create`"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+                    >
+                        {{ $t("owner_transactions.new_record") }}
+                    </a>
+                </div>
             </div>
 
             <form

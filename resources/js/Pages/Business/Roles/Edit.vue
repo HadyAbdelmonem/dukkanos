@@ -28,13 +28,18 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-md flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("roles.edit_role") }}</h1>
+        <div class="mx-auto flex w-full max-w-md flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("roles.edit_role") }}</h1>
+            </div>
             <p v-if="props.role.is_template" class="text-sm text-slate-500">
                 {{ $t("roles.template_note") }}
             </p>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
                 <div>
                     <label for="name" class="block text-sm font-medium text-slate-700">
                         {{ $t("roles.name") }}

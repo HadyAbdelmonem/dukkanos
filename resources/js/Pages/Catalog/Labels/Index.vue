@@ -42,8 +42,10 @@ function submitCreate(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("catalog.label_templates") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("catalog.label_templates") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -62,7 +64,7 @@ function submitCreate(): void {
                 </div>
                 <div>
                     <label for="width_mm" class="block text-sm font-medium text-slate-700">
-                        {{ $t("catalog.label_template") }}
+                        {{ $t("catalog.label_size") }}
                     </label>
                     <div class="mt-1 flex items-center gap-2">
                         <input
@@ -87,6 +89,9 @@ function submitCreate(): void {
                     </div>
                 </div>
                 <div>
+                    <label for="columns" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.label_columns") }}
+                    </label>
                     <input
                         id="columns"
                         v-model.number="form.columns"

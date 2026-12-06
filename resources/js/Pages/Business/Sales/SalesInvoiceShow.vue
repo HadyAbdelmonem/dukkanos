@@ -184,16 +184,22 @@ function copyAndCancel(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">
                     {{ props.invoice.document_number }}
                 </h1>
-                <span class="rounded border px-2 py-1">
+                <span
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                >
                     {{ $t(`sales.${props.invoice.status}`) }}
                 </span>
             </div>
 
-            <div class="flex flex-col gap-1">
+            <div
+                class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
+            >
                 <p>{{ $t("sales.customer") }}: {{ props.invoice.customer?.name }}</p>
                 <p>{{ $t("sales.warehouse") }}: {{ props.invoice.warehouse?.name }}</p>
                 <p v-if="props.invoice.branch">
@@ -252,9 +258,9 @@ function copyAndCancel(): void {
 
             <div
                 v-if="props.invoice.status === 'cancelled'"
-                class="flex flex-col gap-1 rounded border border-red-200 bg-red-50 p-3"
+                class="flex flex-col gap-1 rounded-xl border border-red-200 bg-red-50 px-4 py-3"
             >
-                <h2 class="font-bold text-red-800">{{ $t("sales.cancelled") }}</h2>
+                <h2 class="text-base font-semibold text-red-800">{{ $t("sales.cancelled") }}</h2>
                 <p v-if="props.invoice.cancelled_at">
                     {{ $t("sales.cancelled_at") }}: {{ props.invoice.cancelled_at }}
                 </p>
@@ -275,43 +281,62 @@ function copyAndCancel(): void {
                 </p>
             </div>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("sales.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.unit_price") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.tax") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
-                        <th v-if="props.profit" class="border p-2 text-start">
-                            {{ $t("sales.profit") }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.invoice.lines" :key="line.id">
-                        <td class="border p-2">
-                            {{ line.product?.name_ar }}
-                            <span v-if="line.variant">— {{ line.variant.name }}</span>
-                            <span v-if="line.unit">({{ line.unit.name_ar }})</span>
-                            <span v-if="line.cableRoll">· {{ line.cableRoll.roll_code }}</span>
-                        </td>
-                        <td class="border p-2">{{ line.unit_quantity }}</td>
-                        <td class="border p-2">{{ line.unit_price }}</td>
-                        <td class="border p-2">{{ line.tax_amount }}</td>
-                        <td class="border p-2">{{ line.line_total }}</td>
-                        <td v-if="props.profit" class="border p-2">
-                            {{ props.profit.lines[line.id]?.profit ?? "—" }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.quantity") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.unit_price") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.tax") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.total") }}
+                            </th>
+                            <th
+                                v-if="props.profit"
+                                class="px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("sales.profit") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in props.invoice.lines"
+                            :key="line.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                {{ line.product?.name_ar }}
+                                <span v-if="line.variant">— {{ line.variant.name }}</span>
+                                <span v-if="line.unit">({{ line.unit.name_ar }})</span>
+                                <span v-if="line.cableRoll">· {{ line.cableRoll.roll_code }}</span>
+                            </td>
+                            <td class="px-4 py-2">{{ line.unit_quantity }}</td>
+                            <td class="px-4 py-2">{{ line.unit_price }}</td>
+                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
+                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                            <td v-if="props.profit" class="px-4 py-2">
+                                {{ props.profit.lines[line.id]?.profit ?? "—" }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <div
                 v-if="props.invoice.status === 'posted'"
-                class="flex flex-col gap-1 rounded border p-3"
+                class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
-                <h2 class="font-bold">{{ $t("sales.receipt") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.receipt") }}</h2>
                 <div v-for="payment in props.payments" :key="payment.id">
                     <p v-for="split in payment.splits" :key="split.id" class="text-sm">
                         {{ split.method?.name_ar }} · {{ split.amount }} ·
@@ -328,7 +353,7 @@ function copyAndCancel(): void {
                 <a
                     :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/print`"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.invoice_print") }}
                 </a>
@@ -336,14 +361,14 @@ function copyAndCancel(): void {
                     v-if="props.invoice.status === 'posted'"
                     :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/receipt`"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.receipt_print") }}
                 </a>
                 <a
                     :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/pdf`"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.invoice_pdf") }}
                 </a>
@@ -351,16 +376,16 @@ function copyAndCancel(): void {
                     v-if="props.whatsappUrl !== null"
                     :href="props.whatsappUrl"
                     target="_blank"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.invoice_share_whatsapp") }}
                 </a>
             </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <button
                     type="button"
-                    class="rounded border px-3 py-1"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     :class="activeTab === 'payments' ? 'bg-slate-200' : ''"
                     @click="activeTab = 'payments'"
                 >
@@ -368,7 +393,7 @@ function copyAndCancel(): void {
                 </button>
                 <button
                     type="button"
-                    class="rounded border px-3 py-1"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     :class="activeTab === 'movements' ? 'bg-slate-200' : ''"
                     @click="activeTab = 'movements'"
                 >
@@ -377,7 +402,11 @@ function copyAndCancel(): void {
             </div>
 
             <div v-if="activeTab === 'payments'" class="flex flex-col gap-2">
-                <div v-for="payment in props.payments" :key="payment.id" class="rounded border p-3">
+                <div
+                    v-for="payment in props.payments"
+                    :key="payment.id"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3"
+                >
                     <a
                         :href="`/businesses/${props.business.id}/payments/${payment.id}`"
                         class="text-cyan-700 underline"
@@ -398,11 +427,11 @@ function copyAndCancel(): void {
             </div>
 
             <div v-if="activeTab === 'movements'" class="flex flex-col gap-2">
-                <h3 class="font-bold">{{ $t("sales.movements_tab") }}</h3>
+                <h3 class="text-base font-semibold">{{ $t("sales.movements_tab") }}</h3>
                 <div
                     v-for="movement in props.stockMovements"
                     :key="`stock-${movement.id}`"
-                    class="rounded border p-3 text-sm"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     {{ movement.product?.name_ar }} · {{ movement.movement_type }} ·
                     {{ movement.base_quantity }} · {{ movement.warehouse?.name }}
@@ -410,7 +439,7 @@ function copyAndCancel(): void {
                 <div
                     v-for="movement in props.accountMovements"
                     :key="`cash-${movement.id}`"
-                    class="rounded border p-3 text-sm"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     {{ movement.account?.name_ar }} · {{ movement.movement_type }} ·
                     {{ movement.amount }}
@@ -457,8 +486,13 @@ function copyAndCancel(): void {
                     }}
                 </p>
                 <form class="flex flex-col gap-3" @submit.prevent="post">
-                    <div v-if="creditNeedsApproval" class="flex flex-col gap-3 rounded border p-3">
-                        <h3 class="font-bold">{{ $t("sales.price_approval_title") }}</h3>
+                    <div
+                        v-if="creditNeedsApproval"
+                        class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                    >
+                        <h3 class="text-base font-semibold">
+                            {{ $t("sales.price_approval_title") }}
+                        </h3>
                         <p class="text-sm text-slate-600">
                             {{ $t("sales.credit_approval_required") }}
                         </p>
@@ -468,7 +502,7 @@ function copyAndCancel(): void {
                                 v-model="postApprovalForm.approver_email"
                                 type="email"
                                 required
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
@@ -478,7 +512,7 @@ function copyAndCancel(): void {
                                 type="password"
                                 required
                                 autocomplete="off"
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
@@ -487,34 +521,37 @@ function copyAndCancel(): void {
                                 v-model="postApprovalForm.reason"
                                 type="text"
                                 required
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <p v-if="postForm.errors.approval" class="text-sm text-red-700">
                             {{ postForm.errors.approval }}
                         </p>
                     </div>
-                    <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
                         {{ $t("sales.post") }}
                     </button>
                 </form>
                 <a
                     v-if="props.canManage"
                     :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/edit`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.edit") }}
                 </a>
                 <a
                     v-if="isPosted"
                     :href="`/businesses/${props.business.id}/sales/warranties/create`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("warranty.register_from_invoice") }}
                 </a>
                 <a
                     :href="`/businesses/${props.business.id}/sales/pos?cart=${props.invoice.id}`"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("sales.pos") }}
                 </a>
@@ -522,10 +559,10 @@ function copyAndCancel(): void {
 
             <form
                 v-if="props.canCancel && props.invoice.status === 'posted'"
-                class="flex flex-col gap-3 rounded border p-3"
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="cancel"
             >
-                <h2 class="font-bold">{{ $t("sales.cancel_invoice") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.cancel_invoice") }}</h2>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.cancel_reason") }}
                     <input
@@ -533,17 +570,24 @@ function copyAndCancel(): void {
                         type="text"
                         required
                         maxlength="500"
-                        class="rounded border px-3 py-2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <p v-if="cancelForm.errors.cancel_reason" class="text-sm text-red-700">
                     {{ cancelForm.errors.cancel_reason }}
                 </p>
-                <div class="flex gap-2">
-                    <button type="submit" class="rounded bg-red-700 px-4 py-2 text-white">
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                    >
                         {{ $t("sales.cancel_invoice") }}
                     </button>
-                    <button type="button" class="rounded border px-4 py-2" @click="copyAndCancel">
+                    <button
+                        type="button"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="copyAndCancel"
+                    >
                         {{ $t("sales.copy_and_cancel") }}
                     </button>
                 </div>

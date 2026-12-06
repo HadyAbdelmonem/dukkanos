@@ -109,120 +109,179 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <form class="mx-auto flex max-w-3xl flex-col gap-4" @submit.prevent="submit">
-            <h1 class="text-2xl font-bold">
-                {{
-                    props.rma === undefined
-                        ? $t("purchasing.create_rma")
-                        : props.rma.document_number
-                }}
-            </h1>
-
-            <p v-if="props.invoice !== null">
-                {{ $t("purchasing.document_number") }}: {{ props.invoice.document_number }}
-            </p>
-
-            <label class="flex flex-col gap-1">
-                <span>{{ $t("purchasing.supplier") }}</span>
-                <select v-model="form.supplier_id" class="rounded border p-2">
-                    <option
-                        v-for="supplier in props.suppliers"
-                        :key="supplier.id"
-                        :value="supplier.id"
-                    >
-                        {{ supplier.name }}
-                    </option>
-                </select>
-            </label>
-
-            <label class="flex flex-col gap-1">
-                <span>{{ $t("purchasing.warehouse") }}</span>
-                <select v-model="form.warehouse_id" class="rounded border p-2">
-                    <option
-                        v-for="warehouse in props.warehouses"
-                        :key="warehouse.id"
-                        :value="warehouse.id"
-                    >
-                        {{ warehouse.name }}
-                    </option>
-                </select>
-            </label>
-
-            <label class="flex flex-col gap-1">
-                <span>{{ $t("purchasing.reason") }}</span>
-                <input v-model="form.reason" type="text" class="rounded border p-2" />
-            </label>
-
-            <label class="flex flex-col gap-1">
-                <span>{{ $t("purchasing.customer_return_reference") }}</span>
-                <input
-                    v-model="form.customer_return_reference"
-                    type="text"
-                    class="rounded border p-2"
-                />
-            </label>
-
-            <label class="flex flex-col gap-1">
-                <span>{{ $t("purchasing.warranty_until") }}</span>
-                <input v-model="form.warranty_until" type="date" class="rounded border p-2" />
-            </label>
-
-            <div class="flex flex-col gap-3">
-                <div
-                    v-for="(line, index) in form.lines"
-                    :key="index"
-                    class="flex flex-wrap items-center gap-2 rounded border p-3"
-                >
-                    <select v-model="line.purchase_invoice_line_id" class="rounded border p-2">
-                        <option
-                            v-for="invoiceLine in props.invoice?.lines ?? []"
-                            :key="invoiceLine.id"
-                            :value="invoiceLine.id"
-                        >
-                            {{ invoiceLine.product_name }} ({{ invoiceLine.base_quantity }})
-                        </option>
-                    </select>
-                    <input
-                        v-model="line.unit_quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('purchasing.quantity')"
-                        class="w-24 rounded border p-2"
-                    />
-                    <input
-                        v-model="line.defect_description"
-                        type="text"
-                        :placeholder="$t('purchasing.defect_description')"
-                        class="w-48 rounded border p-2"
-                    />
-                    <input
-                        v-model="line.serial_number"
-                        type="text"
-                        :placeholder="$t('purchasing.serial_number')"
-                        class="w-32 rounded border p-2"
-                    />
-                    <button
-                        type="button"
-                        class="rounded border px-2 py-1"
-                        @click="removeLine(index)"
-                    >
-                        ✕
-                    </button>
-                </div>
-                <button type="button" class="self-start rounded border px-3 py-1" @click="addLine">
-                    + {{ $t("purchasing.lines") }}
-                </button>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{
+                        props.rma === undefined
+                            ? $t("purchasing.create_rma")
+                            : props.rma.document_number
+                    }}
+                </h1>
+                <p v-if="props.invoice !== null" class="mt-1 text-sm text-slate-500">
+                    {{ $t("purchasing.document_number") }}:
+                    {{ props.invoice.document_number }}
+                </p>
             </div>
 
-            <div v-if="form.errors.lines" class="text-sm text-red-700">{{ form.errors.lines }}</div>
-
-            <button
-                type="submit"
-                :disabled="form.processing"
-                class="self-start rounded bg-cyan-700 px-4 py-2 text-white"
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
             >
-                {{ $t("app.save") }}
-            </button>
-        </form>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.supplier") }}
+                        </label>
+                        <select
+                            v-model="form.supplier_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="supplier in props.suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.warehouse") }}
+                        </label>
+                        <select
+                            v-model="form.warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option
+                                v-for="warehouse in props.warehouses"
+                                :key="warehouse.id"
+                                :value="warehouse.id"
+                            >
+                                {{ warehouse.name }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.reason") }}
+                        </label>
+                        <input
+                            v-model="form.reason"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.customer_return_reference") }}
+                        </label>
+                        <input
+                            v-model="form.customer_return_reference"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("purchasing.warranty_until") }}
+                        </label>
+                        <input
+                            v-model="form.warranty_until"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <div
+                        v-for="(line, index) in form.lines"
+                        :key="index"
+                        class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_2fr_1fr_auto] lg:items-end"
+                    >
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.product") }}
+                            </label>
+                            <select
+                                v-model="line.purchase_invoice_line_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
+                                <option
+                                    v-for="invoiceLine in props.invoice?.lines ?? []"
+                                    :key="invoiceLine.id"
+                                    :value="invoiceLine.id"
+                                >
+                                    {{ invoiceLine.product_name }} ({{ invoiceLine.base_quantity }})
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.quantity") }}
+                            </label>
+                            <input
+                                v-model="line.unit_quantity"
+                                type="text"
+                                inputmode="decimal"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.defect_description") }}
+                            </label>
+                            <input
+                                v-model="line.defect_description"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.serial_number") }}
+                            </label>
+                            <input
+                                v-model="line.serial_number"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="removeLine(index)"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="addLine"
+                    >
+                        + {{ $t("purchasing.lines") }}
+                    </button>
+                </div>
+
+                <div v-if="form.errors.lines" class="text-sm text-red-600">
+                    {{ form.errors.lines }}
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("app.save") }}
+                </button>
+            </form>
+        </div>
     </AppLayout>
 </template>

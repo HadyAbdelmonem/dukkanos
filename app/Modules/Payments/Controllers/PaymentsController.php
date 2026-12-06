@@ -13,6 +13,8 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Fx\Support\Currencies;
+use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Payments\Actions\AllocateUnappliedCreditAction;
 use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Actions\ReversePaymentAction;
@@ -107,6 +109,18 @@ final class PaymentsController extends Controller
                 ->get(['id', 'name_ar', 'name_en', 'type', 'branch_id', 'currency']),
             'currencies' => Currencies::all(),
             'baseCurrency' => $business->base_currency,
+            // The party is picked from a list, not typed by id:
+            // active customers and suppliers, ordered by name.
+            'customers' => Customer::query()
+                ->where('business_id', $business->getKey())
+                ->where('status', Customer::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name']),
+            'suppliers' => Supplier::query()
+                ->where('business_id', $business->getKey())
+                ->where('status', Supplier::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'prefill' => [
                 'payment_type' => 'payment',
                 'party_type' => $partyType === 'supplier' ? 'supplier' : null,

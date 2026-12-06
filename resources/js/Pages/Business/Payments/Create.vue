@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -28,6 +29,8 @@ const props = defineProps<{
     }[];
     currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
     baseCurrency: string;
+    customers: { id: number; name: string }[];
+    suppliers: { id: number; name: string }[];
     prefill: {
         payment_type: string;
         party_type: string | null;
@@ -92,6 +95,17 @@ const form = useForm({
     },
 });
 
+// The party is picked from a list, not typed by id: the
+// options follow the chosen party type (customers or
+// suppliers). Changing the type clears the picked party.
+const partyOptions = computed(() =>
+    form.party_type === "supplier" ? props.suppliers : props.customers,
+);
+
+function onPartyTypeChange(): void {
+    form.party_id = "";
+}
+
 function addSplit(): void {
     form.splits.push({
         payment_method_id: "",
@@ -134,8 +148,10 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("payments.create_payment") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("payments.create_payment") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -157,16 +173,44 @@ function submit(): void {
                     </div>
 
                     <div>
-                        <label for="party_id" class="block text-sm font-medium text-slate-700">
-                            {{ $t("parties.customer") }}
+                        <label for="party_type" class="block text-sm font-medium text-slate-700">
+                            {{ $t("withholding.party") }}
                         </label>
-                        <input
+                        <select
+                            id="party_type"
+                            v-model="form.party_type"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @change="onPartyTypeChange"
+                        >
+                            <option value="">—</option>
+                            <option value="customer">{{ $t("parties.customer") }}</option>
+                            <option value="supplier">{{ $t("parties.supplier") }}</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="party_id" class="block text-sm font-medium text-slate-700">
+                            {{
+                                form.party_type === "supplier"
+                                    ? $t("parties.supplier")
+                                    : $t("parties.customer")
+                            }}
+                        </label>
+                        <select
                             id="party_id"
                             v-model="form.party_id"
-                            type="number"
-                            min="1"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                            :disabled="form.party_type === ''"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+                        >
+                            <option value="" disabled>—</option>
+                            <option
+                                v-for="party in partyOptions"
+                                :key="party.id"
+                                :value="String(party.id)"
+                            >
+                                {{ party.name }}
+                            </option>
+                        </select>
                     </div>
 
                     <div>
@@ -220,47 +264,67 @@ function submit(): void {
                         class="flex flex-col gap-3 rounded-xl border border-slate-200 px-4 py-3"
                     >
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <select
-                                v-model="split.payment_method_id"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            >
-                                <option value="">—</option>
-                                <option
-                                    v-for="method in props.methods"
-                                    :key="method.id"
-                                    :value="method.id"
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700">
+                                    {{ $t("payment_methods.method") }}
+                                </label>
+                                <select
+                                    v-model="split.payment_method_id"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 >
-                                    {{ method.name_ar }} / {{ method.name_en }}
-                                </option>
-                            </select>
-                            <select
-                                v-model="split.cash_account_id"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            >
-                                <option value="">—</option>
-                                <option
-                                    v-for="account in props.accounts"
-                                    :key="account.id"
-                                    :value="account.id"
+                                    <option value="">—</option>
+                                    <option
+                                        v-for="method in props.methods"
+                                        :key="method.id"
+                                        :value="method.id"
+                                    >
+                                        {{ method.name_ar }} / {{ method.name_en }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700">
+                                    {{ $t("expenses.cash_account") }}
+                                </label>
+                                <select
+                                    v-model="split.cash_account_id"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 >
-                                    {{ account.name_ar }} / {{ account.name_en }} ({{
-                                        account.currency
-                                    }})
-                                </option>
-                            </select>
-                            <input
-                                v-model="split.amount"
-                                type="number"
-                                step="0.01"
-                                min="0.01"
-                                required
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="split.external_reference"
-                                type="text"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
+                                    <option value="">—</option>
+                                    <option
+                                        v-for="account in props.accounts"
+                                        :key="account.id"
+                                        :value="account.id"
+                                    >
+                                        {{ account.name_ar }} / {{ account.name_en }} ({{
+                                            account.currency
+                                        }})
+                                    </option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700">
+                                    {{ $t("expenses.amount") }}
+                                </label>
+                                <input
+                                    v-model="split.amount"
+                                    type="number"
+                                    step="0.01"
+                                    min="0.01"
+                                    required
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700">
+                                    {{ $t("sales.reference") }}
+                                </label>
+                                <input
+                                    v-model="split.external_reference"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
                         </div>
                         <button
                             v-if="form.splits.length > 1"

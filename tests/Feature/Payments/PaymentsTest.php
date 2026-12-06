@@ -458,3 +458,22 @@ it('404s a foreign business payment', function () {
     get("/businesses/{$other->getKey()}/payments/{$payment->getKey()}")->assertNotFound();
     post("/businesses/{$other->getKey()}/payments/{$payment->getKey()}/reverse")->assertNotFound();
 });
+
+it('lists the active customers and suppliers for the party picker', function (): void {
+    [$business, $owner] = paymentsBusiness();
+    $customerId = paymentCustomer($business, $owner);
+    $supplierId = paymentSupplier($business, $owner);
+    CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_CASHBOX]);
+    actingAs($owner);
+
+    get("/businesses/{$business->getKey()}/payments/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Payments/Create')
+            ->has('customers', 1)
+            ->where('customers.0.id', $customerId)
+            ->where('customers.0.name', 'عميل اختبار')
+            ->has('suppliers', 1)
+            ->where('suppliers.0.id', $supplierId)
+            ->where('suppliers.0.name', 'مورد اختبار'));
+});

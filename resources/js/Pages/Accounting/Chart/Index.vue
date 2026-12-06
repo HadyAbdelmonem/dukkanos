@@ -54,7 +54,9 @@ function setActive(accountId: number, isActive: boolean): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("accounting.chart_of_accounts") }}</h1>
                 <Link
                     :href="`/businesses/${props.business.id}/accounting/chart/create`"

@@ -104,8 +104,10 @@ function reactivate(id: number): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div
+                class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("members.members") }}</h1>
                 <a
                     :href="`/businesses/${props.business.id}`"

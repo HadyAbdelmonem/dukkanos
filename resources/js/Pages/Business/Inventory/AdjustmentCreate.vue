@@ -8,6 +8,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 const props = defineProps<{
     business: { id: number; name: string };
     warehouses: { id: number; name: string }[];
+    products: { id: number; name_ar: string; sku: string }[];
     reasons: string[];
 }>();
 
@@ -27,44 +28,78 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("stock.adjustment") }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("stock.adjustment") }}</h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <select v-model="form.warehouse_id" class="rounded border p-2">
-                    <option
-                        v-for="warehouse in props.warehouses"
-                        :key="warehouse.id"
-                        :value="warehouse.id"
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("stock.warehouse") }}
+                    <select
+                        v-model="form.warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        {{ warehouse.name }}
-                    </option>
-                </select>
-                <input
-                    v-model.number="form.product_id"
-                    type="number"
-                    min="1"
-                    :placeholder="$t('stock.product')"
-                    class="rounded border p-2"
-                />
-                <input
-                    v-model="form.quantity"
-                    type="text"
-                    inputmode="decimal"
-                    :placeholder="$t('stock.quantity')"
-                    class="rounded border p-2"
-                />
-                <select v-model="form.reason" class="rounded border p-2">
-                    <option v-for="reason in props.reasons" :key="reason" :value="reason">
-                        {{ $t(`stock.reasons.${reason}`) }}
-                    </option>
-                </select>
-                <textarea
-                    v-model="form.notes"
-                    :placeholder="$t('app.notes')"
-                    class="rounded border p-2"
-                />
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                        <option
+                            v-for="warehouse in props.warehouses"
+                            :key="warehouse.id"
+                            :value="warehouse.id"
+                        >
+                            {{ warehouse.name }}
+                        </option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("stock.product") }}
+                    <select
+                        v-model="form.product_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option :value="0" disabled>{{ $t("stock.choose_product") }}</option>
+                        <option
+                            v-for="product in props.products"
+                            :key="product.id"
+                            :value="product.id"
+                        >
+                            {{ product.name_ar }} ({{ product.sku }})
+                        </option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("stock.quantity") }}
+                    <input
+                        v-model="form.quantity"
+                        type="text"
+                        inputmode="decimal"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("stock.reason") }}
+                    <select
+                        v-model="form.reason"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option v-for="reason in props.reasons" :key="reason" :value="reason">
+                            {{ $t(`stock.reasons.${reason}`) }}
+                        </option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("app.notes") }}
+                    <textarea
+                        v-model="form.notes"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
                     {{ $t("app.save") }}
                 </button>
             </form>

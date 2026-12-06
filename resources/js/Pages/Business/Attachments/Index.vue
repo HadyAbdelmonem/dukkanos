@@ -124,19 +124,19 @@ function formatSize(bytes: number): string {
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("attachments.file") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("attachments.size") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("attachments.uploaded_by") }}
                             </th>
-                            <th class="px-4 py-2 font-medium text-slate-700">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("attachments.date") }}
                             </th>
-                            <th class="px-4 py-2"></th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
                         </tr>
                     </thead>
                     <tbody>

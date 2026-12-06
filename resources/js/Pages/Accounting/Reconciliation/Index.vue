@@ -65,7 +65,9 @@ function apply(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("reconciliation.page_title") }}</h1>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("reconciliation.page_title") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -212,7 +214,9 @@ function apply(): void {
                 </table>
             </div>
 
-            <div class="flex flex-col gap-3">
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">
                     {{ $t("reconciliation.exceptions_title") }}
                 </h2>
@@ -238,7 +242,7 @@ function apply(): void {
                         </a>
                     </li>
                 </ul>
-            </div>
+            </section>
         </div>
     </AppLayout>
 </template>

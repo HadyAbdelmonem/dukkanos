@@ -148,27 +148,29 @@ function completeExchange(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div class="flex items-center justify-between">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ props.salesReturn.document_number }}</h1>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <a
                         :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/print`"
                         target="_blank"
-                        class="rounded border px-4 py-2"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("sales.return_print") }}
                     </a>
                     <a
                         v-if="isDraft && props.canManage"
                         :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/edit`"
-                        class="rounded border px-4 py-2"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         {{ $t("sales.edit") }}
                     </a>
                     <button
                         v-if="isDraft && props.canDelete"
                         type="button"
-                        class="rounded border border-red-700 px-4 py-2 text-red-700"
+                        class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                         @click="deleteReturn"
                     >
                         {{ $t("app.actions.delete") }}
@@ -176,7 +178,9 @@ function completeExchange(): void {
                 </div>
             </div>
 
-            <dl class="grid grid-cols-2 gap-2 rounded border p-4 text-sm md:grid-cols-3">
+            <dl
+                class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm md:grid-cols-3"
+            >
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.status") }}</dt>
                     <dd>{{ $t(`sales.${props.salesReturn.status}`) }}</dd>
@@ -264,43 +268,64 @@ function completeExchange(): void {
                 </div>
             </dl>
 
-            <table class="w-full border">
-                <thead>
-                    <tr class="bg-slate-100">
-                        <th class="border p-2 text-start">{{ $t("sales.product") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.quantity") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.return_value") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.tax") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.cost") }}</th>
-                        <th class="border p-2 text-start">{{ $t("sales.total") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="line in props.salesReturn.lines" :key="line.id">
-                        <td class="border p-2">
-                            {{ line.product?.name_ar ?? "" }}
-                            <span v-if="line.variant !== null">— {{ line.variant.name }}</span>
-                        </td>
-                        <td class="border p-2">
-                            {{ line.unit_quantity }} {{ line.unit?.name_ar ?? "" }}
-                        </td>
-                        <td class="border p-2">{{ line.value_amount }}</td>
-                        <td class="border p-2">{{ line.tax_amount }}</td>
-                        <td class="border p-2">{{ line.cost_amount }}</td>
-                        <td class="border p-2">{{ line.line_total }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.product") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.quantity") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.return_value") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.tax") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.cost") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.total") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in props.salesReturn.lines"
+                            :key="line.id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">
+                                {{ line.product?.name_ar ?? "" }}
+                                <span v-if="line.variant !== null">— {{ line.variant.name }}</span>
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ line.unit_quantity }} {{ line.unit?.name_ar ?? "" }}
+                            </td>
+                            <td class="px-4 py-2">{{ line.value_amount }}</td>
+                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
+                            <td class="px-4 py-2">{{ line.cost_amount }}</td>
+                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <form
                 v-if="isDraft && props.canPost"
-                class="flex flex-col gap-4 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="postReturn"
             >
-                <h2 class="font-semibold">{{ $t("sales.post") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.post") }}</h2>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.settlement") }}
-                    <select v-model="postForm.settlement" class="rounded border p-2">
+                    <select
+                        v-model="postForm.settlement"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="credit">{{ $t("sales.settlement_credit") }}</option>
                         <option value="refund">{{ $t("sales.settlement_refund") }}</option>
                         <option value="offset">{{ $t("sales.settlement_offset") }}</option>
@@ -312,7 +337,10 @@ function completeExchange(): void {
                 <div v-if="postForm.settlement === 'refund'" class="flex flex-wrap gap-2">
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.refund_cash_account") }}
-                        <select v-model="postForm.cash_account_id" class="rounded border p-2">
+                        <select
+                            v-model="postForm.cash_account_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="account in props.cashAccounts"
                                 :key="account.id"
@@ -324,7 +352,10 @@ function completeExchange(): void {
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.refund_payment_method") }}
-                        <select v-model="postForm.payment_method_id" class="rounded border p-2">
+                        <select
+                            v-model="postForm.payment_method_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="method in props.paymentMethods"
                                 :key="method.id"
@@ -338,7 +369,10 @@ function completeExchange(): void {
                 <div v-if="postForm.settlement === 'offset'" class="flex flex-wrap gap-2">
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.offset_invoice") }}
-                        <select v-model="postForm.applied_to_invoice_id" class="rounded border p-2">
+                        <select
+                            v-model="postForm.applied_to_invoice_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="invoice in props.offsetInvoices"
                                 :key="invoice.id"
@@ -349,20 +383,23 @@ function completeExchange(): void {
                         </select>
                     </label>
                 </div>
-                <button type="submit" class="self-start rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("sales.post") }}
                 </button>
             </form>
 
             <div
                 v-if="isDraft && props.canExchange && !isWalkIn"
-                class="flex flex-col gap-4 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
             >
-                <h2 class="font-semibold">{{ $t("sales.exchange") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales.exchange") }}</h2>
                 <button
                     v-if="props.salesReturn.exchangeInvoice === null"
                     type="button"
-                    class="self-start rounded bg-cyan-700 px-4 py-2 text-white"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="createExchangeSale"
                 >
                     {{ $t("sales.exchange_create_sale") }}
@@ -374,7 +411,10 @@ function completeExchange(): void {
                         :key="index"
                         class="flex flex-wrap items-center gap-2"
                     >
-                        <select v-model="row.payment_method_id" class="rounded border p-2">
+                        <select
+                            v-model="row.payment_method_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="method in props.paymentMethods"
                                 :key="method.id"
@@ -383,7 +423,10 @@ function completeExchange(): void {
                                 {{ method.name_ar }}
                             </option>
                         </select>
-                        <select v-model="row.cash_account_id" class="rounded border p-2">
+                        <select
+                            v-model="row.cash_account_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
                             <option
                                 v-for="account in props.cashAccounts"
                                 :key="account.id"
@@ -397,20 +440,20 @@ function completeExchange(): void {
                             type="text"
                             inputmode="decimal"
                             :placeholder="$t('sales.amount')"
-                            class="w-28 rounded border p-2"
+                            class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <button type="button" @click="removeSplitRow(index)">✕</button>
                     </div>
                     <button
                         type="button"
-                        class="self-start rounded border px-3 py-1"
+                        class="self-start rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="addSplitRow"
                     >
                         + {{ $t("app.actions.add_line") }}
                     </button>
                     <button
                         type="submit"
-                        class="self-start rounded bg-cyan-700 px-4 py-2 text-white"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     >
                         {{ $t("sales.exchange_complete") }}
                     </button>

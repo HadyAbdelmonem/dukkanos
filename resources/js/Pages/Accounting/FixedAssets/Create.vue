@@ -28,26 +28,41 @@ const form = useForm({
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("fixed_assets.add_asset") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("fixed_assets.add_asset") }}</h1>
+            </div>
 
             <form
-                class="flex flex-col gap-4 rounded border p-4"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="
                     form.post(`/businesses/${props.business.id}/accounting/fixed-assets`)
                 "
             >
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.name") }}
-                    <input v-model="form.name" type="text" class="rounded border px-2 py-1" />
-                    <span v-if="form.errors.name" class="text-red-600">
+                <div>
+                    <label for="name" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.name") }}
+                    </label>
+                    <input
+                        id="name"
+                        v-model="form.name"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <span v-if="form.errors.name" class="mt-1 text-sm text-red-600">
                         {{ form.errors.name }}
                     </span>
-                </label>
+                </div>
 
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.category") }}
-                    <select v-model="form.category" class="rounded border px-2 py-1">
+                <div>
+                    <label for="category" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.category") }}
+                    </label>
+                    <select
+                        id="category"
+                        v-model="form.category"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option
                             v-for="category in props.categories"
                             :key="category"
@@ -56,66 +71,93 @@ const form = useForm({
                             {{ $t(`fixed_assets.category_${category}`) }}
                         </option>
                     </select>
-                </label>
+                </div>
 
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.acquisition_date") }}
+                <div>
+                    <label for="acquisition_date" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.acquisition_date") }}
+                    </label>
                     <input
+                        id="acquisition_date"
                         v-model="form.acquisition_date"
                         type="date"
-                        class="rounded border px-2 py-1"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <span v-if="form.errors.acquisition_date" class="text-red-600">
+                    <span v-if="form.errors.acquisition_date" class="mt-1 text-sm text-red-600">
                         {{ form.errors.acquisition_date }}
                     </span>
-                </label>
+                </div>
 
-                <div class="grid grid-cols-3 gap-3">
-                    <label class="flex flex-col gap-1 text-sm">
-                        {{ $t("fixed_assets.cost") }}
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                        <label for="cost" class="block text-sm font-medium text-slate-700">
+                            {{ $t("fixed_assets.cost") }}
+                        </label>
                         <input
+                            id="cost"
                             v-model="form.cost"
                             type="number"
                             step="0.0001"
                             min="0"
-                            class="rounded border px-2 py-1"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
-                        <span v-if="form.errors.cost" class="text-red-600">
+                        <span v-if="form.errors.cost" class="mt-1 text-sm text-red-600">
                             {{ form.errors.cost }}
                         </span>
-                    </label>
-                    <label class="flex flex-col gap-1 text-sm">
-                        {{ $t("fixed_assets.salvage_value") }}
+                    </div>
+                    <div>
+                        <label for="salvage_value" class="block text-sm font-medium text-slate-700">
+                            {{ $t("fixed_assets.salvage_value") }}
+                        </label>
                         <input
+                            id="salvage_value"
                             v-model="form.salvage_value"
                             type="number"
                             step="0.0001"
                             min="0"
-                            class="rounded border px-2 py-1"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
-                    </label>
-                    <label class="flex flex-col gap-1 text-sm">
-                        {{ $t("fixed_assets.useful_life_months") }}
+                    </div>
+                    <div>
+                        <label
+                            for="useful_life_months"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("fixed_assets.useful_life_months") }}
+                        </label>
                         <input
+                            id="useful_life_months"
                             v-model="form.useful_life_months"
                             type="number"
                             min="1"
-                            class="rounded border px-2 py-1"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
-                    </label>
+                    </div>
                 </div>
 
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.payment") }}
-                    <select v-model="form.payment" class="rounded border px-2 py-1">
+                <div>
+                    <label for="payment" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.payment") }}
+                    </label>
+                    <select
+                        id="payment"
+                        v-model="form.payment"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option value="cash">{{ $t("fixed_assets.payment_cash") }}</option>
                         <option value="credit">{{ $t("fixed_assets.payment_credit") }}</option>
                     </select>
-                </label>
+                </div>
 
-                <label v-if="form.payment === 'cash'" class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.cash_account") }}
-                    <select v-model="form.cash_account_id" class="rounded border px-2 py-1">
+                <div v-if="form.payment === 'cash'">
+                    <label for="cash_account_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.cash_account") }}
+                    </label>
+                    <select
+                        id="cash_account_id"
+                        v-model="form.cash_account_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option
                             v-for="account in props.cashAccounts"
                             :key="account.id"
@@ -124,11 +166,17 @@ const form = useForm({
                             {{ account.name_ar }}
                         </option>
                     </select>
-                </label>
+                </div>
 
-                <label v-if="form.payment === 'credit'" class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.supplier") }}
-                    <select v-model="form.supplier_id" class="rounded border px-2 py-1">
+                <div v-if="form.payment === 'credit'">
+                    <label for="supplier_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.supplier") }}
+                    </label>
+                    <select
+                        id="supplier_id"
+                        v-model="form.supplier_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option
                             v-for="supplier in props.suppliers"
                             :key="supplier.id"
@@ -137,16 +185,22 @@ const form = useForm({
                             {{ supplier.name }}
                         </option>
                     </select>
-                </label>
+                </div>
 
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("fixed_assets.notes") }}
-                    <textarea v-model="form.notes" class="rounded border px-2 py-1" />
-                </label>
+                <div>
+                    <label for="notes" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.notes") }}
+                    </label>
+                    <textarea
+                        id="notes"
+                        v-model="form.notes"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    ></textarea>
+                </div>
 
                 <button
                     type="submit"
-                    class="rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="form.processing"
                 >
                     {{ $t("fixed_assets.add_asset") }}

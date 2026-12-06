@@ -95,67 +95,98 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{
-                    props.receipt !== null
-                        ? $t("purchasing.edit_receipt")
-                        : $t("purchasing.create_receipt")
-                }}
-            </h1>
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{
+                        props.receipt !== null
+                            ? $t("purchasing.edit_receipt")
+                            : $t("purchasing.create_receipt")
+                    }}
+                </h1>
+                <p v-if="props.order !== null" class="mt-1 text-sm text-slate-500">
+                    {{ props.order.document_number }}
+                </p>
+            </div>
 
-            <p v-if="props.order !== null">{{ props.order.document_number }}</p>
-
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <div class="flex flex-col gap-2">
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="submit"
+            >
+                <div class="flex flex-col gap-3">
                     <div
                         v-for="(line, index) in form.lines"
                         :key="index"
-                        class="flex flex-wrap items-center gap-2 rounded border p-2"
+                        class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr] lg:items-end"
                     >
-                        <select v-model="line.product_id" class="rounded border p-2">
-                            <option :value="0">{{ $t("purchasing.product") }}</option>
-                            <option
-                                v-for="product in props.products"
-                                :key="product.id"
-                                :value="product.id"
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.product") }}
+                            </label>
+                            <select
+                                v-model="line.product_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
-                                {{ product.name_ar }} ({{ product.sku }})
-                            </option>
-                        </select>
+                                <option :value="0">{{ $t("purchasing.product") }}</option>
+                                <option
+                                    v-for="product in props.products"
+                                    :key="product.id"
+                                    :value="product.id"
+                                >
+                                    {{ product.name_ar }} ({{ product.sku }})
+                                </option>
+                            </select>
+                        </div>
 
-                        <select v-model="line.unit_id" class="rounded border p-2">
-                            <option :value="null">{{ $t("purchasing.unit") }}</option>
-                            <option
-                                v-for="unit in unitsFor(line.product_id)"
-                                :key="unit.unit_id"
-                                :value="unit.unit_id"
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.unit") }}
+                            </label>
+                            <select
+                                v-model="line.unit_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
-                                {{ unit.unit_name }}
-                            </option>
-                        </select>
+                                <option :value="null">{{ $t("purchasing.unit") }}</option>
+                                <option
+                                    v-for="unit in unitsFor(line.product_id)"
+                                    :key="unit.unit_id"
+                                    :value="unit.unit_id"
+                                >
+                                    {{ unit.unit_name }}
+                                </option>
+                            </select>
+                        </div>
 
-                        <input
-                            v-model="line.unit_quantity"
-                            type="number"
-                            step="0.001"
-                            min="0"
-                            class="w-24 rounded border p-2"
-                            :placeholder="$t('purchasing.quantity')"
-                        />
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("purchasing.quantity") }}
+                            </label>
+                            <input
+                                v-model="line.unit_quantity"
+                                type="number"
+                                step="0.001"
+                                min="0"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
                     </div>
                 </div>
 
-                <textarea
-                    v-model="form.notes"
-                    class="rounded border p-2"
-                    :placeholder="$t('purchasing.notes')"
-                />
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.notes") }}
+                    </label>
+                    <textarea
+                        v-model="form.notes"
+                        rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
 
                 <div class="flex gap-2">
                     <button
                         type="submit"
-                        class="rounded bg-cyan-700 px-4 py-2 text-white"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                         :disabled="form.processing"
                     >
                         {{ $t("app.save") }}

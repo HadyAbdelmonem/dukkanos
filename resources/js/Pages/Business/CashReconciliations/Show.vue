@@ -70,8 +70,8 @@ function matchMovement(movementId: number): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("statements.reconciliation") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.reconciliation.reconciliation_date }}
@@ -91,7 +91,7 @@ function matchMovement(movementId: number): void {
                 <button
                     v-if="props.reconciliation.status === 'draft'"
                     type="button"
-                    class="mt-3 rounded bg-cyan-600 px-4 py-2 text-sm font-semibold text-white"
+                    class="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="approve"
                 >
                     {{ $t("statements.approve") }}
@@ -102,7 +102,7 @@ function matchMovement(movementId: number): void {
                 <li
                     v-for="movement in props.movements"
                     :key="movement.id"
-                    class="rounded border p-4"
+                    class="rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <p class="text-sm font-semibold">
                         {{ movement.movement_number }} — {{ movement.signed_amount }}
@@ -116,18 +116,21 @@ function matchMovement(movementId: number): void {
                     </p>
                     <form
                         v-else-if="props.reconciliation.status === 'draft'"
-                        class="mt-2 flex gap-2"
+                        class="mt-2 flex flex-wrap items-end gap-2"
                         @submit.prevent="matchMovement(movement.id)"
                     >
-                        <input
-                            v-model="matchForm.statement_reference"
-                            type="text"
-                            class="rounded border px-3 py-2 text-sm"
-                            :placeholder="$t('statements.statement_reference')"
-                        />
+                        <label class="block min-w-44 flex-1 text-sm font-medium text-slate-700">
+                            {{ $t("statements.statement_reference") }}
+                            <input
+                                v-model="matchForm.statement_reference"
+                                type="text"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                :placeholder="$t('statements.statement_reference')"
+                            />
+                        </label>
                         <button
                             type="submit"
-                            class="rounded bg-cyan-600 px-3 py-2 text-sm font-semibold text-white"
+                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                         >
                             {{ $t("statements.match") }}
                         </button>

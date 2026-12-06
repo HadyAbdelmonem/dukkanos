@@ -93,8 +93,8 @@ function deleteAttachment(attachmentId: number): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ props.transfer.transfer_number }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.transfer.from_account }} ← {{ props.transfer.to_account }}
@@ -111,7 +111,7 @@ function deleteAttachment(attachmentId: number): void {
                     v-if="props.transfer.status === 'pending_approval'"
                     type="button"
                     :disabled="approveForm.processing"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     @click="approve"
                 >
                     {{ $t("internal_transfers.approve") }}
@@ -120,7 +120,7 @@ function deleteAttachment(attachmentId: number): void {
                     v-if="props.transfer.status === 'approved'"
                     type="button"
                     :disabled="dispatchForm.processing"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     @click="dispatch"
                 >
                     {{ $t("internal_transfers.dispatch") }}
@@ -129,7 +129,7 @@ function deleteAttachment(attachmentId: number): void {
                     v-if="props.transfer.status === 'in_transit'"
                     type="button"
                     :disabled="receiptForm.processing"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     @click="confirmReceipt"
                 >
                     {{ $t("internal_transfers.confirm_receipt") }}
@@ -138,35 +138,40 @@ function deleteAttachment(attachmentId: number): void {
                     v-if="props.transfer.status === 'completed'"
                     type="button"
                     :disabled="reverseForm.processing"
-                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-50"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                     @click="reverse"
                 >
                     {{ $t("internal_transfers.reverse") }}
                 </button>
             </div>
 
-            <section>
-                <h2 class="text-lg font-semibold">{{ $t("internal_transfers.attachments") }}</h2>
-                <ul class="mt-2 flex flex-col gap-1">
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("internal_transfers.attachments") }}</h2>
+                <ul class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="attachment in props.attachments"
                         :key="attachment.id"
-                        class="flex items-center gap-2 text-sm"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
-                        <span>{{ attachment.original_name }}</span>
+                        <span class="font-medium">{{ attachment.original_name }}</span>
                         <button
                             v-if="props.canDelete"
                             type="button"
-                            class="text-red-700 underline"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteAttachment(attachment.id)"
                         >
-                            ✕
+                            {{ $t("app.delete") }}
                         </button>
                     </li>
                 </ul>
-                <form v-if="props.canUpload" class="mt-2 flex gap-2" @submit.prevent="upload">
+                <form
+                    v-if="props.canUpload"
+                    class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4"
+                    @submit.prevent="upload"
+                >
                     <input
                         type="file"
+                        class="min-w-0 flex-1 text-sm"
                         @change="
                             (event) => {
                                 const target = event.target as HTMLInputElement;
@@ -174,7 +179,10 @@ function deleteAttachment(attachmentId: number): void {
                             }
                         "
                     />
-                    <button type="submit" class="rounded border px-3 py-1 text-sm">
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
                         {{ $t("internal_transfers.upload_attachment") }}
                     </button>
                 </form>

@@ -498,46 +498,83 @@ void fetchPreview();
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">
-                {{ props.invoice !== null ? $t("sales.edit") : $t("sales.create") }}
-            </h1>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">
+                    {{ props.invoice !== null ? $t("sales.edit") : $t("sales.create") }}
+                </h1>
+            </div>
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <select v-model="form.customer_id" class="rounded border p-2">
-                    <option
-                        v-for="customer in props.customers"
-                        :key="customer.id"
-                        :value="customer.id"
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.customer") }}
+                    <select
+                        v-model="form.customer_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        {{ customer.name }}
-                        <span v-if="customer.is_walk_in">({{ customer.code }})</span>
-                    </option>
-                </select>
-                <select v-model="form.warehouse_id" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option
-                        v-for="warehouse in props.warehouses"
-                        :key="warehouse.id"
-                        :value="warehouse.id"
+                        <option
+                            v-for="customer in props.customers"
+                            :key="customer.id"
+                            :value="customer.id"
+                        >
+                            {{ customer.name }}
+                            <span v-if="customer.is_walk_in">({{ customer.code }})</span>
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.warehouse") }}
+                    <select
+                        v-model="form.warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        {{ warehouse.name }}
-                    </option>
-                </select>
-                <select v-model="form.branch_id" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option v-for="branch in props.branches" :key="branch.id" :value="branch.id">
-                        {{ branch.name_ar }}
-                    </option>
-                </select>
-                <select v-model="form.salesperson_id" class="rounded border p-2">
-                    <option :value="null">—</option>
-                    <option v-for="person in props.salespeople" :key="person.id" :value="person.id">
-                        {{ person.name }}
-                    </option>
-                </select>
+                        <option :value="null">—</option>
+                        <option
+                            v-for="warehouse in props.warehouses"
+                            :key="warehouse.id"
+                            :value="warehouse.id"
+                        >
+                            {{ warehouse.name }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.branch") }}
+                    <select
+                        v-model="form.branch_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option :value="null">—</option>
+                        <option
+                            v-for="branch in props.branches"
+                            :key="branch.id"
+                            :value="branch.id"
+                        >
+                            {{ branch.name_ar }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.salesperson") }}
+                    <select
+                        v-model="form.salesperson_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option :value="null">—</option>
+                        <option
+                            v-for="person in props.salespeople"
+                            :key="person.id"
+                            :value="person.id"
+                        >
+                            {{ person.name }}
+                        </option>
+                    </select>
+                </label>
                 <label class="flex items-center gap-2">
                     {{ $t("sales.currency") }}
-                    <select v-model="form.currency" class="rounded border p-2">
+                    <select
+                        v-model="form.currency"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
                         <option v-for="code in props.currencies" :key="code" :value="code">
                             {{ code }}
                         </option>
@@ -550,7 +587,7 @@ void fetchPreview();
                         type="text"
                         inputmode="decimal"
                         :placeholder="$t('sales.exchange_rate_today')"
-                        class="w-28 rounded border p-2"
+                        class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex items-center gap-2">
@@ -559,28 +596,30 @@ void fetchPreview();
                         v-model="form.invoice_discount_amount"
                         type="text"
                         inputmode="decimal"
-                        class="w-28 rounded border p-2"
+                        class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex items-center gap-2">
                     <input v-model="form.is_tax_inclusive" type="checkbox" />
                     {{ $t("sales.tax_inclusive") }}
                 </label>
-                <textarea
-                    v-model="form.notes"
-                    :placeholder="$t('sales.notes')"
-                    class="rounded border p-2"
-                />
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.notes") }}
+                    <textarea
+                        v-model="form.notes"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
 
                 <div class="flex flex-col gap-3">
                     <div
                         v-for="(line, index) in form.lines"
                         :key="index"
-                        class="flex flex-wrap items-center gap-2 rounded border p-3"
+                        class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                     >
                         <select
                             v-model="line.product_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             @change="onProductChange(index)"
                         >
                             <option :value="0">—</option>
@@ -594,7 +633,7 @@ void fetchPreview();
                         </select>
                         <select
                             v-model="line.variant_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             @change="onLineOptionChange(index)"
                         >
                             <option :value="null">—</option>
@@ -608,7 +647,7 @@ void fetchPreview();
                         </select>
                         <select
                             v-model="line.unit_id"
-                            class="rounded border p-2"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             @change="onLineOptionChange(index)"
                         >
                             <option :value="null">—</option>
@@ -625,18 +664,21 @@ void fetchPreview();
                             type="text"
                             inputmode="decimal"
                             :placeholder="$t('sales.quantity')"
-                            class="w-24 rounded border p-2"
+                            class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <input
                             v-model="line.discount_percent"
                             type="text"
                             inputmode="decimal"
                             :placeholder="$t('sales.line_discount')"
-                            class="w-24 rounded border p-2"
+                            class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <label class="flex items-center gap-1 text-sm text-slate-600">
                             {{ $t("sales.cable_roll") }}
-                            <select v-model="line.cable_roll_id" class="rounded border p-2">
+                            <select
+                                v-model="line.cable_roll_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
                                 <option :value="null">—</option>
                                 <option
                                     v-for="roll in rollsFor(index)"
@@ -677,7 +719,7 @@ void fetchPreview();
                             <button
                                 v-if="lastPrices[index]!.last !== null && !line.use_last_price"
                                 type="button"
-                                class="ms-2 rounded border px-2 py-1"
+                                class="ms-2 rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 @click="applyLastPrice(index)"
                             >
                                 {{ $t("sales.last_price_apply") }}
@@ -691,7 +733,7 @@ void fetchPreview();
                             <button
                                 v-if="line.use_last_price"
                                 type="button"
-                                class="ms-2 rounded border px-2 py-1"
+                                class="ms-2 rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 @click="clearLastPrice(index)"
                             >
                                 {{ $t("sales.last_price_clear") }}
@@ -699,7 +741,7 @@ void fetchPreview();
                         </p>
                         <button
                             type="button"
-                            class="rounded border px-2 py-1"
+                            class="rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="removeLine(index)"
                         >
                             ✕
@@ -707,7 +749,7 @@ void fetchPreview();
                     </div>
                     <button
                         type="button"
-                        class="self-start rounded border px-3 py-1"
+                        class="self-start rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="addLine"
                     >
                         + {{ $t("sales.lines") }}
@@ -759,7 +801,10 @@ void fetchPreview();
                     }}
                 </p>
 
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
                     {{ $t("app.save") }}
                 </button>
 
@@ -767,8 +812,10 @@ void fetchPreview();
                     v-if="approvalOpen"
                     class="fixed inset-0 flex items-center justify-center bg-black/40 p-4"
                 >
-                    <div class="flex w-full max-w-md flex-col gap-4 rounded bg-white p-6">
-                        <h2 class="text-xl font-bold">{{ $t("sales.price_approval_title") }}</h2>
+                    <div class="flex w-full max-w-md flex-col gap-4 rounded-xl bg-white p-6">
+                        <h2 class="text-base font-semibold">
+                            {{ $t("sales.price_approval_title") }}
+                        </h2>
                         <p class="text-sm text-slate-600">
                             {{ $t("sales.price_approval_required") }}
                         </p>
@@ -778,7 +825,7 @@ void fetchPreview();
                                 v-model="approvalForm.approver_email"
                                 type="email"
                                 required
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
@@ -788,7 +835,7 @@ void fetchPreview();
                                 type="password"
                                 required
                                 autocomplete="off"
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
@@ -797,20 +844,20 @@ void fetchPreview();
                                 v-model="approvalForm.reason"
                                 type="text"
                                 required
-                                class="rounded border px-3 py-2"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <button
                                 type="button"
-                                class="rounded bg-cyan-700 px-4 py-2 text-white"
+                                class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                                 @click="submitApproval"
                             >
                                 {{ $t("sales.price_approval_apply") }}
                             </button>
                             <button
                                 type="button"
-                                class="rounded border px-4 py-2"
+                                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 @click="approvalOpen = false"
                             >
                                 {{ $t("app.actions.cancel") }}

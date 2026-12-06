@@ -44,59 +44,99 @@ function exportUrl(): string {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ props.product.name_ar }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ props.product.name_ar }}</h1>
+            </div>
 
-            <p>
-                {{ $t("stock.balance") }}: {{ props.card.final_balance }} —
-                {{ $t("stock.valuation") }}: {{ props.card.final_valuation }}
-            </p>
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
+                <p>
+                    {{ $t("stock.balance") }}:
+                    <span class="font-medium">{{ props.card.final_balance }}</span> —
+                    {{ $t("stock.valuation") }}:
+                    <span class="font-medium">{{ props.card.final_valuation }}</span>
+                </p>
 
-            <a :href="exportUrl()" class="w-fit rounded bg-cyan-700 px-4 py-2 text-white">
-                {{ $t("stock.export") }}
-            </a>
+                <a
+                    :href="exportUrl()"
+                    class="mt-3 inline-block w-fit rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("stock.export") }}
+                </a>
+            </div>
 
-            <table class="w-full text-sm">
-                <thead>
-                    <tr>
-                        <th>{{ $t("stock.date") }}</th>
-                        <th>{{ $t("stock.warehouse") }}</th>
-                        <th>{{ $t("stock.movement_type") }}</th>
-                        <th>{{ $t("stock.document") }}</th>
-                        <th>{{ $t("stock.quantity_in") }}</th>
-                        <th>{{ $t("stock.quantity_out") }}</th>
-                        <th>{{ $t("stock.balance") }}</th>
-                        <th>{{ $t("stock.unit_cost") }}</th>
-                        <th>{{ $t("stock.valuation") }}</th>
-                        <th>{{ $t("stock.recorded_by") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="row in props.card.rows" :key="row.movement_id">
-                        <td>{{ row.created_at }}</td>
-                        <td>{{ row.warehouse }}</td>
-                        <td>{{ row.movement_type }}</td>
-                        <td>
-                            <Link v-if="row.source_url" :href="row.source_url">{{
-                                row.source_number
-                            }}</Link>
-                            <span v-else>{{ row.source_number }}</span>
-                            <Link
-                                v-if="row.journal_entry_id !== null"
-                                :href="`/businesses/${props.business.id}/accounting/journals/${row.journal_entry_id}`"
-                            >
-                                {{ $t("stock.journal") }}
-                            </Link>
-                        </td>
-                        <td>{{ row.quantity_in ?? "—" }}</td>
-                        <td>{{ row.quantity_out ?? "—" }}</td>
-                        <td>{{ row.running_balance }}</td>
-                        <td>{{ row.unit_cost }}</td>
-                        <td>{{ row.valuation }}</td>
-                        <td>{{ row.created_by ?? "—" }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-start">
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.warehouse") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.movement_type") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.document") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.quantity_in") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.quantity_out") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.balance") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.unit_cost") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.valuation") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("stock.recorded_by") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in props.card.rows"
+                            :key="row.movement_id"
+                            class="border-t border-slate-200"
+                        >
+                            <td class="px-4 py-2">{{ row.created_at }}</td>
+                            <td class="px-4 py-2">{{ row.warehouse }}</td>
+                            <td class="px-4 py-2">{{ row.movement_type }}</td>
+                            <td class="px-4 py-2">
+                                <Link
+                                    v-if="row.source_url"
+                                    :href="row.source_url"
+                                    class="font-medium text-cyan-700 hover:underline"
+                                >
+                                    {{ row.source_number }}
+                                </Link>
+                                <span v-else>{{ row.source_number }}</span>
+                                <Link
+                                    v-if="row.journal_entry_id !== null"
+                                    :href="`/businesses/${props.business.id}/accounting/journals/${row.journal_entry_id}`"
+                                    class="font-medium text-cyan-700 hover:underline"
+                                >
+                                    {{ $t("stock.journal") }}
+                                </Link>
+                            </td>
+                            <td class="px-4 py-2">{{ row.quantity_in ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ row.quantity_out ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ row.running_balance }}</td>
+                            <td class="px-4 py-2">{{ row.unit_cost }}</td>
+                            <td class="px-4 py-2">{{ row.valuation }}</td>
+                            <td class="px-4 py-2">{{ row.created_by ?? "—" }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </AppLayout>
 </template>

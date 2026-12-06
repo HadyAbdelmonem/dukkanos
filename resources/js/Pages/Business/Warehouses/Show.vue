@@ -63,7 +63,7 @@ function setStatus(status: string): void {
                 <button
                     v-if="props.warehouse.status === 'active'"
                     type="button"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                     @click="setStatus('archived')"
                 >
                     {{ $t("warehouses.archive") }}
@@ -71,7 +71,7 @@ function setStatus(status: string): void {
                 <button
                     v-else
                     type="button"
-                    class="rounded border px-4 py-2"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     @click="setStatus('active')"
                 >
                     {{ $t("warehouses.reactivate") }}

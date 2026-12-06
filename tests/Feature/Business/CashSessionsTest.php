@@ -454,6 +454,25 @@ it('hands the drawer over with dual confirmation and keeps the history (E9.3)', 
             }));
 });
 
+it('lists the business members on the show page so the handover picker needs no typed user id', function (): void {
+    [$business, $owner, $cashier, $accountant, $manager, $cashbox] = sesBusiness();
+
+    $sessionId = sesOpen($business, $cashier, $cashbox, '1000.0000');
+
+    actingAs($accountant);
+    get("/businesses/{$business->getKey()}/cash-accounts/{$cashbox->getKey()}/sessions/{$sessionId}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('members', function (Collection $rows) use ($cashier, $accountant, $manager): bool {
+                $names = $rows->pluck('name')->all();
+
+                return $rows->count() === 4
+                    && in_array($cashier->name, $names, true)
+                    && in_array($accountant->name, $names, true)
+                    && in_array($manager->name, $names, true);
+            }));
+});
+
 it('reconciles a wallet by explicit statement matching only, with unmatched and duplicate items visible (E9.4)', function (): void {
     [$business, $owner, , , , $cashbox] = sesBusiness();
     $instapay = CashAccount::query()

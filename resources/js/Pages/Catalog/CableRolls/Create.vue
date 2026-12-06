@@ -9,6 +9,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 const props = defineProps<{
     business: { id: number; name: string };
     products: { id: number; name_ar: string; sku: string }[];
+    suppliers: { id: number; name: string }[];
 }>();
 
 const form = useForm({
@@ -16,7 +17,7 @@ const form = useForm({
     barcode: "",
     original_length_m: "",
     total_cost: "",
-    supplier_id: "",
+    supplier_id: "" as string | number,
     receipt_reference: "",
     warehouse_name: "",
 });
@@ -25,7 +26,7 @@ function submit(): void {
     form.transform((data) => ({
         ...data,
         product_id: Number(data.product_id),
-        supplier_id: data.supplier_id.trim() === "" ? null : Number(data.supplier_id),
+        supplier_id: data.supplier_id === "" ? null : Number(data.supplier_id),
         warehouse_name: data.warehouse_name.trim() === "" ? null : data.warehouse_name.trim(),
     })).post(`/businesses/${props.business.id}/catalog/cable-rolls`, {
         preserveScroll: true,
@@ -35,8 +36,10 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("catalog.cable_roll") }}</h1>
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("catalog.cable_roll") }}</h1>
+            </div>
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -121,12 +124,20 @@ function submit(): void {
                         <label for="supplier_id" class="block text-sm font-medium text-slate-700">
                             {{ $t("catalog.supplier_id") }}
                         </label>
-                        <input
+                        <select
                             id="supplier_id"
                             v-model="form.supplier_id"
-                            type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        >
+                            <option value="">{{ $t("catalog.no_supplier") }}</option>
+                            <option
+                                v-for="supplier in props.suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
                     </div>
                     <div>
                         <label
