@@ -75,6 +75,10 @@ describe("Catalog/Import", () => {
                             errors: ["الفئة غير موجودة في النظام."],
                         },
                     ],
+                    new_brands: ["ABB"],
+                    created_brands: [],
+                    new_categories: ["لمبات ليد"],
+                    created_categories: [],
                     error: null,
                     has_error_file: false,
                 },
@@ -92,5 +96,12 @@ describe("Catalog/Import", () => {
         expect(wrapper.text()).toContain("الفئة غير موجودة في النظام.");
         expect(wrapper.text()).toContain("catalog.duplicate_mode");
         expect(wrapper.text()).toContain("catalog.import_apply");
+        // A pending import lists the brands it will
+        // auto-create, so the owner can review the names.
+        expect(wrapper.text()).toContain("catalog.import_new_brands");
+        expect(wrapper.text()).toContain("ABB");
+        // Same for the categories it will auto-create.
+        expect(wrapper.text()).toContain("catalog.import_new_categories");
+        expect(wrapper.text()).toContain("لمبات ليد");
     });
 });

@@ -8,12 +8,14 @@ use App\Actions\Action;
 use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\CatalogImport;
+use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Support\CatalogImportRow;
 use App\Modules\Catalog\Support\DuplicateDetector;
 use App\Modules\Catalog\Support\ProductSearchTextService;
 use App\Modules\Catalog\Support\SeedDefaultPriceList;
 use App\Modules\Identity\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -123,7 +125,7 @@ final class ApplyCatalogImportRowAction extends Action
         $product = app(CreateProductAction::class)($business, [
             'name_ar' => $row->nameAr,
             'name_en' => $row->nameEn,
-            'category_id' => $row->category($business)->getKey(),
+            'category_id' => $this->categoryId($business, $row),
             'brand_id' => $this->brandId($business, $row),
             'sku' => $row->sku,
             'barcode' => $row->barcode,
@@ -140,7 +142,7 @@ final class ApplyCatalogImportRowAction extends Action
         $product->update([
             'name_ar' => $row->nameAr,
             'name_en' => $row->nameEn,
-            'category_id' => $row->category($business)->getKey(),
+            'category_id' => $this->categoryId($business, $row),
             'brand_id' => $this->brandId($business, $row),
             'barcode' => $row->barcode,
             'default_supplier_id' => $row->supplierId,
@@ -210,6 +212,45 @@ final class ApplyCatalogImportRowAction extends Action
         }
     }
 
+    private function categoryId(Business $business, CatalogImportRow $row): int
+    {
+        // Valid rows always carry a category name (the
+        // validator rejects an empty one), so this never
+        // returns null in practice.
+        $category = $row->category($business);
+
+        if ($category !== null) {
+            return (int) $category->getKey();
+        }
+
+        // A missing category is auto-created ACTIVE as a
+        // top-level category, with the sheet's (normalized)
+        // name — same rule as brands, and for the same
+        // reason: the row would fail without it, so no row
+        // with a new category could ever succeed. The
+        // preview lists these categories so the owner can
+        // spot a typo before applying.
+        try {
+            return (int) Category::create([
+                'business_id' => $business->getKey(),
+                'parent_id' => null,
+                'name_ar' => (string) $row->categoryName,
+                'name_en' => null,
+                'status' => Category::STATUS_ACTIVE,
+            ])->getKey();
+        } catch (QueryException $e) {
+            // Lost a race with another import creating the
+            // same category: re-read it instead of failing.
+            $category = $row->category($business);
+
+            if ($category !== null) {
+                return (int) $category->getKey();
+            }
+
+            throw $e;
+        }
+    }
+
     private function brandId(Business $business, CatalogImportRow $row): ?int
     {
         if ($row->brandName === null) {
@@ -222,13 +263,29 @@ final class ApplyCatalogImportRowAction extends Action
             return (int) $brand->getKey();
         }
 
-        // A new brand is auto-created INACTIVE (same rule as
-        // the store's Excel import) and must be activated in
-        // admin before it can be used.
-        return (int) Brand::create([
-            'business_id' => $business->getKey(),
-            'name' => $row->brandName,
-            'is_active' => false,
-        ])->getKey();
+        // A missing brand is auto-created ACTIVE, with the
+        // sheet's (normalized) name. Inactive would be
+        // self-defeating: product creation rejects inactive
+        // brands, so the row would fail and roll the brand
+        // back — no row with a new brand could ever succeed.
+        // The preview lists these brands so the owner can
+        // spot a typo before applying.
+        try {
+            return (int) Brand::create([
+                'business_id' => $business->getKey(),
+                'name' => $row->brandName,
+                'is_active' => true,
+            ])->getKey();
+        } catch (QueryException $e) {
+            // Lost a race with another import creating the
+            // same brand: re-read it instead of failing.
+            $brand = $row->brand($business);
+
+            if ($brand !== null) {
+                return (int) $brand->getKey();
+            }
+
+            throw $e;
+        }
     }
 }

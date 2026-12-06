@@ -30,6 +30,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $skipped_count
  * @property int $failed_count
  * @property array<int, array{row: int, name_ar: string|null, sku: string|null, errors: array<int, string>}>|null $preview
+ * @property array<int, string>|null $new_brands
+ * @property array<int, string>|null $created_brands
+ * @property array<int, string>|null $new_categories
+ * @property array<int, string>|null $created_categories
  * @property string|null $error_file_path
  * @property string|null $error
  */
@@ -66,6 +70,10 @@ final class CatalogImport extends Model
         'skipped_count',
         'failed_count',
         'preview',
+        'new_brands',
+        'created_brands',
+        'new_categories',
+        'created_categories',
         'error_file_path',
         'error',
     ];
@@ -73,6 +81,10 @@ final class CatalogImport extends Model
     /** @var array<string, string> */
     protected $casts = [
         'preview' => 'array',
+        'new_brands' => 'array',
+        'created_brands' => 'array',
+        'new_categories' => 'array',
+        'created_categories' => 'array',
     ];
 
     /** @return BelongsTo<Business, $this> */

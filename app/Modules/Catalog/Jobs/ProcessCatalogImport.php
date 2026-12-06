@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Jobs;
 
+use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Actions\ApplyCatalogImportRowAction;
+use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\CatalogImport;
+use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Support\CatalogSpreadsheetService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -44,6 +47,13 @@ final class ProcessCatalogImport implements ShouldQueue
         $actor = $import->user;
 
         $import->update(['status' => CatalogImport::STATUS_APPLYING]);
+
+        // Brands the apply creates are found by diffing the
+        // business's brands before and after the run.
+        $brandsBefore = $this->brandNames($business);
+
+        // Same for categories.
+        $categoriesBefore = $this->categoryNames($business);
 
         $service = app(CatalogSpreadsheetService::class);
         $path = Storage::disk('local')->path($import->stored_path);
@@ -94,6 +104,8 @@ final class ProcessCatalogImport implements ShouldQueue
                 'updated_count' => $counts['updated'],
                 'skipped_count' => $counts['skipped'],
                 'failed_count' => $counts['failed'],
+                'created_brands' => $this->createdBrandNames($brandsBefore, $business),
+                'created_categories' => $this->createdCategoryNames($categoriesBefore, $business),
                 'error' => $e->getMessage(),
             ]);
 
@@ -115,8 +127,62 @@ final class ProcessCatalogImport implements ShouldQueue
             'updated_count' => $counts['updated'],
             'skipped_count' => $counts['skipped'],
             'failed_count' => $counts['failed'],
+            'created_brands' => $this->createdBrandNames($brandsBefore, $business),
+            'created_categories' => $this->createdCategoryNames($categoriesBefore, $business),
             'error_file_path' => $errorFilePath,
         ]);
+    }
+
+    /**
+     * @return array<string, string> Normalized name => display
+     *                               name, for every brand of the business, in creation
+     *                               order.
+     */
+    private function brandNames(Business $business): array
+    {
+        $names = [];
+
+        foreach (Brand::query()->where('business_id', $business->getKey())->orderBy('id')->pluck('name') as $name) {
+            $names[mb_strtolower(trim((string) $name))] = (string) $name;
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param  array<string, string>  $before
+     * @return array<int, string> Display names of brands created
+     *                            since $before was taken, in creation order.
+     */
+    private function createdBrandNames(array $before, Business $business): array
+    {
+        return array_values(array_diff_key($this->brandNames($business), $before));
+    }
+
+    /**
+     * @return array<string, string> Normalized name => display
+     *                               name, for every category of the business,
+     *                               in creation order.
+     */
+    private function categoryNames(Business $business): array
+    {
+        $names = [];
+
+        foreach (Category::query()->where('business_id', $business->getKey())->orderBy('id')->pluck('name_ar') as $name) {
+            $names[mb_strtolower(trim((string) $name))] = (string) $name;
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param  array<string, string>  $before
+     * @return array<int, string> Display names of categories
+     *                            created since $before was taken, in creation order.
+     */
+    private function createdCategoryNames(array $before, Business $business): array
+    {
+        return array_values(array_diff_key($this->categoryNames($business), $before));
     }
 
     /**

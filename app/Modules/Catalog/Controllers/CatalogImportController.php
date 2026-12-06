@@ -10,6 +10,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Jobs\ProcessCatalogImport;
 use App\Modules\Catalog\Models\CatalogImport;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Support\CatalogImportRow;
 use App\Modules\Catalog\Support\CatalogSpreadsheetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -130,6 +131,13 @@ final class CatalogImportController extends Controller
             'valid_rows' => $valid,
             'invalid_rows' => $invalid,
             'preview' => $preview,
+            // Brands the apply will auto-create (active) for
+            // the valid rows — shown in the preview so the
+            // owner can spot a typo before applying.
+            'new_brands' => CatalogImportRow::newBrandNames($business, $rows),
+            // Same for categories: the apply auto-creates
+            // the missing ones as active top-level categories.
+            'new_categories' => CatalogImportRow::newCategoryNames($business, $rows),
         ]);
 
         return redirect()->route('businesses.catalog.imports.show', [$business, $import])
@@ -158,6 +166,10 @@ final class CatalogImportController extends Controller
                 'skipped_count' => $import->skipped_count,
                 'failed_count' => $import->failed_count,
                 'preview' => $import->preview,
+                'new_brands' => $import->new_brands ?? [],
+                'created_brands' => $import->created_brands ?? [],
+                'new_categories' => $import->new_categories ?? [],
+                'created_categories' => $import->created_categories ?? [],
                 'error' => $import->error,
                 'has_error_file' => $import->error_file_path !== null,
             ],
@@ -188,6 +200,8 @@ final class CatalogImportController extends Controller
             'updated_count' => 0,
             'skipped_count' => 0,
             'failed_count' => 0,
+            'created_brands' => null,
+            'created_categories' => null,
             'error' => null,
         ]);
 

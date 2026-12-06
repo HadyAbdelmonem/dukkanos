@@ -27,6 +27,10 @@ interface ImportDetail {
     skipped_count: number;
     failed_count: number;
     preview: PreviewRow[] | null;
+    new_brands: string[];
+    created_brands: string[];
+    new_categories: string[];
+    created_categories: string[];
     error: string | null;
     has_error_file: boolean;
 }
@@ -68,6 +72,58 @@ function submitApply(): void {
                 >
                     {{ $t("catalog.import_error_file") }}
                 </a>
+            </div>
+
+            <div
+                v-if="props.import.status === 'pending' && props.import.new_brands.length > 0"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-bold">{{ $t("catalog.import_new_brands") }}</h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $t("catalog.import_new_brands_hint") }}
+                </p>
+                <ul class="mt-2 flex flex-col gap-1 text-sm">
+                    <li v-for="name in props.import.new_brands" :key="name">{{ name }}</li>
+                </ul>
+            </div>
+
+            <div
+                v-if="
+                    (props.import.status === 'completed' || props.import.status === 'failed') &&
+                    props.import.created_brands.length > 0
+                "
+                class="rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-bold">{{ $t("catalog.import_created_brands") }}</h2>
+                <ul class="mt-2 flex flex-col gap-1 text-sm">
+                    <li v-for="name in props.import.created_brands" :key="name">{{ name }}</li>
+                </ul>
+            </div>
+
+            <div
+                v-if="props.import.status === 'pending' && props.import.new_categories.length > 0"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-bold">{{ $t("catalog.import_new_categories") }}</h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $t("catalog.import_new_categories_hint") }}
+                </p>
+                <ul class="mt-2 flex flex-col gap-1 text-sm">
+                    <li v-for="name in props.import.new_categories" :key="name">{{ name }}</li>
+                </ul>
+            </div>
+
+            <div
+                v-if="
+                    (props.import.status === 'completed' || props.import.status === 'failed') &&
+                    props.import.created_categories.length > 0
+                "
+                class="rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="text-base font-bold">{{ $t("catalog.import_created_categories") }}</h2>
+                <ul class="mt-2 flex flex-col gap-1 text-sm">
+                    <li v-for="name in props.import.created_categories" :key="name">{{ name }}</li>
+                </ul>
             </div>
 
             <form

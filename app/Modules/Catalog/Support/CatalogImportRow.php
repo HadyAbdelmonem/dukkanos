@@ -67,8 +67,8 @@ final class CatalogImportRow
             nameEn: $cell(CatalogSpreadsheetService::COL_NAME_EN),
             sku: $cell(CatalogSpreadsheetService::COL_SKU),
             barcode: $cell(CatalogSpreadsheetService::COL_BARCODE),
-            categoryName: $cell(CatalogSpreadsheetService::COL_CATEGORY),
-            brandName: $cell(CatalogSpreadsheetService::COL_BRAND),
+            categoryName: self::normalizeCategoryName($cell(CatalogSpreadsheetService::COL_CATEGORY)),
+            brandName: self::normalizeBrandName($cell(CatalogSpreadsheetService::COL_BRAND)),
             unitName: $cell(CatalogSpreadsheetService::COL_UNIT),
             price: $cell(CatalogSpreadsheetService::COL_PRICE),
             aliases: $aliases,
@@ -87,6 +87,101 @@ final class CatalogImportRow
         $value = trim((string) $value);
 
         return $value === '' ? null : $value;
+    }
+
+    /**
+     * Normalize a brand name from the sheet: trim it and
+     * collapse runs of whitespace, so "ABB " and "  ABB  "
+     * are the same name. Casing is preserved as typed —
+     * only the comparison is case-insensitive.
+     */
+    public static function normalizeBrandName(?string $name): ?string
+    {
+        if ($name === null) {
+            return null;
+        }
+
+        $collapsed = preg_replace('/\s+/u', ' ', trim($name));
+
+        return $collapsed === null || $collapsed === '' ? null : $collapsed;
+    }
+
+    /**
+     * Normalize a category name from the sheet: trim it
+     * and collapse runs of whitespace, so "لمبات  ليد "
+     * and "لمبات ليد" are the same name. Casing is
+     * preserved as typed — only the comparison is
+     * case-insensitive.
+     */
+    public static function normalizeCategoryName(?string $name): ?string
+    {
+        if ($name === null) {
+            return null;
+        }
+
+        $collapsed = preg_replace('/\s+/u', ' ', trim($name));
+
+        return $collapsed === null || $collapsed === '' ? null : $collapsed;
+    }
+
+    /**
+     * Distinct normalized names of categories that do not
+     * exist yet for this business (case-insensitive
+     * match), among the VALID rows only — an invalid row
+     * is never applied, so its category would never be
+     * created. Order is first appearance in the file.
+     *
+     * @param  array<int, self>  $rows
+     * @return array<int, string>
+     */
+    public static function newCategoryNames(Business $business, array $rows): array
+    {
+        $names = [];
+
+        foreach ($rows as $row) {
+            if ($row->categoryName === null || ! $row->isValid($business)) {
+                continue;
+            }
+
+            if ($row->category($business) !== null) {
+                continue;
+            }
+
+            $key = mb_strtolower($row->categoryName);
+            $names[$key] ??= $row->categoryName;
+        }
+
+        return array_values($names);
+    }
+
+    /**
+     * Distinct normalized names of brands that do not exist
+     * yet for this business (case-insensitive match), among
+     * the VALID rows only — an invalid row is never applied,
+     * so its brand would never be created. Order is first
+     * appearance in the file.
+     *
+     * @param  array<int, self>  $rows
+     * @return array<int, string>
+     */
+    public static function newBrandNames(Business $business, array $rows): array
+    {
+        $names = [];
+
+        foreach ($rows as $row) {
+            if ($row->brandName === null || ! $row->isValid($business)) {
+                continue;
+            }
+
+            if ($row->brand($business) !== null) {
+                continue;
+            }
+
+            $key = mb_strtolower($row->brandName);
+            $names[$key] ??= $row->brandName;
+        }
+
+        return array_values($names);
     }
 
     /**
@@ -110,8 +205,11 @@ final class CatalogImportRow
             $errors[] = trans('catalog.import_barcode_invalid');
         }
 
-        if ($this->categoryName === null || ! $this->category($business)) {
-            $errors[] = trans('catalog.import_category_not_found');
+        // A missing category is auto-created ACTIVE at
+        // apply time (same as brands), so only an empty
+        // category cell is an error.
+        if ($this->categoryName === null) {
+            $errors[] = trans('catalog.import_category_required');
         }
 
         if ($this->unitName === null || ! $this->unit($business)) {
@@ -142,9 +240,14 @@ final class CatalogImportRow
             return null;
         }
 
+        // Case-insensitive on purpose: "كاميرات ip" in the
+        // sheet is the same category as "كاميرات IP" in the
+        // system. LOWER() keeps the match identical on
+        // MySQL (case-insensitive collation) and SQLite
+        // (case-sensitive collation).
         return Category::query()
             ->where('business_id', $business->getKey())
-            ->where('name_ar', $this->categoryName)
+            ->whereRaw('LOWER(name_ar) = ?', [mb_strtolower($this->categoryName)])
             ->first();
     }
 
@@ -154,9 +257,13 @@ final class CatalogImportRow
             return null;
         }
 
+        // Case-insensitive on purpose: "abb" in the sheet is
+        // the same brand as "ABB" in the system. LOWER() keeps
+        // the match identical on MySQL (case-insensitive
+        // collation) and SQLite (case-sensitive collation).
         return Brand::query()
             ->where('business_id', $business->getKey())
-            ->where('name', $this->brandName)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($this->brandName)])
             ->first();
     }
 

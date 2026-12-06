@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Jobs\ProcessCatalogImport;
+use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\CatalogImport;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
@@ -97,7 +98,9 @@ it('reports invalid rows in the preview and applies only the valid ones', functi
     [$business] = importBusiness();
     Storage::fake('local');
 
-    $badCategory = validRow(['كابل', 'Cable', 'CAB-1', '6221003333333', 'فئة غير موجودة']);
+    // An unknown category is auto-created now, so the
+    // invalid-category case is an EMPTY category cell.
+    $badCategory = validRow(['كابل', 'Cable', 'CAB-1', '6221003333333', null]);
     $badBarcode = validRow(['لمبة', 'Lamp', 'LED-9W', 'ABC']);
     $badPrice = validRow(['مفتاح', 'Switch', 'SW-1', '6221004444444', 'تأسيس', null, 'قطعة', '-5']);
 
@@ -387,6 +390,187 @@ it('records a failure instead of getting stuck when the file disappears before a
     $import->refresh();
     expect($import->status)->toBe(CatalogImport::STATUS_COMPLETED)
         ->and($import->created_count)->toBe(1);
+});
+
+it('auto-creates a missing brand as active and lists it in the preview and summary', function () {
+    [$business] = importBusiness();
+    Storage::fake('local');
+
+    post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile([validRow([5 => 'ABB'])]),
+    ])->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->new_brands)->toBe(['ABB']);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'skip',
+    ])->assertRedirect();
+
+    $import->refresh();
+    $brand = Brand::query()->where('business_id', $business->getKey())->where('name', 'ABB')->firstOrFail();
+
+    expect($import->status)->toBe(CatalogImport::STATUS_COMPLETED)
+        ->and($import->created_count)->toBe(1)
+        ->and($import->created_brands)->toBe(['ABB'])
+        ->and($brand->is_active)->toBeTrue()
+        ->and(Product::query()->where('business_id', $business->getKey())->firstOrFail()->brand_id)->toBe($brand->getKey());
+
+    // The summary page shows the created brand.
+    get("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}")->assertOk()->assertSee('ABB');
+});
+
+it('matches brands case-insensitively and trims spaces instead of creating duplicates', function () {
+    [$business] = importBusiness();
+    Storage::fake('local');
+    $brand = createBrand(['business_id' => $business->getKey(), 'name' => 'ABB', 'is_active' => true]);
+
+    $rows = [
+        validRow([5 => 'abb']),
+        validRow(['لمبة LED موفرة 12 وات', 'LED Lamp 12W', 'LED-12W', '6221002222222', 'تأسيس', 'ABB ']),
+    ];
+
+    post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile($rows),
+    ])->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->new_brands)->toBe([]);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'skip',
+    ])->assertRedirect();
+
+    $import->refresh();
+
+    expect($import->status)->toBe(CatalogImport::STATUS_COMPLETED)
+        ->and($import->created_count)->toBe(2)
+        ->and($import->created_brands)->toBe([])
+        ->and(Brand::query()->where('business_id', $business->getKey())->count())->toBe(1)
+        ->and(Product::query()->where('sku', 'LED-9W')->firstOrFail()->brand_id)->toBe($brand->getKey())
+        ->and(Product::query()->where('sku', 'LED-12W')->firstOrFail()->brand_id)->toBe($brand->getKey());
+});
+
+it('lists distinct new brands in first-appearance order in the preview', function () {
+    [$business] = importBusiness();
+    Storage::fake('local');
+
+    $rows = [
+        validRow([5 => 'ABB']),
+        validRow(['لمبة LED موفرة 12 وات', 'LED Lamp 12W', 'LED-12W', '6221002222222', 'تأسيس', 'abb']),
+        validRow(['مفتاح', 'Switch', 'SW-1', '6221004444444', 'تأسيس', 'Philips']),
+    ];
+
+    post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile($rows),
+    ])->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->new_brands)->toBe(['ABB', 'Philips']);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'skip',
+    ])->assertRedirect();
+
+    $import->refresh();
+
+    expect($import->created_brands)->toBe(['ABB', 'Philips'])
+        ->and(Brand::query()->where('business_id', $business->getKey())->count())->toBe(2)
+        ->and(Brand::query()->where('business_id', $business->getKey())->where('is_active', true)->count())->toBe(2);
+});
+
+it('auto-creates a missing category as active and lists it in the preview and summary', function () {
+    [$business] = importBusiness();
+    Storage::fake('local');
+
+    post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile([validRow([4 => 'لمبات ليد'])]),
+    ])->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->new_categories)->toBe(['لمبات ليد']);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'skip',
+    ])->assertRedirect();
+
+    $import->refresh();
+    $category = Category::query()->where('business_id', $business->getKey())->where('name_ar', 'لمبات ليد')->firstOrFail();
+
+    expect($import->status)->toBe(CatalogImport::STATUS_COMPLETED)
+        ->and($import->created_count)->toBe(1)
+        ->and($import->created_categories)->toBe(['لمبات ليد'])
+        ->and($category->status)->toBe(Category::STATUS_ACTIVE)
+        ->and($category->parent_id)->toBeNull()
+        ->and(Product::query()->where('business_id', $business->getKey())->firstOrFail()->category_id)->toBe($category->getKey());
+
+    // The summary page shows the created category
+    // (assertSee cannot match Arabic here: Inertia's
+    // page JSON escapes it as \uXXXX in the HTML).
+    get("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}")->assertOk()->assertInertia(
+        fn ($page) => $page
+            ->component('Catalog/Import/Show')
+            ->where('import.created_categories', ['لمبات ليد']),
+    );
+});
+
+it('matches categories case-insensitively and trims spaces instead of creating duplicates', function () {
+    [$business] = importBusiness();
+    Storage::fake('local');
+    $category = createCategory(['business_id' => $business->getKey(), 'name_ar' => 'كاميرات IP']);
+
+    $rows = [
+        validRow([4 => 'كاميرات ip']),
+        validRow(['لمبة LED موفرة 12 وات', 'LED Lamp 12W', 'LED-12W', '6221002222222', 'كاميرات IP ']),
+    ];
+
+    post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile($rows),
+    ])->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->new_categories)->toBe([]);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'skip',
+    ])->assertRedirect();
+
+    $import->refresh();
+
+    expect($import->status)->toBe(CatalogImport::STATUS_COMPLETED)
+        ->and($import->created_count)->toBe(2)
+        ->and($import->created_categories)->toBe([])
+        ->and(Category::query()->where('business_id', $business->getKey())->count())->toBe(2)
+        ->and(Product::query()->where('sku', 'LED-9W')->firstOrFail()->category_id)->toBe($category->getKey())
+        ->and(Product::query()->where('sku', 'LED-12W')->firstOrFail()->category_id)->toBe($category->getKey());
+});
+
+it('lists distinct new categories in first-appearance order in the preview', function () {
+    [$business] = importBusiness();
+    Storage::fake('local');
+
+    $rows = [
+        validRow([4 => 'لمبات ليد']),
+        validRow(['لمبة LED موفرة 12 وات', 'LED Lamp 12W', 'LED-12W', '6221002222222', 'لمبات ليد ']),
+        validRow(['مفتاح', 'Switch', 'SW-1', '6221004444444', 'مفاتيح وبرايز']),
+    ];
+
+    post("/businesses/{$business->getKey()}/catalog/imports", [
+        'file' => importFile($rows),
+    ])->assertRedirect();
+
+    $import = CatalogImport::query()->firstOrFail();
+    expect($import->new_categories)->toBe(['لمبات ليد', 'مفاتيح وبرايز']);
+
+    post("/businesses/{$business->getKey()}/catalog/imports/{$import->getKey()}/apply", [
+        'duplicate_mode' => 'skip',
+    ])->assertRedirect();
+
+    $import->refresh();
+
+    expect($import->created_categories)->toBe(['لمبات ليد', 'مفاتيح وبرايز'])
+        ->and(Category::query()->where('business_id', $business->getKey())->count())->toBe(3)
+        ->and(Category::query()->where('business_id', $business->getKey())->where('status', Category::STATUS_ACTIVE)->count())->toBe(3);
 });
 
 it('dispatches the apply as a queued job', function () {
