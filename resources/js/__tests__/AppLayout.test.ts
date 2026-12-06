@@ -36,6 +36,8 @@ describe("AppLayout", () => {
 
         expect(wrapper.text()).toContain("business.settings");
         expect(wrapper.text()).toContain("catalog.catalog");
+        expect(wrapper.text()).toContain("business.nav_inventory");
+        expect(wrapper.text()).toContain("warehouses.title");
         expect(wrapper.text()).toContain("business.nav_finance");
         expect(wrapper.text()).toContain("catalog.products");
 

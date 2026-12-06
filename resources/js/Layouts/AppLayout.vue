@@ -123,6 +123,10 @@ const businessGroups = computed<NavGroup[]>(() => {
             ],
         },
         {
+            title: "business.nav_inventory",
+            items: [{ href: `/businesses/${id}/warehouses`, label: "warehouses.title" }],
+        },
+        {
             title: "business.nav_finance",
             items: [
                 { href: `/businesses/${id}/cash-accounts`, label: "cash_accounts.title" },
