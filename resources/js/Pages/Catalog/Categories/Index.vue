@@ -197,7 +197,7 @@ function confirmArchive(): void {
         <ConfirmDialog
             :open="archiveId !== null"
             :title="$t('catalog.archive_category')"
-            :message="$t('catalog.archive_category')"
+            :message="$t('catalog.archive_category_confirm')"
             @cancel="archiveId = null"
             @confirm="confirmArchive"
         />

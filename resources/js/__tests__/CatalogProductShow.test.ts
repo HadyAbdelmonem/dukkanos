@@ -87,6 +87,19 @@ describe("Catalog/Products/Show", () => {
         expect(wrapper.text()).toContain("سلك");
     });
 
+    it("lays out the header as a card with a details grid and a status badge", () => {
+        const wrapper = mountShow();
+
+        expect(wrapper.find("h1").classes()).toContain("text-2xl");
+        expect(wrapper.find("dl").classes()).toContain("grid");
+        expect(wrapper.find("dl").text()).toContain("CAB-1");
+        expect(wrapper.find("dl").text()).toContain("تأسيس");
+        // The status shows as a pill, not as a plain row.
+        const badge = wrapper.find("span.rounded-full");
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toContain("active");
+    });
+
     it("shows the variant form only for variant-type products", () => {
         const variantWrapper = mountShow("variant");
         const stockWrapper = mountShow("stock");

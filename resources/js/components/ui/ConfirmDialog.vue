@@ -44,7 +44,7 @@ function onClose(): void {
 <template>
     <dialog
         ref="dialog"
-        class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/50"
+        class="m-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/50"
         @close="onClose"
     >
         <div class="p-6">

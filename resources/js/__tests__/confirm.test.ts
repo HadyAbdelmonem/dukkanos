@@ -12,6 +12,11 @@ describe("ConfirmDialog", () => {
         expect(wrapper.text()).toContain("Sure?");
         expect(wrapper.text()).toContain("Really?");
 
+        // The dialog must stay centred: Tailwind's preflight
+        // resets its margin to 0, which pins a native <dialog>
+        // to the inline-start side (right in RTL).
+        expect(wrapper.find("dialog").classes()).toContain("m-auto");
+
         const buttons = wrapper.findAll("button");
         await buttons[1].trigger("click");
         expect(wrapper.emitted("confirm")).toBeTruthy();

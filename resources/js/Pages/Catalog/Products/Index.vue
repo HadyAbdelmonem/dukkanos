@@ -285,7 +285,7 @@ function printLabels(): void {
         <ConfirmDialog
             :open="archiveId !== null"
             :title="$t('catalog.archive_product')"
-            :message="$t('catalog.archive_product')"
+            :message="$t('catalog.archive_product_confirm')"
             @cancel="archiveId = null"
             @confirm="confirmArchive"
         />

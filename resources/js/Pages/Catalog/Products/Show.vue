@@ -433,486 +433,883 @@ function confirmDeleteAlias(): void {
 
 <template>
     <AppLayout :title="product.name_ar">
-        <h1>{{ product.name_ar }}</h1>
-        <p>{{ product.name_en }}</p>
-        <dl>
-            <dt>{{ $t("catalog.sku") }}</dt>
-            <dd>{{ product.sku }}</dd>
-            <dt>{{ $t("catalog.barcode") }}</dt>
-            <dd>{{ product.barcode ?? "—" }}</dd>
-            <dt>{{ $t("catalog.category") }}</dt>
-            <dd>{{ product.category?.name_ar ?? "—" }}</dd>
-            <dt>{{ $t("catalog.brand") }}</dt>
-            <dd>{{ product.brand?.name ?? "—" }}</dd>
-            <dt>{{ $t("catalog.product_type") }}</dt>
-            <dd>{{ product.product_type }}</dd>
-            <dt>{{ $t("catalog.status") }}</dt>
-            <dd>{{ product.status }}</dd>
-            <dt>{{ $t("catalog.minimum_stock") }}</dt>
-            <dd>{{ product.minimum_stock }}</dd>
-            <dt>{{ $t("catalog.reorder_quantity") }}</dt>
-            <dd>{{ product.reorder_quantity }}</dd>
-        </dl>
-        <a :href="`${base}/edit`">{{ $t("app.edit") }}</a>
-
-        <h2>{{ $t("catalog.variants") }}</h2>
-        <EmptyState v-if="product.variants.length === 0" :title="$t('catalog.no_variants')" />
-        <ul v-else>
-            <li v-for="variant in product.variants" :key="variant.id">
-                {{ variant.name }} — {{ variant.sku }}
-                <span v-if="!variant.is_active"> ({{ $t("catalog.archived") }}) </span>
-            </li>
-        </ul>
-        <form v-if="product.product_type === 'variant'" @submit.prevent="submitVariant">
-            <label>
-                {{ $t("catalog.name") }}
-                <input v-model="variantForm.name" type="text" required />
-            </label>
-            <label>
-                {{ $t("catalog.sku") }}
-                <input v-model="variantForm.sku" type="text" required />
-            </label>
-            <label>
-                {{ $t("catalog.barcode") }}
-                <input v-model="variantForm.barcode" type="text" />
-            </label>
-            <div v-if="variantForm.errors.sku">
-                {{ variantForm.errors.sku }}
-            </div>
-            <div v-if="variantForm.errors.barcode">
-                {{ variantForm.errors.barcode }}
-            </div>
-            <button type="submit" :disabled="variantForm.processing">
-                {{ $t("catalog.add_variant") }}
-            </button>
-        </form>
-
-        <h2>{{ $t("catalog.attributes") }}</h2>
-        <EmptyState v-if="product.attributes.length === 0" :title="$t('catalog.no_attributes')" />
-        <ul v-else>
-            <li v-for="attribute in product.attributes" :key="attribute.id">
-                {{ attribute.attribute_name }} ({{ attribute.attribute_type }}):
-                {{ attribute.attribute_value }}
-                <button type="button" @click="deleteAttributeId = attribute.id">
-                    {{ $t("app.delete") }}
-                </button>
-            </li>
-        </ul>
-        <form @submit.prevent="submitAttribute">
-            <label>
-                {{ $t("catalog.attribute_name") }}
-                <input v-model="attributeForm.attribute_name" type="text" required />
-            </label>
-            <label>
-                {{ $t("catalog.attribute_type") }}
-                <select v-model="attributeForm.attribute_type">
-                    <option value="text">text</option>
-                    <option value="number">number</option>
-                    <option value="boolean">boolean</option>
-                    <option value="select">select</option>
-                    <option value="date">date</option>
-                </select>
-            </label>
-            <label>
-                {{ $t("catalog.attribute_value") }}
-                <input v-model="attributeForm.attribute_value" type="text" required />
-            </label>
-            <label v-if="attributeForm.attribute_type === 'select'">
-                {{ $t("catalog.attribute_options") }}
-                <textarea v-model="attributeForm.options" rows="3"></textarea>
-            </label>
-            <div v-if="attributeForm.errors.attribute_value">
-                {{ attributeForm.errors.attribute_value }}
-            </div>
-            <div v-if="attributeForm.errors.options">
-                {{ attributeForm.errors.options }}
-            </div>
-            <button type="submit" :disabled="attributeForm.processing">
-                {{ $t("catalog.add_attribute") }}
-            </button>
-        </form>
-
-        <h2>{{ $t("catalog.aliases") }}</h2>
-        <EmptyState v-if="product.aliases.length === 0" :title="$t('catalog.no_aliases')" />
-        <ul v-else>
-            <li v-for="alias in product.aliases" :key="alias.id">
-                {{ alias.alias }}
-                <button type="button" @click="deleteAliasId = alias.id">
-                    {{ $t("app.delete") }}
-                </button>
-            </li>
-        </ul>
-        <form @submit.prevent="submitAlias">
-            <label>
-                {{ $t("catalog.alias") }}
-                <input v-model="aliasForm.alias" type="text" required />
-            </label>
-            <div v-if="aliasForm.errors.alias">
-                {{ aliasForm.errors.alias }}
-            </div>
-            <button type="submit" :disabled="aliasForm.processing">
-                {{ $t("catalog.add_alias") }}
-            </button>
-        </form>
-
-        <h2>{{ $t("units.title") }}</h2>
-        <EmptyState
-            v-if="product.product_units.length === 0"
-            :title="$t('units.empty_product_units')"
-        />
-        <ul v-else>
-            <li v-for="row in product.product_units" :key="row.id">
-                {{ row.unit_name }} ({{ row.unit_symbol }}) — {{ row.unit_role }} ×
-                {{ row.conversion_factor }}
-                <span v-if="row.unit_role === 'base'">({{ $t("units.base") }})</span>
-                <button v-if="row.unit_role !== 'base'" type="button" @click="setBaseUnit(row.id)">
-                    {{ $t("units.set_base") }}
-                </button>
-                <button
-                    v-if="row.unit_role !== 'base'"
-                    type="button"
-                    @click="deleteUnitId = row.id"
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ product.name_ar }}</h1>
+                        <p v-if="product.name_en" class="mt-1 text-sm text-slate-500">
+                            {{ product.name_en }}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span
+                            v-if="product.status === 'active'"
+                            class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+                        >
+                            {{ product.status }}
+                        </span>
+                        <span
+                            v-else
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ product.status }}
+                        </span>
+                        <a
+                            :href="`${base}/edit`"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            {{ $t("app.edit") }}
+                        </a>
+                    </div>
+                </div>
+                <dl
+                    class="mt-4 grid grid-cols-[140px_1fr] gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-sm"
                 >
-                    {{ $t("units.remove") }}
-                </button>
-            </li>
-        </ul>
-        <form @submit.prevent="submitUnit">
-            <label>
-                {{ $t("units.assign_unit") }}
-                <select v-model="unitForm.unit_id" required>
-                    <option value="" disabled>—</option>
-                    <option v-for="unit in units" :key="unit.id" :value="unit.id">
-                        {{ unit.name_ar }} ({{ unit.symbol }})
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("units.unit_role") }}
-                <select v-model="unitForm.unit_role">
-                    <option value="selling">{{ $t("units.role_selling") }}</option>
-                    <option value="purchasing">{{ $t("units.role_purchasing") }}</option>
-                    <option value="base">{{ $t("units.role_base") }}</option>
-                </select>
-            </label>
-            <label>
-                {{ $t("units.conversion_factor") }}
-                <input v-model="unitForm.conversion_factor" type="text" />
-            </label>
-            <p>{{ $t("units.factor_help") }}</p>
-            <label>
-                {{ $t("units.barcode") }}
-                <input v-model="unitForm.barcode" type="text" />
-            </label>
-            <div v-if="unitForm.errors.unit_id">{{ unitForm.errors.unit_id }}</div>
-            <div v-if="unitForm.errors.conversion_factor">
-                {{ unitForm.errors.conversion_factor }}
+                    <dt class="text-slate-500">{{ $t("catalog.sku") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ product.sku }}</dd>
+                    <dt class="text-slate-500">{{ $t("catalog.barcode") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ product.barcode ?? "—" }}</dd>
+                    <dt class="text-slate-500">{{ $t("catalog.category") }}</dt>
+                    <dd class="font-medium text-slate-900">
+                        {{ product.category?.name_ar ?? "—" }}
+                    </dd>
+                    <dt class="text-slate-500">{{ $t("catalog.brand") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ product.brand?.name ?? "—" }}</dd>
+                    <dt class="text-slate-500">{{ $t("catalog.product_type") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ product.product_type }}</dd>
+                    <dt class="text-slate-500">{{ $t("catalog.minimum_stock") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ product.minimum_stock }}</dd>
+                    <dt class="text-slate-500">{{ $t("catalog.reorder_quantity") }}</dt>
+                    <dd class="font-medium text-slate-900">{{ product.reorder_quantity }}</dd>
+                </dl>
             </div>
-            <div v-if="unitForm.errors.barcode">{{ unitForm.errors.barcode }}</div>
-            <button type="submit" :disabled="unitForm.processing">
-                {{ $t("units.assign_unit") }}
-            </button>
-        </form>
 
-        <h2>{{ $t("pricing.prices") }}</h2>
-        <a :href="`${base}/price-history`">{{ $t("pricing.history") }}</a>
-        <EmptyState v-if="prices.length === 0" :title="$t('pricing.prices')" />
-        <ul v-else>
-            <li v-for="row in prices" :key="row.id">
-                {{ row.unit_name }} / {{ row.price_list_name }} — {{ row.price }}
-                <span v-if="row.variant_name"> ({{ row.variant_name }}) </span>
-                <span v-if="Number(row.min_quantity) > 1"> × {{ row.min_quantity }}+ </span>
-                <button type="button" @click="deletePriceId = row.id">
-                    {{ $t("pricing.remove") }}
-                </button>
-            </li>
-        </ul>
-        <form @submit.prevent="submitPrice">
-            <label>
-                {{ $t("units.assign_unit") }}
-                <select v-model="priceForm.unit_id" required>
-                    <option value="" disabled>—</option>
-                    <option
-                        v-for="assignment in product.product_units"
-                        :key="assignment.id"
-                        :value="assignment.unit_id"
-                    >
-                        {{ assignment.unit_name }} ({{ assignment.unit_symbol }})
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.title") }}
-                <select v-model="priceForm.price_list_id" required>
-                    <option value="" disabled>—</option>
-                    <option v-for="list in price_lists" :key="list.id" :value="list.id">
-                        {{ list.name }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.price") }}
-                <input v-model="priceForm.price" type="text" required />
-            </label>
-            <p
-                v-if="
-                    priceForm.unit_id !== '' &&
-                    priceForm.price_list_id !== '' &&
-                    suggested_prices[`${priceForm.unit_id}:${priceForm.price_list_id}`]
-                "
-            >
-                {{ $t("pricing.suggested_price") }}:
-                {{ suggested_prices[`${priceForm.unit_id}:${priceForm.price_list_id}`] }}
-            </p>
-            <label>
-                {{ $t("pricing.minimum_price") }}
-                <input v-model="priceForm.minimum_price" type="text" />
-            </label>
-            <label>
-                {{ $t("pricing.target_margin_percent") }}
-                <input v-model="priceForm.target_margin_percent" type="text" />
-            </label>
-            <label>
-                {{ $t("pricing.min_quantity") }}
-                <input v-model="priceForm.min_quantity" type="text" />
-            </label>
-            <label>
-                {{ $t("pricing.reason") }}
-                <input v-model="priceForm.reason" type="text" />
-            </label>
-            <div v-if="priceForm.errors.price">{{ priceForm.errors.price }}</div>
-            <div v-if="priceForm.errors.minimum_price">
-                {{ priceForm.errors.minimum_price }}
-            </div>
-            <button type="submit" :disabled="priceForm.processing">
-                {{ $t("pricing.set_price") }}
-            </button>
-        </form>
-
-        <h2>{{ $t("catalog.supplier_codes") }}</h2>
-        <EmptyState v-if="supplier_codes.length === 0" :title="$t('catalog.supplier_codes')" />
-        <ul v-else>
-            <li v-for="row in supplier_codes" :key="row.id">
-                {{
-                    row.supplier_id === null
-                        ? "—"
-                        : $t("catalog.supplier_number", { id: String(row.supplier_id) })
-                }}
-                — {{ row.supplier_code }}
-                <span v-if="row.supplier_name"> ({{ row.supplier_name }}) </span>
-                <button type="button" @click="deleteSupplierCodeId = row.id">
-                    {{ $t("app.delete") }}
-                </button>
-            </li>
-        </ul>
-        <form @submit.prevent="submitSupplierCode">
-            <label>
-                {{ $t("catalog.supplier_id") }}
-                <input v-model="supplierCodeForm.supplier_id" type="text" />
-            </label>
-            <label>
-                {{ $t("catalog.supplier_code") }}
-                <input v-model="supplierCodeForm.supplier_code" type="text" required />
-            </label>
-            <label>
-                {{ $t("catalog.supplier_name") }}
-                <input v-model="supplierCodeForm.supplier_name" type="text" />
-            </label>
-            <div v-if="supplierCodeForm.errors.supplier_code">
-                {{ supplierCodeForm.errors.supplier_code }}
-            </div>
-            <button type="submit" :disabled="supplierCodeForm.processing">
-                {{ $t("catalog.add_supplier_code") }}
-            </button>
-        </form>
-
-        <h2>{{ $t("purchasing.supplier_prices") }}</h2>
-        <div class="flex flex-wrap gap-4">
-            <p>
-                {{ $t("purchasing.last_from_any") }}:
-                {{ supplier_prices.summary.last_from_any?.cost ?? "—" }}
-                <span v-if="supplier_prices.summary.last_from_any !== null">
-                    ({{ supplier_prices.summary.last_from_any.date }})
-                </span>
-            </p>
-            <p>
-                {{ $t("purchasing.lowest_12m") }}:
-                {{ supplier_prices.summary.lowest_12m ?? "—" }}
-            </p>
-            <p>
-                {{ $t("purchasing.average_cost") }}:
-                {{ supplier_prices.summary.average_cost ?? "—" }}
-            </p>
-        </div>
-
-        <svg
-            v-if="sparklinePoints !== ''"
-            viewBox="0 0 100 40"
-            class="h-16 w-full border"
-            role="img"
-            :aria-label="$t('purchasing.price_history')"
-        >
-            <polyline
-                :points="sparklinePoints"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1"
-            />
-        </svg>
-
-        <EmptyState
-            v-if="supplier_prices.history.length === 0"
-            :title="$t('purchasing.price_history')"
-        />
-        <table v-else class="w-full border">
-            <thead>
-                <tr class="bg-slate-100">
-                    <th class="border p-2 text-start">{{ $t("purchasing.date") }}</th>
-                    <th class="border p-2 text-start">{{ $t("purchasing.supplier") }}</th>
-                    <th class="border p-2 text-start">{{ $t("purchasing.cost_snapshot") }}</th>
-                    <th class="border p-2 text-start">{{ $t("purchasing.document_number") }}</th>
-                    <th class="border p-2 text-start">{{ $t("purchasing.currency") }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="row in supplier_prices.history"
-                    :key="row.invoice_id + '-' + row.document_number"
-                >
-                    <td class="border p-2">{{ row.date }}</td>
-                    <td class="border p-2">{{ row.supplier_name }}</td>
-                    <td class="border p-2">{{ row.cost }}</td>
-                    <td class="border p-2">{{ row.document_number }}</td>
-                    <td class="border p-2">{{ row.currency }}</td>
-                </tr>
-            </tbody>
-        </table>
-
-        <h3>{{ $t("purchasing.verified_quote") }}</h3>
-        <ul v-if="supplier_prices.quotes.length > 0">
-            <li v-for="quote in supplier_prices.quotes" :key="quote.id">
-                {{ quote.supplier_name }} — {{ quote.price }} {{ quote.currency }}
-                <span v-if="quote.verified">({{ $t("purchasing.verified") }})</span>
-                <span v-else>({{ $t("purchasing.unverified_quote") }})</span>
-            </li>
-        </ul>
-        <form @submit.prevent="submitQuote">
-            <label>
-                {{ $t("purchasing.supplier") }}
-                <select v-model="quoteForm.supplier_id" required>
-                    <option value="">—</option>
-                    <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
-                        {{ supplier.name }}
-                    </option>
-                </select>
-            </label>
-            <label>
-                {{ $t("pricing.price") }}
-                <input v-model="quoteForm.price" type="text" inputmode="decimal" required />
-            </label>
-            <label>
-                {{ $t("purchasing.currency") }}
-                <input v-model="quoteForm.currency" type="text" required />
-            </label>
-            <label>
-                <input v-model="quoteForm.verified" type="checkbox" />
-                {{ $t("purchasing.verified") }}
-            </label>
-            <button type="submit" :disabled="quoteForm.processing">
-                {{ $t("purchasing.add_supplier_price") }}
-            </button>
-        </form>
-
-        <h3>{{ $t("purchasing.substitutes") }}</h3>
-        <EmptyState
-            v-if="supplier_prices.substitutes.length === 0"
-            :title="$t('purchasing.substitutes')"
-        />
-        <ul v-else>
-            <li v-for="row in supplier_prices.substitutes" :key="row.id">
-                {{ row.name_ar }} — {{ $t(`catalog.relationship_${row.type}`) }}
-            </li>
-        </ul>
-
-        <h2>{{ $t("catalog.related_products") }}</h2>
-        <EmptyState v-if="relationships.length === 0" :title="$t('catalog.related_products')" />
-        <ul v-else>
-            <li v-for="row in relationships" :key="row.id">
-                {{ row.related_product_name }} — {{ $t(`catalog.relationship_${row.type}`) }}
-                <Link
-                    :href="`${base}/relationships/${row.id}`"
-                    method="delete"
-                    as="button"
-                    type="button"
-                >
-                    {{ $t("app.delete") }}
-                </Link>
-            </li>
-        </ul>
-        <form @submit.prevent="submitRelationship">
-            <label>
-                {{ $t("catalog.related_product_id") }}
-                <input v-model="relationshipForm.related_product_id" type="text" required />
-            </label>
-            <label>
-                {{ $t("catalog.relationship_type") }}
-                <select v-model="relationshipForm.type">
-                    <option v-for="type in relationshipTypes" :key="type" :value="type">
-                        {{ $t(`catalog.relationship_${type}`) }}
-                    </option>
-                </select>
-            </label>
-            <div v-if="relationshipForm.errors.related_product_id">
-                {{ relationshipForm.errors.related_product_id }}
-            </div>
-            <button type="submit" :disabled="relationshipForm.processing">
-                {{ $t("catalog.add_relationship") }}
-            </button>
-        </form>
-
-        <h2>{{ $t("catalog.possible_duplicates") }}</h2>
-        <EmptyState
-            v-if="duplicate_candidates.length === 0"
-            :title="$t('catalog.possible_duplicates')"
-        />
-        <ul v-else>
-            <li v-for="candidate in duplicate_candidates" :key="candidate.id">
-                {{ candidate.name_ar }} ({{ candidate.sku }})
-                <span v-if="candidate.barcode"> — {{ candidate.barcode }} </span>
-                <span> — {{ candidate.matched_on.join(", ") }} </span>
-                <button type="button" @click="mergeDuplicateId = candidate.id">
-                    {{ $t("catalog.merge") }}
-                </button>
-            </li>
-        </ul>
-
-        <h2>{{ $t("catalog.images") }}</h2>
-        <EmptyState v-if="images.length === 0" :title="$t('catalog.no_images')" />
-        <ul v-else>
-            <li v-for="image in images" :key="image.id">
-                {{ image.original_name }} ({{ image.size }} B)
-                <button type="button" @click="deleteImageId = image.id">
-                    {{ $t("app.delete") }}
-                </button>
-            </li>
-        </ul>
-        <form @submit.prevent="submitImage">
-            <label>
-                {{ $t("catalog.add_image") }}
-                <input
-                    type="file"
-                    @change="
-                        uploadForm.file = ($event.target as HTMLInputElement).files?.[0] ?? null
-                    "
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.variants") }}</h2>
+                <EmptyState
+                    v-if="product.variants.length === 0"
+                    :title="$t('catalog.no_variants')"
                 />
-            </label>
-            <div v-if="uploadForm.errors.file">
-                {{ uploadForm.errors.file }}
-            </div>
-            <button type="submit" :disabled="uploadForm.processing">
-                {{ $t("catalog.add_image") }}
-            </button>
-        </form>
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="variant in product.variants"
+                        :key="variant.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">{{ variant.name }} — {{ variant.sku }}</span>
+                        <span v-if="!variant.is_active" class="text-slate-500">
+                            ({{ $t("catalog.archived") }})
+                        </span>
+                    </li>
+                </ul>
+                <form
+                    v-if="product.product_type === 'variant'"
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitVariant"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.name") }}
+                        <input
+                            v-model="variantForm.name"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.sku") }}
+                        <input
+                            v-model="variantForm.sku"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.barcode") }}
+                        <input
+                            v-model="variantForm.barcode"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <div v-if="variantForm.errors.sku" class="mt-1 text-sm text-red-600">
+                        {{ variantForm.errors.sku }}
+                    </div>
+                    <div v-if="variantForm.errors.barcode" class="mt-1 text-sm text-red-600">
+                        {{ variantForm.errors.barcode }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="variantForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("catalog.add_variant") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.attributes") }}</h2>
+                <EmptyState
+                    v-if="product.attributes.length === 0"
+                    :title="$t('catalog.no_attributes')"
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="attribute in product.attributes"
+                        :key="attribute.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{ attribute.attribute_name }} ({{ attribute.attribute_type }}):
+                            {{ attribute.attribute_value }}
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="deleteAttributeId = attribute.id"
+                        >
+                            {{ $t("app.delete") }}
+                        </button>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitAttribute"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.attribute_name") }}
+                        <input
+                            v-model="attributeForm.attribute_name"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.attribute_type") }}
+                        <select
+                            v-model="attributeForm.attribute_type"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="text">text</option>
+                            <option value="number">number</option>
+                            <option value="boolean">boolean</option>
+                            <option value="select">select</option>
+                            <option value="date">date</option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.attribute_value") }}
+                        <input
+                            v-model="attributeForm.attribute_value"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label
+                        v-if="attributeForm.attribute_type === 'select'"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("catalog.attribute_options") }}
+                        <textarea
+                            v-model="attributeForm.options"
+                            rows="3"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        ></textarea>
+                    </label>
+                    <div
+                        v-if="attributeForm.errors.attribute_value"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ attributeForm.errors.attribute_value }}
+                    </div>
+                    <div v-if="attributeForm.errors.options" class="mt-1 text-sm text-red-600">
+                        {{ attributeForm.errors.options }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="attributeForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("catalog.add_attribute") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.aliases") }}</h2>
+                <EmptyState v-if="product.aliases.length === 0" :title="$t('catalog.no_aliases')" />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="alias in product.aliases"
+                        :key="alias.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">{{ alias.alias }}</span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="deleteAliasId = alias.id"
+                        >
+                            {{ $t("app.delete") }}
+                        </button>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitAlias"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.alias") }}
+                        <input
+                            v-model="aliasForm.alias"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <div v-if="aliasForm.errors.alias" class="mt-1 text-sm text-red-600">
+                        {{ aliasForm.errors.alias }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="aliasForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("catalog.add_alias") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("units.title") }}</h2>
+                <EmptyState
+                    v-if="product.product_units.length === 0"
+                    :title="$t('units.empty_product_units')"
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="row in product.product_units"
+                        :key="row.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{ row.unit_name }} ({{ row.unit_symbol }}) — {{ row.unit_role }} ×
+                            {{ row.conversion_factor }}
+                            <span v-if="row.unit_role === 'base'">({{ $t("units.base") }})</span>
+                        </span>
+                        <span class="flex gap-2">
+                            <button
+                                v-if="row.unit_role !== 'base'"
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="setBaseUnit(row.id)"
+                            >
+                                {{ $t("units.set_base") }}
+                            </button>
+                            <button
+                                v-if="row.unit_role !== 'base'"
+                                type="button"
+                                class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                @click="deleteUnitId = row.id"
+                            >
+                                {{ $t("units.remove") }}
+                            </button>
+                        </span>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitUnit"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("units.assign_unit") }}
+                        <select
+                            v-model="unitForm.unit_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="" disabled>—</option>
+                            <option v-for="unit in units" :key="unit.id" :value="unit.id">
+                                {{ unit.name_ar }} ({{ unit.symbol }})
+                            </option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("units.unit_role") }}
+                        <select
+                            v-model="unitForm.unit_role"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="selling">{{ $t("units.role_selling") }}</option>
+                            <option value="purchasing">{{ $t("units.role_purchasing") }}</option>
+                            <option value="base">{{ $t("units.role_base") }}</option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("units.conversion_factor") }}
+                        <input
+                            v-model="unitForm.conversion_factor"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <p class="text-sm text-slate-500">{{ $t("units.factor_help") }}</p>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("units.barcode") }}
+                        <input
+                            v-model="unitForm.barcode"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <div v-if="unitForm.errors.unit_id" class="mt-1 text-sm text-red-600">
+                        {{ unitForm.errors.unit_id }}
+                    </div>
+                    <div v-if="unitForm.errors.conversion_factor" class="mt-1 text-sm text-red-600">
+                        {{ unitForm.errors.conversion_factor }}
+                    </div>
+                    <div v-if="unitForm.errors.barcode" class="mt-1 text-sm text-red-600">
+                        {{ unitForm.errors.barcode }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="unitForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("units.assign_unit") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-semibold">{{ $t("pricing.prices") }}</h2>
+                    <a
+                        :href="`${base}/price-history`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("pricing.history") }}
+                    </a>
+                </div>
+                <EmptyState v-if="prices.length === 0" :title="$t('pricing.prices')" />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="row in prices"
+                        :key="row.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{ row.unit_name }} / {{ row.price_list_name }} — {{ row.price }}
+                            <span v-if="row.variant_name"> ({{ row.variant_name }}) </span>
+                            <span v-if="Number(row.min_quantity) > 1">
+                                × {{ row.min_quantity }}+
+                            </span>
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="deletePriceId = row.id"
+                        >
+                            {{ $t("pricing.remove") }}
+                        </button>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitPrice"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("units.assign_unit") }}
+                        <select
+                            v-model="priceForm.unit_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="" disabled>—</option>
+                            <option
+                                v-for="assignment in product.product_units"
+                                :key="assignment.id"
+                                :value="assignment.unit_id"
+                            >
+                                {{ assignment.unit_name }} ({{ assignment.unit_symbol }})
+                            </option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.title") }}
+                        <select
+                            v-model="priceForm.price_list_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="" disabled>—</option>
+                            <option v-for="list in price_lists" :key="list.id" :value="list.id">
+                                {{ list.name }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.price") }}
+                        <input
+                            v-model="priceForm.price"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <p
+                        v-if="
+                            priceForm.unit_id !== '' &&
+                            priceForm.price_list_id !== '' &&
+                            suggested_prices[`${priceForm.unit_id}:${priceForm.price_list_id}`]
+                        "
+                        class="text-sm text-slate-500"
+                    >
+                        {{ $t("pricing.suggested_price") }}:
+                        {{ suggested_prices[`${priceForm.unit_id}:${priceForm.price_list_id}`] }}
+                    </p>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.minimum_price") }}
+                        <input
+                            v-model="priceForm.minimum_price"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.target_margin_percent") }}
+                        <input
+                            v-model="priceForm.target_margin_percent"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.min_quantity") }}
+                        <input
+                            v-model="priceForm.min_quantity"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.reason") }}
+                        <input
+                            v-model="priceForm.reason"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <div v-if="priceForm.errors.price" class="mt-1 text-sm text-red-600">
+                        {{ priceForm.errors.price }}
+                    </div>
+                    <div v-if="priceForm.errors.minimum_price" class="mt-1 text-sm text-red-600">
+                        {{ priceForm.errors.minimum_price }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="priceForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("pricing.set_price") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.supplier_codes") }}</h2>
+                <EmptyState
+                    v-if="supplier_codes.length === 0"
+                    :title="$t('catalog.supplier_codes')"
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="row in supplier_codes"
+                        :key="row.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{
+                                row.supplier_id === null
+                                    ? "—"
+                                    : $t("catalog.supplier_number", {
+                                          id: String(row.supplier_id),
+                                      })
+                            }}
+                            — {{ row.supplier_code }}
+                            <span v-if="row.supplier_name"> ({{ row.supplier_name }}) </span>
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="deleteSupplierCodeId = row.id"
+                        >
+                            {{ $t("app.delete") }}
+                        </button>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitSupplierCode"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.supplier_id") }}
+                        <input
+                            v-model="supplierCodeForm.supplier_id"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.supplier_code") }}
+                        <input
+                            v-model="supplierCodeForm.supplier_code"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.supplier_name") }}
+                        <input
+                            v-model="supplierCodeForm.supplier_name"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <div
+                        v-if="supplierCodeForm.errors.supplier_code"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ supplierCodeForm.errors.supplier_code }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="supplierCodeForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("catalog.add_supplier_code") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.supplier_prices") }}</h2>
+                <div class="mt-3 flex flex-wrap gap-4 text-sm">
+                    <p>
+                        <span class="text-slate-500">{{ $t("purchasing.last_from_any") }}:</span>
+                        <span class="font-medium">
+                            {{ supplier_prices.summary.last_from_any?.cost ?? "—" }}
+                        </span>
+                        <span v-if="supplier_prices.summary.last_from_any !== null">
+                            ({{ supplier_prices.summary.last_from_any.date }})
+                        </span>
+                    </p>
+                    <p>
+                        <span class="text-slate-500">{{ $t("purchasing.lowest_12m") }}:</span>
+                        <span class="font-medium">
+                            {{ supplier_prices.summary.lowest_12m ?? "—" }}
+                        </span>
+                    </p>
+                    <p>
+                        <span class="text-slate-500">{{ $t("purchasing.average_cost") }}:</span>
+                        <span class="font-medium">
+                            {{ supplier_prices.summary.average_cost ?? "—" }}
+                        </span>
+                    </p>
+                </div>
+
+                <svg
+                    v-if="sparklinePoints !== ''"
+                    viewBox="0 0 100 40"
+                    class="mt-3 h-16 w-full rounded-lg border border-slate-200"
+                    role="img"
+                    :aria-label="$t('purchasing.price_history')"
+                >
+                    <polyline
+                        :points="sparklinePoints"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1"
+                    />
+                </svg>
+
+                <EmptyState
+                    v-if="supplier_prices.history.length === 0"
+                    :title="$t('purchasing.price_history')"
+                />
+                <div v-else class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.date") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.supplier") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.cost_snapshot") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.document_number") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.currency") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in supplier_prices.history"
+                                :key="row.invoice_id + '-' + row.document_number"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2">{{ row.date }}</td>
+                                <td class="px-4 py-2">{{ row.supplier_name }}</td>
+                                <td class="px-4 py-2">{{ row.cost }}</td>
+                                <td class="px-4 py-2">{{ row.document_number }}</td>
+                                <td class="px-4 py-2">{{ row.currency }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="mt-6 text-base font-semibold">
+                    {{ $t("purchasing.verified_quote") }}
+                </h3>
+                <ul
+                    v-if="supplier_prices.quotes.length > 0"
+                    class="mt-3 flex flex-col gap-2 text-sm"
+                >
+                    <li
+                        v-for="quote in supplier_prices.quotes"
+                        :key="quote.id"
+                        class="rounded-lg bg-slate-50 px-3 py-2 font-medium"
+                    >
+                        {{ quote.supplier_name }} — {{ quote.price }} {{ quote.currency }}
+                        <span v-if="quote.verified">({{ $t("purchasing.verified") }})</span>
+                        <span v-else>({{ $t("purchasing.unverified_quote") }})</span>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitQuote"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.supplier") }}
+                        <select
+                            v-model="quoteForm.supplier_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">—</option>
+                            <option
+                                v-for="supplier in suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("pricing.price") }}
+                        <input
+                            v-model="quoteForm.price"
+                            type="text"
+                            inputmode="decimal"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.currency") }}
+                        <input
+                            v-model="quoteForm.currency"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <input v-model="quoteForm.verified" type="checkbox" />
+                        {{ $t("purchasing.verified") }}
+                    </label>
+                    <button
+                        type="submit"
+                        :disabled="quoteForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("purchasing.add_supplier_price") }}
+                    </button>
+                </form>
+
+                <h3 class="mt-6 text-base font-semibold">{{ $t("purchasing.substitutes") }}</h3>
+                <EmptyState
+                    v-if="supplier_prices.substitutes.length === 0"
+                    :title="$t('purchasing.substitutes')"
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="row in supplier_prices.substitutes"
+                        :key="row.id"
+                        class="rounded-lg bg-slate-50 px-3 py-2 font-medium"
+                    >
+                        {{ row.name_ar }} — {{ $t(`catalog.relationship_${row.type}`) }}
+                    </li>
+                </ul>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.related_products") }}</h2>
+                <EmptyState
+                    v-if="relationships.length === 0"
+                    :title="$t('catalog.related_products')"
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="row in relationships"
+                        :key="row.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{ row.related_product_name }} —
+                            {{ $t(`catalog.relationship_${row.type}`) }}
+                        </span>
+                        <Link
+                            :href="`${base}/relationships/${row.id}`"
+                            method="delete"
+                            as="button"
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                        >
+                            {{ $t("app.delete") }}
+                        </Link>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitRelationship"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.related_product_id") }}
+                        <input
+                            v-model="relationshipForm.related_product_id"
+                            type="text"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.relationship_type") }}
+                        <select
+                            v-model="relationshipForm.type"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option v-for="type in relationshipTypes" :key="type" :value="type">
+                                {{ $t(`catalog.relationship_${type}`) }}
+                            </option>
+                        </select>
+                    </label>
+                    <div
+                        v-if="relationshipForm.errors.related_product_id"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ relationshipForm.errors.related_product_id }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="relationshipForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("catalog.add_relationship") }}
+                    </button>
+                </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.possible_duplicates") }}</h2>
+                <EmptyState
+                    v-if="duplicate_candidates.length === 0"
+                    :title="$t('catalog.possible_duplicates')"
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="candidate in duplicate_candidates"
+                        :key="candidate.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{ candidate.name_ar }} ({{ candidate.sku }})
+                            <span v-if="candidate.barcode"> — {{ candidate.barcode }} </span>
+                            <span> — {{ candidate.matched_on.join(", ") }} </span>
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            @click="mergeDuplicateId = candidate.id"
+                        >
+                            {{ $t("catalog.merge") }}
+                        </button>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("catalog.images") }}</h2>
+                <EmptyState v-if="images.length === 0" :title="$t('catalog.no_images')" />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
+                    <li
+                        v-for="image in images"
+                        :key="image.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                    >
+                        <span class="font-medium">
+                            {{ image.original_name }} ({{ image.size }} B)
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="deleteImageId = image.id"
+                        >
+                            {{ $t("app.delete") }}
+                        </button>
+                    </li>
+                </ul>
+                <form
+                    class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    @submit.prevent="submitImage"
+                >
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.add_image") }}
+                        <input
+                            type="file"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @change="
+                                uploadForm.file =
+                                    ($event.target as HTMLInputElement).files?.[0] ?? null
+                            "
+                        />
+                    </label>
+                    <div v-if="uploadForm.errors.file" class="mt-1 text-sm text-red-600">
+                        {{ uploadForm.errors.file }}
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="uploadForm.processing"
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {{ $t("catalog.add_image") }}
+                    </button>
+                </form>
+            </section>
+        </div>
 
         <ConfirmDialog
             :open="deleteImageId !== null"
