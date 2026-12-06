@@ -8,7 +8,9 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 // cost, with a live review of the total
 // value. One line per key; a key with any
 // prior movement refuses (an adjustment
-// corrects it instead).
+// corrects it instead). The product is
+// picked from a list (name + SKU), not
+// typed by id.
 interface Line {
     warehouse_id: number;
     product_id: number;
@@ -20,6 +22,7 @@ interface Line {
 const props = defineProps<{
     business: { id: number; name: string };
     warehouses: { id: number; name: string }[];
+    products: { id: number; name_ar: string; sku: string }[];
 }>();
 
 const lines = ref<Line[]>([
@@ -50,6 +53,14 @@ function addLine(): void {
     });
 }
 
+function removeLine(index: number): void {
+    if (lines.value.length === 1) {
+        return;
+    }
+
+    lines.value.splice(index, 1);
+}
+
 function submit(): void {
     form.lines = lines.value;
     form.post(`/businesses/${props.business.id}/inventory/opening-stock`);
@@ -58,50 +69,108 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <h1 class="text-2xl font-bold">{{ $t("stock.opening_stock") }}</h1>
+        <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("stock.opening_stock") }}</h1>
+            </div>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <div v-for="(line, index) in lines" :key="index" class="flex gap-2">
-                    <select v-model="line.warehouse_id" class="rounded border p-2">
-                        <option
-                            v-for="warehouse in props.warehouses"
-                            :key="warehouse.id"
-                            :value="warehouse.id"
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="submit"
+            >
+                <div
+                    v-for="(line, index) in lines"
+                    :key="index"
+                    class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_2fr_1fr_1fr_auto] lg:items-end"
+                >
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("stock.warehouse") }}
+                        </label>
+                        <select
+                            v-model="line.warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            {{ warehouse.name }}
-                        </option>
-                    </select>
-                    <input
-                        v-model.number="line.product_id"
-                        type="number"
-                        min="1"
-                        :placeholder="$t('stock.product')"
-                        class="rounded border p-2"
-                    />
-                    <input
-                        v-model="line.quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('stock.quantity')"
-                        class="rounded border p-2"
-                    />
-                    <input
-                        v-model="line.unit_cost"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('stock.unit_cost')"
-                        class="rounded border p-2"
-                    />
+                            <option
+                                v-for="warehouse in props.warehouses"
+                                :key="warehouse.id"
+                                :value="warehouse.id"
+                            >
+                                {{ warehouse.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("stock.product") }}
+                        </label>
+                        <select
+                            v-model="line.product_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option :value="0" disabled>
+                                {{ $t("stock.choose_product") }}
+                            </option>
+                            <option
+                                v-for="product in props.products"
+                                :key="product.id"
+                                :value="product.id"
+                            >
+                                {{ product.name_ar }} ({{ product.sku }})
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("stock.quantity") }}
+                        </label>
+                        <input
+                            v-model="line.quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("stock.unit_cost") }}
+                        </label>
+                        <input
+                            v-model="line.unit_cost"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        :disabled="lines.length === 1"
+                        class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        @click="removeLine(index)"
+                    >
+                        {{ $t("app.actions.remove") }}
+                    </button>
                 </div>
 
-                <button type="button" class="rounded border px-4 py-2" @click="addLine">
+                <p v-for="(message, key) in form.errors" :key="key" class="text-sm text-red-600">
+                    {{ message }}
+                </p>
+
+                <button
+                    type="button"
+                    class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    @click="addLine"
+                >
                     {{ $t("app.actions.add_line") }}
                 </button>
 
-                <p>{{ $t("stock.opening_stock") }}: {{ total }}</p>
+                <p class="text-base font-semibold">{{ $t("stock.opening_stock") }}: {{ total }}</p>
 
-                <button type="submit" class="rounded bg-cyan-700 px-4 py-2 text-white">
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
                     {{ $t("app.save") }}
                 </button>
             </form>

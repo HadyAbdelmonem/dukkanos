@@ -149,5 +149,6 @@ return [
     'reserved' => 'محجوز',
     'average_cost' => 'متوسط التكلفة',
     'product' => 'الصنف',
+    'choose_product' => 'اختر الصنف',
     'quantity' => 'الكمية',
 ];

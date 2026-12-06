@@ -149,5 +149,6 @@ return [
     'reserved' => 'Reserved',
     'average_cost' => 'Average cost',
     'product' => 'Product',
+    'choose_product' => 'Choose a product',
     'quantity' => 'Quantity',
 ];
