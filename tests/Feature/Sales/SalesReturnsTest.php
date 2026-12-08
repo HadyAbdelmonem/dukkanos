@@ -39,6 +39,8 @@ use Illuminate\Testing\TestResponse;
 uses(RefreshDatabase::class);
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
 /**
@@ -860,4 +862,44 @@ it('resolves a supplier RMA reference to the posted sales return with that docum
     expect($resolver->resolveId($business, $salesReturn->document_number))->toBe($returnId)
         ->and($resolver->resolveId($business, 'SRT-9999'))->toBeNull()
         ->and($resolver->resolveId($business, null))->toBeNull();
+});
+
+it('prefills the return form from ?sales_invoice_id= with the invoice items', function () {
+    [$business, $owner, $cashier, $manager, $product, $piece, $branch, $warehouse, $quarantine, $customer] = retBusiness();
+    $invoice = retPostedInvoice($business, $customer, $warehouse, $product, $piece, '10', '114.0000');
+
+    get("/businesses/{$business->getKey()}/sales/returns/create?sales_invoice_id={$invoice->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesReturnForm')
+            ->where('prefillInvoice.id', $invoice->getKey())
+            ->where('prefillInvoice.document_number', $invoice->document_number)
+            ->where('prefillInvoice.customer_id', (int) $customer->getKey())
+            ->has('prefillInvoice.lines', 1)
+            ->where('prefillInvoice.lines.0.product_id', (int) $product->getKey())
+            ->where('prefillInvoice.lines.0.returnable_base_quantity', '10.000'));
+
+    // Without the query the form opens empty.
+    get("/businesses/{$business->getKey()}/sales/returns/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('prefillInvoice', null));
+});
+
+it('refuses to prefill the return form from a draft invoice', function () {
+    [$business, $owner, $cashier, $manager, $product, $piece, $branch, $warehouse, $quarantine, $customer] = retBusiness();
+
+    $response = postJson("/businesses/{$business->getKey()}/sales/invoices", [
+        'customer_id' => (int) $customer->getKey(),
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '2',
+        ]],
+    ]);
+    $response->assertCreated();
+    $draftId = (int) $response->json('invoice.id');
+
+    getJson("/businesses/{$business->getKey()}/sales/returns/create?sales_invoice_id={$draftId}")
+        ->assertStatus(422);
 });

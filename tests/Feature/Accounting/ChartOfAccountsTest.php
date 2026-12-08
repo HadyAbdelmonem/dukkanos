@@ -10,6 +10,7 @@ use App\Modules\Identity\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\artisan;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
@@ -231,4 +232,24 @@ it('shows the chart with parents before children', function () {
             ->has('accounts', 66)
             ->where('accounts.0.code', '1000')
             ->where('accounts.1.code', '1100'));
+});
+
+it('seeds the chart from the console command, idempotently', function () {
+    // Regression test: the command used to look up the owner member with
+    // where('role_id', ...) on business_members — a column that does not
+    // exist (roles live in the member_roles pivot) — so it always failed
+    // with "Unknown column 'role_id'".
+    [$business] = chartBusiness();
+
+    artisan('accounting:seed-chart', ['business' => (string) $business->getKey()])
+        ->expectsOutput('Created 66 accounts.')
+        ->assertExitCode(0);
+
+    expect(ChartOfAccount::query()->where('business_id', $business->getKey())->count())->toBe(66);
+
+    artisan('accounting:seed-chart', ['business' => (string) $business->getKey()])
+        ->expectsOutput('Created 0 accounts.')
+        ->assertExitCode(0);
+
+    expect(ChartOfAccount::query()->where('business_id', $business->getKey())->count())->toBe(66);
 });

@@ -437,6 +437,10 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Approve a credit sale above the customer limit or with an overdue balance (enforced at F8.6).',
             ],
+            'sales.edit_price' => [
+                'scope' => 'tenant',
+                'description' => 'Edit a sale line unit price — override the price list (enforced at F8.2).',
+            ],
             'sales.cancel_order' => [
                 'scope' => 'tenant',
                 'description' => 'Cancel a sales order and settle its deposits (enforced at F8.8).',
@@ -576,6 +580,7 @@ final class RoleTemplates
                 'sales.manage',
                 'sales.approve_price',
                 'sales.approve_credit',
+                'sales.edit_price',
                 'sales.cancel_order',
                 'sales.cancel_invoice',
                 'sales.return_unlinked',

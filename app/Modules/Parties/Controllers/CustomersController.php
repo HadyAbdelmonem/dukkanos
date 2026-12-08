@@ -19,6 +19,7 @@ use App\Modules\Parties\Requests\UpdateCustomerRequest;
 use App\Modules\Parties\Services\CustomerDataExportService;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -88,10 +89,16 @@ final class CustomersController extends Controller
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'groups' => $this->groupOptions($business->getKey()),
             'priceLists' => $this->priceListOptions($business->getKey()),
+            // The default credit limit for a new
+            // customer (the business setting,
+            // 50000 unless changed) — the form
+            // pre-fills it when no limit is
+            // entered.
+            'default_credit_limit' => (string) ($business->settings->default_customer_credit_limit ?? '50000'),
         ]);
     }
 
-    public function store(int $business, StoreCustomerRequest $request): RedirectResponse
+    public function store(int $business, StoreCustomerRequest $request): RedirectResponse|JsonResponse
     {
         $business = $this->accessibleBusiness($business);
         Gate::authorize('create', [Customer::class, $business]);
@@ -105,6 +112,18 @@ final class CustomersController extends Controller
             $data['addresses'] ?? [],
             $request->user(),
         );
+
+        // The sales invoice form opens the
+        // customer form in a modal and expects
+        // the created customer back as JSON.
+        if ($request->wantsJson()) {
+            return response()->json([
+                'id' => $customer->getKey(),
+                'name' => $customer->name,
+                'phone' => $customer->phone,
+                'credit_limit' => $customer->credit_limit,
+            ], 201);
+        }
 
         return redirect()->route('businesses.parties.customers.show', [$business, $customer])
             ->with('success', trans('parties.customer_created'));

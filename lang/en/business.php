@@ -113,4 +113,5 @@ return [
     'print_footer_hint' => 'Shown at the bottom of the invoice and the receipt (e.g. thank you for your business).',
     'print_logo' => 'Print logo',
     'print_logo_hint' => 'A PNG or JPG image up to 2 MB, shown at the top of the printed A4 invoice.',
+    'default_customer_credit_limit' => 'Default credit limit for new customers',
 ];

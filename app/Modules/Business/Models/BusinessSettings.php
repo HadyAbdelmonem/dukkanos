@@ -52,6 +52,9 @@ use Illuminate\Support\Carbon;
  *                                               per-employee custody issue limit. Null = no limit.
  * @property string|null $employee_advance_limit The F9.7
  *                                               per-employee advance issue limit. Null = no limit.
+ * @property string $default_customer_credit_limit The default
+ *                                                 credit limit (EGP) for a new customer created
+ *                                                 without an explicit limit (default 50000).
  * @property int $old_custody_alert_days The F9.7 age in days
  *                                       after which an open custody counts as old (default 30).
  * @property int $default_payment_terms_days The F9.6 patch default
@@ -114,7 +117,7 @@ use Illuminate\Support\Carbon;
  *                                                                                            checklist attestations
  *                                                                                            by item id.
  */
-#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'collection_block_overdue_days', 'late_fee_percent', 'late_fee_grace_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block', 'print_footer_text', 'print_logo_path', 'data_retention_years', 'backups_enabled', 'backups_paused_at', 'backup_retention_hourly', 'backup_retention_daily', 'backup_retention_monthly', 'drive_approval_ref', 'drive_approval_recorded_at', 'support_contact_name', 'support_contact_phone', 'accountant_reviewer', 'pilot_attestations'])]
+#[Fillable(['business_id', 'currency', 'timezone', 'fiscal_year_start', 'negative_stock_allowed', 'return_policy', 'sales_return_policy', 'below_cost_policy', 'discount_limits', 'credit_policy', 'overdue_block_threshold', 'default_customer_credit_limit', 'collection_block_overdue_days', 'late_fee_percent', 'late_fee_grace_days', 'employee_custody_limit', 'employee_advance_limit', 'old_custody_alert_days', 'default_payment_terms_days', 'fraud_high_discount_percent', 'fraud_cash_variance_amount', 'fraud_after_hours_start', 'fraud_after_hours_end', 'deposit_policy', 'deposit_fee_percent', 'shortage_policy', 'cash_session_blind_close', 'rounding_mode', 'approval_threshold_amount', 'price_change_threshold_percent', 'first_warehouse_name', 'first_cashbox_name', 'vat_enabled', 'default_tax_class', 'tax_inclusive', 'scale_barcode_config', 'duplicate_reference_block', 'print_footer_text', 'print_logo_path', 'data_retention_years', 'backups_enabled', 'backups_paused_at', 'backup_retention_hourly', 'backup_retention_daily', 'backup_retention_monthly', 'drive_approval_ref', 'drive_approval_recorded_at', 'support_contact_name', 'support_contact_phone', 'accountant_reviewer', 'pilot_attestations'])]
 final class BusinessSettings extends Model
 {
     use BelongsToBusiness;
@@ -210,6 +213,7 @@ final class BusinessSettings extends Model
             'duplicate_reference_block' => 'boolean',
             'discount_limits' => 'array',
             'overdue_block_threshold' => 'decimal:4',
+            'default_customer_credit_limit' => 'decimal:4',
             'collection_block_overdue_days' => 'integer',
             'late_fee_percent' => 'decimal:2',
             'late_fee_grace_days' => 'integer',

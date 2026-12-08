@@ -446,3 +446,104 @@ it('lets a cashier preview and forbids a user without the sales permission', fun
     postJson("/businesses/{$business->getKey()}/sales/pricing/preview", previewPayload($product, $piece))
         ->assertForbidden();
 });
+
+it('prices a line from an explicit override and taxes it', function () {
+    [$business, $owner, $product, $piece, $carton, $retail] = pricingBusiness();
+
+    // 2 pieces × 12.00 (override, not the 10.00 list price) = 24.00
+    // net, 14% VAT 3.36, total 27.36.
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", previewPayload($product, $piece, [
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '2',
+            'unit_price_override' => '12.0000',
+        ]],
+    ]))
+        ->assertOk()
+        ->assertJsonPath('lines.0.unit_price', '12.0000')
+        ->assertJsonPath('lines.0.unit_price_override', '12.0000')
+        ->assertJsonPath('lines.0.gross', '24.0000')
+        ->assertJsonPath('lines.0.net', '24.0000')
+        ->assertJsonPath('lines.0.tax', '3.3600')
+        ->assertJsonPath('lines.0.line_total', '27.3600')
+        ->assertJsonPath('total', '27.3600');
+});
+
+it('prices a fixed line discount and derives its percent', function () {
+    [$business, $owner, $product, $piece, $carton, $retail] = pricingBusiness();
+
+    // 2 pieces × 10.00 = 20.00 gross, 5.00 off = 15.00 net
+    // (a 25% derived discount), 14% VAT 2.10, total 17.10.
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", previewPayload($product, $piece, [
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'amount',
+            'discount_amount' => '5.0000',
+        ]],
+    ]))
+        ->assertOk()
+        ->assertJsonPath('lines.0.discount_type', 'amount')
+        ->assertJsonPath('lines.0.line_discount', '5.0000')
+        ->assertJsonPath('lines.0.discount_percent', '25.0000')
+        ->assertJsonPath('lines.0.net', '15.0000')
+        ->assertJsonPath('lines.0.tax', '2.1000')
+        ->assertJsonPath('lines.0.line_total', '17.1000')
+        ->assertJsonPath('total', '17.1000');
+});
+
+it('clamps a fixed line discount to the gross', function () {
+    [$business, $owner, $product, $piece, $carton, $retail] = pricingBusiness();
+
+    // A 50.00 discount on a 20.00 line clamps to 20.00: net 0, tax 0.
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", previewPayload($product, $piece, [
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'amount',
+            'discount_amount' => '50.0000',
+        ]],
+    ]))
+        ->assertOk()
+        ->assertJsonPath('lines.0.line_discount', '20.0000')
+        ->assertJsonPath('lines.0.discount_percent', '100.0000')
+        ->assertJsonPath('lines.0.net', '0.0000')
+        ->assertJsonPath('lines.0.tax', '0.0000')
+        ->assertJsonPath('total', '0.0000');
+});
+
+it('prices an invoice percent discount from the type/value pair', function () {
+    [$business, $owner, $product, $piece, $carton, $retail] = pricingBusiness();
+
+    // 2 pieces × 10.00 = 20.00 gross, 10% off = 2.00, net 18.00,
+    // 14% VAT 2.52, total 20.52.
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", previewPayload($product, $piece, [
+        'invoice_discount_type' => 'percent',
+        'invoice_discount_value' => '10',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('invoice_discount_total', '2.0000')
+        ->assertJsonPath('net_total', '18.0000')
+        ->assertJsonPath('tax_total', '2.5200')
+        ->assertJsonPath('total', '20.5200');
+});
+
+it('refuses an explicit override for a user without sales.edit_price', function () {
+    [$business, $owner, $product, $piece, $carton, $retail] = pricingBusiness();
+
+    $cashier = createUser();
+    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER);
+    actingAs($cashier);
+
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", previewPayload($product, $piece, [
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '2',
+            'unit_price_override' => '12.0000',
+        ]],
+    ]))->assertStatus(422)->assertJsonValidationErrors('lines');
+});

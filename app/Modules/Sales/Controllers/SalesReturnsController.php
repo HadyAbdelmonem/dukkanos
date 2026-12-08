@@ -107,16 +107,79 @@ final class SalesReturnsController extends Controller
         ]);
     }
 
-    public function create(int $business): Response
+    public function create(int $business, Request $request): Response
     {
         $businessModel = self::accessibleBusiness($business);
 
         Gate::authorize('create', [SalesReturn::class, $businessModel]);
 
+        // Prefill from an invoice (?sales_invoice_id=): the form
+        // opens with that invoice's items, each with its
+        // returnable base quantity (sold minus already-returned) —
+        // the same payload as the `returnable` endpoint. A missing
+        // invoice 404s; a draft (not posted) is refused.
+        $prefillInvoice = null;
+        $prefillId = $request->query('sales_invoice_id');
+
+        if ($prefillId !== null && is_numeric($prefillId)) {
+            $invoiceModel = SalesInvoice::query()
+                ->where('business_id', (int) $businessModel->getKey())
+                ->findOrFail((int) $prefillId);
+
+            if (! $invoiceModel->isPosted()) {
+                throw ValidationException::withMessages([
+                    'invoice' => trans('sales.return_invoice_not_posted'),
+                ]);
+            }
+
+            $builder = app(SalesReturnLineBuilder::class);
+            $returnable = $builder->returnableByKey($invoiceModel);
+
+            $invoiceModel->load([
+                'lines.product:id,name_ar,sku',
+                'lines.variant:id,name',
+                'lines.unit:id,name_ar',
+            ]);
+
+            $prefillInvoice = [
+                'id' => $invoiceModel->getKey(),
+                'document_number' => $invoiceModel->document_number,
+                'customer_id' => $invoiceModel->customer_id,
+                'warehouse_id' => $invoiceModel->warehouse_id,
+                'total_amount' => $invoiceModel->total_amount,
+                'lines' => $invoiceModel->lines->map(fn ($line): array => [
+                    'id' => $line->getKey(),
+                    'product_id' => $line->product_id,
+                    'variant_id' => $line->variant_id,
+                    'unit_id' => $line->unit_id,
+                    'unit_quantity' => $line->unit_quantity,
+                    'base_quantity' => $line->base_quantity,
+                    'line_total' => $line->line_total,
+                    'tax_amount' => $line->tax_amount,
+                    'cable_roll_id' => $line->cable_roll_id,
+                    'returnable_base_quantity' => (string) ($returnable[$line->product_id.':'.($line->variant_id ?? 0)] ?? '0.000'),
+                    'product' => $line->product !== null ? [
+                        'id' => $line->product->getKey(),
+                        'name_ar' => $line->product->name_ar,
+                        'sku' => $line->product->sku,
+                    ] : null,
+                    'variant' => $line->variant !== null ? [
+                        'id' => $line->variant->getKey(),
+                        'name' => $line->variant->name,
+                    ] : null,
+                    'unit' => $line->unit !== null ? [
+                        'id' => $line->unit->getKey(),
+                        'name_ar' => $line->unit->name_ar,
+                    ] : null,
+                ])->all(),
+            ];
+        }
+
         return Inertia::render('Business/Sales/SalesReturnForm', array_merge(
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'salesReturn' => null,
+                'prefillInvoice' => $prefillInvoice,
             ],
             $this->formOptions($businessModel),
         ));

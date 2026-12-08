@@ -110,7 +110,13 @@ final class CreateCustomerAction extends Action
                 'name' => $data['name'],
                 'phone' => $phone,
                 'tax_id' => $data['tax_id'] ?? null,
-                'credit_limit' => (string) ($data['credit_limit'] ?? '0'),
+                // No explicit limit: the business
+                // default (50000 unless changed in
+                // settings). An explicit 0 stays 0
+                // (cash terms) — only a missing/null
+                // value defaults, like the payment
+                // terms below.
+                'credit_limit' => (string) ($data['credit_limit'] ?? $business->settings->default_customer_credit_limit ?? '50000'),
                 // No explicit terms: the business default (7 days
                 // unless changed in settings). An explicit 0 stays 0
                 // (cash terms) — only a missing/null value defaults.

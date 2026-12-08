@@ -225,14 +225,29 @@ final class CreditControlService
      * trusts it; the post action re-checks
      * from the current ledger).
      *
-     * @return array{outstanding: string, limit: string, overdue_outstanding: string, would_exceed_limit: bool, has_overdue: bool, oldest_overdue_age_days: int|null, has_overdue_days: bool, needs_approval: bool}
+     * The position is computed on the UNPAID
+     * part of the invoice: what is being paid
+     * in the same operation never counts as
+     * credit, so a cash sale to a zero-limit
+     * customer does not read as over the
+     * limit. `$unpaidAmount` defaults to the
+     * full invoice total (the old callers'
+     * behaviour) when omitted.
+     *
+     * @return array{outstanding: string, limit: string, overdue_outstanding: string, unpaid_amount: string, would_exceed_limit: bool, has_overdue: bool, oldest_overdue_age_days: int|null, has_overdue_days: bool, needs_approval: bool}
      */
-    public function creditPosition(Business $business, Customer $customer, string $invoiceTotal, CarbonImmutable $today): array
+    public function creditPosition(Business $business, Customer $customer, string $invoiceTotal, CarbonImmutable $today, ?string $unpaidAmount = null): array
     {
         $outstanding = $this->outstandingFor($business, $customer);
         $overdue = $this->overdueOutstandingFor($business, $customer, $today);
         $limit = BigDecimal::of((string) ($customer->credit_limit ?? '0.0000'));
-        $after = $outstanding->plus(BigDecimal::of($invoiceTotal));
+        $unpaid = BigDecimal::of($unpaidAmount ?? $invoiceTotal);
+
+        if ($unpaid->isNegative()) {
+            $unpaid = BigDecimal::zero();
+        }
+
+        $after = $outstanding->plus($unpaid);
 
         $policy = $business->settings->credit_policy ?? BusinessSettings::CREDIT_WARN;
         $threshold = BigDecimal::of((string) ($business->settings->overdue_block_threshold ?? '0.0000'));
@@ -251,6 +266,7 @@ final class CreditControlService
             'outstanding' => $outstanding->toScale(4, RoundingMode::HalfUp)->__toString(),
             'limit' => $limit->toScale(4, RoundingMode::HalfUp)->__toString(),
             'overdue_outstanding' => $overdue->toScale(4, RoundingMode::HalfUp)->__toString(),
+            'unpaid_amount' => $unpaid->toScale(4, RoundingMode::HalfUp)->__toString(),
             'would_exceed_limit' => $wouldExceed,
             'has_overdue' => $hasOverdue,
             'oldest_overdue_age_days' => $oldestAge,

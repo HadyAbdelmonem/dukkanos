@@ -25,6 +25,7 @@ interface SettingsRow {
     discount_limits: Record<string, string>;
     credit_policy: string;
     overdue_block_threshold: string;
+    default_customer_credit_limit?: string | number;
     default_payment_terms_days: number;
     data_retention_years: number;
     fraud_high_discount_percent: number;
@@ -66,6 +67,11 @@ const form = useForm({
     },
     credit_policy: props.settings.credit_policy,
     overdue_block_threshold: props.settings.overdue_block_threshold,
+    default_customer_credit_limit:
+        props.settings.default_customer_credit_limit !== undefined &&
+        props.settings.default_customer_credit_limit !== null
+            ? String(props.settings.default_customer_credit_limit)
+            : "50000",
     default_payment_terms_days: props.settings.default_payment_terms_days,
     data_retention_years: props.settings.data_retention_years,
     fraud_high_discount_percent: props.settings.fraud_high_discount_percent,
@@ -305,6 +311,29 @@ function submit(): void {
                         step="0.01"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                </div>
+
+                <div>
+                    <label
+                        for="default_customer_credit_limit"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("business.default_customer_credit_limit") }}
+                    </label>
+                    <input
+                        id="default_customer_credit_limit"
+                        v-model="form.default_customer_credit_limit"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p
+                        v-if="form.errors.default_customer_credit_limit"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ form.errors.default_customer_credit_limit }}
+                    </p>
                 </div>
 
                 <div>

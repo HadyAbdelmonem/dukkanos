@@ -194,6 +194,20 @@ final class PostSalesInvoiceAction extends Action
 
                 StockBalanceLocker::lockKeys($business, $keys);
 
+                // The recompute reads the STORED
+                // lines: an overridden unit price
+                // and an amount discount are
+                // re-applied as stored (never
+                // re-derived from the price list
+                // for an overridden line); normal
+                // lines keep today's re-resolve
+                // behaviour. The stored discount
+                // amount is the computed line
+                // discount — for an amount-type
+                // line that IS the entered value
+                // (clamped to the gross at draft
+                // time, and again here if the
+                // gross shrank).
                 $pricingLines = [];
 
                 foreach ($lines as $line) {
@@ -203,6 +217,9 @@ final class PostSalesInvoiceAction extends Action
                         'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : 0,
                         'unit_quantity' => (string) $line->unit_quantity,
                         'discount_percent' => (string) $line->discount_percent,
+                        'discount_type' => (string) ($line->discount_type ?? 'percent'),
+                        'discount_amount' => (string) $line->discount_amount,
+                        'unit_price_override' => $line->unit_price_override !== null ? (string) $line->unit_price_override : null,
                         'is_tax_inclusive' => (bool) $line->is_tax_inclusive,
                         'use_last_price' => (bool) $line->use_last_price,
                         'cable_roll_id' => $line->cable_roll_id !== null ? (int) $line->cable_roll_id : null,
@@ -218,21 +235,33 @@ final class PostSalesInvoiceAction extends Action
                 // amounts being paid in the same operation are in the
                 // invoice currency, so they are converted to base too.
                 // Without the conversion a foreign draft would post
-                // its base amounts as if they were foreign.
+                // its base amounts as if they were foreign. A percent
+                // discount re-applies to the recomputed subtotal; an
+                // amount discount (or a legacy draft's stored computed
+                // amount) is converted to base.
                 $converter = app(SalesCurrencyConverter::class);
                 $storedRate = (string) $invoice->exchange_rate;
 
-                $discountForCompute = (string) $invoice->discount_amount;
+                $discountPercentForCompute = null;
+                $discountForCompute = '0';
 
-                if ($storedRate !== '1.00000000') {
-                    $discountForCompute = $converter->toBase($discountForCompute, $storedRate);
+                if ($invoice->invoice_discount_type === 'percent') {
+                    $discountPercentForCompute = (string) $invoice->invoice_discount_value;
+                } else {
+                    $discountForCompute = $invoice->invoice_discount_type === 'amount'
+                        ? (string) $invoice->invoice_discount_value
+                        : (string) $invoice->discount_amount;
+
+                    if ($storedRate !== '1.00000000') {
+                        $discountForCompute = $converter->toBase($discountForCompute, $storedRate);
+                    }
                 }
 
                 $computed = $this->pricing->compute(
                     $business,
                     $invoice->customer,
                     $pricingLines,
-                    null,
+                    $discountPercentForCompute,
                     $discountForCompute,
                     (bool) $invoice->is_tax_inclusive,
                     CarbonImmutable::today(),

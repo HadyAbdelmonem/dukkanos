@@ -51,6 +51,8 @@ final class PurchaseInvoicesController
             ->where('business_id', $businessModel->getKey())
             ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
             ->with('supplier:id,name')
             ->orderByDesc('id')
             ->paginate(15);
@@ -58,6 +60,12 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/Invoices', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoices' => $invoices,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+            ],
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name')

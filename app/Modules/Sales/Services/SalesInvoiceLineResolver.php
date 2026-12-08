@@ -36,8 +36,8 @@ final class SalesInvoiceLineResolver
     ) {}
 
     /**
-     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null, use_last_price?: bool|null}>  $lines
-     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, discount_percent: string, is_tax_inclusive: bool|null, cable_roll_id: int|null, use_last_price: bool}>
+     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null, use_last_price?: bool|null}>  $lines
+     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, discount_percent: string, discount_type: string, discount_amount: string|null, unit_price_override: string|null, is_tax_inclusive: bool|null, cable_roll_id: int|null, use_last_price: bool}>
      */
     public function resolve(Business $business, array $lines, ?int $warehouseId = null): array
     {
@@ -94,6 +94,38 @@ final class SalesInvoiceLineResolver
             if ((float) $discountPercent < 0 || (float) $discountPercent > 100) {
                 throw ValidationException::withMessages([
                     'lines' => trans('sales.discount_percent_range'),
+                ]);
+            }
+
+            // The line discount is a percent —
+            // or a fixed amount (`discount_type`
+            // = `amount`). An amount discount is
+            // validated against the gross in the
+            // pricing engine (it is clamped
+            // there); here only its sign is
+            // checked. An explicit unit price is
+            // validated here too — the engine
+            // enforces the `sales.edit_price`
+            // permission for it.
+            $discountType = ($line['discount_type'] ?? 'percent') === 'amount' ? 'amount' : 'percent';
+
+            $discountAmount = ($line['discount_amount'] ?? null) !== null && (string) $line['discount_amount'] !== ''
+                ? (string) $line['discount_amount']
+                : null;
+
+            if ($discountAmount !== null && (float) $discountAmount < 0) {
+                throw ValidationException::withMessages([
+                    'lines' => trans('sales.discount_amount_range'),
+                ]);
+            }
+
+            $unitPriceOverride = ($line['unit_price_override'] ?? null) !== null && (string) $line['unit_price_override'] !== ''
+                ? (string) $line['unit_price_override']
+                : null;
+
+            if ($unitPriceOverride !== null && (float) $unitPriceOverride < 0) {
+                throw ValidationException::withMessages([
+                    'lines' => trans('sales.unit_price_override_range'),
                 ]);
             }
 
@@ -165,6 +197,9 @@ final class SalesInvoiceLineResolver
                 'conversion_factor' => $conversionFactor,
                 'base_quantity' => $baseQuantity,
                 'discount_percent' => $discountPercent,
+                'discount_type' => $discountType,
+                'discount_amount' => $discountAmount,
+                'unit_price_override' => $unitPriceOverride,
                 'is_tax_inclusive' => $line['is_tax_inclusive'] ?? null,
                 'cable_roll_id' => $cableRollId,
                 'use_last_price' => (bool) ($line['use_last_price'] ?? false),

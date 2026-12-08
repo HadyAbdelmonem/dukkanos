@@ -6,10 +6,12 @@ namespace App\Modules\Sales\Services;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\PriceList;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductPrice;
+use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Support\TaxLineCalculator;
 use App\Modules\Catalog\Support\UnitConversionService;
 use App\Modules\Identity\Models\User;
@@ -36,19 +38,30 @@ use InvalidArgumentException;
  * price comes from the resolved list for
  * that unit, with the best quantity break
  * (highest min_quantity at or below the
- * line quantity). The line discount is a
- * percent; the invoice discount is a
- * percent of the discounted gross or an
- * amount, allocated pro-rata by the
- * discounted gross (Section 2: the net
- * before tax for exclusive lines, the
- * gross total for inclusive lines — the
- * same number, the discounted gross),
- * largest-line remainder. Tax comes from
- * the F3.9 seam per line. The invoice
- * total is the sum of the rounded line
- * totals exactly, and net + tax == total,
- * so the F8.12 journal always balances.
+ * line quantity) — unless the line carries
+ * an explicit `unit_price_override` from a
+ * user with `sales.edit_price`, which
+ * replaces the list price (the floor and
+ * the below-cost checks still run on the
+ * effective price). The line discount is a
+ * percent, or a fixed amount
+ * (`discount_type` = `amount`, clamped to
+ * the gross, with the percent derived); the
+ * invoice discount is a percent of the
+ * discounted gross or an amount, allocated
+ * pro-rata by the discounted gross
+ * (Section 2: the net before tax for
+ * exclusive lines, the gross total for
+ * inclusive lines — the same number, the
+ * discounted gross), largest-line
+ * remainder. Tax comes from the F3.9 seam
+ * per line. The invoice total is the sum
+ * of the rounded line totals exactly, and
+ * net + tax == total, so the F8.12 journal
+ * always balances. The credit position is
+ * computed on the unpaid part of the
+ * invoice (`$payingNow`): what is paid in
+ * the same operation is not credit.
  */
 final class SalesPricingService
 {
@@ -58,13 +71,16 @@ final class SalesPricingService
         private readonly LastSalePriceService $lastSalePrice,
         private readonly PriceApprovalService $priceApprovals,
         private readonly CreditControlService $credit,
+        private readonly PermissionService $permissions,
     ) {}
 
     /**
-     * @param  list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, discount_percent: string|null, is_tax_inclusive: bool|null, use_last_price?: bool, cable_roll_id?: int|null}>  $lines
+     * @param  list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, discount_percent: string|null, discount_type?: string, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive: bool|null, use_last_price?: bool, cable_roll_id?: int|null}>  $lines
      * @param  User|null  $actor  The actor, for the per-role discount limit (null skips it).
      * @param  int|null  $warehouseId  The warehouse, for the below-cost check (null skips it).
-     * @return array{price_list: array{id: int, name: string}, lines: list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, unit_price: string, gross: string, discount_percent: string, line_discount: string, allocated_invoice_discount: string, net: string, tax: string, tax_class: string, rate: string, line_total: string, is_tax_inclusive: bool}>, gross_total: string, line_discount_total: string, invoice_discount_total: string, net_total: string, tax_total: string, total: string, warnings: list<array<string, mixed>>, violations: list<array<string, mixed>>}
+     * @param  string|null  $paymentType  cash | credit | partial — the credit position is computed on the unpaid part (cash pays in full, partial pays $paidAmount, credit pays nothing). Null counts the whole total, as before.
+     * @param  string|null  $paidAmount  The amount paid in the same operation, in base currency (only read for a partial payment).
+     * @return array{price_list: array{id: int, name: string}, lines: list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, unit_price: string, unit_price_override: string|null, gross: string, discount_percent: string, discount_type: string, line_discount: string, allocated_invoice_discount: string, net: string, tax: string, tax_class: string, rate: string, line_total: string, is_tax_inclusive: bool}>, gross_total: string, line_discount_total: string, invoice_discount_total: string, net_total: string, tax_total: string, total: string, warnings: list<array<string, mixed>>, violations: list<array<string, mixed>>}
      */
     public function compute(
         Business $business,
@@ -76,6 +92,8 @@ final class SalesPricingService
         ?CarbonImmutable $date = null,
         ?User $actor = null,
         ?int $warehouseId = null,
+        ?string $paymentType = null,
+        ?string $paidAmount = null,
     ): array {
         $priceList = $this->resolvePriceList($business, $customer);
         $date ??= CarbonImmutable::now();
@@ -117,6 +135,29 @@ final class SalesPricingService
                 (string) $line['unit_quantity'],
             );
 
+            // An explicit unit price (F8.2): a
+            // user with `sales.edit_price` may
+            // price a line off the list. The
+            // override replaces the resolved
+            // price — the floor (from the price
+            // row, still fetched above) and the
+            // below-cost checks still run on
+            // the effective price, so an
+            // override can never smuggle a line
+            // past them. Without the permission
+            // the line is refused, never priced.
+            $override = ($line['unit_price_override'] ?? null) !== null && (string) $line['unit_price_override'] !== ''
+                ? BigDecimal::of((string) $line['unit_price_override'])
+                : null;
+
+            if ($override !== null
+                && ($actor === null || ! $this->permissions->userCan($actor, $business, 'sales.edit_price'))
+            ) {
+                throw ValidationException::withMessages([
+                    'lines' => trans('sales.price_edit_refused'),
+                ]);
+            }
+
             // One-click apply (F8.4): the price is
             // still resolved server-side — the
             // client sends a boolean choice, the
@@ -124,7 +165,11 @@ final class SalesPricingService
             // posted price up itself. No history
             // (or no customer, or the walk-in)
             // refuses instead of inventing one.
-            if (($line['use_last_price'] ?? false) === true) {
+            // An explicit override wins over the
+            // last price.
+            if ($override !== null) {
+                $unitPrice = $override;
+            } elseif (($line['use_last_price'] ?? false) === true) {
                 $unitPrice = $customer !== null
                     ? $this->lastSalePrice->lastPrice($business, $customer, $product->getKey(), $variantId, (int) $line['unit_id'])
                     : null;
@@ -142,13 +187,35 @@ final class SalesPricingService
                 ->multipliedBy($unitPrice)
                 ->toScale(4, RoundingMode::HalfUp);
 
-            $discountPercent = ($line['discount_percent'] ?? null) !== null
-                ? BigDecimal::of($line['discount_percent'])
-                : BigDecimal::zero();
+            // The line discount is a percent —
+            // or a fixed amount (`discount_type`
+            // = `amount`): the amount is clamped
+            // to the gross (a discount can never
+            // exceed the line), and the percent
+            // is derived from it so the stored
+            // line keeps one meaning for
+            // `discount_percent` either way.
+            $discountType = ($line['discount_type'] ?? 'percent') === 'amount' ? 'amount' : 'percent';
 
-            $lineDiscount = $gross
-                ->multipliedBy($discountPercent)
-                ->dividedBy('100', 4, RoundingMode::HalfUp);
+            if ($discountType === 'amount') {
+                $lineDiscount = BigDecimal::of((string) ($line['discount_amount'] ?? '0'));
+
+                if ($lineDiscount->isGreaterThan($gross)) {
+                    $lineDiscount = $gross;
+                }
+
+                $discountPercent = $gross->isZero()
+                    ? BigDecimal::zero()
+                    : $lineDiscount->dividedBy($gross, 4, RoundingMode::HalfUp)->multipliedBy('100');
+            } else {
+                $discountPercent = ($line['discount_percent'] ?? null) !== null
+                    ? BigDecimal::of($line['discount_percent'])
+                    : BigDecimal::zero();
+
+                $lineDiscount = $gross
+                    ->multipliedBy($discountPercent)
+                    ->dividedBy('100', 4, RoundingMode::HalfUp);
+            }
 
             $discounted = $gross->minus($lineDiscount);
 
@@ -163,8 +230,10 @@ final class SalesPricingService
                 'floor' => $priceRow->minimum_price,
                 'cable_roll_id' => ($line['cable_roll_id'] ?? null) !== null ? (int) $line['cable_roll_id'] : null,
                 'unit_price' => (string) $unitPrice->toScale(4, RoundingMode::HalfUp),
+                'unit_price_override' => $override !== null ? (string) $override->toScale(4, RoundingMode::HalfUp) : null,
                 'gross' => (string) $gross,
                 'discount_percent' => (string) $discountPercent->toScale(4, RoundingMode::HalfUp),
+                'discount_type' => $discountType,
                 'line_discount' => (string) $lineDiscount,
                 'discounted_gross' => $discounted,
                 'is_tax_inclusive' => $line['is_tax_inclusive'] ?? $invoiceInclusive,
@@ -217,8 +286,10 @@ final class SalesPricingService
                 'unit_id' => $line['unit_id'],
                 'unit_quantity' => $line['unit_quantity'],
                 'unit_price' => $line['unit_price'],
+                'unit_price_override' => $line['unit_price_override'],
                 'gross' => $line['gross'],
                 'discount_percent' => $line['discount_percent'],
+                'discount_type' => $line['discount_type'],
                 'line_discount' => $line['line_discount'],
                 'allocated_invoice_discount' => (string) $shares[$index]->toScale(4, RoundingMode::HalfUp),
                 'net' => (string) $net->toScale(4, RoundingMode::HalfUp),
@@ -247,6 +318,24 @@ final class SalesPricingService
             $total = $total->plus($lineTotal);
         }
 
+        // The credit position is computed on
+        // the UNPAID part of the invoice —
+        // what is paid in the same operation
+        // is not credit (a cash sale to a
+        // zero-limit customer is not over the
+        // limit). Without a payment type the
+        // whole total counts, as before.
+        $totalScaled = (string) $total->toScale(4, RoundingMode::HalfUp);
+        $unpaid = $paymentType === null
+            ? null
+            : match ($paymentType) {
+                'cash' => '0.0000',
+                'partial' => (string) BigDecimal::of($totalScaled)
+                    ->minus(BigDecimal::of($paidAmount ?? '0'))
+                    ->toScale(4, RoundingMode::HalfUp),
+                default => $totalScaled,
+            };
+
         return [
             'price_list' => [
                 'id' => (int) $priceList->getKey(),
@@ -262,8 +351,85 @@ final class SalesPricingService
             'warnings' => $warnings,
             'violations' => $violations,
             'credit' => $customer !== null
-                ? $this->credit->creditPosition($business, $customer, (string) $total->toScale(4, RoundingMode::HalfUp), CarbonImmutable::today())
+                ? $this->credit->creditPosition($business, $customer, (string) $total->toScale(4, RoundingMode::HalfUp), CarbonImmutable::today(), $unpaid)
                 : null,
+        ];
+    }
+
+    /**
+     * Normalise the invoice discount inputs:
+     * the `invoice_discount_type` +
+     * `invoice_discount_value` pair wins;
+     * otherwise the legacy percent / amount
+     * fields. Returns [percent|null,
+     * amount|null] for `compute()`.
+     *
+     * @return array{0: string|null, 1: string|null}
+     */
+    public static function invoiceDiscountParts(
+        ?string $type,
+        ?string $value,
+        ?string $legacyPercent,
+        ?string $legacyAmount,
+    ): array {
+        if ($type === 'percent') {
+            return [$value, null];
+        }
+
+        if ($type === 'amount') {
+            return [null, $value];
+        }
+
+        return [$legacyPercent, $legacyAmount];
+    }
+
+    /**
+     * The base-unit price for the lookup
+     * endpoints: the base unit (id + name)
+     * and its price in the applicable list
+     * (no customer → the first active list).
+     * Never throws: a lookup that cannot
+     * price a product still lists it, with
+     * nulls. The price is the best quantity
+     * break at quantity 1.
+     *
+     * @return array{unit_id: int|null, unit_name: string|null, unit_price: string|null}
+     */
+    public function baseUnitPrice(Business $business, Product $product): array
+    {
+        $baseUnit = $product->productUnits()
+            ->where('unit_role', ProductUnit::ROLE_BASE)
+            ->with('unit:id,name_ar')
+            ->first();
+
+        if ($baseUnit === null) {
+            return ['unit_id' => null, 'unit_name' => null, 'unit_price' => null];
+        }
+
+        try {
+            $priceList = $this->resolvePriceList($business, null);
+        } catch (ValidationException) {
+            return [
+                'unit_id' => (int) $baseUnit->unit_id,
+                'unit_name' => $baseUnit->unit !== null ? $baseUnit->unit->name_ar : null,
+                'unit_price' => null,
+            ];
+        }
+
+        $row = ProductPrice::query()
+            ->where('business_id', $business->getKey())
+            ->where('price_list_id', $priceList->getKey())
+            ->where('product_id', $product->getKey())
+            ->where('variant_id', null)
+            ->where('unit_id', (int) $baseUnit->unit_id)
+            ->where('min_quantity', '<=', 1)
+            ->orderByDesc('min_quantity')
+            ->first();
+
+        return [
+            'unit_id' => (int) $baseUnit->unit_id,
+            'unit_name' => $baseUnit->unit !== null ? $baseUnit->unit->name_ar : null,
+            'unit_price' => $row !== null ? (string) $row->price : null,
         ];
     }
 

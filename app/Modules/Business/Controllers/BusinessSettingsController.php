@@ -48,6 +48,7 @@ final class BusinessSettingsController extends Controller
                 'discount_limits' => $settings->discount_limits ?? BusinessSettings::DEFAULT_DISCOUNT_LIMITS,
                 'credit_policy' => $settings->credit_policy,
                 'overdue_block_threshold' => $settings->overdue_block_threshold,
+                'default_customer_credit_limit' => $settings->default_customer_credit_limit,
                 'deposit_policy' => $settings->deposit_policy,
                 'deposit_fee_percent' => $settings->deposit_fee_percent,
                 'default_payment_terms_days' => $settings->default_payment_terms_days,

@@ -136,12 +136,15 @@ function colPostedInvoice(Business $business, Warehouse $warehouse, Customer $cu
     return SalesInvoice::query()->findOrFail($invoiceId);
 }
 
-/** A draft invoice (never posted) for 10 pieces. */
+/** A draft invoice (never posted) for 10 pieces — a credit sale: it is
+ * posted with no payment, so the credit control must see the full
+ * total (a cash draft would read as paid in full at posting). */
 function colDraftInvoice(Business $business, Warehouse $warehouse, Customer $customer, Product $product, Unit $piece): int
 {
     $response = postJson("/businesses/{$business->getKey()}/sales/invoices", [
         'customer_id' => (int) $customer->getKey(),
         'warehouse_id' => (int) $warehouse->getKey(),
+        'payment_type' => 'credit',
         'lines' => [[
             'product_id' => (int) $product->getKey(),
             'unit_id' => (int) $piece->getKey(),

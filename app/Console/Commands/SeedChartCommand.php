@@ -27,9 +27,12 @@ final class SeedChartCommand extends Command
         $business = Business::query()->findOrFail((int) $this->argument('business'));
 
         $ownerRole = app(PermissionService::class)->ownerRole($business);
+        // Roles live in the member_roles pivot (BusinessMember::roles()),
+        // not as a column on business_members — the old where('role_id')
+        // query always failed with "Unknown column 'role_id'".
         $actor = $ownerRole === null ? null : BusinessMember::query()
             ->where('business_id', $business->getKey())
-            ->where('role_id', $ownerRole->getKey())
+            ->whereHas('roles', fn ($query) => $query->where('roles.id', $ownerRole->getKey()))
             ->first()?->user;
 
         if ($actor === null) {

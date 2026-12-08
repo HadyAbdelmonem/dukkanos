@@ -28,6 +28,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 use function Pest\Laravel\put;
 
@@ -488,4 +489,47 @@ it('forbids posting without purchase.manage', function () {
     actingAs($cashier);
 
     postInvoice($business, $invoice->getKey())->assertForbidden();
+});
+
+it('filters the purchase invoice list by created date', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    $old = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey()),
+    ]));
+    // created_at is not fillable: backdate via the query builder.
+    PurchaseInvoice::query()->whereKey($old->getKey())->update(['created_at' => now()->subDays(10)]);
+
+    $recent = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey()),
+    ]));
+    PurchaseInvoice::query()->whereKey($recent->getKey())->update(['created_at' => now()->subDays(1)]);
+
+    // No filter: both invoices.
+    get("/businesses/{$business->getKey()}/purchasing/invoices")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 2));
+
+    // From 5 days ago: only the recent one.
+    get("/businesses/{$business->getKey()}/purchasing/invoices?date_from=".now()->subDays(5)->toDateString())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $recent->getKey())
+            ->where('filters.date_from', now()->subDays(5)->toDateString()));
+
+    // Up to 5 days ago: only the old one.
+    get("/businesses/{$business->getKey()}/purchasing/invoices?date_to=".now()->subDays(5)->toDateString())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $old->getKey())
+            ->where('filters.date_to', now()->subDays(5)->toDateString()));
+
+    // A range covering both.
+    get("/businesses/{$business->getKey()}/purchasing/invoices?date_from=".now()->subDays(11)->toDateString().'&date_to='.now()->toDateString())
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 2));
 });

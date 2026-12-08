@@ -39,6 +39,7 @@ final class UpdateBusinessSettingsRequest extends FormRequest
             'below_cost_policy' => ['sometimes', 'string', Rule::in(BusinessSettings::BELOW_COST_POLICIES)],
             'credit_policy' => ['sometimes', 'string', Rule::in(BusinessSettings::CREDIT_POLICIES)],
             'overdue_block_threshold' => ['sometimes', 'numeric', 'min:0'],
+            'default_customer_credit_limit' => ['sometimes', 'numeric', 'min:0'],
             'deposit_policy' => ['sometimes', 'string', Rule::in(BusinessSettings::DEPOSIT_POLICIES)],
             'deposit_fee_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'discount_limits' => ['sometimes', 'array'],

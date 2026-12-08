@@ -46,7 +46,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $warehouse_id
  * @property string $document_number
  * @property string $status
+ * @property string $payment_type cash | credit | partial — how the invoice will be settled (cash pays in full at checkout, credit pays nothing now, partial pays paid_amount now).
+ * @property string $paid_amount The amount paid with the invoice for a partial payment (0 for cash and credit drafts).
  * @property string $discount_amount
+ * @property string|null $invoice_discount_type percent | amount — how the stored invoice discount was entered.
+ * @property string|null $invoice_discount_value The entered invoice discount (a percent, or an amount in the invoice currency).
  * @property bool $is_tax_inclusive
  * @property string $subtotal_amount
  * @property string $tax_amount
@@ -68,7 +72,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $copied_from_invoice_id
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'payment_type', 'paid_amount', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes'])]
 final class SalesInvoice extends Model
 {
     use BelongsToBusiness;
@@ -88,6 +92,18 @@ final class SalesInvoice extends Model
         self::STATUS_CANCELLED,
     ];
 
+    public const PAYMENT_CASH = 'cash';
+
+    public const PAYMENT_CREDIT = 'credit';
+
+    public const PAYMENT_PARTIAL = 'partial';
+
+    public const PAYMENT_TYPES = [
+        self::PAYMENT_CASH,
+        self::PAYMENT_CREDIT,
+        self::PAYMENT_PARTIAL,
+    ];
+
     protected static function newFactory(): SalesInvoiceFactory
     {
         return SalesInvoiceFactory::new();
@@ -97,6 +113,8 @@ final class SalesInvoice extends Model
     {
         return [
             'discount_amount' => 'decimal:4',
+            'invoice_discount_value' => 'decimal:4',
+            'paid_amount' => 'decimal:4',
             'subtotal_amount' => 'decimal:4',
             'tax_amount' => 'decimal:4',
             'total_amount' => 'decimal:4',
@@ -214,6 +232,47 @@ final class SalesInvoice extends Model
     public function copiedFrom(): BelongsTo
     {
         return $this->belongsTo(self::class, 'copied_from_invoice_id');
+    }
+
+    /**
+     * The amount paid in the same operation
+     * as the posting, derived from the stored
+     * payment type: a cash invoice pays its
+     * full total, a partial one pays its
+     * stored amount (never more than the
+     * total), a credit invoice pays nothing
+     * now. The credit created by posting is
+     * total minus this amount.
+     */
+    public function payingNow(): string
+    {
+        if ($this->payment_type === self::PAYMENT_CASH) {
+            return (string) BigDecimal::of((string) $this->total_amount)->toScale(4, RoundingMode::HalfUp);
+        }
+
+        if ($this->payment_type === self::PAYMENT_PARTIAL) {
+            $paid = BigDecimal::of((string) $this->paid_amount);
+            $total = BigDecimal::of((string) $this->total_amount);
+
+            return (string) ($paid->isLessThan($total) ? $paid : $total)->toScale(4, RoundingMode::HalfUp);
+        }
+
+        return '0.0000';
+    }
+
+    /**
+     * The part of the total that posting
+     * would leave unpaid — the new credit
+     * the sale creates (0 for a cash
+     * invoice, the stored amount less for
+     * a partial one, the full total for a
+     * credit one).
+     */
+    public function unpaidAmount(): string
+    {
+        return (string) BigDecimal::of((string) $this->total_amount)
+            ->minus(BigDecimal::of($this->payingNow()))
+            ->toScale(4, RoundingMode::HalfUp);
     }
 
     /**

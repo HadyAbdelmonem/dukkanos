@@ -123,6 +123,12 @@ function credDraftPayload(Business $business, Warehouse $warehouse, Customer $cu
     return array_merge([
         'customer_id' => (int) $customer->getKey(),
         'warehouse_id' => (int) $warehouse->getKey(),
+        // These are credit sales: the draft is
+        // posted with no payment, so the credit
+        // control must see the full total
+        // (a cash draft would read as paid in
+        // full at posting).
+        'payment_type' => 'credit',
         'lines' => [[
             'product_id' => (int) $product->getKey(),
             'unit_id' => (int) $unit->getKey(),
@@ -347,15 +353,34 @@ it('blocks a new credit sale while the customer has an overdue balance, and the 
     expect(SalesInvoice::query()->findOrFail($secondId)->status)->toBe(SalesInvoice::STATUS_POSTED);
 });
 
-it('refuses a credit sale to the walk-in customer at posting (E8.8)', function () {
+it('refuses a credit sale to the walk-in customer at creation, and a short checkout at posting (E8.8)', function () {
     [$business, $owner, $cashier, $manager, $productA, $productB, $piece, $warehouse, $customer] = credBusiness();
 
     actingAs($cashier);
     $walkIn = app(EnsureWalkInCustomerAction::class)($business);
-    $draftId = credCreateDraft($business, credDraftPayload($business, $warehouse, $walkIn, $productA, $piece));
 
-    credPost($business, $draftId)->assertStatus(422)->assertJsonValidationErrors('customer_id');
+    // A credit draft for the walk-in is
+    // refused at creation, before anything
+    // is written — and a partial one too
+    // (it always leaves an unpaid remainder).
+    postJson("/businesses/{$business->getKey()}/sales/invoices", credDraftPayload($business, $warehouse, $walkIn, $productA, $piece))
+        ->assertStatus(422)->assertJsonValidationErrors('customer_id');
 
+    postJson("/businesses/{$business->getKey()}/sales/invoices", credDraftPayload($business, $warehouse, $walkIn, $productA, $piece, '10', [
+        'payment_type' => 'partial',
+        'paid_amount' => '10.0000',
+    ]))->assertStatus(422)->assertJsonValidationErrors('customer_id');
+
+    expect(SalesInvoice::query()->where('business_id', $business->getKey())->count())->toBe(0);
+
+    // A cash draft for the walk-in is fine —
+    // but checking it out short is refused
+    // at posting (the walk-in is cash-only).
+    $draftId = credCreateDraft($business, credDraftPayload($business, $warehouse, $walkIn, $productA, $piece, '10', [
+        'payment_type' => 'cash',
+    ]));
+
+    credCheckout($business, $draftId, credCashSplit($business, '60.0000'))->assertStatus(422);
     expect(SalesInvoice::query()->findOrFail($draftId)->status)->toBe(SalesInvoice::STATUS_DRAFT);
 });
 
@@ -384,4 +409,76 @@ it('lets the owner change the credit policy and the overdue threshold from the s
     $settings = $business->settings()->firstOrFail();
     expect($settings->credit_policy)->toBe('block')
         ->and((string) $settings->overdue_block_threshold)->toBe('100.0000');
+});
+
+it('does not count a cash sale against the credit limit in the preview (cash pays now)', function () {
+    [$business, $owner, $cashier, $manager, $productA, $productB, $piece, $warehouse, $customer] = credBusiness();
+    // The factory customer has a zero limit — the bug Hady hit: a
+    // cash sale to them read as "over the limit".
+    actingAs($cashier);
+
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", credPreviewPayload($business, $warehouse, $customer, $productA, $piece, '10', [
+        'payment_type' => 'cash',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('credit.outstanding', '0.0000')
+        ->assertJsonPath('credit.limit', '0.0000')
+        ->assertJsonPath('credit.unpaid_amount', '0.0000')
+        ->assertJsonPath('credit.would_exceed_limit', false);
+
+    // The same sale on credit counts the full total.
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", credPreviewPayload($business, $warehouse, $customer, $productA, $piece, '10', [
+        'payment_type' => 'credit',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('credit.unpaid_amount', '100.0000')
+        ->assertJsonPath('credit.would_exceed_limit', true);
+
+    // A partial sale counts only the remainder: 60 paid now leaves
+    // 40 unpaid, under the 50 limit — 40 paid leaves 60, over it.
+    $customer->update(['credit_limit' => '50.0000']);
+
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", credPreviewPayload($business, $warehouse, $customer, $productA, $piece, '10', [
+        'payment_type' => 'partial',
+        'paid_amount' => '60.0000',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('credit.unpaid_amount', '40.0000')
+        ->assertJsonPath('credit.would_exceed_limit', false);
+
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", credPreviewPayload($business, $warehouse, $customer, $productA, $piece, '10', [
+        'payment_type' => 'partial',
+        'paid_amount' => '40.0000',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('credit.unpaid_amount', '60.0000')
+        ->assertJsonPath('credit.would_exceed_limit', true);
+});
+
+it('lets a credit sale post when the balance after it exactly equals the limit (strict greater-than)', function () {
+    [$business, $owner, $cashier, $manager, $productA, $productB, $piece, $warehouse, $customer] = credBusiness();
+    $customer->update(['credit_limit' => '100.0000']);
+    $business->settings->update(['credit_policy' => 'block']);
+
+    actingAs($cashier);
+    $draftId = credCreateDraft($business, credDraftPayload($business, $warehouse, $customer, $productA, $piece));
+
+    credPost($business, $draftId)->assertStatus(302);
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->status)->toBe(SalesInvoice::STATUS_POSTED);
+});
+
+it('posts a cash draft without a credit check (its payment type says it is paid in full)', function () {
+    [$business, $owner, $cashier, $manager, $productA, $productB, $piece, $warehouse, $customer] = credBusiness();
+    $customer->update(['credit_limit' => '50.0000']);
+    $business->settings->update(['credit_policy' => 'block']);
+
+    actingAs($cashier);
+    $draftId = credCreateDraft($business, credDraftPayload($business, $warehouse, $customer, $productA, $piece, '10', [
+        'payment_type' => 'cash',
+    ]));
+
+    credPost($business, $draftId)->assertStatus(302);
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->status)->toBe(SalesInvoice::STATUS_POSTED);
 });

@@ -52,10 +52,30 @@ final class SalesPricingController
             isset($validated['exchange_rate']) ? (string) $validated['exchange_rate'] : null,
         );
 
-        $invoiceDiscountAmount = isset($validated['invoice_discount_amount']) ? (string) $validated['invoice_discount_amount'] : null;
+        [$invoiceDiscountPercent, $invoiceDiscountAmount] = SalesPricingService::invoiceDiscountParts(
+            isset($validated['invoice_discount_type']) ? (string) $validated['invoice_discount_type'] : null,
+            isset($validated['invoice_discount_value']) ? (string) $validated['invoice_discount_value'] : null,
+            isset($validated['invoice_discount_percent']) ? (string) $validated['invoice_discount_percent'] : null,
+            isset($validated['invoice_discount_amount']) ? (string) $validated['invoice_discount_amount'] : null,
+        );
 
         if ($invoiceDiscountAmount !== null && $exchangeRate !== '1.00000000') {
             $invoiceDiscountAmount = $converter->toBase($invoiceDiscountAmount, $exchangeRate);
+        }
+
+        // The credit position is computed on
+        // the UNPAID part: a cash sale pays
+        // the full total now, a partial one
+        // pays `paid_amount`, a credit sale
+        // pays nothing. The paid amount is in
+        // the selected currency, so it is
+        // converted to base like the discount
+        // before the engine runs.
+        $paymentType = isset($validated['payment_type']) ? (string) $validated['payment_type'] : null;
+        $paidAmount = isset($validated['paid_amount']) ? (string) $validated['paid_amount'] : null;
+
+        if ($paidAmount !== null && $exchangeRate !== '1.00000000') {
+            $paidAmount = $converter->toBase($paidAmount, $exchangeRate);
         }
 
         $customer = null;
@@ -93,12 +113,14 @@ final class SalesPricingController
             $businessModel,
             $customer,
             $validated['lines'],
-            isset($validated['invoice_discount_percent']) ? (string) $validated['invoice_discount_percent'] : null,
+            $invoiceDiscountPercent,
             $invoiceDiscountAmount,
             $validated['is_tax_inclusive'] ?? null,
             null,
             $request->user(),
             $warehouseId,
+            $paymentType,
+            $paidAmount,
         );
 
         if ($exchangeRate !== '1.00000000') {

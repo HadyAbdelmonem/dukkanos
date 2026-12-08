@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Requests;
 
+use App\Modules\Sales\Models\SalesInvoice;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Updating a draft replaces its lines —
@@ -26,8 +29,16 @@ final class UpdateSalesInvoiceRequest extends FormRequest
             'salesperson_id' => ['nullable', 'integer', 'exists:users,id'],
             'currency' => ['nullable', 'string', 'size:3'],
             'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
-            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount'],
-            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent'],
+            'payment_type' => ['nullable', 'string', Rule::in(SalesInvoice::PAYMENT_TYPES)],
+            'paid_amount' => ['nullable', 'numeric', 'min:0', function (string $attribute, mixed $value, Closure $fail): void {
+                if ($this->input('payment_type') === SalesInvoice::PAYMENT_PARTIAL && ((float) $value) <= 0) {
+                    $fail(trans('sales.paid_amount_positive'));
+                }
+            }],
+            'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],
+            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent,invoice_discount_type,invoice_discount_value'],
             'is_tax_inclusive' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
             // F8.5: the inline manager approval
@@ -44,6 +55,9 @@ final class UpdateSalesInvoiceRequest extends FormRequest
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'lines.*.discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount'])],
+            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.unit_price_override' => ['nullable', 'numeric', 'min:0'],
             'lines.*.is_tax_inclusive' => ['nullable', 'boolean'],
             'lines.*.use_last_price' => ['nullable', 'boolean'],
             'lines.*.cable_roll_id' => ['nullable', 'integer', 'exists:cable_rolls,id'],

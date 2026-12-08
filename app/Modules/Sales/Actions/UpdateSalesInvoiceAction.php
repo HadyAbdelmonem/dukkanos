@@ -16,6 +16,7 @@ use App\Modules\Sales\Services\SalesCurrencyConverter;
 use App\Modules\Sales\Services\SalesInvoiceLineResolver;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Shared\Audit\AuditLogger;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  * F8.1 engine — a posted invoice is
  * immutable and refuses.
  *
- * @param  array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
+ * @param  array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
  */
 final class UpdateSalesInvoiceAction extends Action
 {
@@ -40,7 +41,7 @@ final class UpdateSalesInvoiceAction extends Action
     {
         /** @var Business $business */
         /** @var SalesInvoice $invoice */
-        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, currency?: string|null, exchange_rate?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 
@@ -70,6 +71,39 @@ final class UpdateSalesInvoiceAction extends Action
                     'customer_id' => trans('sales.customer_foreign'),
                 ]);
             }
+        }
+
+        // The payment type: sent wins,
+        // otherwise the draft keeps its own.
+        // A walk-in customer is cash-only
+        // (F5.3) — a credit or partial draft
+        // for them is refused before anything
+        // is written, whether the customer or
+        // the type changed in this update.
+        $paymentType = isset($data['payment_type']) && (string) $data['payment_type'] !== ''
+            ? (string) $data['payment_type']
+            : (string) $invoice->payment_type;
+
+        if (! in_array($paymentType, SalesInvoice::PAYMENT_TYPES, true)) {
+            throw ValidationException::withMessages([
+                'payment_type' => trans('sales.payment_type_invalid'),
+            ]);
+        }
+
+        $paidAmount = array_key_exists('paid_amount', $data) && $data['paid_amount'] !== null && (string) $data['paid_amount'] !== ''
+            ? (string) $data['paid_amount']
+            : (string) $invoice->paid_amount;
+
+        if ($paymentType === SalesInvoice::PAYMENT_PARTIAL && (float) $paidAmount <= 0) {
+            throw ValidationException::withMessages([
+                'paid_amount' => trans('sales.paid_amount_positive'),
+            ]);
+        }
+
+        if ($customer->is_walk_in && $paymentType !== SalesInvoice::PAYMENT_CASH) {
+            throw ValidationException::withMessages([
+                'customer_id' => trans('sales.walkin_credit_refused'),
+            ]);
         }
 
         $warehouseId = ($data['warehouse_id'] ?? null) !== null
@@ -131,32 +165,50 @@ final class UpdateSalesInvoiceAction extends Action
             'unit_id' => (int) $line['unit_id'],
             'unit_quantity' => $line['unit_quantity'],
             'discount_percent' => $line['discount_percent'],
+            'discount_type' => $line['discount_type'],
+            'discount_amount' => $line['discount_amount'],
+            'unit_price_override' => $line['unit_price_override'],
             'is_tax_inclusive' => $line['is_tax_inclusive'],
             'use_last_price' => $line['use_last_price'],
             'cable_roll_id' => $line['cable_roll_id'],
         ], $resolved);
 
         // An update that sends no discount keeps
-        // the draft's stored discount amount —
-        // otherwise a customer-only change would
-        // silently drop it. The stored amount is
-        // in the draft's OLD currency, so it is
-        // converted to base via the old stored rate
-        // before the engine runs (F14.6); a sent
-        // discount is in the (possibly new) invoice
+        // the draft's stored discount (type +
+        // value) — otherwise a customer-only
+        // change would silently drop it. The
+        // stored amount is in the draft's OLD
+        // currency, so it is converted to base
+        // via the old stored rate before the
+        // engine runs (F14.6); a sent discount
+        // is in the (possibly new) invoice
         // currency and is converted via the new
-        // rate below.
-        $invoiceDiscountPercent = isset($data['invoice_discount_percent'])
-            ? (string) $data['invoice_discount_percent']
-            : null;
-        $invoiceDiscountAmount = isset($data['invoice_discount_amount'])
-            ? (string) $data['invoice_discount_amount']
-            : null;
+        // rate below. A draft from before the
+        // type/value columns keeps its stored
+        // computed amount as an amount discount.
+        [$invoiceDiscountPercent, $invoiceDiscountAmount] = SalesPricingService::invoiceDiscountParts(
+            isset($data['invoice_discount_type']) ? (string) $data['invoice_discount_type'] : null,
+            isset($data['invoice_discount_value']) ? (string) $data['invoice_discount_value'] : null,
+            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
+            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+        );
 
         $discountSent = $invoiceDiscountPercent !== null || $invoiceDiscountAmount !== null;
 
-        if (! $discountSent) {
-            $invoiceDiscountAmount = (string) $invoice->discount_amount;
+        if ($discountSent) {
+            $invoiceDiscountType = $invoiceDiscountPercent !== null ? 'percent' : 'amount';
+            $invoiceDiscountValue = $invoiceDiscountPercent ?? $invoiceDiscountAmount;
+        } else {
+            $invoiceDiscountType = $invoice->invoice_discount_type;
+            $invoiceDiscountValue = $invoice->invoice_discount_value !== null ? (string) $invoice->invoice_discount_value : null;
+
+            if ($invoiceDiscountType === null && (float) $invoice->discount_amount > 0) {
+                $invoiceDiscountType = 'amount';
+                $invoiceDiscountValue = (string) $invoice->discount_amount;
+            }
+
+            $invoiceDiscountPercent = $invoiceDiscountType === 'percent' ? $invoiceDiscountValue : null;
+            $invoiceDiscountAmount = $invoiceDiscountType === 'amount' ? $invoiceDiscountValue : null;
         }
 
         // F14.6: a draft's currency may change — the rate
@@ -194,17 +246,35 @@ final class UpdateSalesInvoiceAction extends Action
             $computed = $converter->convertComputed($computed, $exchangeRate);
         }
 
+        // A partial payment must leave an
+        // unpaid remainder: paying the full
+        // total (or more) is a cash sale, not
+        // a partial one. The total is known
+        // only after pricing, so the check
+        // lives here, not in the request.
+        if ($paymentType === SalesInvoice::PAYMENT_PARTIAL
+            && ! BigDecimal::of($paidAmount)->isLessThan(BigDecimal::of($computed['total']))
+        ) {
+            throw ValidationException::withMessages([
+                'paid_amount' => trans('sales.paid_amount_below_total'),
+            ]);
+        }
+
         // F8.5: a violation needs a verified
         // manager approval before anything
         // is written.
         $approvalResult = $this->priceApprovals->verifyIfNeeded($business, $actor, $computed['violations'], $data['approval'] ?? null);
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $invoice, $customer, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $approvalResult, $currency, $exchangeRate): SalesInvoice {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $invoice, $customer, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $approvalResult, $currency, $exchangeRate, $paymentType, $paidAmount, $invoiceDiscountType, $invoiceDiscountValue): SalesInvoice {
             $invoice->update([
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
                 'warehouse_id' => $warehouseId,
+                'payment_type' => $paymentType,
+                'paid_amount' => $paymentType === SalesInvoice::PAYMENT_PARTIAL ? $paidAmount : '0.0000',
                 'discount_amount' => $computed['invoice_discount_total'],
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
                 'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? $invoice->is_tax_inclusive),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
@@ -227,7 +297,9 @@ final class UpdateSalesInvoiceAction extends Action
                     'conversion_factor_snapshot' => $resolved[$index]['conversion_factor'],
                     'base_quantity' => $resolved[$index]['base_quantity'],
                     'unit_price' => $line['unit_price'],
+                    'unit_price_override' => $line['unit_price_override'],
                     'discount_percent' => $line['discount_percent'],
+                    'discount_type' => $line['discount_type'],
                     'discount_amount' => $line['line_discount'],
                     'allocated_discount_amount' => $line['allocated_invoice_discount'],
                     'tax_amount' => $line['tax'],

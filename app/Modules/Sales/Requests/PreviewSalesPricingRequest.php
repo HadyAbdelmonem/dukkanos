@@ -4,14 +4,22 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Requests;
 
+use App\Modules\Sales\Models\SalesInvoice;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * A pricing preview asks for quantities
  * and rates only — never a price, a tax
  * amount, or a total. Any such field in
  * the payload is not validated here and
- * is ignored by the service (E8.1).
+ * is ignored by the service (E8.1). The
+ * one exception is an explicit per-line
+ * unit price (`unit_price_override`) —
+ * the engine, not the client, still
+ * computes every amount, and the
+ * permission `sales.edit_price` is
+ * enforced there.
  */
 final class PreviewSalesPricingRequest extends FormRequest
 {
@@ -22,8 +30,12 @@ final class PreviewSalesPricingRequest extends FormRequest
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
             'currency' => ['nullable', 'string', 'size:3'],
             'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
-            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount'],
-            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent'],
+            'payment_type' => ['nullable', 'string', Rule::in(SalesInvoice::PAYMENT_TYPES)],
+            'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],
+            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent,invoice_discount_type,invoice_discount_value'],
             'is_tax_inclusive' => ['nullable', 'boolean'],
             'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
             'lines' => ['required', 'array', 'min:1'],
@@ -32,6 +44,9 @@ final class PreviewSalesPricingRequest extends FormRequest
             'lines.*.unit_id' => ['required', 'integer', 'exists:units,id'],
             'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'lines.*.discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount'])],
+            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.unit_price_override' => ['nullable', 'numeric', 'min:0'],
             'lines.*.is_tax_inclusive' => ['nullable', 'boolean'],
             'lines.*.use_last_price' => ['nullable', 'boolean'],
         ];

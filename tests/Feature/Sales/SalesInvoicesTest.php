@@ -25,6 +25,7 @@ use App\Modules\Inventory\Actions\RecordStockMovementAction;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Modules\Payments\Models\Payment;
@@ -771,4 +772,270 @@ it('lets a cashier use the form and forbids a warehouse user', function () {
     get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/edit")->assertForbidden();
     postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece))
         ->assertForbidden();
+});
+
+it('posts a cash invoice from the form in one submit and records the receipt', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $cashbox = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->firstOrFail();
+    $cashMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->firstOrFail();
+
+    $response = post("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'payment_type' => 'cash',
+        'submit_action' => 'post',
+        'cash_account_id' => (int) $cashbox->getKey(),
+        'payment_method_id' => (int) $cashMethod->getKey(),
+    ]));
+    $response->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->orderByDesc('id')->firstOrFail();
+    $response->assertRedirect("/businesses/{$business->getKey()}/sales/invoices/{$invoice->getKey()}");
+
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->payment_type)->toBe('cash')
+        ->and($invoice->total_amount)->toBe('22.8000')
+        ->and($invoice->outstandingAmount())->toBe('0.0000');
+});
+
+it('posts a partial invoice from the form and leaves the remainder outstanding', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $cashbox = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->firstOrFail();
+    $cashMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->firstOrFail();
+
+    post("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'payment_type' => 'partial',
+        'paid_amount' => '10.0000',
+        'submit_action' => 'post',
+        'cash_account_id' => (int) $cashbox->getKey(),
+        'payment_method_id' => (int) $cashMethod->getKey(),
+    ]))->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->orderByDesc('id')->firstOrFail();
+
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->payment_type)->toBe('partial')
+        ->and($invoice->paid_amount)->toBe('10.0000')
+        ->and($invoice->total_amount)->toBe('22.8000')
+        ->and($invoice->outstandingAmount())->toBe('12.8000');
+});
+
+it('posts a credit invoice from the form with no payment', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    post("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'payment_type' => 'credit',
+        'submit_action' => 'post',
+    ]))->assertStatus(302);
+
+    $invoice = SalesInvoice::query()->orderByDesc('id')->firstOrFail();
+
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->payment_type)->toBe('credit')
+        ->and($invoice->paid_amount)->toBe('0.0000')
+        ->and($invoice->outstandingAmount())->toBe('22.8000');
+});
+
+it('refuses a partial payment that covers the full total (that is a cash sale)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'payment_type' => 'partial',
+        'paid_amount' => '22.8000',
+    ]))->assertStatus(422)->assertJsonValidationErrors('paid_amount');
+
+    expect(SalesInvoice::query()->count())->toBe(0);
+});
+
+it('refuses a credit or partial invoice for the walk-in customer at creation', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $walkIn = app(EnsureWalkInCustomerAction::class)($business);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $walkIn, $product, $piece, [
+        'payment_type' => 'credit',
+    ]))->assertStatus(422)->assertJsonValidationErrors('customer_id');
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $walkIn, $product, $piece, [
+        'payment_type' => 'partial',
+        'paid_amount' => '10.0000',
+    ]))->assertStatus(422)->assertJsonValidationErrors('customer_id');
+
+    expect(SalesInvoice::query()->count())->toBe(0);
+});
+
+it('gives a new customer the business default credit limit unless one is given', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    // The setting default is 50000.
+    postJson("/businesses/{$business->getKey()}/parties/customers", ['name' => 'عميل جديد'])
+        ->assertCreated()
+        ->assertJsonPath('credit_limit', '50000.0000');
+
+    // An explicit limit wins — including an explicit zero.
+    postJson("/businesses/{$business->getKey()}/parties/customers", ['name' => 'عميل صفر', 'credit_limit' => '0'])
+        ->assertCreated()
+        ->assertJsonPath('credit_limit', '0.0000');
+
+    // Changing the setting changes the default for the next customer.
+    $business->settings->update(['default_customer_credit_limit' => '75000.0000']);
+
+    postJson("/businesses/{$business->getKey()}/parties/customers", ['name' => 'عميل ثالث'])
+        ->assertCreated()
+        ->assertJsonPath('credit_limit', '75000.0000');
+
+    // The customer form carries the default for pre-filling.
+    get("/businesses/{$business->getKey()}/parties/customers/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('default_credit_limit', '75000.0000'));
+});
+
+it('stores an edited unit price for the owner and the manager, and refuses it for the cashier', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $overrideLine = [[
+        'product_id' => (int) $product->getKey(),
+        'unit_id' => (int) $piece->getKey(),
+        'unit_quantity' => '2',
+        'unit_price_override' => '12.0000',
+    ]];
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => $overrideLine,
+    ]));
+
+    $line = SalesInvoice::query()->findOrFail($draftId)->lines()->firstOrFail();
+    expect($line->unit_price)->toBe('12.0000')
+        ->and($line->unit_price_override)->toBe('12.0000');
+
+    // 2 × 12.00 = 24.00 net, 14% VAT 3.36, total 27.36.
+    expect(SalesInvoice::query()->findOrFail($draftId)->total_amount)->toBe('27.3600');
+
+    // A manager has sales.edit_price too.
+    $manager = createUser();
+    addMemberWithRole($manager, $business, RoleTemplates::TEMPLATE_MANAGER);
+    actingAs($manager);
+
+    invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => $overrideLine,
+    ]));
+
+    // A cashier does not — neither in the
+    // store nor in the preview.
+    $cashier = createUser();
+    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER);
+    actingAs($cashier);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => $overrideLine,
+    ]))->assertStatus(422)->assertJsonValidationErrors('lines');
+
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => $overrideLine,
+    ]))->assertStatus(422)->assertJsonValidationErrors('lines');
+});
+
+it('still requires a manager approval when an edited price is below cost', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $business->settings->update(['below_cost_policy' => 'approval']);
+
+    $manager = createUser();
+    addMemberWithRole($manager, $business, RoleTemplates::TEMPLATE_MANAGER);
+
+    // The average cost is 6.00; an override of 5.00 is below cost.
+    $payload = invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '2',
+            'unit_price_override' => '5.0000',
+        ]],
+    ]);
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", $payload)
+        ->assertStatus(422)->assertJsonValidationErrors('approval');
+
+    $draftId = invCreateDraft($business, array_merge($payload, ['approval' => [
+        'approver_email' => $manager->email,
+        'approver_password' => 'password',
+        'reason' => 'بيع تصفية',
+    ]]));
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->lines()->firstOrFail()->unit_price)->toBe('5.0000');
+});
+
+it('stores a fixed line discount and derives its percent', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'amount',
+            'discount_amount' => '5.0000',
+        ]],
+    ]));
+
+    $line = SalesInvoice::query()->findOrFail($draftId)->lines()->firstOrFail();
+
+    // 2 × 10.00 = 20.00 gross, 5.00 off = 15.00 net, 14% VAT 2.10.
+    expect($line->discount_type)->toBe('amount')
+        ->and($line->discount_amount)->toBe('5.0000')
+        ->and($line->discount_percent)->toBe('25.0000')
+        ->and($line->line_total)->toBe('17.1000')
+        ->and(SalesInvoice::query()->findOrFail($draftId)->total_amount)->toBe('17.1000');
+});
+
+it('stores an invoice percent discount from the type/value pair', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'invoice_discount_type' => 'percent',
+        'invoice_discount_value' => '10',
+    ]));
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+
+    // 2 × 10.00 = 20.00 gross, 10% off = 2.00, net 18.00, 14% VAT 2.52.
+    expect($invoice->invoice_discount_type)->toBe('percent')
+        ->and($invoice->invoice_discount_value)->toBe('10.0000')
+        ->and($invoice->discount_amount)->toBe('2.0000')
+        ->and($invoice->total_amount)->toBe('20.5200');
+});
+
+it('exposes the invoice form props: price permission, customer phones, cash accounts and payment methods', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    get("/businesses/{$business->getKey()}/sales/invoices/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesInvoiceForm')
+            ->where('canEditPrice', true)
+            ->has('customers.0.phone')
+            ->has('cashAccounts')
+            ->has('paymentMethods'));
+
+    $cashier = createUser();
+    addMemberWithRole($cashier, $business, RoleTemplates::TEMPLATE_CASHIER);
+    actingAs($cashier);
+
+    get("/businesses/{$business->getKey()}/sales/invoices/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('canEditPrice', false));
+});
+
+it('looks a product up by barcode with its base price and on-hand', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    getJson("/businesses/{$business->getKey()}/sales/invoices/product-lookup?q={$product->barcode}&warehouse_id={$warehouse->getKey()}")
+        ->assertOk()
+        ->assertJsonPath('products.0.id', $product->getKey())
+        ->assertJsonPath('products.0.unit_price', '10.0000')
+        ->assertJsonPath('products.0.available_qty', '100.000')
+        ->assertJsonPath('products.0.unit_id', $piece->getKey())
+        ->assertJsonPath('products.0.unit_name', 'قطعة');
+
+    getJson("/businesses/{$business->getKey()}/sales/invoices/product-lookup?q=UNKNOWN-999")
+        ->assertOk()
+        ->assertJsonPath('products', []);
 });

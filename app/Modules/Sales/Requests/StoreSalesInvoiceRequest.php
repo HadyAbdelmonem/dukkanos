@@ -4,14 +4,23 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Requests;
 
+use App\Modules\Sales\Models\SalesInvoice;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * A draft sales invoice asks for quantities
  * and rates only — never a price, a tax
  * amount, or a total. Any such field in
  * the payload is not validated here and
- * is ignored by the actions (E8.1).
+ * is ignored by the actions (E8.1). The
+ * one exception is an explicit per-line
+ * unit price (`unit_price_override`) and
+ * the payment/discount choices — the
+ * engine, not the client, still computes
+ * every amount, and the permission
+ * `sales.edit_price` is enforced there.
  */
 final class StoreSalesInvoiceRequest extends FormRequest
 {
@@ -30,8 +39,33 @@ final class StoreSalesInvoiceRequest extends FormRequest
             'salesperson_id' => ['nullable', 'integer', 'exists:users,id'],
             'currency' => ['nullable', 'string', 'size:3'],
             'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
-            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount'],
-            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent'],
+            // How the invoice will be settled:
+            // cash pays in full at checkout,
+            // credit pays nothing now, partial
+            // pays `paid_amount` now (which
+            // must be positive and below the
+            // total — the total is known only
+            // after pricing, so the upper bound
+            // is checked in the action).
+            'payment_type' => ['nullable', 'string', Rule::in(SalesInvoice::PAYMENT_TYPES)],
+            'paid_amount' => ['nullable', 'numeric', 'min:0', function (string $attribute, mixed $value, Closure $fail): void {
+                if ($this->input('payment_type') === SalesInvoice::PAYMENT_PARTIAL && ((float) $value) <= 0) {
+                    $fail(trans('sales.paid_amount_positive'));
+                }
+            }],
+            // `draft` (the default) only creates
+            // the draft; `post` also posts it
+            // right away (credit) or checks it
+            // out with one cash split (cash /
+            // partial) — the split's destination
+            // is required then.
+            'submit_action' => ['nullable', 'string', Rule::in(['draft', 'post'])],
+            'cash_account_id' => ['nullable', 'integer', 'exists:cash_accounts,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
+            'payment_method_id' => ['nullable', 'integer', 'exists:payment_methods,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
+            'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],
+            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent,invoice_discount_type,invoice_discount_value'],
             'is_tax_inclusive' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
             // F8.5: the inline manager approval
@@ -48,6 +82,12 @@ final class StoreSalesInvoiceRequest extends FormRequest
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'lines.*.discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount'])],
+            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            // An explicit per-line unit price:
+            // the engine enforces
+            // `sales.edit_price` for it.
+            'lines.*.unit_price_override' => ['nullable', 'numeric', 'min:0'],
             'lines.*.is_tax_inclusive' => ['nullable', 'boolean'],
             'lines.*.use_last_price' => ['nullable', 'boolean'],
             'lines.*.cable_roll_id' => ['nullable', 'integer', 'exists:cable_rolls,id'],

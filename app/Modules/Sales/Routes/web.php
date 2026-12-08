@@ -49,6 +49,12 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.invoices.store');
     Route::get('/businesses/{business}/sales/invoices/create', [SalesInvoicesController::class, 'create'])
         ->name('businesses.sales.invoices.create');
+    // A GET: the form's live product lookup
+    // writes nothing. It sits before the
+    // show route so `product-lookup` is never
+    // read as an invoice id.
+    Route::get('/businesses/{business}/sales/invoices/product-lookup', [SalesInvoicesController::class, 'productLookup'])
+        ->name('businesses.sales.invoices.product-lookup');
     Route::get('/businesses/{business}/sales/invoices/{invoice}/edit', [SalesInvoicesController::class, 'edit'])
         ->name('businesses.sales.invoices.edit');
     Route::get('/businesses/{business}/sales/invoices/{invoice}', [SalesInvoicesController::class, 'show'])

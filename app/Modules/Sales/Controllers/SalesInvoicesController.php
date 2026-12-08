@@ -7,16 +7,21 @@ namespace App\Modules\Sales\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Services\DocumentPdfService;
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Catalog\Support\CatalogSearchService;
 use App\Modules\Fx\Support\Currencies;
+use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentAllocation;
+use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Sales\Actions\CancelSalesInvoiceAction;
 use App\Modules\Sales\Actions\CheckoutSaleAction;
 use App\Modules\Sales\Actions\CopyAndCancelSalesInvoiceAction;
@@ -31,6 +36,7 @@ use App\Modules\Sales\Requests\PostSalesInvoiceRequest;
 use App\Modules\Sales\Requests\StoreSalesInvoiceRequest;
 use App\Modules\Sales\Requests\UpdateSalesInvoiceRequest;
 use App\Modules\Sales\Services\CreditControlService;
+use App\Modules\Sales\Services\SalesPricingService;
 use App\Modules\Sales\Services\SalesProfitService;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use Carbon\CarbonImmutable;
@@ -39,6 +45,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -170,6 +177,7 @@ final class SalesInvoicesController
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'invoice' => null,
+                'canEditPrice' => $this->canEditPrice($businessModel),
             ],
             $this->formOptions($businessModel),
         ));
@@ -197,6 +205,7 @@ final class SalesInvoicesController
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'invoice' => $invoiceModel,
+                'canEditPrice' => $this->canEditPrice($businessModel),
             ],
             $this->formOptions($businessModel),
         ));
@@ -208,9 +217,45 @@ final class SalesInvoicesController
 
         Gate::authorize('create', [SalesInvoice::class, $businessModel]);
 
+        $validated = $request->validated();
+
         $invoice = app(CreateSalesInvoiceAction::class)(
-            $businessModel, $request->validated(), $request->user(),
+            $businessModel, $validated, $request->user(),
         );
+
+        // `submit_action=post` posts the draft
+        // right away: a credit invoice posts
+        // with no payment, a cash / partial
+        // one checks out with one split for
+        // the amount due now (the total, or
+        // the stored partial amount).
+        if (($validated['submit_action'] ?? 'draft') === 'post') {
+            $fresh = $invoice->fresh();
+
+            if ($fresh->payment_type === SalesInvoice::PAYMENT_CREDIT) {
+                app(PostSalesInvoiceAction::class)(
+                    $businessModel, $fresh, (string) Str::uuid(), $request->user(), $validated['approval'] ?? null, $fresh->payingNow(),
+                );
+            } else {
+                $amount = $fresh->payment_type === SalesInvoice::PAYMENT_PARTIAL
+                    ? (string) $fresh->paid_amount
+                    : (string) $fresh->total_amount;
+
+                app(CheckoutSaleAction::class)(
+                    $businessModel, $fresh, [
+                        'idempotency_key' => (string) Str::uuid(),
+                        'splits' => [[
+                            'payment_method_id' => (int) $validated['payment_method_id'],
+                            'cash_account_id' => (int) $validated['cash_account_id'],
+                            'amount' => $amount,
+                        ]],
+                        'approval' => $validated['approval'] ?? null,
+                    ], $request->user(),
+                );
+            }
+
+            $invoice = $invoice->fresh();
+        }
 
         // The POS saves the cart with a plain
         // fetch (no navigation) — it gets the
@@ -311,15 +356,75 @@ final class SalesInvoicesController
             // draft would create (display only —
             // the post action re-checks). Null
             // once posted: the credit exists.
+            // Computed on the UNPAID part: a cash
+            // draft creates no credit, a partial
+            // one only its remainder.
             'credit' => $invoiceModel->isDraft() && $invoiceModel->customer !== null
                 ? app(CreditControlService::class)->creditPosition(
                     $businessModel,
                     $invoiceModel->customer,
                     (string) $invoiceModel->total_amount,
                     CarbonImmutable::today(),
+                    $invoiceModel->unpaidAmount(),
                 )
                 : null,
         ]);
+    }
+
+    /**
+     * The standalone form's product lookup
+     * (live autocomplete): barcode, SKU,
+     * supplier code, or Arabic text (F3.4).
+     * Each result carries the base-unit price
+     * from the applicable price list and the
+     * on-hand in the selected warehouse
+     * (base units), so the form can show the
+     * price and the availability before the
+     * preview runs.
+     */
+    public function productLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [SalesInvoice::class, $businessModel]);
+
+        $query = trim((string) $request->query('q', ''));
+        $warehouseId = $request->query('warehouse_id') !== null && is_numeric($request->query('warehouse_id'))
+            ? (int) $request->query('warehouse_id')
+            : null;
+
+        if ($query === '') {
+            return response()->json(['products' => []]);
+        }
+
+        $results = app(CatalogSearchService::class)->search($businessModel, $query, 15);
+        $pricing = app(SalesPricingService::class);
+
+        $products = $results->getCollection()->map(function (Product $product) use ($businessModel, $warehouseId, $pricing): array {
+            $base = $pricing->baseUnitPrice($businessModel, $product);
+
+            $availableQty = null;
+
+            if ($warehouseId !== null) {
+                $availableQty = (string) StockBalance::balanceFor(
+                    (int) $businessModel->getKey(), $warehouseId, (int) $product->getKey(), null,
+                )->on_hand;
+            }
+
+            return [
+                'id' => $product->getKey(),
+                'sku' => $product->sku,
+                'name_ar' => $product->name_ar,
+                'name_en' => $product->name_en,
+                'barcode' => $product->barcode,
+                'unit_price' => $base['unit_price'],
+                'available_qty' => $availableQty,
+                'unit_id' => $base['unit_id'],
+                'unit_name' => $base['unit_name'],
+            ];
+        })->all();
+
+        return response()->json(['products' => $products]);
     }
 
     public function print(int $business, int $invoice): View
@@ -511,8 +616,14 @@ final class SalesInvoicesController
 
         Gate::authorize('post', [SalesInvoice::class, $businessModel, $invoiceModel]);
 
+        // The amount paid in the same operation
+        // comes from the stored payment type:
+        // a cash invoice pays its full total,
+        // a partial one its stored amount, a
+        // credit one nothing — the credit
+        // created is the total minus this.
         app(PostSalesInvoiceAction::class)(
-            $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(), $request->validated('approval'),
+            $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(), $request->validated('approval'), $invoiceModel->payingNow(),
         );
 
         return redirect()
@@ -608,11 +719,31 @@ final class SalesInvoicesController
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'is_walk_in'])
+                ->get(['id', 'name', 'code', 'phone', 'is_walk_in'])
                 ->all(),
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
             'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
             'salespeople' => $this->salespeople($businessId),
+            // The cash/partial submit: the
+            // active cash accounts and payment
+            // methods the one-split checkout
+            // can use.
+            'cashAccounts' => CashAccount::query()
+                ->where('business_id', $businessId)
+                ->where('status', CashAccount::STATUS_ACTIVE)
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar'])
+                ->all(),
+            'paymentMethods' => PaymentMethod::query()
+                ->where('business_id', $businessId)
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get(['id', 'name_ar'])
+                ->map(fn (PaymentMethod $method): array => [
+                    'id' => (int) $method->getKey(),
+                    'name' => $method->name_ar,
+                ])
+                ->all(),
             'products' => Product::query()
                 ->where('business_id', $businessId)
                 ->where('status', Product::STATUS_ACTIVE)
@@ -639,6 +770,19 @@ final class SalesInvoicesController
                 ? $businessModel->settings->currency
                 : 'EGP',
         ];
+    }
+
+    /**
+     * Whether the current user may edit a
+     * sale line's unit price (the
+     * `sales.edit_price` permission — owner
+     * + manager, never cashier).
+     */
+    private function canEditPrice(Business $businessModel): bool
+    {
+        $user = request()->user();
+
+        return $user !== null && app(PermissionService::class)->userCan($user, $businessModel, 'sales.edit_price');
     }
 
     /**

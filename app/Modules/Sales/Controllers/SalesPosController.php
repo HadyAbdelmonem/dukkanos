@@ -18,6 +18,7 @@ use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Services\SalesPricingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -118,8 +119,9 @@ final class SalesPosController
         }
 
         $results = app(CatalogSearchService::class)->search($businessModel, $query, 15);
+        $pricing = app(SalesPricingService::class);
 
-        $products = $results->getCollection()->map(function (Product $product) use ($businessModel, $warehouseId): array {
+        $products = $results->getCollection()->map(function (Product $product) use ($businessModel, $warehouseId, $pricing): array {
             $product->loadMissing(['productUnits.unit:id,name_ar', 'variants:id,product_id,name']);
 
             $onHand = null;
@@ -135,6 +137,15 @@ final class SalesPosController
                 $onHand = $balance !== null ? (string) $balance->on_hand : '0.000';
             }
 
+            // The base-unit price from the
+            // applicable price list and the
+            // on-hand as `available_qty` — the
+            // same shape as the invoice form's
+            // product lookup, so the cart can
+            // show the price and the
+            // availability before the preview.
+            $base = $pricing->baseUnitPrice($businessModel, $product);
+
             return [
                 'id' => $product->getKey(),
                 'name_ar' => $product->name_ar,
@@ -143,6 +154,10 @@ final class SalesPosController
                 'barcode' => $product->barcode,
                 'status' => $product->status,
                 'on_hand' => $onHand,
+                'available_qty' => $onHand,
+                'unit_price' => $base['unit_price'],
+                'unit_id' => $base['unit_id'],
+                'unit_name' => $base['unit_name'],
                 'units' => $product->productUnits->map(fn ($productUnit): array => [
                     'unit_id' => (int) $productUnit->unit_id,
                     'name_ar' => $productUnit->unit !== null ? $productUnit->unit->name_ar : null,

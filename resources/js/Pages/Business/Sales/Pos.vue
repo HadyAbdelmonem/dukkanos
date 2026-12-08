@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { router, useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
+import { Search } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // POS screen (F8.2): scan/search, cart,
@@ -26,6 +27,8 @@ type LookupProduct = {
     barcode: string | null;
     status: string;
     on_hand: string | null;
+    unit_price?: string;
+    available_qty?: string | null;
     units: LookupUnit[];
     variants: { id: number; name: string }[];
 };
@@ -412,15 +415,26 @@ function clearLastPrice(index: number): void {
 }
 
 // Product lookup: barcode / SKU / Arabic
-// text (F3.4). One exact result is added
-// straight away; no result falls back to
-// the scale-barcode parse (F3.10); both
-// failing adds nothing and shows an error.
+// text (F3.4). Typing searches live
+// (debounced 250ms) and only shows the
+// matches; Enter fast-adds — one exact
+// result is added straight away, no result
+// falls back to the scale-barcode parse
+// (F3.10); both failing adds nothing and
+// shows an error.
 const searchQuery = ref("");
 const searchResults = ref<LookupProduct[]>([]);
 const searchError = ref<string | null>(null);
 const searching = ref(false);
 const searchInput = ref<HTMLInputElement | null>(null);
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function onSearchInput(): void {
+    if (searchTimer !== null) {
+        clearTimeout(searchTimer);
+    }
+    searchTimer = setTimeout(() => void runLookup(true), 250);
+}
 
 function baseUnitOf(product: LookupProduct): LookupUnit | undefined {
     return product.units.find((unit) => unit.unit_role === "base") ?? product.units[0];
@@ -455,9 +469,10 @@ function addProduct(product: LookupProduct, unit: LookupUnit | undefined, quanti
     });
 }
 
-async function runLookup(): Promise<void> {
+async function runLookup(live = false): Promise<void> {
     const query = searchQuery.value.trim();
     if (query === "") {
+        searchResults.value = [];
         return;
     }
     searching.value = true;
@@ -476,7 +491,22 @@ async function runLookup(): Promise<void> {
         }
         const data = (await response.json()) as { products: LookupProduct[] };
         searchResults.value = data.products;
-        if (data.products.length === 1) {
+        // Live typing only shows matches;
+        // Enter fast-adds a single (or exact
+        // barcode) match and falls back to
+        // the scale barcode when nothing
+        // matches.
+        if (live) {
+            return;
+        }
+        const exact = data.products.find(
+            (product) => product.barcode !== null && product.barcode === query,
+        );
+        if (exact !== undefined) {
+            addProduct(exact, baseUnitOf(exact), "1");
+            searchResults.value = [];
+            searchQuery.value = "";
+        } else if (data.products.length === 1) {
             addProduct(data.products[0], baseUnitOf(data.products[0]), "1");
             searchResults.value = [];
             searchQuery.value = "";
@@ -828,6 +858,9 @@ onUnmounted(() => {
     if (previewTimer !== null) {
         clearTimeout(previewTimer);
     }
+    if (searchTimer !== null) {
+        clearTimeout(searchTimer);
+    }
 });
 </script>
 
@@ -901,23 +934,19 @@ onUnmounted(() => {
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("sales.search_placeholder") }}
                 </label>
-                <div class="flex flex-wrap gap-2">
+                <div class="relative">
+                    <Search
+                        class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    />
                     <input
                         ref="searchInput"
                         v-model="searchQuery"
                         type="text"
                         :placeholder="$t('sales.search_placeholder')"
-                        class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        @keyup.enter="runLookup"
+                        class="w-full rounded-lg border border-slate-300 py-2 ps-9 pe-3 text-sm"
+                        @input="onSearchInput"
+                        @keyup.enter="runLookup(false)"
                     />
-                    <button
-                        type="button"
-                        class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        :disabled="searching"
-                        @click="runLookup"
-                    >
-                        {{ $t("app.actions.search") }}
-                    </button>
                 </div>
                 <p v-if="searchError" class="text-sm text-red-700">{{ searchError }}</p>
                 <ul v-if="searchResults.length > 0" class="flex flex-col gap-1">
@@ -928,8 +957,19 @@ onUnmounted(() => {
                     >
                         <button type="button" class="text-start" @click="pickResult(product)">
                             {{ product.name_ar }} ({{ product.sku }})
+                            <span v-if="product.unit_price !== undefined">
+                                · {{ $t("sales.unit_price") }}: {{ product.unit_price }}
+                            </span>
                             <span v-if="product.on_hand !== null">
                                 · {{ $t("sales.on_hand") }}: {{ product.on_hand }}
+                            </span>
+                            <span
+                                v-else-if="
+                                    product.available_qty !== undefined &&
+                                    product.available_qty !== null
+                                "
+                            >
+                                · {{ $t("sales.on_hand") }}: {{ product.available_qty }}
                             </span>
                         </button>
                     </li>

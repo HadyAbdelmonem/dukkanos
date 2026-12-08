@@ -20,6 +20,7 @@ use App\Modules\Sales\Services\SalesInvoiceLineResolver;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -33,7 +34,7 @@ use Illuminate\Validation\ValidationException;
  * a price or a total. A draft with no
  * customer uses the walk-in customer.
  *
- * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
+ * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
  */
 final class CreateSalesInvoiceAction extends Action
 {
@@ -46,7 +47,7 @@ final class CreateSalesInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -66,6 +67,38 @@ final class CreateSalesInvoiceAction extends Action
             }
         } else {
             $customer = app(EnsureWalkInCustomerAction::class)($business);
+        }
+
+        // The payment type: cash pays in full
+        // at checkout, credit pays nothing
+        // now, partial pays `paid_amount` now.
+        // The walk-in is cash-only (F5.3): a
+        // credit or partial sale to them is
+        // refused here, before anything is
+        // written — a partial always leaves an
+        // unpaid remainder.
+        $paymentType = isset($data['payment_type']) && (string) $data['payment_type'] !== '' ? (string) $data['payment_type'] : 'cash';
+
+        if (! in_array($paymentType, SalesInvoice::PAYMENT_TYPES, true)) {
+            throw ValidationException::withMessages([
+                'payment_type' => trans('sales.payment_type_invalid'),
+            ]);
+        }
+
+        $paidAmount = ($data['paid_amount'] ?? null) !== null && (string) $data['paid_amount'] !== ''
+            ? (string) $data['paid_amount']
+            : '0';
+
+        if ($paymentType === SalesInvoice::PAYMENT_PARTIAL && (float) $paidAmount <= 0) {
+            throw ValidationException::withMessages([
+                'paid_amount' => trans('sales.paid_amount_positive'),
+            ]);
+        }
+
+        if ($customer->is_walk_in && $paymentType !== SalesInvoice::PAYMENT_CASH) {
+            throw ValidationException::withMessages([
+                'customer_id' => trans('sales.walkin_credit_refused'),
+            ]);
         }
 
         // F15.2: an invoice from an order inherits the order's
@@ -152,7 +185,22 @@ final class CreateSalesInvoiceAction extends Action
             isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null,
         );
 
-        $invoiceDiscountAmount = isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null;
+        [$invoiceDiscountPercent, $invoiceDiscountAmount] = SalesPricingService::invoiceDiscountParts(
+            isset($data['invoice_discount_type']) ? (string) $data['invoice_discount_type'] : null,
+            isset($data['invoice_discount_value']) ? (string) $data['invoice_discount_value'] : null,
+            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
+            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+        );
+
+        // The stored discount type/value are
+        // the entered ones (in the invoice
+        // currency); the engine runs in base,
+        // so an amount discount is converted
+        // for the computation only.
+        $invoiceDiscountType = $invoiceDiscountPercent !== null
+            ? 'percent'
+            : ($invoiceDiscountAmount !== null ? 'amount' : null);
+        $invoiceDiscountValue = $invoiceDiscountPercent ?? $invoiceDiscountAmount;
 
         if ($invoiceDiscountAmount !== null && $exchangeRate !== '1.00000000') {
             $invoiceDiscountAmount = $converter->toBase($invoiceDiscountAmount, $exchangeRate);
@@ -164,6 +212,9 @@ final class CreateSalesInvoiceAction extends Action
             'unit_id' => (int) $line['unit_id'],
             'unit_quantity' => $line['unit_quantity'],
             'discount_percent' => $line['discount_percent'],
+            'discount_type' => $line['discount_type'],
+            'discount_amount' => $line['discount_amount'],
+            'unit_price_override' => $line['unit_price_override'],
             'is_tax_inclusive' => $line['is_tax_inclusive'],
             'use_last_price' => $line['use_last_price'],
             'cable_roll_id' => $line['cable_roll_id'],
@@ -173,7 +224,7 @@ final class CreateSalesInvoiceAction extends Action
             $business,
             $customer,
             $pricingLines,
-            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
+            $invoiceDiscountPercent,
             $invoiceDiscountAmount,
             $data['is_tax_inclusive'] ?? null,
             CarbonImmutable::today(),
@@ -185,6 +236,20 @@ final class CreateSalesInvoiceAction extends Action
             $computed = $converter->convertComputed($computed, $exchangeRate);
         }
 
+        // A partial payment must leave an
+        // unpaid remainder: paying the full
+        // total (or more) is a cash sale, not
+        // a partial one. The total is known
+        // only after pricing, so the check
+        // lives here, not in the request.
+        if ($paymentType === SalesInvoice::PAYMENT_PARTIAL
+            && ! BigDecimal::of($paidAmount)->isLessThan(BigDecimal::of($computed['total']))
+        ) {
+            throw ValidationException::withMessages([
+                'paid_amount' => trans('sales.paid_amount_below_total'),
+            ]);
+        }
+
         // F8.5: a violation needs a verified
         // manager approval before anything
         // is written.
@@ -194,7 +259,7 @@ final class CreateSalesInvoiceAction extends Action
             $businessId, $branchId, 'sales_invoice', 'INV-', 4,
         );
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $exchangeRate, $approvalResult): SalesInvoice {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $exchangeRate, $approvalResult, $paymentType, $paidAmount, $invoiceDiscountType, $invoiceDiscountValue): SalesInvoice {
             $invoice = SalesInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -203,7 +268,11 @@ final class CreateSalesInvoiceAction extends Action
                 'warehouse_id' => $warehouseId,
                 'document_number' => $documentNumber,
                 'status' => SalesInvoice::STATUS_DRAFT,
+                'payment_type' => $paymentType,
+                'paid_amount' => $paymentType === SalesInvoice::PAYMENT_PARTIAL ? $paidAmount : '0.0000',
                 'discount_amount' => $computed['invoice_discount_total'],
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
                 'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? false),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
@@ -229,7 +298,9 @@ final class CreateSalesInvoiceAction extends Action
                     'conversion_factor_snapshot' => $resolved[$index]['conversion_factor'],
                     'base_quantity' => $resolved[$index]['base_quantity'],
                     'unit_price' => $line['unit_price'],
+                    'unit_price_override' => $line['unit_price_override'],
                     'discount_percent' => $line['discount_percent'],
+                    'discount_type' => $line['discount_type'],
                     'discount_amount' => $line['line_discount'],
                     'allocated_discount_amount' => $line['allocated_invoice_discount'],
                     'tax_amount' => $line['tax'],

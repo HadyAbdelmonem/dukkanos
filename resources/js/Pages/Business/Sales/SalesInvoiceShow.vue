@@ -380,6 +380,13 @@ function copyAndCancel(): void {
                 >
                     {{ $t("sales.invoice_share_whatsapp") }}
                 </a>
+                <a
+                    v-if="props.invoice.status === 'posted'"
+                    :href="`/businesses/${props.business.id}/sales/returns/create?sales_invoice_id=${props.invoice.id}`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.create_return") }}
+                </a>
             </div>
 
             <div class="flex flex-wrap gap-2">

@@ -8,6 +8,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     groups: { id: number; name_ar: string; is_active: boolean }[];
     priceLists: { id: number; name: string; status: string }[];
+    default_credit_limit?: string | number | null;
 }>();
 
 type Contact = { name: string; role: string; phone: string; email: string; is_primary: boolean };
@@ -24,7 +25,10 @@ const form = useForm({
     group_id: "",
     phone: "",
     tax_id: "",
-    credit_limit: "",
+    credit_limit:
+        props.default_credit_limit !== undefined && props.default_credit_limit !== null
+            ? String(props.default_credit_limit)
+            : "",
     payment_terms_days: "",
     default_price_list_id: "",
     status: "active",
