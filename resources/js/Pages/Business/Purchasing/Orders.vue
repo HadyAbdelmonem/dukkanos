@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ListFilters from "../../../Components/ListFilters.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Purchase orders index (F7.2): supplier
 // and status filters, paginated list.
@@ -10,12 +12,20 @@ const props = defineProps<{
             id: number;
             document_number: string;
             status: string;
+            total_amount: string;
             supplier: { id: number; name: string } | null;
             created_at: string;
         }[];
         links: { url: string | null; label: string; active: boolean }[];
     };
     suppliers: { id: number; name: string }[];
+    filters: {
+        supplier_id: string | null;
+        status: string | null;
+        date_from: string | null;
+        date_to: string | null;
+        search: string | null;
+    };
     canManage: boolean;
 }>();
 </script>
@@ -36,6 +46,23 @@ const props = defineProps<{
                 </a>
             </div>
 
+            <ListFilters
+                :filters="props.filters"
+                :suppliers="props.suppliers"
+                :statuses="[
+                    'draft',
+                    'pending_approval',
+                    'approved',
+                    'partially_received',
+                    'received',
+                    'closed',
+                    'cancelled',
+                ]"
+                status-prefix="purchasing"
+                lang-prefix="purchasing"
+                :clear-href="`/businesses/${props.business.id}/purchasing/orders`"
+            />
+
             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
@@ -49,9 +76,20 @@ const props = defineProps<{
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("purchasing.status") }}
                             </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.total") }}
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
+                        <tr v-if="props.orders.data.length === 0">
+                            <td colspan="5" class="px-4 py-6 text-center text-slate-500">
+                                {{ $t("purchasing.no_results") }}
+                            </td>
+                        </tr>
                         <tr
                             v-for="order in props.orders.data"
                             :key="order.id"
@@ -73,10 +111,13 @@ const props = defineProps<{
                                     {{ $t(`purchasing.${order.status}`) }}
                                 </span>
                             </td>
+                            <td class="px-4 py-2">{{ order.created_at }}</td>
+                            <td class="px-4 py-2">{{ order.total_amount }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+            <Pagination :links="props.orders.links" />
         </div>
     </AppLayout>
 </template>

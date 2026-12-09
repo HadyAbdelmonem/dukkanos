@@ -42,7 +42,7 @@ final class SupplierRmasController
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = self::accessibleBusiness($business);
 
@@ -50,9 +50,28 @@ final class SupplierRmasController
 
         $rmas = SupplierRma::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))))
             ->with('supplier:id,name', 'warehouse:id,name')
             ->orderByDesc('created_at')
-            ->get();
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (SupplierRma $rma): array => [
+                'id' => $rma->getKey(),
+                'document_number' => $rma->document_number,
+                'status' => $rma->status,
+                'supplier' => $rma->supplier !== null ? ['id' => $rma->supplier->getKey(), 'name' => $rma->supplier->name] : null,
+                'warehouse' => $rma->warehouse !== null ? ['id' => $rma->warehouse->getKey(), 'name' => $rma->warehouse->name] : null,
+                'created_at' => $rma->created_at->toDateString(),
+                'logged_at' => $rma->logged_at !== null ? $rma->logged_at->toDateString() : null,
+                'age_days' => $rma->logged_at !== null && ! $rma->isClosed() ? (int) $rma->logged_at->diffInDays(now()) : null,
+                'total_amount' => $rma->totalAmount(),
+            ]);
 
         $summary = DB::table('supplier_rmas')
             ->where('business_id', $businessModel->getKey())
@@ -68,17 +87,14 @@ final class SupplierRmasController
 
         return Inertia::render('Business/Purchasing/Rmas', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
-            'rmas' => $rmas->map(fn (SupplierRma $rma): array => [
-                'id' => $rma->getKey(),
-                'document_number' => $rma->document_number,
-                'status' => $rma->status,
-                'supplier' => $rma->supplier !== null ? ['id' => $rma->supplier->getKey(), 'name' => $rma->supplier->name] : null,
-                'warehouse' => $rma->warehouse !== null ? ['id' => $rma->warehouse->getKey(), 'name' => $rma->warehouse->name] : null,
-                'created_at' => $rma->created_at->toDateString(),
-                'logged_at' => $rma->logged_at !== null ? $rma->logged_at->toDateString() : null,
-                'age_days' => $rma->logged_at !== null && ! $rma->isClosed() ? (int) $rma->logged_at->diffInDays(now()) : null,
-                'total_amount' => $rma->totalAmount(),
-            ])->all(),
+            'rmas' => $rmas,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'search' => $request->query('search'),
+            ],
             'summary' => $summary,
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())

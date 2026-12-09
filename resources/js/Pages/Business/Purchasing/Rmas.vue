@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ListFilters from "../../../Components/ListFilters.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Supplier RMA index (F7.7): the open
 // RMAs with their age in days (since
@@ -9,18 +11,28 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 const props = defineProps<{
     business: { id: number; name: string };
     rmas: {
-        id: number;
-        document_number: string;
-        status: string;
-        supplier: { id: number; name: string } | null;
-        warehouse: { id: number; name: string } | null;
-        created_at: string;
-        logged_at: string | null;
-        age_days: number | null;
-        total_amount: string;
-    }[];
+        data: {
+            id: number;
+            document_number: string;
+            status: string;
+            supplier: { id: number; name: string } | null;
+            warehouse: { id: number; name: string } | null;
+            created_at: string;
+            logged_at: string | null;
+            age_days: number | null;
+            total_amount: string;
+        }[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
     summary: { supplier_id: number; status: string; count: number }[];
     suppliers: { id: number; name: string }[];
+    filters: {
+        supplier_id: string | null;
+        status: string | null;
+        date_from: string | null;
+        date_to: string | null;
+        search: string | null;
+    };
     canManage: boolean;
 }>();
 
@@ -44,6 +56,24 @@ function supplierName(id: number): string {
                     {{ $t("purchasing.create_rma") }}
                 </a>
             </div>
+
+            <ListFilters
+                :filters="props.filters"
+                :suppliers="props.suppliers"
+                :statuses="[
+                    'draft',
+                    'logged',
+                    'sent',
+                    'replaced',
+                    'credited',
+                    'repaired',
+                    'rejected',
+                    'closed',
+                ]"
+                status-prefix="purchasing"
+                lang-prefix="purchasing"
+                :clear-href="`/businesses/${props.business.id}/purchasing/rmas`"
+            />
 
             <div
                 v-if="props.summary.length > 0"
@@ -84,8 +114,13 @@ function supplierName(id: number): string {
                         </tr>
                     </thead>
                     <tbody>
+                        <tr v-if="props.rmas.data.length === 0">
+                            <td colspan="5" class="px-4 py-6 text-center text-slate-500">
+                                {{ $t("purchasing.no_results") }}
+                            </td>
+                        </tr>
                         <tr
-                            v-for="rma in props.rmas"
+                            v-for="rma in props.rmas.data"
                             :key="rma.id"
                             class="border-t border-slate-200"
                         >
@@ -111,6 +146,7 @@ function supplierName(id: number): string {
                     </tbody>
                 </table>
             </div>
+            <Pagination :links="props.rmas.links" />
         </div>
     </AppLayout>
 </template>

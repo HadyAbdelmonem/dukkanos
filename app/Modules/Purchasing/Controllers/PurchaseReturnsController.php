@@ -46,13 +46,43 @@ final class PurchaseReturnsController
         $returns = PurchaseReturn::query()
             ->where('business_id', $businessModel->getKey())
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))
+                ->orWhereHas('invoice', fn ($invoice) => $invoice->where('document_number', 'like', '%'.$search.'%'))))
             ->with('supplier:id,name', 'invoice:id,document_number')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (PurchaseReturn $return): array => [
+                'id' => $return->getKey(),
+                'document_number' => $return->document_number,
+                'status' => $return->status,
+                'disposition' => $return->disposition,
+                'total_amount' => (string) $return->total_amount,
+                'supplier' => $return->supplier !== null ? ['id' => $return->supplier->getKey(), 'name' => $return->supplier->name] : null,
+                'invoice' => $return->invoice !== null ? ['id' => $return->invoice->getKey(), 'document_number' => $return->invoice->document_number] : null,
+                'created_at' => $return->created_at->toDateString(),
+            ]);
 
         return Inertia::render('Business/Purchasing/Returns', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'returns' => $returns,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'search' => $request->query('search'),
+            ],
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
             'canManage' => Gate::allows('create', [PurchaseReturn::class, $businessModel]),
         ]);
     }

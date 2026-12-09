@@ -272,4 +272,9 @@ return [
     'supplier_invoice_date' => 'تاريخ فاتورة المورد',
     'due_date' => 'تاريخ الاستحقاق',
     'supplier_invoice_duplicate' => 'توجد فاتورة شراء أخرى بنفس رقم فاتورة المورد لهذا المورد.',
+    // Batch A lists: filters/search/empty
+    'approved' => 'معتمد',
+    'search_document' => 'بحث برقم المستند أو المورد…',
+    'clear_filters' => 'مسح التصفية',
+    'no_results' => 'لا توجد نتائج مطابقة.',
 ];

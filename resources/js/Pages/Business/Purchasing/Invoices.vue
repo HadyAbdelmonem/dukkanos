@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ListFilters from "../../../Components/ListFilters.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Purchase invoices index (F7.1): supplier
 // and status filters, paginated list. The
@@ -20,6 +21,7 @@ const props = defineProps<{
             due_date: string | null;
             status: string;
             total_amount: string;
+            outstanding_amount: string;
             supplier: { id: number; name: string } | null;
             created_at: string;
         }[];
@@ -27,16 +29,14 @@ const props = defineProps<{
     };
     suppliers: { id: number; name: string }[];
     canManage: boolean;
-    filters?: {
+    filters: {
+        supplier_id: string | null;
+        status: string | null;
         date_from: string | null;
         date_to: string | null;
+        search: string | null;
     };
 }>();
-
-const dateFilters = computed(() => ({
-    date_from: props.filters?.date_from ?? null,
-    date_to: props.filters?.date_to ?? null,
-}));
 </script>
 
 <template>
@@ -55,35 +55,14 @@ const dateFilters = computed(() => ({
                 </a>
             </div>
 
-            <form
-                method="get"
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-            >
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("sales.from") }}
-                    <input
-                        type="date"
-                        name="date_from"
-                        :value="dateFilters.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                </label>
-                <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("sales.to") }}
-                    <input
-                        type="date"
-                        name="date_to"
-                        :value="dateFilters.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                </label>
-                <button
-                    type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("sales.filters") }}
-                </button>
-            </form>
+            <ListFilters
+                :filters="props.filters"
+                :suppliers="props.suppliers"
+                :statuses="['draft', 'posted', 'cancelled_by_reversal']"
+                status-prefix="purchasing"
+                lang-prefix="purchasing"
+                :clear-href="`/businesses/${props.business.id}/purchasing/invoices`"
+            />
 
             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
@@ -105,11 +84,22 @@ const dateFilters = computed(() => ({
                                 {{ $t("purchasing.status") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("purchasing.total_amount") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.outstanding") }}
                             </th>
                         </tr>
                     </thead>
                     <tbody>
+                        <tr v-if="props.invoices.data.length === 0">
+                            <td colspan="8" class="px-4 py-6 text-center text-slate-500">
+                                {{ $t("purchasing.no_results") }}
+                            </td>
+                        </tr>
                         <tr
                             v-for="invoice in props.invoices.data"
                             :key="invoice.id"
@@ -133,11 +123,14 @@ const dateFilters = computed(() => ({
                                     {{ $t(`purchasing.${invoice.status}`) }}
                                 </span>
                             </td>
+                            <td class="px-4 py-2">{{ invoice.created_at }}</td>
                             <td class="px-4 py-2">{{ invoice.total_amount }}</td>
+                            <td class="px-4 py-2">{{ invoice.outstanding_amount }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+            <Pagination :links="props.invoices.links" />
         </div>
     </AppLayout>
 </template>

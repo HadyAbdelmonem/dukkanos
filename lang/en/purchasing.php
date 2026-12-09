@@ -272,4 +272,8 @@ return [
     'supplier_invoice_date' => 'Supplier invoice date',
     'due_date' => 'Due date',
     'supplier_invoice_duplicate' => 'Another purchase invoice already carries this supplier invoice number for this supplier.',
+    'approved' => 'Approved',
+    'search_document' => 'Search by document number or supplier…',
+    'clear_filters' => 'Clear filters',
+    'no_results' => 'No matching results.',
 ];

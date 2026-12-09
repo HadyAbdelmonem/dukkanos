@@ -14,6 +14,7 @@ use App\Modules\LandedCost\Services\LandedCostPostingService;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseReceipt;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,17 +32,25 @@ final class LandedCostDocumentController extends Controller
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         Gate::authorize('viewAny', [LandedCostDocument::class, $businessModel]);
 
         $documents = LandedCostDocument::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))))
             ->with('supplier')
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (LandedCostDocument $document): array => [
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (LandedCostDocument $document): array => [
                 'id' => $document->getKey(),
                 'document_number' => $document->document_number,
                 'supplier_name' => $document->supplier->name,
@@ -49,8 +58,8 @@ final class LandedCostDocumentController extends Controller
                 'total_amount' => (string) $document->total_amount,
                 'status' => $document->status,
                 'posted_at' => $document->posted_at?->format('Y-m-d'),
-            ])
-            ->all();
+                'created_at' => $document->created_at->toDateString(),
+            ]);
 
         return Inertia::render('Business/LandedCost/Index', [
             'business' => [
@@ -59,6 +68,18 @@ final class LandedCostDocumentController extends Controller
             ],
             'baseCurrency' => $businessModel->base_currency,
             'documents' => $documents,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'search' => $request->query('search'),
+            ],
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
         ]);
     }
 

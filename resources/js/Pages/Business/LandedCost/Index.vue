@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ListFilters from "../../../Components/ListFilters.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 interface LandedCostDocument {
     id: number;
@@ -10,12 +12,24 @@ interface LandedCostDocument {
     total_amount: string;
     status: string;
     posted_at: string | null;
+    created_at: string;
 }
 
 const props = defineProps<{
     business: { id: number; name: string };
     baseCurrency: string;
-    documents: LandedCostDocument[];
+    documents: {
+        data: LandedCostDocument[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters: {
+        supplier_id: string | null;
+        status: string | null;
+        date_from: string | null;
+        date_to: string | null;
+        search: string | null;
+    };
+    suppliers: { id: number; name: string }[];
 }>();
 </script>
 
@@ -40,8 +54,17 @@ const props = defineProps<{
                 </Link>
             </div>
 
+            <ListFilters
+                :filters="props.filters"
+                :suppliers="props.suppliers"
+                :statuses="['draft', 'posted', 'cancelled']"
+                status-prefix="landed_cost"
+                lang-prefix="landed_cost"
+                :clear-href="`/businesses/${props.business.id}/landed-cost`"
+            />
+
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
-                <p v-if="props.documents.length === 0" class="text-sm text-slate-500">
+                <p v-if="props.documents.data.length === 0" class="text-sm text-slate-500">
                     {{ $t("landed_cost.no_documents") }}
                 </p>
                 <div v-else class="overflow-x-auto rounded-xl border border-slate-200">
@@ -63,11 +86,14 @@ const props = defineProps<{
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("landed_cost.status") }}
                                 </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("landed_cost.date") }}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr
-                                v-for="document in props.documents"
+                                v-for="document in props.documents.data"
                                 :key="document.id"
                                 class="border-t border-slate-200"
                             >
@@ -87,12 +113,18 @@ const props = defineProps<{
                                     {{ document.total_amount }} {{ props.baseCurrency }}
                                 </td>
                                 <td class="px-4 py-2">
-                                    {{ $t(`landed_cost.${document.status}`) }}
+                                    <span
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                    >
+                                        {{ $t(`landed_cost.${document.status}`) }}
+                                    </span>
                                 </td>
+                                <td class="px-4 py-2">{{ document.created_at }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                <Pagination class="mt-3" :links="props.documents.links" />
             </div>
         </div>
     </AppLayout>

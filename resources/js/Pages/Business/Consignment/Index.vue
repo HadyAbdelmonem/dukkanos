@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ListFilters from "../../../Components/ListFilters.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 interface ReceiptRow {
     id: number;
@@ -28,8 +30,22 @@ interface StockRow {
 
 const props = defineProps<{
     business: { id: number; name: string };
-    receipts: ReceiptRow[];
-    returns: ReturnRow[];
+    receipts: {
+        data: ReceiptRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    returns: {
+        data: ReturnRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters: {
+        supplier_id: string | null;
+        status: string | null;
+        date_from: string | null;
+        date_to: string | null;
+        search: string | null;
+    };
+    suppliers: { id: number; name: string }[];
     stock: StockRow[];
 }>();
 </script>
@@ -56,6 +72,15 @@ const props = defineProps<{
                     </Link>
                 </div>
             </div>
+
+            <ListFilters
+                :filters="props.filters"
+                :suppliers="props.suppliers"
+                :statuses="['draft', 'received', 'cancelled']"
+                status-prefix="consignment"
+                lang-prefix="consignment"
+                :clear-href="`/businesses/${props.business.id}/consignment`"
+            />
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("consignment.stock") }}</h2>
@@ -94,7 +119,7 @@ const props = defineProps<{
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("consignment.receipts") }}</h2>
-                <p v-if="props.receipts.length === 0" class="mt-3 text-sm text-slate-500">
+                <p v-if="props.receipts.data.length === 0" class="mt-3 text-sm text-slate-500">
                     {{ $t("consignment.no_receipts") }}
                 </p>
                 <div v-else class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
@@ -113,11 +138,14 @@ const props = defineProps<{
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("consignment.status") }}
                                 </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("consignment.date") }}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr
-                                v-for="receipt in props.receipts"
+                                v-for="receipt in props.receipts.data"
                                 :key="receipt.id"
                                 class="border-t border-slate-200"
                             >
@@ -131,16 +159,24 @@ const props = defineProps<{
                                 </td>
                                 <td class="px-4 py-2">{{ receipt.supplier_name }}</td>
                                 <td class="px-4 py-2">{{ receipt.warehouse_name }}</td>
-                                <td class="px-4 py-2">{{ receipt.status }}</td>
+                                <td class="px-4 py-2">
+                                    <span
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                    >
+                                        {{ $t(`consignment.${receipt.status}`) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2">{{ receipt.created_at }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                <Pagination class="mt-3" :links="props.receipts.links" />
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("consignment.returns") }}</h2>
-                <p v-if="props.returns.length === 0" class="mt-3 text-sm text-slate-500">
+                <p v-if="props.returns.data.length === 0" class="mt-3 text-sm text-slate-500">
                     {{ $t("consignment.no_returns") }}
                 </p>
                 <div v-else class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
@@ -159,11 +195,14 @@ const props = defineProps<{
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("consignment.status") }}
                                 </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("consignment.date") }}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr
-                                v-for="item in props.returns"
+                                v-for="item in props.returns.data"
                                 :key="item.id"
                                 class="border-t border-slate-200"
                             >
@@ -177,11 +216,19 @@ const props = defineProps<{
                                 </td>
                                 <td class="px-4 py-2">{{ item.supplier_name }}</td>
                                 <td class="px-4 py-2">{{ item.warehouse_name }}</td>
-                                <td class="px-4 py-2">{{ item.status }}</td>
+                                <td class="px-4 py-2">
+                                    <span
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                    >
+                                        {{ $t(`consignment.${item.status}`) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2">{{ item.created_at }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                <Pagination class="mt-3" :links="props.returns.links" />
             </div>
         </div>
     </AppLayout>

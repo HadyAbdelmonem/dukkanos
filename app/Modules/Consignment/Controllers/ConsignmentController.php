@@ -20,6 +20,7 @@ use App\Modules\Consignment\Requests\StoreConsignmentReturnRequest;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -36,40 +37,53 @@ final class ConsignmentController extends Controller
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         Gate::authorize('viewAny', [ConsignmentReceipt::class, $businessModel]);
 
         $receipts = ConsignmentReceipt::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))))
             ->with(['supplier:id,name', 'warehouse:id,name'])
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (ConsignmentReceipt $receipt): array => [
+            ->paginate(15, ['*'], 'receipts_page')
+            ->withQueryString()
+            ->through(fn (ConsignmentReceipt $receipt): array => [
                 'id' => $receipt->getKey(),
                 'document_number' => $receipt->document_number,
                 'supplier_name' => $receipt->supplier->name,
                 'warehouse_name' => $receipt->warehouse->name,
                 'status' => $receipt->status,
                 'created_at' => $receipt->created_at->toDateString(),
-            ])
-            ->all();
+            ]);
 
         $returns = ConsignmentReturn::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))))
             ->with(['supplier:id,name', 'warehouse:id,name'])
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (ConsignmentReturn $consignmentReturn): array => [
+            ->paginate(15, ['*'], 'returns_page')
+            ->withQueryString()
+            ->through(fn (ConsignmentReturn $consignmentReturn): array => [
                 'id' => $consignmentReturn->getKey(),
                 'document_number' => $consignmentReturn->document_number,
                 'supplier_name' => $consignmentReturn->supplier->name,
                 'warehouse_name' => $consignmentReturn->warehouse->name,
                 'status' => $consignmentReturn->status,
                 'created_at' => $consignmentReturn->created_at->toDateString(),
-            ])
-            ->all();
+            ]);
 
         $lots = DB::table('consignment_receipt_lines')
             ->join('consignment_receipts', 'consignment_receipts.id', '=', 'consignment_receipt_lines.consignment_receipt_id')
@@ -100,6 +114,18 @@ final class ConsignmentController extends Controller
             'receipts' => $receipts,
             'returns' => $returns,
             'stock' => $stock,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'search' => $request->query('search'),
+            ],
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
         ]);
     }
 

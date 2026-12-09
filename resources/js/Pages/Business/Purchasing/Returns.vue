@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ListFilters from "../../../Components/ListFilters.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Purchase returns index (F7.5): status
 // filter, paginated list.
@@ -14,8 +16,17 @@ const props = defineProps<{
             total_amount: string;
             supplier: { id: number; name: string } | null;
             invoice: { id: number; document_number: string } | null;
+            created_at: string;
         }[];
         links: { url: string | null; label: string; active: boolean }[];
+    };
+    suppliers: { id: number; name: string }[];
+    filters: {
+        supplier_id: string | null;
+        status: string | null;
+        date_from: string | null;
+        date_to: string | null;
+        search: string | null;
     };
     canManage: boolean;
 }>();
@@ -37,6 +48,15 @@ const props = defineProps<{
                 </a>
             </div>
 
+            <ListFilters
+                :filters="props.filters"
+                :suppliers="props.suppliers"
+                :statuses="['draft', 'posted']"
+                status-prefix="purchasing"
+                lang-prefix="purchasing"
+                :clear-href="`/businesses/${props.business.id}/purchasing/returns`"
+            />
+
             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
@@ -57,11 +77,19 @@ const props = defineProps<{
                                 {{ $t("purchasing.status") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.date") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("purchasing.total") }}
                             </th>
                         </tr>
                     </thead>
                     <tbody>
+                        <tr v-if="props.returns.data.length === 0">
+                            <td colspan="7" class="px-4 py-6 text-center text-slate-500">
+                                {{ $t("purchasing.no_results") }}
+                            </td>
+                        </tr>
                         <tr
                             v-for="purchaseReturn in props.returns.data"
                             :key="purchaseReturn.id"
@@ -89,11 +117,13 @@ const props = defineProps<{
                                     {{ $t(`purchasing.${purchaseReturn.status}`) }}
                                 </span>
                             </td>
+                            <td class="px-4 py-2">{{ purchaseReturn.created_at }}</td>
                             <td class="px-4 py-2">{{ purchaseReturn.total_amount }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+            <Pagination :links="props.returns.links" />
         </div>
     </AppLayout>
 </template>

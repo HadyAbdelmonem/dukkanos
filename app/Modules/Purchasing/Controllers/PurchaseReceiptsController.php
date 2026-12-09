@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Actions\CreatePurchaseReceiptAction;
 use App\Modules\Purchasing\Actions\PostPurchaseReceiptAction;
 use App\Modules\Purchasing\Actions\UpdatePurchaseReceiptAction;
@@ -46,13 +47,41 @@ final class PurchaseReceiptsController
         $receipts = PurchaseReceipt::query()
             ->where('business_id', $businessModel->getKey())
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
-            ->with('order:id,document_number')
+            ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->whereHas('order', fn ($order) => $order->where('supplier_id', (int) $supplierId)))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('received_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('received_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('order', fn ($order) => $order->where('document_number', 'like', '%'.$search.'%')
+                    ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%')))))
+            ->with(['order:id,document_number,supplier_id', 'order.supplier:id,name'])
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (PurchaseReceipt $receipt): array => [
+                'id' => $receipt->getKey(),
+                'document_number' => $receipt->document_number,
+                'status' => $receipt->status,
+                'order' => $receipt->order !== null ? ['id' => $receipt->order->getKey(), 'document_number' => $receipt->order->document_number] : null,
+                'supplier' => $receipt->order?->supplier !== null ? ['id' => $receipt->order->supplier->getKey(), 'name' => $receipt->order->supplier->name] : null,
+                'received_at' => $receipt->received_at->toDateString(),
+            ]);
 
         return Inertia::render('Business/Purchasing/Receipts', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'receipts' => $receipts,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'search' => $request->query('search'),
+            ],
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
             'canManage' => Gate::allows('create', [PurchaseReceipt::class, $businessModel]),
         ]);
     }

@@ -61,4 +61,8 @@ return [
     'notes' => 'Notes',
     'create' => 'Create landed-cost document',
     'back' => 'Back',
+    'search_document' => 'Search by document number or supplier…',
+    'clear_filters' => 'Clear filters',
+    'no_results' => 'No matching results.',
+    'date' => 'Date',
 ];

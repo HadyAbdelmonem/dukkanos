@@ -48,13 +48,34 @@ final class PurchaseOrdersController
             ->where('business_id', $businessModel->getKey())
             ->when($request->query('supplier_id'), fn ($query, $supplierId) => $query->where('supplier_id', (int) $supplierId))
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($request->query('search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))))
             ->with('supplier:id,name')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (PurchaseOrder $order): array => [
+                'id' => $order->getKey(),
+                'document_number' => $order->document_number,
+                'status' => $order->status,
+                'total_amount' => (string) $order->totalAmount(),
+                'supplier' => $order->supplier !== null ? ['id' => $order->supplier->getKey(), 'name' => $order->supplier->name] : null,
+                'created_at' => $order->created_at->toDateString(),
+            ]);
 
         return Inertia::render('Business/Purchasing/Orders', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'orders' => $orders,
+            'filters' => [
+                'supplier_id' => $request->query('supplier_id'),
+                'status' => $request->query('status'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+                'search' => $request->query('search'),
+            ],
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name')

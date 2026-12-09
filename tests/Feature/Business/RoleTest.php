@@ -3,6 +3,7 @@
 use App\Modules\Business\Models\Role;
 use App\Modules\Business\Support\RoleTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseHas;
@@ -215,7 +216,7 @@ it('shares the current user permission names for sidebar gating', function () {
         ->assertInertia(fn ($page) => $page
             ->where('permissions', function ($permissions) {
                 /** @var list<string> $names */
-                $names = $permissions instanceof \Illuminate\Support\Collection
+                $names = $permissions instanceof Collection
                     ? $permissions->values()->all()
                     : (is_array($permissions) ? array_values($permissions) : []);
 

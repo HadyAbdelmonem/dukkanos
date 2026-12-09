@@ -50,4 +50,12 @@ return [
     'return_disposition_restock' => 'A consignment sales return must go back to the consignment warehouse (restock).',
     'purchase_line_missing' => 'The linked purchase invoice line does not exist.',
     'cancel_refused' => 'A consignment sales invoice cannot be cancelled — correct it with a sales return, which reverses the payable.',
+    'draft' => 'Draft',
+    'received' => 'Received',
+    'cancelled' => 'Cancelled',
+    'posted' => 'Posted',
+    'search_document' => 'Search by document number or supplier…',
+    'clear_filters' => 'Clear filters',
+    'no_results' => 'No matching results.',
+    'date' => 'Date',
 ];
