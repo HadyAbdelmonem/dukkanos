@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -32,7 +33,7 @@ final class PaymentFactory extends Factory
             'idempotency_key' => 'test-'.fake()->uuid(),
             'request_hash' => hash('sha256', 'test'),
             'has_duplicate_reference' => false,
-            'created_by' => 1,
+            'created_by' => User::factory(),
         ];
     }
 }
