@@ -16,6 +16,8 @@ const props = defineProps<{
         data: {
             id: number;
             document_number: string;
+            supplier_invoice_number: string | null;
+            due_date: string | null;
             status: string;
             total_amount: string;
             supplier: { id: number; name: string } | null;
@@ -91,7 +93,13 @@ const dateFilters = computed(() => ({
                                 {{ $t("purchasing.document_number") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.supplier_invoice_number") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("purchasing.supplier") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("purchasing.due_date") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("purchasing.status") }}
@@ -115,7 +123,9 @@ const dateFilters = computed(() => ({
                                     {{ invoice.document_number }}
                                 </a>
                             </td>
+                            <td class="px-4 py-2">{{ invoice.supplier_invoice_number ?? "—" }}</td>
                             <td class="px-4 py-2">{{ invoice.supplier?.name }}</td>
+                            <td class="px-4 py-2">{{ invoice.due_date ?? "—" }}</td>
                             <td class="px-4 py-2">
                                 <span
                                     class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"

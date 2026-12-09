@@ -2,6 +2,7 @@
 import { Link, router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Journal viewer (F4.7): filtered, paginated
 // list of entries with their totals.
@@ -186,17 +187,7 @@ function applyFilters(): void {
                 </li>
             </ul>
 
-            <nav class="flex flex-wrap items-center gap-2 text-sm">
-                <Link
-                    v-for="link in props.entries.links"
-                    :key="link.label"
-                    :href="link.url ?? ''"
-                    :class="{ active: link.active }"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ link.label }}
-                </Link>
-            </nav>
+            <Pagination :links="props.entries.links" />
         </div>
     </AppLayout>
 </template>

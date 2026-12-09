@@ -6,12 +6,17 @@ namespace App\Modules\Purchasing\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
+use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Catalog\Support\CatalogSearchService;
 use App\Modules\Fx\Support\Currencies;
+use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Services\AgingService;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Purchasing\Actions\CreatePurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction;
@@ -21,8 +26,14 @@ use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Requests\PostPurchaseInvoiceRequest;
 use App\Modules\Purchasing\Requests\StorePurchaseInvoiceRequest;
 use App\Modules\Purchasing\Requests\UpdatePurchaseInvoiceRequest;
+use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
+use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
 use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
 use App\Shared\Audit\AuditLogger;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -84,22 +95,7 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/InvoiceForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => null,
-            'currencies' => Currencies::all(),
-            'baseCurrency' => $businessModel->base_currency,
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->where('status', Supplier::STATUS_ACTIVE)
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
-            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
-            'productUnits' => $this->productUnits($businessModel->getKey()),
+            ...$this->formOptions($businessModel),
         ]);
     }
 
@@ -133,7 +129,7 @@ final class PurchaseInvoicesController
             'supplier:id,name,code',
             'warehouse:id,name',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
             'receipt',
         ]);
@@ -175,22 +171,7 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/InvoiceForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => $invoiceModel,
-            'currencies' => Currencies::all(),
-            'baseCurrency' => $businessModel->base_currency,
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->where('status', Supplier::STATUS_ACTIVE)
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
-            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
-            'productUnits' => $this->productUnits($businessModel->getKey()),
+            ...$this->formOptions($businessModel),
         ]);
     }
 
@@ -306,6 +287,162 @@ final class PurchaseInvoicesController
                 'business' => $businessModel->getKey(),
                 'invoice' => $invoiceModel->getKey(),
             ]);
+    }
+
+    /**
+     * Live product search for the invoice
+     * form (name / SKU / barcode, the F3.4
+     * catalogue search), with the last
+     * purchase cost and average cost per
+     * base unit so the form can auto-fill
+     * سعر الشراء, plus the on-hand quantity
+     * in the chosen warehouse.
+     */
+    public function productLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [PurchaseInvoice::class, $businessModel]);
+
+        $query = trim((string) $request->query('q', ''));
+        $warehouseId = $request->query('warehouse_id') !== null && is_numeric($request->query('warehouse_id'))
+            ? (int) $request->query('warehouse_id')
+            : null;
+        $supplierId = $request->query('supplier_id') !== null && is_numeric($request->query('supplier_id'))
+            ? (int) $request->query('supplier_id')
+            : null;
+
+        if ($query === '') {
+            return response()->json(['products' => []]);
+        }
+
+        $results = app(CatalogSearchService::class)->search($businessModel, $query, 15);
+        $intelligence = app(PurchasePriceIntelligenceService::class);
+
+        $products = $results->getCollection()->map(function (Product $product) use ($businessModel, $warehouseId, $supplierId, $intelligence): array {
+            $summary = $intelligence->summary($businessModel, (int) $product->getKey(), null, $supplierId);
+            $baseUnit = $product->productUnits()
+                ->where('unit_role', ProductUnit::ROLE_BASE)
+                ->with('unit:id,name_ar')
+                ->first();
+
+            return [
+                'id' => $product->getKey(),
+                'sku' => $product->sku,
+                'name_ar' => $product->name_ar,
+                'name_en' => $product->name_en,
+                'barcode' => $product->barcode,
+                'unit_id' => $baseUnit !== null ? (int) $baseUnit->unit_id : null,
+                'unit_name' => $baseUnit !== null && $baseUnit->unit !== null ? $baseUnit->unit->name_ar : null,
+                'available_qty' => $warehouseId !== null
+                    ? (string) StockBalance::balanceFor((int) $businessModel->getKey(), $warehouseId, (int) $product->getKey(), null)->on_hand
+                    : null,
+                'last_cost' => $summary['last_from_supplier']['cost'] ?? $summary['last_from_any']['cost'] ?? null,
+                'average_cost' => $summary['average_cost'],
+            ];
+        })->all();
+
+        return response()->json(['products' => $products]);
+    }
+
+    /**
+     * Server-truth totals for the form: the
+     * same resolver + calculator the draft
+     * save uses, so the explained totals
+     * stack (gross, discounts, freight,
+     * tax, total) never drifts from the
+     * saved document. Also returns the
+     * supplier's outstanding balance for
+     * the supplier strip.
+     */
+    public function pricingPreview(StorePurchaseInvoiceRequest $request, int $business): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('create', [PurchaseInvoice::class, $businessModel]);
+
+        $data = $request->validated();
+        $resolved = app(PurchaseInvoiceLineResolver::class)->resolve($businessModel, $data['lines']);
+        $calculator = app(PurchaseInvoiceCalculator::class);
+
+        $gross = BigDecimal::zero();
+        $lineDiscounts = BigDecimal::zero();
+        $netSum = BigDecimal::zero();
+
+        foreach ($resolved as $line) {
+            $lineGross = BigDecimal::of($line['unit_quantity'])->multipliedBy($line['unit_cost']);
+            $gross = $gross->plus($lineGross);
+            $lineDiscounts = $lineDiscounts->plus($line['discount_amount']);
+            $netSum = $netSum->plus($lineGross->minus($line['discount_amount']));
+        }
+
+        $invoiceDiscount = ($data['discount_type'] ?? null) !== null
+            ? $calculator->invoiceDiscountAmount((string) $data['discount_type'], isset($data['discount_value']) ? (string) $data['discount_value'] : null, $netSum)
+            : (string) ($data['discount_amount'] ?? '0');
+        $freight = (string) ($data['freight_amount'] ?? '0');
+
+        $computed = $calculator->compute(
+            $businessModel,
+            $resolved,
+            $freight,
+            (string) ($data['freight_allocation'] ?? PurchaseInvoice::FREIGHT_BY_VALUE),
+            $invoiceDiscount,
+            (bool) ($data['is_tax_inclusive'] ?? false),
+            CarbonImmutable::today(),
+        );
+
+        $supplier = Supplier::query()
+            ->where('business_id', $businessModel->getKey())
+            ->find((int) $data['supplier_id']);
+        $outstanding = $supplier !== null
+            ? app(AgingService::class)->forParty($businessModel, 'supplier', (int) $supplier->getKey(), CarbonImmutable::today())['total_outstanding']
+            : null;
+
+        return response()->json([
+            'lines' => array_map(fn (array $line): array => [
+                'tax_amount' => $line['tax_amount'],
+                'tax_class' => $line['tax_class'],
+                'line_total' => $line['line_total'],
+                'discount_amount' => $line['discount_amount'],
+            ], $computed['lines']),
+            'gross' => (string) $gross->toScale(4, RoundingMode::HalfUp),
+            'line_discounts' => (string) $lineDiscounts->toScale(4, RoundingMode::HalfUp),
+            'invoice_discount' => $invoiceDiscount,
+            'freight' => $freight,
+            'tax_total' => $computed['tax_total'],
+            'inventory_value' => $computed['inventory_value'],
+            'total' => $computed['total'],
+            'supplier_outstanding' => $outstanding,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function formOptions(Business $businessModel): array
+    {
+        return [
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $businessModel->base_currency,
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('status', Supplier::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name', 'code', 'phone', 'payment_terms_days'])
+                ->all(),
+            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
+            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
+            'products' => Product::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar', 'sku'])
+                ->all(),
+            'productUnits' => $this->productUnits($businessModel->getKey()),
+            'productVariants' => ProductVariant::query()
+                ->whereHas('product', fn ($query) => $query->where('business_id', $businessModel->getKey()))
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->get(['id', 'product_id', 'name', 'sku'])
+                ->all(),
+        ];
     }
 
     private function invoiceInBusiness(int $businessId, int $invoiceId): PurchaseInvoice

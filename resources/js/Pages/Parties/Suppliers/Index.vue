@@ -2,6 +2,7 @@
 import { Link, router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import Pagination from "../../../Components/Pagination.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // Suppliers list (F5.2): search + status
@@ -99,17 +100,7 @@ function applyFilters(): void {
                 </li>
             </ul>
 
-            <nav v-if="props.suppliers.links.length > 0" class="flex flex-wrap items-center gap-2">
-                <Link
-                    v-for="link in props.suppliers.links"
-                    :key="link.label"
-                    :href="link.url ?? ''"
-                    :class="{ 'border-slate-900 bg-slate-900 text-white': link.active }"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ link.label }}
-                </Link>
-            </nav>
+            <Pagination :links="props.suppliers.links" />
         </div>
     </AppLayout>
 </template>

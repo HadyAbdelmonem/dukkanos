@@ -1087,8 +1087,7 @@ function submit(action: "draft" | "post", printAfter = false): void {
         preserveScroll: true,
         onSuccess: (successPage: { props: Record<string, unknown> }) => {
             if (printWindow !== null) {
-                const invoice = successPage.props.invoice as
-                    { id?: number } | undefined;
+                const invoice = successPage.props.invoice as { id?: number } | undefined;
                 const invoiceId = invoice?.id ?? props.invoice?.id;
                 if (invoiceId !== undefined) {
                     printWindow.location.href = `/businesses/${props.business.id}/sales/invoices/${invoiceId}/print`;

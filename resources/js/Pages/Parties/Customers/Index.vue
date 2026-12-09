@@ -2,6 +2,7 @@
 import { Link, router, useForm } from "@inertiajs/vue3";
 import { reactive, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Customers list (F5.1): search + group/status
 // filters, paginated.
@@ -250,17 +251,7 @@ function applyBulk(): void {
                 </li>
             </ul>
 
-            <nav v-if="props.customers.links.length > 0" class="flex flex-wrap items-center gap-2">
-                <Link
-                    v-for="link in props.customers.links"
-                    :key="link.label"
-                    :href="link.url ?? ''"
-                    :class="{ 'border-slate-900 bg-slate-900 text-white': link.active }"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ link.label }}
-                </Link>
-            </nav>
+            <Pagination :links="props.customers.links" />
         </div>
     </AppLayout>
 </template>

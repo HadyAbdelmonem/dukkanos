@@ -111,7 +111,7 @@ const accountName = props.account.name_ar || props.account.name_en;
                     :href="props.sessions.prev_page_url"
                     class="rounded-lg border border-slate-300 px-3 py-1.5"
                 >
-                    ←
+                    {{ $t("app.previous") }}
                 </a>
                 <span class="text-slate-500">
                     {{ props.sessions.current_page }} / {{ props.sessions.last_page }}
@@ -121,7 +121,7 @@ const accountName = props.account.name_ar || props.account.name_en;
                     :href="props.sessions.next_page_url"
                     class="rounded-lg border border-slate-300 px-3 py-1.5"
                 >
-                    →
+                    {{ $t("app.next") }}
                 </a>
             </div>
         </div>

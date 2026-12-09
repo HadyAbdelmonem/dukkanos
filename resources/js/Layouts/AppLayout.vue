@@ -212,8 +212,16 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
             items: [
                 item("accounting/chart", "accounting.chart_of_accounts", "accounting.manage"),
                 item("accounting/journals", "accounting.journal_list", "accounting.manage"),
-                item("accounting/journals/create", "accounting.journal_create", "accounting.manage"),
-                item("accounting/opening-balances", "accounting.opening_balances", "accounting.manage"),
+                item(
+                    "accounting/journals/create",
+                    "accounting.journal_create",
+                    "accounting.manage",
+                ),
+                item(
+                    "accounting/opening-balances",
+                    "accounting.opening_balances",
+                    "accounting.manage",
+                ),
                 item("accounting/fixed-assets", "fixed_assets.title", "fixed_assets.view"),
                 item("accounting/periods", "accounting.accounting_periods", "accounting.manage"),
                 item("accounting/reconciliation", "reconciliation.page_title", "accounting.manage"),
@@ -394,11 +402,7 @@ function isActive(href: string, exact = false): boolean {
                     <a
                         :href="`/businesses/${businessId}`"
                         class="block rounded-lg px-3 py-2 text-base font-bold text-slate-900 hover:bg-slate-50"
-                        :class="
-                            isActive(`/businesses/${businessId}`, true)
-                                ? 'bg-slate-100'
-                                : ''
-                        "
+                        :class="isActive(`/businesses/${businessId}`, true) ? 'bg-slate-100' : ''"
                         @click="sidebarOpen = false"
                     >
                         {{ businessName ?? $t("business.businesses") }}

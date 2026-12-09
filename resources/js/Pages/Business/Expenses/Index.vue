@@ -229,7 +229,7 @@ const props = defineProps<{
                     :href="props.expenses.prev_page_url"
                     class="rounded-lg border border-slate-300 px-3 py-1.5"
                 >
-                    ←
+                    {{ $t("app.previous") }}
                 </a>
                 <span class="text-slate-500">
                     {{ props.expenses.current_page }} / {{ props.expenses.last_page }}
@@ -239,7 +239,7 @@ const props = defineProps<{
                     :href="props.expenses.next_page_url"
                     class="rounded-lg border border-slate-300 px-3 py-1.5"
                 >
-                    →
+                    {{ $t("app.next") }}
                 </a>
             </div>
         </div>

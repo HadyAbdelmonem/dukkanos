@@ -44,7 +44,10 @@ const props = defineProps<{
             unit: { id: number; name_ar: string } | null;
             unit_quantity: string;
             unit_price: string;
+            unit_price_override: string | null;
             discount_percent: string;
+            discount_type: string | null;
+            discount_amount: string;
             tax_amount: string;
             line_total: string;
         }[];
@@ -259,6 +262,9 @@ function confirmPending(): void {
                                 {{ $t("sales.unit_price") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.line_discount") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("sales.tax") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
@@ -280,6 +286,25 @@ function confirmPending(): void {
                             <td class="px-4 py-2">{{ quantity(line.unit_quantity) }}</td>
                             <td class="px-4 py-2">
                                 {{ money(line.unit_price, props.quotation.currency) }}
+                                <span
+                                    v-if="line.unit_price_override !== null"
+                                    class="block text-xs text-slate-500"
+                                >
+                                    {{ $t("sales.manual_price") }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2">
+                                <template v-if="Number(line.discount_amount) > 0">
+                                    {{ money(line.discount_amount, props.quotation.currency) }}
+                                    <span class="text-xs text-slate-500">
+                                        ({{
+                                            line.discount_type === "amount"
+                                                ? $t("sales.discount_type_amount")
+                                                : `${Number(line.discount_percent)}%`
+                                        }})
+                                    </span>
+                                </template>
+                                <template v-else>—</template>
                             </td>
                             <td class="px-4 py-2">
                                 {{ money(line.tax_amount, props.quotation.currency) }}

@@ -75,7 +75,7 @@ const props = defineProps<{
                     :href="props.statements.prev_page_url"
                     class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"
                 >
-                    ←
+                    {{ $t("app.previous") }}
                 </a>
                 <span v-else />
                 <a
@@ -83,7 +83,7 @@ const props = defineProps<{
                     :href="props.statements.next_page_url"
                     class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"
                 >
-                    →
+                    {{ $t("app.next") }}
                 </a>
                 <span v-else />
             </div>

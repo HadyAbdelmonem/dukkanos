@@ -109,8 +109,9 @@ function groupedSummary(role: RoleRow): { label: string; count: number; total: n
                             </span>
                         </p>
                         <p class="mt-1 text-sm text-slate-500">
-                            {{ $t("roles.permission_count") }}:
-                            {{ role.permissions.length }}/{{ catalogCount }}
+                            {{ $t("roles.permission_count") }}: {{ role.permissions.length }}/{{
+                                catalogCount
+                            }}
                             <span v-if="role.permissions.length === catalogCount">
                                 — {{ $t("roles.all_permissions") }}
                             </span>
@@ -119,7 +120,10 @@ function groupedSummary(role: RoleRow): { label: string; count: number; total: n
                             </span>
                         </p>
                         <div
-                            v-if="role.permissions.length > 0 && role.permissions.length < catalogCount"
+                            v-if="
+                                role.permissions.length > 0 &&
+                                role.permissions.length < catalogCount
+                            "
                             class="mt-2 flex flex-wrap gap-1.5"
                         >
                             <span

@@ -6,6 +6,7 @@ namespace App\Modules\Purchasing\Requests;
 
 use App\Modules\Fx\Support\Currencies;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class StorePurchaseInvoiceRequest extends FormRequest
 {
@@ -20,7 +21,12 @@ final class StorePurchaseInvoiceRequest extends FormRequest
             'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
             'freight_amount' => ['nullable', 'numeric', 'min:0'],
             'freight_allocation' => ['nullable', 'string', 'in:by_value,by_quantity'],
-            'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'discount_amount' => ['nullable', 'numeric', 'min:0', Rule::prohibitedIf(fn () => $this->filled('discount_type') || $this->filled('discount_value'))],
+            'discount_type' => ['nullable', 'string', 'in:percent,amount', 'required_with:discount_value'],
+            'discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:discount_type'],
+            'supplier_invoice_number' => ['nullable', 'string', 'max:64'],
+            'supplier_invoice_date' => ['nullable', 'date'],
+            'due_date' => ['nullable', 'date'],
             'is_tax_inclusive' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'lines' => ['required', 'array', 'min:1'],
@@ -30,6 +36,8 @@ final class StorePurchaseInvoiceRequest extends FormRequest
             'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
             'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.discount_type' => ['nullable', 'string', 'in:percent,amount'],
+            'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }
 }

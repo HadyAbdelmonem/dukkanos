@@ -22,11 +22,13 @@ use Illuminate\Validation\ValidationException;
  * quantity + discount percent, and the
  * invoice discount amount is the
  * quotation's stored amount — nothing is
- * applied twice. The invoice is re-priced
- * from the current price list (the F8.1
- * server-authoritative rule); the validity
- * date bounds the window in which the
- * quoted prices are expected to hold.
+ * applied twice. A line with a negotiated
+ * `unit_price_override` (or an amount
+ * discount) carries that quoted price into
+ * the draft; other lines re-price from the
+ * current price list (the F8.1 rule). The
+ * validity date bounds the window in which
+ * the quoted prices are expected to hold.
  *
  * A quotation converts ONCE. The row is
  * locked for the conversion, so two
@@ -112,6 +114,14 @@ final class ConvertQuotationAction extends Action
                     'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
                     'unit_quantity' => (string) $line->unit_quantity,
                     'discount_percent' => (string) $line->discount_percent,
+                    // Carry the negotiated price + discount mode:
+                    // an amount discount replays its stored amount,
+                    // an override replays the quoted unit price.
+                    // Lines without either keep re-pricing from
+                    // the current list.
+                    'discount_type' => $line->discount_type === 'amount' ? 'amount' : 'percent',
+                    'discount_amount' => $line->discount_type === 'amount' ? (string) $line->discount_amount : null,
+                    'unit_price_override' => $line->unit_price_override !== null ? (string) $line->unit_price_override : null,
                     'is_tax_inclusive' => (bool) $line->is_tax_inclusive,
                 ])->all(),
             ], $actor);

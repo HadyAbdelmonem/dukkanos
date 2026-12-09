@@ -19,9 +19,10 @@ use Illuminate\Validation\ValidationException;
  * Converts an ACCEPTED quotation into a
  * DRAFT sales order (F8.8 — the F8.7
  * deferral). The order carries the
- * quotation's lines, quantities, discount
- * percents and invoice discount amount,
- * re-priced from the current price list
+ * quotation's lines, quantities, discounts
+ * and invoice discount amount. Negotiated
+ * line prices carry over; other lines
+ * re-price from the current price list
  * (the F8.1 rule, the same as the
  * conversion to invoice). A quotation
  * converts ONCE in total: `converted_
@@ -107,6 +108,14 @@ final class ConvertQuotationToOrderAction extends Action
                     'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
                     'unit_quantity' => (string) $line->unit_quantity,
                     'discount_percent' => (string) $line->discount_percent,
+                    // Carry the negotiated price + discount mode:
+                    // an amount discount replays its stored amount,
+                    // an override replays the quoted unit price.
+                    // Lines without either keep re-pricing from
+                    // the current list.
+                    'discount_type' => $line->discount_type === 'amount' ? 'amount' : 'percent',
+                    'discount_amount' => $line->discount_type === 'amount' ? (string) $line->discount_amount : null,
+                    'unit_price_override' => $line->unit_price_override !== null ? (string) $line->unit_price_override : null,
                     'is_tax_inclusive' => (bool) $line->is_tax_inclusive,
                 ])->all(),
             ], $actor);

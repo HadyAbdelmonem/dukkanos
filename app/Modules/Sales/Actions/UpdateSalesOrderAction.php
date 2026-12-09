@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  * are re-checked and need a fresh approval
  * when they appear.
  *
- * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class UpdateSalesOrderAction extends Action
 {
@@ -47,7 +47,7 @@ final class UpdateSalesOrderAction extends Action
     {
         /** @var Business $business */
         /** @var SalesOrder $order */
-        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $order, $data, $actor] = $args;
 
@@ -142,6 +142,9 @@ final class UpdateSalesOrderAction extends Action
             'unit_id' => (int) $line['unit_id'],
             'unit_quantity' => $line['unit_quantity'],
             'discount_percent' => $line['discount_percent'],
+            'discount_type' => $line['discount_type'],
+            'discount_amount' => $line['discount_amount'],
+            'unit_price_override' => $line['unit_price_override'],
             'is_tax_inclusive' => $line['is_tax_inclusive'],
             'use_last_price' => $line['use_last_price'],
             'cable_roll_id' => $line['cable_roll_id'],
@@ -186,7 +189,9 @@ final class UpdateSalesOrderAction extends Action
                     'conversion_factor_snapshot' => $resolved[$index]['conversion_factor'],
                     'base_quantity' => $resolved[$index]['base_quantity'],
                     'unit_price' => $line['unit_price'],
+                    'unit_price_override' => $line['unit_price_override'],
                     'discount_percent' => $line['discount_percent'],
+                    'discount_type' => $line['discount_type'],
                     'discount_amount' => $line['line_discount'],
                     'allocated_discount_amount' => $line['allocated_invoice_discount'],
                     'tax_amount' => $line['tax'],

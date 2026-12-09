@@ -32,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $conversion_factor_snapshot
  * @property string $base_quantity
  * @property string $unit_price
+ * @property string|null $unit_price_override
+ * @property string $discount_type
  * @property string $discount_percent
  * @property string $discount_amount
  * @property string $allocated_discount_amount
@@ -41,7 +43,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $fulfilled_quantity
  * @property bool $awaiting_arrival
  */
-#[Fillable(['sales_order_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_price', 'discount_percent', 'discount_amount', 'allocated_discount_amount', 'tax_amount', 'line_total', 'is_tax_inclusive', 'fulfilled_quantity', 'awaiting_arrival'])]
+#[Fillable(['sales_order_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_price', 'unit_price_override', 'discount_percent', 'discount_type', 'discount_amount', 'allocated_discount_amount', 'tax_amount', 'line_total', 'is_tax_inclusive', 'fulfilled_quantity', 'awaiting_arrival'])]
 final class SalesOrderLine extends Model
 {
     /** @use HasFactory<SalesOrderLineFactory> */
@@ -59,6 +61,7 @@ final class SalesOrderLine extends Model
             'conversion_factor_snapshot' => 'decimal:8',
             'base_quantity' => 'decimal:3',
             'unit_price' => 'decimal:4',
+            'unit_price_override' => 'decimal:4',
             'discount_percent' => 'decimal:2',
             'discount_amount' => 'decimal:4',
             'allocated_discount_amount' => 'decimal:4',

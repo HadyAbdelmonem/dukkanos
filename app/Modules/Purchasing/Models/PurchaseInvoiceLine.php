@@ -37,6 +37,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $base_quantity
  * @property string $unit_cost
  * @property string $discount_amount
+ * @property string $discount_type
+ * @property string $discount_percent
  * @property string $allocated_discount_amount
  * @property string $allocated_freight_amount
  * @property string $tax_amount
@@ -44,7 +46,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $line_total
  * @property string $cost_snapshot
  */
-#[Fillable(['purchase_invoice_id', 'consignment_receipt_line_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_cost', 'discount_amount', 'allocated_discount_amount', 'allocated_freight_amount', 'tax_amount', 'tax_class', 'line_total', 'cost_snapshot'])]
+#[Fillable(['purchase_invoice_id', 'consignment_receipt_line_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_cost', 'discount_amount', 'discount_type', 'discount_percent', 'allocated_discount_amount', 'allocated_freight_amount', 'tax_amount', 'tax_class', 'line_total', 'cost_snapshot'])]
 final class PurchaseInvoiceLine extends Model
 {
     /** @use HasFactory<PurchaseInvoiceLineFactory> */
@@ -63,6 +65,7 @@ final class PurchaseInvoiceLine extends Model
             'base_quantity' => 'decimal:3',
             'unit_cost' => 'decimal:4',
             'discount_amount' => 'decimal:4',
+            'discount_percent' => 'decimal:2',
             'allocated_discount_amount' => 'decimal:4',
             'allocated_freight_amount' => 'decimal:4',
             'tax_amount' => 'decimal:4',

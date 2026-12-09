@@ -39,7 +39,7 @@ use Illuminate\Validation\ValidationException;
  * approval before anything is written,
  * recorded against the quotation.
  *
- * @param  array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class CreateQuotationAction extends Action
 {
@@ -53,7 +53,7 @@ final class CreateQuotationAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id: int, project_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until: string, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -113,17 +113,35 @@ final class CreateQuotationAction extends Action
             'unit_id' => (int) $line['unit_id'],
             'unit_quantity' => $line['unit_quantity'],
             'discount_percent' => $line['discount_percent'],
+            'discount_type' => $line['discount_type'],
+            'discount_amount' => $line['discount_amount'],
+            'unit_price_override' => $line['unit_price_override'],
             'is_tax_inclusive' => $line['is_tax_inclusive'],
             'use_last_price' => $line['use_last_price'],
             'cable_roll_id' => $line['cable_roll_id'],
         ], $resolved);
 
+        [$invoiceDiscountPercent, $invoiceDiscountAmount] = SalesPricingService::invoiceDiscountParts(
+            isset($data['invoice_discount_type']) ? (string) $data['invoice_discount_type'] : null,
+            isset($data['invoice_discount_value']) ? (string) $data['invoice_discount_value'] : null,
+            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
+            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+        );
+
+        // The entered type/value are stored so an edit re-opens
+        // with the same % / amount choice (legacy percent/amount
+        // payloads are normalised into the same shape).
+        $invoiceDiscountType = $invoiceDiscountPercent !== null
+            ? 'percent'
+            : ($invoiceDiscountAmount !== null ? 'amount' : null);
+        $invoiceDiscountValue = $invoiceDiscountPercent ?? $invoiceDiscountAmount;
+
         $computed = $this->pricing->compute(
             $business,
             $customer,
             $pricingLines,
-            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
-            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+            $invoiceDiscountPercent,
+            $invoiceDiscountAmount,
             $data['is_tax_inclusive'] ?? null,
             CarbonImmutable::today(),
             $actor,
@@ -145,7 +163,7 @@ final class CreateQuotationAction extends Action
             ? $business->settings->currency
             : 'EGP';
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $approvalResult): Quotation {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $branchId, $salespersonId, $computed, $resolved, $invoiceDiscountType, $invoiceDiscountValue, $documentNumber, $currency, $approvalResult): Quotation {
             $quotation = Quotation::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -156,6 +174,8 @@ final class CreateQuotationAction extends Action
                 'version' => 1,
                 'valid_until' => $data['valid_until'],
                 'discount_amount' => $computed['invoice_discount_total'],
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
                 'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? false),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
@@ -176,7 +196,9 @@ final class CreateQuotationAction extends Action
                     'conversion_factor_snapshot' => $resolved[$index]['conversion_factor'],
                     'base_quantity' => $resolved[$index]['base_quantity'],
                     'unit_price' => $line['unit_price'],
+                    'unit_price_override' => $line['unit_price_override'],
                     'discount_percent' => $line['discount_percent'],
+                    'discount_type' => $line['discount_type'],
                     'discount_amount' => $line['line_discount'],
                     'allocated_discount_amount' => $line['allocated_invoice_discount'],
                     'tax_amount' => $line['tax'],

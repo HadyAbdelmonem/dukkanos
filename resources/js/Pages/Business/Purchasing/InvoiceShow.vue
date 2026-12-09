@@ -16,6 +16,9 @@ const props = defineProps<{
         freight_amount: string;
         freight_allocation: string;
         discount_amount: string;
+        supplier_invoice_number: string | null;
+        supplier_invoice_date: string | null;
+        due_date: string | null;
         is_tax_inclusive: boolean;
         total_amount: string;
         currency: string;
@@ -28,7 +31,7 @@ const props = defineProps<{
         lines: {
             id: number;
             product: { id: number; name_ar: string; sku: string } | null;
-            variant: { id: number; name_ar: string } | null;
+            variant: { id: number; name: string } | null;
             unit: { id: number; name_ar: string } | null;
             unit_quantity: string;
             unit_cost: string;
@@ -128,6 +131,30 @@ function deleteAttachment(attachmentId: number): void {
                     <dd class="font-medium text-slate-900">
                         {{ props.invoice.supplier?.name ?? "—" }}
                     </dd>
+                    <dt v-if="props.invoice.supplier_invoice_number" class="text-slate-500">
+                        {{ $t("purchasing.supplier_invoice_number") }}
+                    </dt>
+                    <dd
+                        v-if="props.invoice.supplier_invoice_number"
+                        class="font-medium text-slate-900"
+                    >
+                        {{ props.invoice.supplier_invoice_number }}
+                    </dd>
+                    <dt v-if="props.invoice.supplier_invoice_date" class="text-slate-500">
+                        {{ $t("purchasing.supplier_invoice_date") }}
+                    </dt>
+                    <dd
+                        v-if="props.invoice.supplier_invoice_date"
+                        class="font-medium text-slate-900"
+                    >
+                        {{ props.invoice.supplier_invoice_date }}
+                    </dd>
+                    <dt v-if="props.invoice.due_date" class="text-slate-500">
+                        {{ $t("purchasing.due_date") }}
+                    </dt>
+                    <dd v-if="props.invoice.due_date" class="font-medium text-slate-900">
+                        {{ props.invoice.due_date }}
+                    </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.warehouse") }}</dt>
                     <dd class="font-medium text-slate-900">
                         {{ props.invoice.warehouse?.name ?? "—" }}
@@ -207,7 +234,7 @@ function deleteAttachment(attachmentId: number): void {
                             >
                                 <td class="px-4 py-2">
                                     {{ line.product?.name_ar }}
-                                    <span v-if="line.variant">— {{ line.variant.name_ar }}</span>
+                                    <span v-if="line.variant">— {{ line.variant.name }}</span>
                                     <span v-if="line.unit">({{ line.unit.name_ar }})</span>
                                 </td>
                                 <td class="px-4 py-2">{{ line.unit_quantity }}</td>

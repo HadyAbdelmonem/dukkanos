@@ -9,6 +9,8 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Catalog\Support\UnitConversionService;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -29,8 +31,8 @@ final class PurchaseInvoiceLineResolver
     ) {}
 
     /**
-     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>  $lines
-     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string}>
+     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>  $lines
+     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string}>
      */
     public function resolve(Business $business, array $lines): array
     {
@@ -88,7 +90,29 @@ final class PurchaseInvoiceLineResolver
                 ]);
             }
 
-            $discount = (string) ($line['discount_amount'] ?? '0');
+            // Line discount may be entered as a
+            // percent of the line gross or as a
+            // fixed amount (sales-invoice parity);
+            // `discount_amount` stays the money
+            // value the calculator consumes.
+            $discountType = (string) ($line['discount_type'] ?? 'amount');
+            $discountPercent = (string) ($line['discount_percent'] ?? '0');
+
+            if (! in_array($discountType, ['percent', 'amount'], true)
+                || (float) $discountPercent < 0
+                || (float) $discountPercent > 100
+            ) {
+                throw ValidationException::withMessages([
+                    'lines' => trans('purchasing.discount_exceeds_line'),
+                ]);
+            }
+
+            $discount = $discountType === 'percent'
+                ? (string) BigDecimal::of($unitQuantity)
+                    ->multipliedBy((string) $line['unit_cost'])
+                    ->multipliedBy($discountPercent)
+                    ->dividedBy('100', 4, RoundingMode::HalfUp)
+                : (string) ($line['discount_amount'] ?? '0');
 
             if ((float) $discount < 0 || (float) $discount > (float) $unitQuantity * (float) $line['unit_cost']) {
                 throw ValidationException::withMessages([
@@ -126,6 +150,8 @@ final class PurchaseInvoiceLineResolver
                 'base_quantity' => $baseQuantity,
                 'unit_cost' => (string) $line['unit_cost'],
                 'discount_amount' => $discount,
+                'discount_type' => $discountType,
+                'discount_percent' => $discountType === 'percent' ? $discountPercent : '0',
             ];
         }
 

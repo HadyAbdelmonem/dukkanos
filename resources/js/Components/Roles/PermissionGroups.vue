@@ -137,7 +137,9 @@ function clearGroup(group: PermissionGroup): void {
                         type="checkbox"
                         :checked="selected.has(permission.name)"
                         class="mt-0.5 rounded border-slate-300"
-                        @change="toggle(permission.name, ($event.target as HTMLInputElement).checked)"
+                        @change="
+                            toggle(permission.name, ($event.target as HTMLInputElement).checked)
+                        "
                     />
                     <span>{{ permission.label }}</span>
                 </label>

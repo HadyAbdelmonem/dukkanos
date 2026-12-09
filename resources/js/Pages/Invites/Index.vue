@@ -51,7 +51,20 @@ function decline(id: number): void {
                             {{ invite.business.name }}
                         </p>
                         <p class="mt-0.5 text-sm text-slate-500">
-                            {{ invite.roles.map((r) => roleDisplayName({ name: r.role_name, template: r.template, is_template: r.template !== "custom" }, trans)).join(" · ") }}
+                            {{
+                                invite.roles
+                                    .map((r) =>
+                                        roleDisplayName(
+                                            {
+                                                name: r.role_name,
+                                                template: r.template,
+                                                is_template: r.template !== "custom",
+                                            },
+                                            trans,
+                                        ),
+                                    )
+                                    .join(" · ")
+                            }}
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">

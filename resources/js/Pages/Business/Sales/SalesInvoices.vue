@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import Pagination from "../../../Components/Pagination.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
@@ -270,16 +271,7 @@ const props = defineProps<{
                 </table>
             </div>
 
-            <div class="flex flex-wrap gap-2">
-                <a
-                    v-for="link in props.invoices.links"
-                    :key="link.label"
-                    :href="link.url ?? '#'"
-                    :class="link.active ? 'font-bold' : 'text-cyan-700 underline'"
-                >
-                    {{ link.label.replaceAll("&laquo;", "«").replaceAll("&raquo;", "»") }}
-                </a>
-            </div>
+            <Pagination :links="props.invoices.links" />
         </div>
     </AppLayout>
 </template>

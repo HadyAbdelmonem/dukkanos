@@ -29,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * the draft is computed by the calculator —
  * the client never supplies a total.
  *
- * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>}  $data
+ * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>}  $data
  */
 final class CreatePurchaseInvoiceAction extends Action
 {
@@ -41,7 +41,7 @@ final class CreatePurchaseInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string}>} $data */
+        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -54,6 +54,21 @@ final class CreatePurchaseInvoiceAction extends Action
         if ($supplier === null) {
             throw ValidationException::withMessages([
                 'supplier_id' => trans('purchasing.supplier_foreign'),
+            ]);
+        }
+
+        // Duplicate-entry prevention: one supplier bill number
+        // per supplier (ERPNext/Odoo matching rule).
+        $supplierInvoiceNumber = trim((string) ($data['supplier_invoice_number'] ?? ''));
+
+        if ($supplierInvoiceNumber !== '' && PurchaseInvoice::query()
+            ->where('business_id', $businessId)
+            ->where('supplier_id', $supplier->getKey())
+            ->where('supplier_invoice_number', $supplierInvoiceNumber)
+            ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'supplier_invoice_number' => trans('purchasing.supplier_invoice_duplicate'),
             ]);
         }
 
@@ -103,6 +118,8 @@ final class CreatePurchaseInvoiceAction extends Action
 
         $freightAmount = (string) ($data['freight_amount'] ?? '0');
         $freightAllocation = (string) ($data['freight_allocation'] ?? PurchaseInvoice::FREIGHT_BY_VALUE);
+        $discountType = ($data['discount_type'] ?? null) !== null ? (string) $data['discount_type'] : null;
+        $discountValue = ($data['discount_value'] ?? null) !== null ? (string) $data['discount_value'] : null;
         $invoiceDiscount = (string) ($data['discount_amount'] ?? '0');
         $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? false);
 
@@ -150,6 +167,13 @@ final class CreatePurchaseInvoiceAction extends Action
             );
         }
 
+        if ($discountType !== null) {
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount($discountType, $discountValue, $netSum);
+        } elseif (($data['discount_amount'] ?? null) !== null) {
+            $discountType = 'amount';
+            $discountValue = $invoiceDiscount;
+        }
+
         if (BigDecimal::of($invoiceDiscount)->isGreaterThan($netSum)) {
             throw ValidationException::withMessages([
                 'discount_amount' => trans('purchasing.discount_exceeds_total'),
@@ -189,7 +213,7 @@ final class CreatePurchaseInvoiceAction extends Action
             ? (string) BigDecimal::of((string) $data['exchange_rate'])->toScale(8, RoundingMode::HalfUp)
             : (string) app(CurrencyConverter::class)->rateFor($business, $currency, CarbonImmutable::today())->toScale(8, RoundingMode::HalfUp);
 
-        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $isTaxInclusive, $computed, $documentNumber, $currency, $exchangeRate): PurchaseInvoice {
+        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $isTaxInclusive, $computed, $documentNumber, $currency, $exchangeRate): PurchaseInvoice {
             $invoice = PurchaseInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -201,6 +225,15 @@ final class CreatePurchaseInvoiceAction extends Action
                 'freight_amount' => $freightAmount,
                 'freight_allocation' => $freightAllocation,
                 'discount_amount' => $invoiceDiscount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
+                'supplier_invoice_number' => $supplierInvoiceNumber !== '' ? $supplierInvoiceNumber : null,
+                'supplier_invoice_date' => $data['supplier_invoice_date'] ?? null,
+                // Due date defaults from the supplier's payment
+                // terms when not entered (Odoo/ERPNext behaviour).
+                'due_date' => $data['due_date'] ?? ($supplier->payment_terms_days > 0
+                    ? CarbonImmutable::today()->addDays($supplier->payment_terms_days)->toDateString()
+                    : null),
                 'is_tax_inclusive' => $isTaxInclusive,
                 'total_amount' => $computed['total'],
                 'currency' => $currency,
@@ -222,6 +255,8 @@ final class CreatePurchaseInvoiceAction extends Action
                     'base_quantity' => $line['base_quantity'],
                     'unit_cost' => $line['unit_cost'],
                     'discount_amount' => $line['discount_amount'],
+                    'discount_type' => $line['discount_type'],
+                    'discount_percent' => $line['discount_percent'],
                     'allocated_discount_amount' => $line['allocated_discount_amount'],
                     'allocated_freight_amount' => $line['allocated_freight_amount'],
                     'tax_amount' => $line['tax_amount'],

@@ -8,9 +8,6 @@ export interface RoleNameLike {
     is_template: boolean;
 }
 
-export function roleDisplayName(
-    role: RoleNameLike,
-    t: (key: string) => string,
-): string {
+export function roleDisplayName(role: RoleNameLike, t: (key: string) => string): string {
     return role.is_template ? t(`roles.templates.${role.template}`) : role.name;
 }

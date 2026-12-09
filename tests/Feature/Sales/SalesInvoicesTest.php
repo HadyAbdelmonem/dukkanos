@@ -1187,7 +1187,9 @@ it('reports sales validation errors in Arabic with Arabic attribute names', func
     ));
     $response->assertStatus(422);
 
-    $messages = collect($response->json('errors'))->flatten()->implode(' ');
+    /** @var array<string, list<string>> $errors */
+    $errors = $response->json('errors') ?? [];
+    $messages = collect($errors)->flatten()->implode(' ');
     expect($messages)->toContain('خصم الفاتورة')
         ->and($messages)->not->toContain('prohibits');
 
@@ -1198,7 +1200,9 @@ it('reports sales validation errors in Arabic with Arabic attribute names', func
     $response = postJson("/businesses/{$business->getKey()}/sales/invoices", $payload);
     $response->assertStatus(422)->assertJsonValidationErrors('invoice_discount_value');
 
-    $messages = collect($response->json('errors'))->flatten()->implode(' ');
+    /** @var array<string, list<string>> $errors */
+    $errors = $response->json('errors') ?? [];
+    $messages = collect($errors)->flatten()->implode(' ');
     expect($messages)->toContain('قيمة خصم الفاتورة')
         ->and($messages)->not->toContain('required when');
 });

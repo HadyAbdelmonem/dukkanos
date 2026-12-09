@@ -179,6 +179,10 @@ final class FulfillSalesOrderAction extends Action
                     'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
                     'unit_quantity' => (string) BigDecimal::of((string) $requested['unit_quantity'])->toScale(3, RoundingMode::HalfUp),
                     'discount_percent' => (string) $line->discount_percent,
+                    // The negotiated price survives fulfillment;
+                    // the discount stays a percent here so a
+                    // partial fulfillment discounts proportionally.
+                    'unit_price_override' => $line->unit_price_override !== null ? (string) $line->unit_price_override : null,
                     'is_tax_inclusive' => (bool) $line->is_tax_inclusive,
                     'cable_roll_id' => ($requested['cable_roll_id'] ?? null) !== null ? (int) $requested['cable_roll_id'] : null,
                 ];

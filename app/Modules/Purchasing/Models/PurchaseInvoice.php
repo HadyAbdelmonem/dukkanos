@@ -46,6 +46,11 @@ use Illuminate\Support\Carbon;
  * @property string $freight_amount
  * @property string $freight_allocation
  * @property string $discount_amount
+ * @property string|null $discount_type
+ * @property string|null $discount_value
+ * @property string|null $supplier_invoice_number
+ * @property Carbon|null $supplier_invoice_date
+ * @property Carbon|null $due_date
  * @property bool $is_tax_inclusive
  * @property string $total_amount
  * @property string $currency
@@ -56,7 +61,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $posted_at
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
 final class PurchaseInvoice extends Model
 {
     use BelongsToBusiness;
@@ -95,6 +100,9 @@ final class PurchaseInvoice extends Model
         return [
             'freight_amount' => 'decimal:4',
             'discount_amount' => 'decimal:4',
+            'discount_value' => 'decimal:4',
+            'supplier_invoice_date' => 'date:Y-m-d',
+            'due_date' => 'date:Y-m-d',
             'total_amount' => 'decimal:4',
             'exchange_rate' => 'decimal:8',
             'is_tax_inclusive' => 'boolean',

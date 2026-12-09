@@ -793,7 +793,7 @@ final class SalesInvoicesController
             // its credit limit with the business
             // default (same source as the customer
             // form / CreateCustomerAction).
-            'default_customer_credit_limit' => (string) ($businessModel->settings?->default_customer_credit_limit ?? '50000'),
+            'default_customer_credit_limit' => (string) ($businessModel->settings->default_customer_credit_limit ?? '50000'),
             // F14.6: the currency selector (the 17
             // supported codes) + the base currency.
             'currencies' => Currencies::LIST,

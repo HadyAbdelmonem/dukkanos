@@ -19,6 +19,10 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.invoices.create');
     Route::post('/businesses/{business}/purchasing/invoices', [PurchaseInvoicesController::class, 'store'])
         ->name('businesses.purchasing.invoices.store');
+    Route::get('/businesses/{business}/purchasing/invoices/product-lookup', [PurchaseInvoicesController::class, 'productLookup'])
+        ->name('businesses.purchasing.invoices.product_lookup');
+    Route::post('/businesses/{business}/purchasing/invoices/pricing-preview', [PurchaseInvoicesController::class, 'pricingPreview'])
+        ->name('businesses.purchasing.invoices.pricing_preview');
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}', [PurchaseInvoicesController::class, 'show'])
         ->name('businesses.purchasing.invoices.show');
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}/edit', [PurchaseInvoicesController::class, 'edit'])

@@ -118,7 +118,11 @@ return new class extends Migration
         'projects.manage',
     ];
 
-    /** Permissions the manager template had before this change. */
+    /**
+     * Permissions the manager template had before this change.
+     *
+     * @var list<string>
+     */
     private array $previousManager = [
         'business.view',
         'business.settings.view',

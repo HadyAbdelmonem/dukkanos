@@ -214,7 +214,10 @@ it('shares the current user permission names for sidebar gating', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('permissions', function ($permissions) {
-                $names = collect($permissions)->all();
+                /** @var list<string> $names */
+                $names = $permissions instanceof \Illuminate\Support\Collection
+                    ? $permissions->values()->all()
+                    : (is_array($permissions) ? array_values($permissions) : []);
 
                 return in_array('roles.view', $names, true)
                     && in_array('sales.view', $names, true)

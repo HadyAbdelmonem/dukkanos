@@ -42,6 +42,8 @@ use Illuminate\Support\Carbon;
  * @property int $version
  * @property Carbon|null $valid_until
  * @property string $discount_amount
+ * @property string|null $invoice_discount_type
+ * @property string|null $invoice_discount_value
  * @property bool $is_tax_inclusive
  * @property string $subtotal_amount
  * @property string $tax_amount
@@ -52,7 +54,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property Carbon|null $accepted_at
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'converted_invoice_id', 'converted_order_id', 'document_number', 'status', 'version', 'valid_until', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'accepted_at'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'converted_invoice_id', 'converted_order_id', 'document_number', 'status', 'version', 'valid_until', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'accepted_at'])]
 final class Quotation extends Model
 {
     use BelongsToBusiness;
@@ -87,6 +89,7 @@ final class Quotation extends Model
     {
         return [
             'discount_amount' => 'decimal:4',
+            'invoice_discount_value' => 'decimal:4',
             'subtotal_amount' => 'decimal:4',
             'tax_amount' => 'decimal:4',
             'total_amount' => 'decimal:4',

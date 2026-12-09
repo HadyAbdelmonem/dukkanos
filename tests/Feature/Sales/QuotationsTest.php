@@ -18,6 +18,7 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Sales\Models\Quotation;
 use App\Modules\Sales\Models\QuotationRevision;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -517,4 +518,169 @@ it('refuses quotation work to a user without the sales permission', function ():
 
     quoCreate($business, quoPayload($business, $branch, $customer, $product, $piece))
         ->assertForbidden();
+});
+
+it('saves a negotiated unit price and an amount line discount, and edits them back', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    // List price is 10.00; quote 8.00 a piece × 10 = 80.00, minus a
+    // fixed 8.00 line discount = 72.00.
+    $payload = quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [
+            [
+                'product_id' => (int) $product->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '10',
+                'discount_type' => 'amount',
+                'discount_amount' => '8',
+                'unit_price_override' => '8',
+                'is_tax_inclusive' => null,
+            ],
+        ],
+    ]);
+
+    $quotationId = (int) quoCreate($business, $payload)->assertCreated()->json('quotation.id');
+
+    $line = Quotation::find($quotationId)->lines->first();
+    expect($line->unit_price)->toBe('8.0000')
+        ->and($line->unit_price_override)->toBe('8.0000')
+        ->and($line->discount_type)->toBe('amount')
+        ->and($line->discount_amount)->toBe('8.0000')
+        ->and(Quotation::find($quotationId)->total_amount)->toBe('72.0000');
+
+    // Edit prefill carries the override + discount mode back.
+    get("/businesses/{$business->getKey()}/sales/quotations/{$quotationId}/edit")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('canEditPrice', true)
+            ->where('quotation.lines.0.unit_price_override', '8.0000')
+            ->where('quotation.lines.0.discount_type', 'amount'));
+
+    // Re-saving the same payload keeps the negotiated price.
+    putJson("/businesses/{$business->getKey()}/sales/quotations/{$quotationId}", $payload)->assertOk();
+    expect(Quotation::find($quotationId)->total_amount)->toBe('72.0000')
+        ->and(Quotation::find($quotationId)->lines->first()->unit_price_override)->toBe('8.0000');
+});
+
+it('refuses a negotiated unit price to a user without sales.edit_price', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    actingAs($cashier);
+
+    quoCreate($business, quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [
+            [
+                'product_id' => (int) $product->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '10',
+                'discount_percent' => '0',
+                'unit_price_override' => '8',
+                'is_tax_inclusive' => null,
+            ],
+        ],
+    ]))->assertUnprocessable()->assertJsonValidationErrors('lines');
+
+    expect(Quotation::query()->count())->toBe(0);
+});
+
+it('accepts the invoice discount as type + value and stores the entered choice', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $payload = quoPayload($business, $branch, $customer, $product, $piece);
+    unset($payload['invoice_discount_amount']);
+    $payload['invoice_discount_type'] = 'percent';
+    $payload['invoice_discount_value'] = '10';
+
+    $quotationId = (int) quoCreate($business, $payload)->assertCreated()->json('quotation.id');
+
+    $quotation = Quotation::find($quotationId);
+    expect($quotation->discount_amount)->toBe('10.0000')
+        ->and($quotation->invoice_discount_type)->toBe('percent')
+        ->and($quotation->invoice_discount_value)->toBe('10.0000')
+        ->and($quotation->total_amount)->toBe('90.0000');
+});
+
+it('carries the negotiated price into the converted invoice even after the list price moves', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $quotationId = (int) quoCreate($business, quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [
+            [
+                'product_id' => (int) $product->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '10',
+                'discount_type' => 'amount',
+                'discount_amount' => '8',
+                'unit_price_override' => '8',
+                'is_tax_inclusive' => null,
+            ],
+            [
+                'product_id' => (int) $second->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '5',
+                'discount_percent' => '0',
+                'is_tax_inclusive' => null,
+            ],
+        ],
+    ]))->assertCreated()->json('quotation.id');
+
+    quoSend($business, $quotationId)->assertRedirect();
+    quoAccept($business, $quotationId)->assertRedirect();
+
+    // The list moves after acceptance: the negotiated line must
+    // keep 8.00, the plain line re-prices to the new list.
+    quoSetPrice($business, $retail, $product, $piece, '12.00');
+    quoSetPrice($business, $retail, $second, $piece, '20.00');
+
+    $invoiceId = (int) quoConvert($business, $quotationId, ['warehouse_id' => (int) $warehouse->getKey()])
+        ->assertCreated()
+        ->json('invoice.id');
+
+    $invoice = SalesInvoice::find($invoiceId);
+    $negotiated = $invoice->lines->firstWhere('product_id', $product->getKey());
+    expect($negotiated->unit_price)->toBe('8.0000')
+        ->and($negotiated->unit_price_override)->toBe('8.0000')
+        ->and($negotiated->discount_type)->toBe('amount')
+        ->and($negotiated->discount_amount)->toBe('8.0000')
+        ->and($negotiated->line_total)->toBe('72.0000');
+
+    $plain = $invoice->lines->firstWhere('product_id', $second->getKey());
+    expect($plain->unit_price)->toBe('20.0000')
+        ->and($plain->unit_price_override)->toBeNull();
+});
+
+it('carries the negotiated price into a converted sales order', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $quotationId = (int) quoCreate($business, quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [
+            [
+                'product_id' => (int) $product->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '10',
+                'discount_percent' => '0',
+                'unit_price_override' => '8',
+                'is_tax_inclusive' => null,
+            ],
+        ],
+    ]))->assertCreated()->json('quotation.id');
+
+    quoSend($business, $quotationId)->assertRedirect();
+    quoAccept($business, $quotationId)->assertRedirect();
+
+    quoSetPrice($business, $retail, $product, $piece, '12.00');
+
+    $orderId = (int) postJson("/businesses/{$business->getKey()}/sales/quotations/{$quotationId}/convert-to-order", [
+        'warehouse_id' => (int) $warehouse->getKey(),
+    ])->assertCreated()->json('order.id');
+
+    $orderLine = SalesOrder::find($orderId)->lines->first();
+    expect($orderLine->unit_price)->toBe('8.0000')
+        ->and($orderLine->unit_price_override)->toBe('8.0000')
+        ->and(SalesOrder::find($orderId)->total_amount)->toBe('80.0000');
 });

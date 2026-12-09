@@ -14,6 +14,7 @@ use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Requests\StoreSupplierRequest;
 use App\Modules\Parties\Requests\UpdateSupplierRequest;
 use App\Shared\LinkedRecords\LinkedRecordsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -69,7 +70,7 @@ final class SuppliersController extends Controller
         ]);
     }
 
-    public function store(int $business, StoreSupplierRequest $request): RedirectResponse
+    public function store(int $business, StoreSupplierRequest $request): RedirectResponse|JsonResponse
     {
         $business = $this->accessibleBusiness($business);
         Gate::authorize('create', [Supplier::class, $business]);
@@ -83,6 +84,18 @@ final class SuppliersController extends Controller
             $data['addresses'] ?? [],
             $request->user(),
         );
+
+        // Quick-add from the purchase invoice
+        // form: same create, JSON answer.
+        if ($request->wantsJson()) {
+            return response()->json(['supplier' => [
+                'id' => $supplier->getKey(),
+                'name' => $supplier->name,
+                'code' => $supplier->code,
+                'phone' => $supplier->phone,
+                'payment_terms_days' => $supplier->payment_terms_days,
+            ]], 201);
+        }
 
         return redirect()->route('businesses.parties.suppliers.show', [$business, $supplier])
             ->with('success', trans('parties.supplier_created'));

@@ -9,6 +9,7 @@ use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Services\DocumentPdfService;
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
@@ -424,7 +425,7 @@ final class SalesQuotationsController extends Controller
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'is_walk_in'])
+                ->get(['id', 'name', 'code', 'phone', 'is_walk_in'])
                 ->all(),
             'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
             'salespeople' => $this->salespeople($businessId),
@@ -435,6 +436,7 @@ final class SalesQuotationsController extends Controller
                 ->get(['id', 'name_ar', 'sku'])
                 ->all(),
             'productUnits' => $this->productUnits($businessId),
+            'canEditPrice' => $this->canEditPrice($businessModel),
             'productVariants' => ProductVariant::query()
                 ->whereHas('product', fn ($query) => $query->where('business_id', $businessId))
                 ->where('is_active', true)
@@ -448,6 +450,20 @@ final class SalesQuotationsController extends Controller
                 ])
                 ->all(),
         ];
+    }
+
+    /**
+     * Whether the current user may edit a
+     * quotation line's unit price (the
+     * `sales.edit_price` permission — owner
+     * + manager, never cashier), mirroring
+     * the sales invoice form.
+     */
+    private function canEditPrice(Business $businessModel): bool
+    {
+        $user = request()->user();
+
+        return $user !== null && app(PermissionService::class)->userCan($user, $businessModel, 'sales.edit_price');
     }
 
     /**

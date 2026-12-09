@@ -533,3 +533,112 @@ it('filters the purchase invoice list by created date', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page->has('invoices.data', 2));
 });
+
+it('looks products up by name with last cost and available stock', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business, ['name_ar' => 'قاطع شنايدر 16 أمبير', 'sku' => 'S201C16']);
+    purchaseUnits($business, $product);
+
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), ['unit_quantity' => '10', 'unit_cost' => '136']),
+    ]));
+    postInvoice($business, $invoice->getKey())->assertRedirect()->assertSessionHasNoErrors();
+
+    get("/businesses/{$business->getKey()}/purchasing/invoices/product-lookup?q=".urlencode('قاطع')
+        ."&warehouse_id={$warehouse->getKey()}&supplier_id={$supplier->getKey()}")
+        ->assertOk()
+        ->assertJsonPath('products.0.id', $product->getKey())
+        ->assertJsonPath('products.0.sku', 'S201C16')
+        ->assertJsonPath('products.0.last_cost', '136.0000')
+        ->assertJsonPath('products.0.available_qty', '10.000');
+});
+
+it('saves percent line and invoice discounts and posts them', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    // Gross 10 × 100 = 1000; line discount 10% = 100;
+    // invoice discount 10% of the 900 net = 90; total 810.
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), [
+            'unit_quantity' => '10', 'unit_cost' => '100',
+            'discount_type' => 'percent', 'discount_percent' => '10', 'discount_amount' => '0',
+        ]),
+    ], ['discount_amount' => null, 'discount_type' => 'percent', 'discount_value' => '10']));
+
+    expect($invoice->total_amount)->toBe('810.0000')
+        ->and($invoice->discount_type)->toBe('percent')
+        ->and($invoice->discount_value)->toBe('10.0000')
+        ->and($invoice->discount_amount)->toBe('90.0000')
+        ->and($invoice->lines[0]->discount_type)->toBe('percent')
+        ->and($invoice->lines[0]->discount_percent)->toBe('10.00')
+        ->and($invoice->lines[0]->discount_amount)->toBe('100.0000');
+
+    postInvoice($business, $invoice->getKey())->assertRedirect()->assertSessionHasNoErrors();
+    expect($invoice->fresh()->total_amount)->toBe('810.0000');
+});
+
+it('previews server totals and supplier outstanding', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    $payload = invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), [
+            'unit_quantity' => '10', 'unit_cost' => '100',
+            'discount_type' => 'percent', 'discount_percent' => '10', 'discount_amount' => '0',
+        ]),
+    ], ['discount_amount' => null, 'discount_type' => 'percent', 'discount_value' => '10', 'freight_amount' => '50']);
+
+    post("/businesses/{$business->getKey()}/purchasing/invoices/pricing-preview", $payload)
+        ->assertOk()
+        ->assertJsonPath('gross', '1000.0000')
+        ->assertJsonPath('line_discounts', '100.0000')
+        ->assertJsonPath('invoice_discount', '90.0000')
+        ->assertJsonPath('total', '860.0000')
+        ->assertJsonPath('supplier_outstanding', '0.0000');
+});
+
+it('quick-adds a supplier as JSON for the invoice form', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+
+    post("/businesses/{$business->getKey()}/parties/suppliers", [
+        'name' => 'شركة النور للتوريدات',
+        'phone' => '01000000000',
+        'payment_terms_days' => 15,
+    ], ['Accept' => 'application/json'])
+        ->assertCreated()
+        ->assertJsonPath('supplier.name', 'شركة النور للتوريدات')
+        ->assertJsonPath('supplier.payment_terms_days', 15);
+});
+
+it('stores the supplier bill reference, defaults due date from terms, and refuses duplicates', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business, ['payment_terms_days' => 15]);
+    $product = purchaseProduct($business);
+
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey()),
+    ], [
+        'supplier_invoice_number' => 'INV-7781',
+        'supplier_invoice_date' => '2026-12-01',
+    ]));
+
+    expect($invoice->supplier_invoice_number)->toBe('INV-7781')
+        ->and($invoice->supplier_invoice_date?->toDateString())->toBe('2026-12-01')
+        ->and($invoice->due_date?->toDateString())->toBe(now()->addDays(15)->toDateString());
+
+    post("/businesses/{$business->getKey()}/purchasing/invoices", invoicePayload(
+        $supplier->getKey(), $warehouse->getKey(),
+        [invoiceLine($product->getKey())],
+        ['supplier_invoice_number' => 'INV-7781'],
+    ))->assertSessionHasErrors('supplier_invoice_number');
+
+    // The same number from another supplier is fine.
+    $other = purchaseSupplier($business);
+    createDraft($business, invoicePayload($other->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey()),
+    ], ['supplier_invoice_number' => 'INV-7781', 'due_date' => '2027-01-15']));
+});
