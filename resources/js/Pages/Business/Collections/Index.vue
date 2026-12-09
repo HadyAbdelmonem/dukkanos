@@ -5,6 +5,8 @@
 // overdue-by-age report at a glance.
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
+import { money, dateOnly } from "../../../Components/Sales/salesFormat";
 
 interface OverdueInvoice {
     id: number;
@@ -37,13 +39,18 @@ interface Bucket {
 
 const props = defineProps<{
     business: { id: number; name: string };
-    rows: OverdueRow[];
+    rows: {
+        data: OverdueRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
     buckets: Record<string, Bucket>;
+    currency: string;
     filters: {
         branch_id?: string;
         salesperson_id?: string;
         group_id?: string;
         min_age_days?: string;
+        q?: string;
     };
     branches: { id: number; name_ar: string }[];
     salespeople: { id: number; name: string }[];
@@ -66,6 +73,7 @@ const quickFilterHref = (minAge: number | null): string => {
     if (props.filters.branch_id) params.set("branch_id", props.filters.branch_id);
     if (props.filters.salesperson_id) params.set("salesperson_id", props.filters.salesperson_id);
     if (props.filters.group_id) params.set("group_id", props.filters.group_id);
+    if (props.filters.q) params.set("q", props.filters.q);
     if (minAge !== null) params.set("min_age_days", String(minAge));
     const query = params.toString();
     return `/businesses/${props.business.id}/collections${query === "" ? "" : `?${query}`}`;
@@ -97,7 +105,7 @@ const quickFilterHref = (minAge: number | null): string => {
                         {{ $t(bucketLabel(bucket)) }}
                     </p>
                     <p class="mt-1 text-lg font-bold">
-                        {{ props.buckets[bucket]?.total ?? "0.0000" }}
+                        {{ money(props.buckets[bucket]?.total ?? "0.0000", props.currency) }}
                     </p>
                     <p class="text-xs text-slate-500">
                         {{ props.buckets[bucket]?.customers ?? 0 }}
@@ -143,6 +151,18 @@ const quickFilterHref = (minAge: number | null): string => {
                     name="min_age_days"
                     :value="props.filters.min_age_days ?? ''"
                 />
+                <div>
+                    <label class="block text-xs text-slate-500">{{
+                        $t("collections.search_customer")
+                    }}</label>
+                    <input
+                        type="search"
+                        name="q"
+                        :value="props.filters.q ?? ''"
+                        :placeholder="$t('collections.search_placeholder')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </div>
                 <div>
                     <label class="block text-xs text-slate-500">{{
                         $t("collections.branch")
@@ -207,14 +227,14 @@ const quickFilterHref = (minAge: number | null): string => {
             </form>
 
             <div
-                v-if="props.rows.length === 0"
+                v-if="props.rows.data.length === 0"
                 class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
             >
                 <EmptyState :title="$t('collections.no_overdue')" />
             </div>
 
             <div
-                v-for="row in props.rows"
+                v-for="row in props.rows.data"
                 :key="row.customer_id"
                 class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
@@ -227,21 +247,33 @@ const quickFilterHref = (minAge: number | null): string => {
                             {{ row.customer_name }}
                         </a>
                         <p class="text-xs text-slate-500">
-                            {{ $t("collections.oldest_due_date") }}: {{ row.oldest_due_date }} ·
+                            {{ $t("collections.oldest_due_date") }}:
+                            {{ dateOnly(row.oldest_due_date) }} ·
                             {{ $t("collections.invoice_count") }}:
                             {{ row.invoice_count }}
                         </p>
                     </div>
                     <div class="text-end">
-                        <p class="text-lg font-bold">{{ row.outstanding }}</p>
+                        <p class="text-lg font-bold">
+                            {{ money(row.outstanding, props.currency) }}
+                        </p>
                         <p
                             class="mt-1 inline-block rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-red-700"
                         >
                             {{ row.max_age_days }} {{ $t("collections.days") }}
                         </p>
+                        <a
+                            v-if="props.canManage"
+                            :href="`/businesses/${props.business.id}/collections/${row.customer_id}`"
+                            class="mt-2 inline-block rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white"
+                        >
+                            {{ $t("collections.collect_action") }}
+                        </a>
                     </div>
                 </div>
             </div>
+
+            <Pagination :links="props.rows.links" />
         </div>
     </AppLayout>
 </template>

@@ -33,6 +33,8 @@ return [
     'previous' => 'Previous',
     'next' => 'Next',
     'total' => 'Total events',
+    'export_csv' => 'Export CSV',
+    'export_cap' => 'The export includes at most the newest :count events matching the filters.',
     'actions' => [
         'auth.login' => 'Login',
         'auth.login_failed' => 'Failed login attempt',

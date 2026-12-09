@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Recurring expense templates (F9.3, E9.6): one row per template
 // with its next due date. Paused templates generate nothing;
@@ -25,14 +26,15 @@ interface Paginator {
     data: TemplateRow[];
     current_page: number;
     last_page: number;
-    prev_page_url: string | null;
-    next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
     total: number;
 }
 
 const props = defineProps<{
     business: { id: number; name: string };
     templates: Paginator;
+    filters?: { status?: string; gl_account_id?: string; due_from?: string; due_to?: string };
+    categories?: { id: number; code: string; name_ar: string; name_en: string }[];
     canManage: boolean;
 }>();
 </script>
@@ -52,6 +54,76 @@ const props = defineProps<{
                     </a>
                 </div>
             </div>
+
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("expenses.status") }}
+                    <select
+                        name="status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option value="active" :selected="props.filters?.status === 'active'">
+                            {{ $t("expenses.active") }}
+                        </option>
+                        <option value="paused" :selected="props.filters?.status === 'paused'">
+                            {{ $t("expenses.paused") }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("expenses.category") }}
+                    <select
+                        name="gl_account_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option
+                            v-for="category in props.categories ?? []"
+                            :key="category.id"
+                            :value="category.id"
+                            :selected="
+                                String(props.filters?.gl_account_id ?? '') === String(category.id)
+                            "
+                        >
+                            {{ category.code }} · {{ category.name_ar }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("expenses.due_from") }}
+                    <input
+                        type="date"
+                        name="due_from"
+                        :value="props.filters?.due_from ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("expenses.due_to") }}
+                    <input
+                        type="date"
+                        name="due_to"
+                        :value="props.filters?.due_to ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/recurring-expenses`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("expenses.clear_filters") }}
+                </a>
+            </form>
 
             <EmptyState
                 v-if="props.templates.data.length === 0"
@@ -96,28 +168,7 @@ const props = defineProps<{
                 </a>
             </div>
 
-            <div
-                v-if="props.templates.last_page > 1"
-                class="flex items-center justify-between text-sm"
-            >
-                <a
-                    v-if="props.templates.prev_page_url"
-                    :href="props.templates.prev_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5"
-                >
-                    {{ $t("app.previous") }}
-                </a>
-                <span class="text-slate-500">
-                    {{ props.templates.current_page }} / {{ props.templates.last_page }}
-                </span>
-                <a
-                    v-if="props.templates.next_page_url"
-                    :href="props.templates.next_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5"
-                >
-                    {{ $t("app.next") }}
-                </a>
-            </div>
+            <Pagination :links="props.templates.links" />
         </div>
     </AppLayout>
 </template>

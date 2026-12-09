@@ -12,4 +12,11 @@ return [
     'keep_b' => 'أبقِ الثاني',
     'merged_into' => 'دُمج في',
     'opening_import_link' => 'استيراد الأرصدة الافتتاحية من ملف CSV',
+    'merge_confirm_title' => 'تأكيد الدمج',
+    'merge_confirm' => 'سيُدمج :duplicate في :survivor ويُؤرشف المكرر. هذا الإجراء لا يمكن التراجع عنه.',
+    'search' => 'ابحث في الأزواج',
+    'search_placeholder' => 'الاسم أو الكود أو رقم الهاتف',
+    'filter' => 'تصفية',
+    'clear' => 'مسح التصفية',
+    'no_results' => 'لا توجد أزواج مطابقة للبحث.',
 ];

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { money, dateOnly } from "../../../Components/Sales/salesFormat";
+
 interface InstallmentPlan {
     id: number;
     customer_name: string;
@@ -53,36 +55,56 @@ const props = defineProps<{
 
         <div class="flex flex-col gap-1 text-sm">
             <p>{{ $t("installments.customer") }}: {{ props.plan.customer_name }}</p>
-            <p v-if="props.plan.customer_phone">{{ props.plan.customer_phone }}</p>
+            <p v-if="props.plan.customer_phone">
+                {{ $t("installments.customer_phone") }}: {{ props.plan.customer_phone }}
+            </p>
             <p>{{ $t("installments.invoice") }}: {{ props.plan.document_number }}</p>
-            <p v-if="props.plan.posted_at">{{ props.plan.posted_at }}</p>
-            <p>
-                {{ $t("installments.total") }}: {{ props.plan.invoice_total }}
-                {{ props.plan.currency }}
+            <p v-if="props.plan.posted_at">
+                {{ $t("installments.invoice_date") }}: {{ dateOnly(props.plan.posted_at) }}
             </p>
             <p>
-                {{ $t("installments.down_payment") }}: {{ props.plan.down_payment_amount }}
-                {{ props.plan.currency }}
+                {{ $t("installments.status") }}:
+                {{ $t(`installments.status_${props.plan.status}`) }}
             </p>
             <p>
-                {{ $t("installments.total") }}: {{ props.plan.total_amount }}
-                {{ props.plan.currency }}
+                {{ $t("installments.invoice_total") }}:
+                {{ money(props.plan.invoice_total, props.plan.currency) }}
             </p>
             <p>
-                {{ $t("installments.remaining") }}: {{ props.remainingAmount }}
-                {{ props.plan.currency }}
+                {{ $t("installments.down_payment") }}:
+                {{ money(props.plan.down_payment_amount, props.plan.currency) }}
+            </p>
+            <p>
+                {{ $t("installments.plan_total") }}:
+                {{ money(props.plan.total_amount, props.plan.currency) }}
+            </p>
+            <p>
+                {{ $t("installments.remaining") }}:
+                {{ money(props.remainingAmount, props.plan.currency) }}
+            </p>
+            <p>
+                {{ $t("installments.installment_count") }}: {{ props.plan.installment_count }} ·
+                {{ $t("installments.interval") }}:
+                {{ $t(`installments.interval_${props.plan.interval}`) }} ·
+                {{ $t("installments.start_date") }}: {{ dateOnly(props.plan.start_date) }}
             </p>
             <p>
                 {{ $t("installments.late_fee_policy") }}: {{ props.plan.late_fee_percent }}% —
                 {{ props.plan.late_fee_grace_days }}
+                {{ $t("installments.late_fee_grace_days") }}
             </p>
         </div>
 
         <div v-if="props.plan.guarantor_name" class="flex flex-col gap-1 text-sm">
             <p class="font-semibold">{{ $t("installments.guarantor") }}</p>
-            <p>{{ props.plan.guarantor_name }}</p>
-            <p v-if="props.plan.guarantor_phone">{{ props.plan.guarantor_phone }}</p>
-            <p v-if="props.plan.guarantor_national_id">{{ props.plan.guarantor_national_id }}</p>
+            <p>{{ $t("installments.guarantor_name") }}: {{ props.plan.guarantor_name }}</p>
+            <p v-if="props.plan.guarantor_phone">
+                {{ $t("installments.guarantor_phone") }}: {{ props.plan.guarantor_phone }}
+            </p>
+            <p v-if="props.plan.guarantor_national_id">
+                {{ $t("installments.guarantor_national_id") }}:
+                {{ props.plan.guarantor_national_id }}
+            </p>
         </div>
 
         <table class="w-full text-sm">
@@ -97,13 +119,32 @@ const props = defineProps<{
             <tbody>
                 <tr v-for="row in props.rows" :key="row.number" class="border-t">
                     <td class="py-2">{{ row.number }}</td>
-                    <td class="py-2">{{ row.due_date }}</td>
-                    <td class="py-2">{{ row.amount }} {{ props.plan.currency }}</td>
-                    <td class="py-2">{{ row.status }}</td>
+                    <td class="py-2">{{ dateOnly(row.due_date) }}</td>
+                    <td class="py-2">{{ money(row.amount, props.plan.currency) }}</td>
+                    <td class="py-2">{{ $t(`installments.row_status_${row.status}`) }}</td>
                 </tr>
             </tbody>
         </table>
 
-        <p v-if="props.plan.notes" class="text-sm">{{ props.plan.notes }}</p>
+        <p v-if="props.plan.notes" class="text-sm">
+            {{ $t("installments.notes") }}: {{ props.plan.notes }}
+        </p>
+
+        <div class="grid grid-cols-3 gap-8 pt-10 text-sm">
+            <div>
+                <p>{{ $t("installments.signature_customer") }}</p>
+                <p class="mt-10 border-t border-slate-400 pt-1">{{ props.plan.customer_name }}</p>
+            </div>
+            <div>
+                <p>{{ $t("installments.signature_guarantor") }}</p>
+                <p class="mt-10 border-t border-slate-400 pt-1">
+                    {{ props.plan.guarantor_name ?? "—" }}
+                </p>
+            </div>
+            <div>
+                <p>{{ $t("installments.signature_shop") }}</p>
+                <p class="mt-10 border-t border-slate-400 pt-1">{{ props.business.name }}</p>
+            </div>
+        </div>
     </div>
 </template>

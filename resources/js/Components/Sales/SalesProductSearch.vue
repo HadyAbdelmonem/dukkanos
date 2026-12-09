@@ -11,6 +11,7 @@ import type { LookupProduct } from "./salesTypes";
 // remains the fallback.
 const props = defineProps<{
     businessId: number;
+    warehouseId?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -34,8 +35,12 @@ async function run(): Promise<void> {
     searching.value = true;
     error.value = null;
     try {
+        const params = new URLSearchParams({ q });
+        if (props.warehouseId !== null && props.warehouseId !== undefined) {
+            params.set("warehouse_id", String(props.warehouseId));
+        }
         const response = await fetch(
-            `/businesses/${props.businessId}/sales/invoices/product-lookup?q=${encodeURIComponent(q)}`,
+            `/businesses/${props.businessId}/sales/invoices/product-lookup?${params.toString()}`,
             { headers: { Accept: "application/json" } },
         );
         if (!response.ok) {
@@ -102,6 +107,9 @@ onUnmounted(() => {
                     </span>
                     <span v-if="product.unit_name" class="text-slate-600">
                         · {{ product.unit_name }}
+                    </span>
+                    <span v-if="product.available_qty !== null" class="text-slate-600">
+                        · {{ $t("sales.available_in_warehouse") }}: {{ product.available_qty }}
                     </span>
                 </button>
             </li>

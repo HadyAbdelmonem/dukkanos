@@ -72,6 +72,15 @@ function mountShow(productUnits: ProductUnitRow[]) {
             relationships: [],
             relationshipTypes: ["substitute", "complement", "accessory", "compatible", "upgrade"],
             suppliers: [],
+            stock_balances: [],
+            canUpdate: true,
+            canArchive: true,
+            canManagePrices: true,
+            canViewPriceHistory: true,
+            canUploadImages: true,
+            canDeleteImages: true,
+            canManageSupplierPrices: true,
+            canViewStock: true,
             supplier_prices: {
                 summary: {
                     last_from_supplier: null,

@@ -7,6 +7,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { dateOnly, money, quantity } from "../../../Components/Sales/salesFormat";
@@ -58,7 +59,10 @@ type CartLine = {
     variant_id: number | null;
     unit_id: number | null;
     unit_quantity: string;
-    discount_percent: string;
+    discount_type: "percent" | "amount";
+    discount_value: string;
+    unit_price_override: string;
+    price_edited: boolean;
     is_tax_inclusive: boolean | null;
     cable_roll_id: number | null;
     use_last_price: boolean;
@@ -78,6 +82,9 @@ type StoredLine = {
     unit_id: number | null;
     unit_quantity: string;
     discount_percent: string;
+    discount_amount?: string | null;
+    discount_type?: string | null;
+    unit_price_override?: string | null;
     is_tax_inclusive: boolean;
     cable_roll_id: number | null;
     use_last_price: boolean;
@@ -93,7 +100,10 @@ type Draft = {
     customer_id: number;
     warehouse_id: number | null;
     branch_id: number | null;
+    salesperson_id?: number | null;
     discount_amount: string;
+    invoice_discount_type?: string | null;
+    invoice_discount_value?: string | null;
     is_tax_inclusive: boolean;
     subtotal_amount: string;
     tax_amount: string;
@@ -155,7 +165,15 @@ type SplitInput = {
 
 const props = defineProps<{
     business: { id: number; name: string };
-    customers: { id: number; name: string; code: string; is_walk_in: boolean }[];
+    customers: {
+        id: number;
+        name: string;
+        code: string;
+        phone?: string | null;
+        is_walk_in: boolean;
+    }[];
+    salespeople?: { id: number; name: string }[];
+    canEditPrice?: boolean;
     walkInCustomer: { id: number; name: string; code: string; is_walk_in: boolean };
     warehouses: { id: number; name: string }[];
     branches: { id: number; name_ar: string }[];
@@ -186,7 +204,11 @@ function storedToCart(line: StoredLine): CartLine {
         variant_id: line.variant_id,
         unit_id: line.unit_id,
         unit_quantity: line.unit_quantity,
-        discount_percent: line.discount_percent,
+        discount_type: line.discount_type === "amount" ? "amount" : "percent",
+        discount_value:
+            line.discount_type === "amount" ? (line.discount_amount ?? "0") : line.discount_percent,
+        unit_price_override: line.unit_price_override ?? "",
+        price_edited: Boolean(line.unit_price_override),
         is_tax_inclusive: line.is_tax_inclusive,
         cable_roll_id: line.cable_roll_id,
         use_last_price: line.use_last_price ?? false,
@@ -224,7 +246,13 @@ const warehouseId = ref<number | null>(
     props.activeCart?.warehouse_id ?? props.warehouses[0]?.id ?? null,
 );
 const branchId = ref<number | null>(props.activeCart?.branch_id ?? null);
-const invoiceDiscountAmount = ref<string>(props.activeCart?.discount_amount ?? "0");
+const invoiceDiscountType = ref<"percent" | "amount">(
+    props.activeCart?.invoice_discount_type === "percent" ? "percent" : "amount",
+);
+const invoiceDiscountAmount = ref<string>(
+    props.activeCart?.invoice_discount_value ?? props.activeCart?.discount_amount ?? "0",
+);
+const salespersonId = ref<number | null>(props.activeCart?.salesperson_id ?? null);
 const isTaxInclusive = ref<boolean>(props.activeCart?.is_tax_inclusive ?? false);
 const notes = ref<string>(props.activeCart?.notes ?? "");
 const savedDraftId = ref<number | null>(props.activeCart?.id ?? null);
@@ -239,7 +267,9 @@ function snapshot(): string {
             variant_id: line.variant_id,
             unit_id: line.unit_id,
             unit_quantity: line.unit_quantity,
-            discount_percent: line.discount_percent,
+            discount_type: line.discount_type,
+            discount_value: line.discount_value,
+            unit_price_override: line.price_edited ? line.unit_price_override : "",
             is_tax_inclusive: line.is_tax_inclusive,
             cable_roll_id: line.cable_roll_id,
             use_last_price: line.use_last_price,
@@ -247,6 +277,8 @@ function snapshot(): string {
         customer_id: customerId.value,
         warehouse_id: warehouseId.value,
         branch_id: branchId.value,
+        salesperson_id: salespersonId.value,
+        invoice_discount_type: invoiceDiscountType.value,
         invoice_discount_amount: invoiceDiscountAmount.value,
         is_tax_inclusive: isTaxInclusive.value,
         notes: notes.value,
@@ -266,6 +298,24 @@ function csrfToken(): string {
     return match !== undefined ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : "";
 }
 
+function linePayload(line: CartLine): Record<string, unknown> {
+    return {
+        product_id: line.product_id,
+        variant_id: line.variant_id,
+        unit_id: line.unit_id,
+        unit_quantity: line.unit_quantity,
+        discount_type: line.discount_type,
+        ...(line.discount_type === "percent"
+            ? { discount_percent: line.discount_value === "" ? "0" : line.discount_value }
+            : { discount_amount: line.discount_value === "" ? "0" : line.discount_value }),
+        unit_price_override:
+            line.price_edited && line.unit_price_override !== "" ? line.unit_price_override : null,
+        is_tax_inclusive: line.is_tax_inclusive,
+        cable_roll_id: line.cable_roll_id,
+        use_last_price: line.use_last_price,
+    };
+}
+
 async function fetchPreview(): Promise<void> {
     if (cart.value.length === 0) {
         preview.value = null;
@@ -283,16 +333,10 @@ async function fetchPreview(): Promise<void> {
             body: JSON.stringify({
                 customer_id: customerId.value,
                 warehouse_id: warehouseId.value,
-                lines: cart.value.map((line) => ({
-                    product_id: line.product_id,
-                    variant_id: line.variant_id,
-                    unit_id: line.unit_id,
-                    unit_quantity: line.unit_quantity,
-                    discount_percent: line.discount_percent,
-                    is_tax_inclusive: line.is_tax_inclusive,
-                    use_last_price: line.use_last_price,
-                })),
-                invoice_discount_amount: invoiceDiscountAmount.value,
+                lines: cart.value.map(linePayload),
+                invoice_discount_type: invoiceDiscountType.value,
+                invoice_discount_value:
+                    invoiceDiscountAmount.value === "" ? "0" : invoiceDiscountAmount.value,
                 is_tax_inclusive: isTaxInclusive.value,
             }),
         });
@@ -345,9 +389,13 @@ function schedulePreview(): void {
     previewTimer = setTimeout(() => void fetchPreview(), 400);
 }
 
-watch([cart, customerId, invoiceDiscountAmount, isTaxInclusive], () => schedulePreview(), {
-    deep: true,
-});
+watch(
+    [cart, customerId, invoiceDiscountAmount, invoiceDiscountType, isTaxInclusive],
+    () => schedulePreview(),
+    {
+        deep: true,
+    },
+);
 
 // Last sale price per customer (F8.4):
 // fetched per line when its product/unit
@@ -481,7 +529,10 @@ function addProduct(product: LookupProduct, unit: LookupUnit | undefined, quanti
         variant_id: null,
         unit_id: unit?.unit_id ?? null,
         unit_quantity: quantity,
-        discount_percent: "0",
+        discount_type: "percent",
+        discount_value: "0",
+        unit_price_override: "",
+        price_edited: false,
         is_tax_inclusive: null,
         cable_roll_id: null,
         use_last_price: false,
@@ -582,7 +633,10 @@ async function tryScaleBarcode(code: string): Promise<void> {
                 variant_id: null,
                 unit_id: data.unit_id,
                 unit_quantity: quantity,
-                discount_percent: "0",
+                discount_type: "percent",
+                discount_value: "0",
+                unit_price_override: "",
+                price_edited: false,
                 is_tax_inclusive: null,
                 cable_roll_id: null,
                 product_name: data.product_name,
@@ -657,20 +711,14 @@ async function saveCart(): Promise<boolean> {
         customer_id: customerId.value,
         warehouse_id: warehouseId.value,
         branch_id: branchId.value,
-        invoice_discount_amount: invoiceDiscountAmount.value,
+        salesperson_id: salespersonId.value,
+        invoice_discount_type: invoiceDiscountType.value,
+        invoice_discount_value:
+            invoiceDiscountAmount.value === "" ? "0" : invoiceDiscountAmount.value,
         is_tax_inclusive: isTaxInclusive.value,
         notes: notes.value,
         approval: approval.value,
-        lines: cart.value.map((line) => ({
-            product_id: line.product_id,
-            variant_id: line.variant_id,
-            unit_id: line.unit_id,
-            unit_quantity: line.unit_quantity,
-            discount_percent: line.discount_percent,
-            is_tax_inclusive: line.is_tax_inclusive,
-            cable_roll_id: line.cable_roll_id,
-            use_last_price: line.use_last_price,
-        })),
+        lines: cart.value.map(linePayload),
     };
     try {
         const url =
@@ -719,6 +767,8 @@ function newCart(): void {
     cart.value = [];
     customerId.value = props.walkInCustomer.id;
     invoiceDiscountAmount.value = "0";
+    invoiceDiscountType.value = "amount";
+    salespersonId.value = null;
     isTaxInclusive.value = false;
     notes.value = "";
     savedDraftId.value = null;
@@ -943,19 +993,34 @@ onUnmounted(() => {
             </SalesPageHeader>
 
             <div class="flex flex-wrap gap-2">
-                <label class="flex flex-col gap-1 text-sm">
+                <div class="flex min-w-56 flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}
+                    <SalesEntitySearch
+                        :model-value="customerId"
+                        :placeholder="$t('sales.customer_search_placeholder')"
+                        :options="
+                            props.customers.map((customer) => ({
+                                id: customer.id,
+                                label: customer.name,
+                                sublabel: customer.phone ?? customer.code,
+                            }))
+                        "
+                        @update:model-value="customerId = $event ?? props.walkInCustomer.id"
+                    />
+                </div>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.salesperson") }}
                     <select
-                        v-model="customerId"
+                        v-model="salespersonId"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
+                        <option :value="null">—</option>
                         <option
-                            v-for="customer in props.customers"
-                            :key="customer.id"
-                            :value="customer.id"
+                            v-for="person in props.salespeople ?? []"
+                            :key="person.id"
+                            :value="person.id"
                         >
-                            {{ customer.name }}
-                            <span v-if="customer.is_walk_in">({{ customer.code }})</span>
+                            {{ person.name }}
                         </option>
                     </select>
                 </label>
@@ -1125,20 +1190,43 @@ onUnmounted(() => {
                                     />
                                 </td>
                                 <td class="px-4 py-2">
-                                    <input
-                                        v-model="line.discount_percent"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :aria-label="$t('sales.line_discount')"
-                                        class="w-16 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                    />
+                                    <span class="flex items-center gap-1">
+                                        <select
+                                            v-model="line.discount_type"
+                                            :aria-label="$t('sales.line_discount')"
+                                            class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                                        >
+                                            <option value="percent">
+                                                {{ $t("sales.discount_type_percent") }}
+                                            </option>
+                                            <option value="amount">
+                                                {{ $t("sales.discount_type_amount") }}
+                                            </option>
+                                        </select>
+                                        <input
+                                            v-model="line.discount_value"
+                                            type="text"
+                                            inputmode="decimal"
+                                            :aria-label="$t('sales.line_discount')"
+                                            class="w-16 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                        />
+                                    </span>
                                 </td>
                                 <td class="px-4 py-2">
-                                    {{
-                                        preview?.lines[index]
-                                            ? money(preview.lines[index].unit_price)
-                                            : "—"
-                                    }}
+                                    <input
+                                        v-model="line.unit_price_override"
+                                        type="text"
+                                        inputmode="decimal"
+                                        :disabled="!props.canEditPrice"
+                                        :aria-label="$t('sales.unit_price')"
+                                        :placeholder="
+                                            preview?.lines[index]
+                                                ? preview.lines[index].unit_price
+                                                : ''
+                                        "
+                                        class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+                                        @input="line.price_edited = line.unit_price_override !== ''"
+                                    />
                                 </td>
                                 <td class="px-4 py-2">
                                     {{
@@ -1212,11 +1300,26 @@ onUnmounted(() => {
             <div class="flex flex-wrap items-center gap-4">
                 <label class="flex items-center gap-2">
                     {{ $t("sales.invoice_discount") }}
+                    <select
+                        v-model="invoiceDiscountType"
+                        class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                    >
+                        <option value="percent">{{ $t("sales.discount_type_percent") }}</option>
+                        <option value="amount">{{ $t("sales.discount_type_amount") }}</option>
+                    </select>
                     <input
                         v-model="invoiceDiscountAmount"
                         type="text"
                         inputmode="decimal"
                         class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+                    {{ $t("sales.notes") }}
+                    <input
+                        v-model="notes"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
                 <label class="flex items-center gap-2">

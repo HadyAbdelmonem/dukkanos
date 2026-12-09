@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  * F8.1 engine — a posted invoice is
  * immutable and refuses.
  *
- * @param  array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
+ * @param  array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, payment_type?: string, paid_amount?: string|null, due_date?: string|null, due_date?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
  */
 final class UpdateSalesInvoiceAction extends Action
 {
@@ -41,7 +41,7 @@ final class UpdateSalesInvoiceAction extends Action
     {
         /** @var Business $business */
         /** @var SalesInvoice $invoice */
-        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 
@@ -283,6 +283,11 @@ final class UpdateSalesInvoiceAction extends Action
                 'exchange_rate' => $exchangeRate,
                 'salesperson_id' => $salespersonId,
                 'notes' => $data['notes'] ?? $invoice->notes,
+                'due_date' => $paymentType === SalesInvoice::PAYMENT_CASH
+                    ? null
+                    : (array_key_exists('due_date', $data)
+                        ? (($data['due_date'] ?? null) !== null && $data['due_date'] !== '' ? (string) $data['due_date'] : null)
+                        : $invoice->due_date?->toDateString()),
             ]);
 
             $invoice->lines()->delete();

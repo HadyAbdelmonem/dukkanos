@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
 
 // Edit a recurring expense template (F9.3, E9.6). The edit
 // applies to FUTURE occurrences only — already generated
@@ -11,6 +13,7 @@ interface Template {
     gl_account_id: number;
     branch_id: number | null;
     supplier_id: number | null;
+    default_cash_account_id: number | null;
     amount: string;
     tax_amount: string;
     frequency: string;
@@ -26,12 +29,14 @@ const props = defineProps<{
     categories: { id: number; code: string; name_ar: string; name_en: string }[];
     branches: { id: number; name_ar: string }[];
     suppliers: { id: number; name: string }[];
+    payAccounts?: { id: number; name_ar: string; name_en: string; currency: string }[];
 }>();
 
 const form = useForm({
     gl_account_id: props.template.gl_account_id,
     branch_id: props.template.branch_id ?? "",
     supplier_id: props.template.supplier_id ?? "",
+    default_cash_account_id: props.template.default_cash_account_id ?? "",
     amount: props.template.amount,
     tax_amount: props.template.tax_amount,
     frequency: props.template.frequency,
@@ -41,11 +46,39 @@ const form = useForm({
     notes: props.template.notes ?? "",
 });
 
+// Upcoming generation preview (Batch D): the next occurrence
+// dates from next_due_at, mirroring the server calendar math.
+const upcomingDates = computed<string[]>(() => {
+    if (!form.next_due_at) return [];
+    const dates: string[] = [];
+    let due = new Date(`${form.next_due_at}T00:00:00`);
+    const interval = Math.max(1, Number(form.interval) || 1);
+    while (dates.length < 5) {
+        const iso = due.toISOString().slice(0, 10);
+        if (form.ends_at && iso > form.ends_at) break;
+        dates.push(iso);
+        const next = new Date(due);
+        if (form.frequency === "weekly") next.setDate(next.getDate() + 7 * interval);
+        else if (form.frequency === "yearly") next.setFullYear(next.getFullYear() + interval);
+        else {
+            const day = next.getDate();
+            next.setDate(1);
+            next.setMonth(next.getMonth() + interval);
+            const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+            next.setDate(Math.min(day, lastDay));
+        }
+        due = next;
+    }
+    return dates;
+});
+
 function submit() {
     form.transform((data) => ({
         gl_account_id: data.gl_account_id,
         branch_id: data.branch_id === "" ? null : Number(data.branch_id),
         supplier_id: data.supplier_id === "" ? null : Number(data.supplier_id),
+        default_cash_account_id:
+            data.default_cash_account_id === "" ? null : Number(data.default_cash_account_id),
         amount: data.amount,
         tax_amount: data.tax_amount === "" ? null : data.tax_amount,
         frequency: data.frequency,
@@ -110,6 +143,7 @@ function submit() {
                                 {{ branch.name_ar }}
                             </option>
                         </select>
+                        <FieldError :message="form.errors.branch_id" />
                     </div>
                     <div>
                         <label for="supplier_id" class="block text-sm font-medium text-slate-700">
@@ -129,6 +163,7 @@ function submit() {
                                 {{ supplier.name }}
                             </option>
                         </select>
+                        <FieldError :message="form.errors.supplier_id" />
                     </div>
                 </div>
 
@@ -183,6 +218,7 @@ function submit() {
                             <option value="monthly">{{ $t("expenses.monthly") }}</option>
                             <option value="yearly">{{ $t("expenses.yearly") }}</option>
                         </select>
+                        <FieldError :message="form.errors.frequency" />
                     </div>
                     <div>
                         <label for="interval" class="block text-sm font-medium text-slate-700">
@@ -236,6 +272,40 @@ function submit() {
                 </div>
 
                 <div>
+                    <label
+                        for="default_cash_account_id"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("expenses.default_cash_account") }}
+                    </label>
+                    <select
+                        id="default_cash_account_id"
+                        v-model="form.default_cash_account_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">—</option>
+                        <option
+                            v-for="account in props.payAccounts ?? []"
+                            :key="account.id"
+                            :value="account.id"
+                        >
+                            {{ account.name_ar }} · {{ account.currency }}
+                        </option>
+                    </select>
+                    <FieldError :message="form.errors.default_cash_account_id" />
+                </div>
+
+                <div
+                    v-if="upcomingDates.length > 0"
+                    class="rounded-lg border border-slate-200 p-3 text-sm"
+                >
+                    <p class="font-medium text-slate-700">
+                        {{ $t("expenses.upcoming_dates") }}
+                    </p>
+                    <p class="mt-1 text-slate-600">{{ upcomingDates.join(" · ") }}</p>
+                </div>
+
+                <div>
                     <label for="notes" class="block text-sm font-medium text-slate-700">
                         {{ $t("expenses.notes") }}
                     </label>
@@ -245,6 +315,7 @@ function submit() {
                         rows="2"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.notes" />
                 </div>
 
                 <button

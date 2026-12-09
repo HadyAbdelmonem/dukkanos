@@ -58,7 +58,11 @@ final class UpdateProductRequest extends FormRequest
             'reorder_quantity' => ['nullable', 'numeric', 'min:0'],
             'weight_kg' => ['nullable', 'numeric', 'min:0'],
             'volume_m3' => ['nullable', 'numeric', 'min:0'],
-            'default_supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'default_supplier_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('suppliers', 'id')->where('business_id', $businessId),
+            ],
         ];
     }
 }

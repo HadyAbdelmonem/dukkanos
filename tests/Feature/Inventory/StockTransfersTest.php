@@ -325,7 +325,7 @@ it('renders the transfers pages and refuses a user without stock.manage', functi
     actingAs($owner);
 });
 
-it('lists the active products for the picker and hides archived ones', function (): void {
+it('does not send the full product list; the live lookup hides archived ones', function (): void {
     [$business] = stockTransfersBusiness();
 
     $product = createProduct([
@@ -344,8 +344,11 @@ it('lists the active products for the picker and hides archived ones', function 
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Business/Inventory/TransferCreate')
-            ->has('products', 1)
-            ->where('products.0.id', (int) $product->getKey())
-            ->where('products.0.name_ar', 'لمبة LED')
-            ->where('products.0.sku', 'LED-9W'));
+            ->missing('products'));
+
+    get("/businesses/{$business->getKey()}/catalog/product-lookup?q=".urlencode('لمبة'))
+        ->assertOk()
+        ->assertJsonCount(1, 'products')
+        ->assertJsonPath('products.0.id', (int) $product->getKey())
+        ->assertJsonPath('products.0.sku', 'LED-9W');
 });

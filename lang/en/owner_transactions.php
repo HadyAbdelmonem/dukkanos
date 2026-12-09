@@ -51,4 +51,5 @@ return [
     'already_reversed' => 'The record is already reversed.',
     'reverse_reason_required' => 'A reversal reason is required.',
     'journal_missing' => 'The journal is missing.',
+    'print_voucher' => 'Print voucher',
 ];

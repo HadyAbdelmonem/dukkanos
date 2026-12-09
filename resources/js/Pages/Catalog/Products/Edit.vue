@@ -24,6 +24,7 @@ const props = defineProps<{
     };
     categories: { id: number; name_ar: string }[];
     brands: { id: number; name: string }[];
+    suppliers: { id: number; name: string }[];
 }>();
 
 const form = useForm({
@@ -40,12 +41,14 @@ const form = useForm({
     reorder_quantity: props.product.reorder_quantity,
     weight_kg: props.product.weight_kg,
     volume_m3: props.product.volume_m3,
+    default_supplier_id: (props.product.default_supplier_id ?? "") as string | number,
 });
 
 function submit(): void {
     form.transform((data) => ({
         ...data,
         brand_id: data.brand_id === "" ? null : data.brand_id,
+        default_supplier_id: data.default_supplier_id === "" ? null : data.default_supplier_id,
     })).patch(`/businesses/${props.business.id}/products/${props.product.id}`);
 }
 </script>
@@ -122,7 +125,7 @@ function submit(): void {
                             v-model="form.brand_id"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            <option value="">{{ $t("catalog.no_supplier") }}</option>
+                            <option value="">{{ $t("catalog.no_brand") }}</option>
                             <option v-for="brand in brands" :key="brand.id" :value="brand.id">
                                 {{ brand.name }}
                             </option>
@@ -217,6 +220,31 @@ function submit(): void {
                         </select>
                         <p v-if="form.errors.product_type" class="mt-1 text-sm text-red-600">
                             {{ form.errors.product_type }}
+                        </p>
+                    </div>
+                    <div>
+                        <label
+                            for="default_supplier_id"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("catalog.default_supplier") }}
+                        </label>
+                        <select
+                            id="default_supplier_id"
+                            v-model="form.default_supplier_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("catalog.no_supplier") }}</option>
+                            <option
+                                v-for="supplier in suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.default_supplier_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.default_supplier_id }}
                         </p>
                     </div>
                     <div>

@@ -62,6 +62,7 @@ const props = defineProps<{
         total_amount: string;
         currency: string;
         notes: string | null;
+        delivery_date?: string | null;
         confirmed_at: string | null;
         cancelled_at: string | null;
         cancel_reason: string | null;
@@ -258,6 +259,9 @@ const depositsTotal = computed(() =>
                 class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
             >
                 <p>{{ $t("sales.customer") }}: {{ props.order.customer?.name }}</p>
+                <p v-if="props.order.delivery_date">
+                    {{ $t("sales.delivery_date") }}: {{ props.order.delivery_date.slice(0, 10) }}
+                </p>
                 <p v-if="props.order.branch">
                     {{ $t("sales.branch") }}: {{ props.order.branch.name_ar }}
                 </p>

@@ -13,6 +13,8 @@ const props = defineProps<{
         name: string;
         phone: string | null;
         tax_id: string | null;
+        bank_account: string | null;
+        group_name: string | null;
         payment_terms_days: number;
         status: string;
         notes: string | null;
@@ -50,6 +52,8 @@ const form = useForm({
     name: props.supplier.name,
     phone: props.supplier.phone ?? "",
     tax_id: props.supplier.tax_id ?? "",
+    bank_account: props.supplier.bank_account ?? "",
+    group_name: props.supplier.group_name ?? "",
     payment_terms_days: String(props.supplier.payment_terms_days),
     status: props.supplier.status,
     notes: props.supplier.notes ?? "",
@@ -69,6 +73,12 @@ const form = useForm({
         is_default: a.is_default,
     })),
 });
+
+// Inline errors for every field, including nested
+// contact/address rows (Batch B).
+function fieldError(key: string): string | undefined {
+    return (form.errors as Record<string, string | undefined>)[key];
+}
 
 function addContact(): void {
     form.contacts.push({ name: "", role: "", phone: "", email: "", is_primary: false });
@@ -113,6 +123,12 @@ function submit(): void {
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submit"
             >
+                <p class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                    {{ $t("parties.supplier_opening_balance") }}:
+                    {{ props.supplier.opening_balance }} —
+                    {{ $t("parties.opening_balance_not_editable") }}
+                </p>
+
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">
@@ -155,6 +171,39 @@ function submit(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="form.errors.tax_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.tax_id }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="bank_account" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.supplier_bank_account") }}
+                        </label>
+                        <input
+                            id="bank_account"
+                            v-model="form.bank_account"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.bank_account" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.bank_account }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="group_name" class="block text-sm font-medium text-slate-700">
+                            {{ $t("parties.supplier_group") }}
+                        </label>
+                        <input
+                            id="group_name"
+                            v-model="form.group_name"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="form.errors.group_name" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.group_name }}
+                        </p>
                     </div>
 
                     <div>
@@ -171,6 +220,9 @@ function submit(): void {
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="form.errors.payment_terms_days" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.payment_terms_days }}
+                        </p>
                     </div>
 
                     <div>
@@ -185,6 +237,9 @@ function submit(): void {
                             <option value="active">{{ $t("parties.supplier_active") }}</option>
                             <option value="blocked">{{ $t("parties.supplier_blocked") }}</option>
                         </select>
+                        <p v-if="form.errors.status" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.status }}
+                        </p>
                     </div>
 
                     <div class="sm:col-span-2">
@@ -196,6 +251,9 @@ function submit(): void {
                             v-model="form.notes"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         ></textarea>
+                        <p v-if="form.errors.notes" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.notes }}
+                        </p>
                     </div>
 
                     <div>
@@ -208,11 +266,20 @@ function submit(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="form.errors.tags" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.tags }}
+                        </p>
+                        <p v-if="fieldError('tags.0')" class="mt-1 text-sm text-red-600">
+                            {{ fieldError("tags.0") }}
+                        </p>
                     </div>
                 </div>
 
                 <div class="flex flex-col gap-3">
                     <h2 class="text-base font-semibold">{{ $t("parties.supplier_contacts") }}</h2>
+                    <p v-if="fieldError('contacts')" class="text-sm text-red-600">
+                        {{ fieldError("contacts") }}
+                    </p>
                     <div
                         v-for="(contact, index) in form.contacts"
                         :key="index"
@@ -227,6 +294,12 @@ function submit(): void {
                                     required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`contacts.${index}.name`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`contacts.${index}.name`) }}
+                                </p>
                             </label>
                             <label class="block text-sm font-medium text-slate-700">
                                 {{ $t("parties.customer_contact_role") }}
@@ -235,6 +308,12 @@ function submit(): void {
                                     type="text"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`contacts.${index}.role`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`contacts.${index}.role`) }}
+                                </p>
                             </label>
                             <label class="block text-sm font-medium text-slate-700">
                                 {{ $t("parties.customer_contact_phone") }}
@@ -244,6 +323,12 @@ function submit(): void {
                                     required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`contacts.${index}.phone`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`contacts.${index}.phone`) }}
+                                </p>
                             </label>
                             <label class="block text-sm font-medium text-slate-700">
                                 {{ $t("parties.customer_contact_email") }}
@@ -252,6 +337,12 @@ function submit(): void {
                                     type="email"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`contacts.${index}.email`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`contacts.${index}.email`) }}
+                                </p>
                             </label>
                         </div>
                         <div class="flex items-center justify-between gap-2">
@@ -264,6 +355,12 @@ function submit(): void {
                                     type="checkbox"
                                     class="h-4 w-4"
                                 />
+                                <p
+                                    v-if="fieldError(`contacts.${index}.is_primary`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`contacts.${index}.is_primary`) }}
+                                </p>
                             </label>
                             <button
                                 type="button"
@@ -285,6 +382,9 @@ function submit(): void {
 
                 <div class="flex flex-col gap-3">
                     <h2 class="text-base font-semibold">{{ $t("parties.supplier_addresses") }}</h2>
+                    <p v-if="fieldError('addresses')" class="text-sm text-red-600">
+                        {{ fieldError("addresses") }}
+                    </p>
                     <div
                         v-for="(address, index) in form.addresses"
                         :key="index"
@@ -299,6 +399,12 @@ function submit(): void {
                                     required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`addresss.${index}.label`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`addresss.${index}.label`) }}
+                                </p>
                             </label>
                             <label class="block text-sm font-medium text-slate-700">
                                 {{ $t("parties.customer_address_governorate") }}
@@ -307,6 +413,12 @@ function submit(): void {
                                     type="text"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`addresss.${index}.governorate`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`addresss.${index}.governorate`) }}
+                                </p>
                             </label>
                             <label class="block text-sm font-medium text-slate-700">
                                 {{ $t("parties.customer_address_city") }}
@@ -315,6 +427,12 @@ function submit(): void {
                                     type="text"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`addresss.${index}.city`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`addresss.${index}.city`) }}
+                                </p>
                             </label>
                             <label class="block text-sm font-medium text-slate-700">
                                 {{ $t("parties.customer_address") }}
@@ -323,6 +441,12 @@ function submit(): void {
                                     type="text"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <p
+                                    v-if="fieldError(`addresss.${index}.address`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`addresss.${index}.address`) }}
+                                </p>
                             </label>
                         </div>
                         <div class="flex items-center justify-between gap-2">
@@ -335,6 +459,12 @@ function submit(): void {
                                     type="checkbox"
                                     class="h-4 w-4"
                                 />
+                                <p
+                                    v-if="fieldError(`addresss.${index}.is_default`)"
+                                    class="mt-1 text-sm text-red-600"
+                                >
+                                    {{ fieldError(`addresss.${index}.is_default`) }}
+                                </p>
                             </label>
                             <button
                                 type="button"

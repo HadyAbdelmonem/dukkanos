@@ -23,9 +23,14 @@ return [
         'quarantine' => 'حجر صحي / معيب',
         'damaged' => 'تالف',
         'in_transit' => 'قيد النقل',
+        'consignment' => 'أمانة',
     ],
     'statuses' => [
         'active' => 'نشط',
         'archived' => 'مؤرشف',
     ],
+    'supplier' => 'المورّد (صاحب بضاعة الأمانة)',
+    'choose_supplier' => 'اختر المورّد',
+    'search' => 'ابحث باسم المخزن',
+    'no_warehouses' => 'لا توجد مخازن مطابقة.',
 ];

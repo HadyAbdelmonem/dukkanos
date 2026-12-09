@@ -17,7 +17,7 @@ use App\Shared\Audit\AuditLogger;
  * `allowed_methods` and the payments engine
  * join on.
  *
- * @param  array{name_ar?: string, name_en?: string, icon?: string|null, color?: string|null, allowed_transaction_types?: array<int, string>|null, default_account_id?: int|null, requires_reference?: bool, requires_attachment?: bool, split_eligible?: bool, is_manual_entry?: bool, branch_ids?: array<int, int>|null}  $data
+ * @param  array{name_ar?: string, name_en?: string, icon?: string|null, color?: string|null, allowed_transaction_types?: array<int, string>|null, default_account_id?: int|null, requires_reference?: bool, requires_attachment?: bool, split_eligible?: bool, is_manual_entry?: bool, is_active?: bool, branch_ids?: array<int, int>|null}  $data
  * @param  array<int, int>|null  $allowedAccountIds
  */
 final class UpdatePaymentMethodAction extends Action
@@ -48,6 +48,7 @@ final class UpdatePaymentMethodAction extends Action
             'requires_attachment' => $data['requires_attachment'] ?? $method->requires_attachment,
             'split_eligible' => $data['split_eligible'] ?? $method->split_eligible,
             'is_manual_entry' => $data['is_manual_entry'] ?? $method->is_manual_entry,
+            'is_active' => $data['is_active'] ?? $method->is_active,
             'branch_ids' => array_key_exists('branch_ids', $data) ? $data['branch_ids'] : $method->branch_ids,
         ]);
 

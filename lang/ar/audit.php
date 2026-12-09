@@ -33,6 +33,8 @@ return [
     'previous' => 'السابق',
     'next' => 'التالي',
     'total' => 'إجمالي الأحداث',
+    'export_csv' => 'تصدير CSV',
+    'export_cap' => 'التصدير يشمل أحدث :count حدث مطابق للفلاتر كحد أقصى.',
     'actions' => [
         'auth.login' => 'تسجيل دخول',
         'auth.login_failed' => 'محاولة دخول فاشلة',

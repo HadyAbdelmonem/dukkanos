@@ -37,4 +37,6 @@ return [
     'allowed_account_foreign' => 'أحد الحسابات المسموحة لا ينتمي إلى هذا النشاط.',
     'default_account_not_allowed' => 'الحساب الافتراضي يجب أن يكون من الحسابات المسموحة.',
     'branch_foreign' => 'أحد الفروع لا ينتمي إلى هذا النشاط.',
+    'search_document' => 'ابحث بالكود أو الاسم…',
+    'clear_filters' => 'مسح الفلاتر',
 ];

@@ -2,6 +2,8 @@
 import { Link, useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import FieldError from "../../../Components/FieldError.vue";
 
 // The backup management center (F12.11): history, "Backup now",
 // pause/resume, manual download, and the restore workflow.
@@ -90,6 +92,35 @@ function disconnectDrive(): void {
     }
 
     disconnectForm.post(`/businesses/${props.business.id}/backups/drive/disconnect`);
+}
+
+// Arabic status badges (Settings/rest Batch C): known statuses
+// translate via backups.status_*; an unknown future status falls
+// back to its raw value rather than a missing-key string.
+const knownStatuses = [
+    "pending",
+    "running",
+    "succeeded",
+    "failed",
+    "missed",
+    "verifying",
+    "restoring",
+    "rolled_back",
+];
+
+function statusLabel(status: string): string {
+    return knownStatuses.includes(status) ? trans(`backups.status_${status}`) : status;
+}
+
+function statusClass(status: string): string {
+    const base = "rounded-full px-2 py-0.5 text-xs font-medium ";
+    if (status === "succeeded") {
+        return base + "bg-green-100 text-green-800";
+    }
+    if (status === "failed" || status === "missed" || status === "rolled_back") {
+        return base + "bg-red-100 text-red-800";
+    }
+    return base + "bg-amber-100 text-amber-800";
 }
 
 function testDrive(): void {
@@ -206,6 +237,7 @@ function testDrive(): void {
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <FieldError :message="approvalForm.errors.approval_ref" />
                             <p class="mt-1 text-sm text-slate-500">
                                 {{ $t("backups.drive_approval_hint") }}
                             </p>
@@ -249,7 +281,8 @@ function testDrive(): void {
             </section>
 
             <h2 class="text-base font-semibold">{{ $t("backups.title") }}</h2>
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState v-if="points.length === 0" :title="$t('backups.no_points')" />
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">
@@ -283,7 +316,11 @@ function testDrive(): void {
                             <td class="px-4 py-2 whitespace-nowrap text-slate-500">
                                 {{ point.intended_at }}
                             </td>
-                            <td class="px-4 py-2">{{ point.status }}</td>
+                            <td class="px-4 py-2">
+                                <span :class="statusClass(point.status)">{{
+                                    statusLabel(point.status)
+                                }}</span>
+                            </td>
                             <td class="px-4 py-2">{{ point.size_bytes ?? "—" }}</td>
                             <td class="px-4 py-2">
                                 {{ point.checksum ? point.checksum.slice(0, 12) : "—" }}
@@ -316,13 +353,17 @@ function testDrive(): void {
             </div>
 
             <h2 class="text-base font-semibold">{{ $t("backups.restores") }}</h2>
-            <ul class="flex flex-col gap-3">
+            <EmptyState v-if="restores.length === 0" :title="$t('backups.no_restores')" />
+            <ul v-else class="flex flex-col gap-3">
                 <li
                     v-for="restore in restores"
                     :key="restore.id"
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
-                    {{ restore.created_at }} — {{ restore.status }}
+                    {{ restore.created_at }} —
+                    <span :class="statusClass(restore.status)">{{
+                        statusLabel(restore.status)
+                    }}</span>
                     <span v-if="restore.failure_reason">({{ restore.failure_reason }})</span>
                 </li>
             </ul>

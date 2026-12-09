@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // One internal transfer (F5.8) with its
 // workflow buttons: approve, dispatch,
@@ -19,6 +20,8 @@ interface Transfer {
     dispatched_at: string | null;
     received_at: string | null;
     notes: string | null;
+    transfer_date: string | null;
+    reversal_reason: string | null;
 }
 
 interface LinkedRecordLink {
@@ -39,6 +42,10 @@ const props = defineProps<{
     business: { id: number; name: string };
     transfer: Transfer;
     linkedRecords: LinkedRecordNode | null;
+    canApprove: boolean;
+    canDispatch: boolean;
+    canConfirmReceipt: boolean;
+    canReverse: boolean;
     attachments: { id: number; original_name: string; size: number; created_at: string }[];
     canUpload: boolean;
     canDelete: boolean;
@@ -47,7 +54,7 @@ const props = defineProps<{
 const approveForm = useForm({});
 const dispatchForm = useForm({});
 const receiptForm = useForm({});
-const reverseForm = useForm({});
+const reverseForm = useForm({ reversal_reason: "" });
 
 function approve(): void {
     approveForm.post(
@@ -104,11 +111,26 @@ function deleteAttachment(attachmentId: number): void {
                     ·
                     {{ $t(`internal_transfers.statuses.${props.transfer.status}`) }}
                 </p>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $t("internal_transfers.fee") }}: {{ props.transfer.fee_amount }}
+                    {{ props.transfer.currency }}
+                    <span v-if="props.transfer.transfer_date">
+                        · {{ $t("internal_transfers.transfer_date") }}:
+                        {{ props.transfer.transfer_date }}
+                    </span>
+                </p>
+                <p v-if="props.transfer.notes" class="mt-1 text-sm text-slate-500">
+                    {{ $t("internal_transfers.notes") }}: {{ props.transfer.notes }}
+                </p>
+                <p v-if="props.transfer.reversal_reason" class="mt-1 text-sm text-slate-500">
+                    {{ $t("internal_transfers.reversal_reason") }}:
+                    {{ props.transfer.reversal_reason }}
+                </p>
             </div>
 
             <div class="flex flex-wrap gap-3">
                 <button
-                    v-if="props.transfer.status === 'pending_approval'"
+                    v-if="props.transfer.status === 'pending_approval' && props.canApprove"
                     type="button"
                     :disabled="approveForm.processing"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
@@ -117,7 +139,7 @@ function deleteAttachment(attachmentId: number): void {
                     {{ $t("internal_transfers.approve") }}
                 </button>
                 <button
-                    v-if="props.transfer.status === 'approved'"
+                    v-if="props.transfer.status === 'approved' && props.canDispatch"
                     type="button"
                     :disabled="dispatchForm.processing"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
@@ -126,7 +148,7 @@ function deleteAttachment(attachmentId: number): void {
                     {{ $t("internal_transfers.dispatch") }}
                 </button>
                 <button
-                    v-if="props.transfer.status === 'in_transit'"
+                    v-if="props.transfer.status === 'in_transit' && props.canConfirmReceipt"
                     type="button"
                     :disabled="receiptForm.processing"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
@@ -134,20 +156,66 @@ function deleteAttachment(attachmentId: number): void {
                 >
                     {{ $t("internal_transfers.confirm_receipt") }}
                 </button>
+            </div>
+
+            <form
+                v-if="props.transfer.status === 'completed' && props.canReverse"
+                class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="reverse"
+            >
+                <label class="block min-w-44 flex-1 text-sm font-medium text-slate-700">
+                    {{ $t("internal_transfers.reversal_reason") }}
+                    <input
+                        v-model="reverseForm.reversal_reason"
+                        type="text"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <span
+                        v-if="reverseForm.errors.reversal_reason"
+                        class="mt-1 block text-sm text-red-600"
+                    >
+                        {{ reverseForm.errors.reversal_reason }}
+                    </span>
+                </label>
                 <button
-                    v-if="props.transfer.status === 'completed'"
-                    type="button"
+                    type="submit"
                     :disabled="reverseForm.processing"
                     class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                    @click="reverse"
                 >
                     {{ $t("internal_transfers.reverse") }}
                 </button>
-            </div>
+            </form>
+
+            <p
+                v-for="(error, key) in approveForm.errors"
+                :key="`approve-${key}`"
+                class="text-sm text-red-600"
+            >
+                {{ error }}
+            </p>
+            <p
+                v-for="(error, key) in dispatchForm.errors"
+                :key="`dispatch-${key}`"
+                class="text-sm text-red-600"
+            >
+                {{ error }}
+            </p>
+            <p
+                v-for="(error, key) in receiptForm.errors"
+                :key="`receipt-${key}`"
+                class="text-sm text-red-600"
+            >
+                {{ error }}
+            </p>
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("internal_transfers.attachments") }}</h2>
-                <ul class="mt-3 flex flex-col gap-2 text-sm">
+                <EmptyState
+                    v-if="props.attachments.length === 0"
+                    :title="$t('internal_transfers.no_attachments')"
+                    message=""
+                />
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="attachment in props.attachments"
                         :key="attachment.id"
@@ -164,6 +232,9 @@ function deleteAttachment(attachmentId: number): void {
                         </button>
                     </li>
                 </ul>
+                <span v-if="uploadForm.errors.file" class="mt-2 block text-sm text-red-600">
+                    {{ uploadForm.errors.file }}
+                </span>
                 <form
                     v-if="props.canUpload"
                     class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4"

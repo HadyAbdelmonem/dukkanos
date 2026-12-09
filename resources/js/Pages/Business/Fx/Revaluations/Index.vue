@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../../components/ui/EmptyState.vue";
+import FieldError from "../../../../Components/FieldError.vue";
+import Pagination from "../../../../Components/Pagination.vue";
 
 interface Revaluation {
     id: number;
@@ -18,7 +21,27 @@ interface Revaluation {
 const props = defineProps<{
     business: { id: number; name: string };
     baseCurrency: string;
-    revaluations: Revaluation[];
+    revaluations: {
+        data: Revaluation[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters?: {
+        currency: string | null;
+        status: string | null;
+        date_from: string | null;
+        date_to: string | null;
+    };
+    preview?: {
+        date: string;
+        rows: {
+            currency: string;
+            rate: string;
+            already_run: boolean;
+            lines: { role: string; side: string; amount: string }[];
+            total_debit: string;
+        }[];
+    } | null;
+    canManage?: boolean;
     today: string;
 }>();
 
@@ -44,7 +67,10 @@ function reverse(id: number): void {
                 </p>
             </div>
 
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+            <div
+                v-if="props.canManage"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">{{ $t("fx.run_revaluation") }}</h2>
                 <form
                     class="mt-4 flex flex-col gap-4"
@@ -64,6 +90,7 @@ function reverse(id: number): void {
                             :max="props.today"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.revalued_at" />
                     </div>
                     <button
                         type="submit"
@@ -73,12 +100,122 @@ function reverse(id: number): void {
                         {{ $t("fx.run_revaluation") }}
                     </button>
                 </form>
-                <p v-if="form.errors.revalued_at" class="mt-2 text-sm text-red-600">
-                    {{ form.errors.revalued_at }}
-                </p>
             </div>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("fx.preview") }}</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("fx.preview_hint") }}</p>
+                <form method="get" class="mt-3 flex flex-wrap items-end gap-3">
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("fx.revaluation_date") }}
+                        <input
+                            type="date"
+                            name="preview_date"
+                            :value="props.preview?.date ?? props.today"
+                            :max="props.today"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("fx.preview") }}
+                    </button>
+                </form>
+                <div v-if="props.preview" class="mt-4 flex flex-col gap-3">
+                    <p v-if="props.preview.rows.length === 0" class="text-sm text-slate-500">
+                        {{ $t("fx.no_preview_rows") }}
+                    </p>
+                    <div
+                        v-for="row in props.preview.rows"
+                        :key="row.currency"
+                        class="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    >
+                        <p class="font-medium">
+                            {{ row.currency }} · {{ $t("fx.rate") }} {{ row.rate }} ·
+                            {{ $t("fx.total_debit") }} {{ row.total_debit }}
+                            {{ props.baseCurrency }}
+                            <span v-if="row.already_run" class="text-amber-600">
+                                ({{ $t("fx.already_run") }})
+                            </span>
+                        </p>
+                        <ul class="mt-1 flex flex-col gap-1 text-slate-600">
+                            <li v-for="(line, index) in row.lines" :key="index">
+                                {{ line.role }} · {{ $t(`fx.${line.side}`) }} {{ line.amount }}
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("fx.currency") }}
+                    <input
+                        type="text"
+                        name="currency"
+                        :value="props.filters?.currency ?? ''"
+                        maxlength="3"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("fx.status") }}
+                    <select
+                        name="status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option value="posted" :selected="props.filters?.status === 'posted'">
+                            {{ $t("fx.posted") }}
+                        </option>
+                        <option value="reversed" :selected="props.filters?.status === 'reversed'">
+                            {{ $t("fx.reversed") }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("fx.date_from") }}
+                    <input
+                        type="date"
+                        name="date_from"
+                        :value="props.filters?.date_from ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("fx.date_to") }}
+                    <input
+                        type="date"
+                        name="date_to"
+                        :value="props.filters?.date_to ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/fx-revaluations`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("fx.clear_filters") }}
+                </a>
+            </form>
+
+            <EmptyState
+                v-if="props.revaluations.data.length === 0"
+                :title="$t('fx.no_revaluations')"
+            />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">
@@ -105,7 +242,7 @@ function reverse(id: number): void {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="revaluation in props.revaluations"
+                            v-for="revaluation in props.revaluations.data"
                             :key="revaluation.id"
                             class="border-b border-slate-100 last:border-0"
                         >
@@ -150,7 +287,7 @@ function reverse(id: number): void {
                             </td>
                             <td class="px-4 py-2">
                                 <button
-                                    v-if="revaluation.status === 'posted'"
+                                    v-if="revaluation.status === 'posted' && props.canManage"
                                     type="button"
                                     class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                                     @click="reverse(revaluation.id)"
@@ -159,14 +296,11 @@ function reverse(id: number): void {
                                 </button>
                             </td>
                         </tr>
-                        <tr v-if="props.revaluations.length === 0">
-                            <td class="px-4 py-2 text-slate-500" colspan="7">
-                                {{ $t("fx.no_revaluations") }}
-                            </td>
-                        </tr>
                     </tbody>
                 </table>
             </div>
+
+            <Pagination :links="props.revaluations.links" />
         </div>
     </AppLayout>
 </template>

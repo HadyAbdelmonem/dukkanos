@@ -12,4 +12,11 @@ return [
     'keep_b' => 'Keep the second',
     'merged_into' => 'Merged into',
     'opening_import_link' => 'Import opening balances from a CSV file',
+    'merge_confirm_title' => 'Confirm merge',
+    'merge_confirm' => ':duplicate will be merged into :survivor and the duplicate archived. This cannot be undone.',
+    'search' => 'Search pairs',
+    'search_placeholder' => 'Name, code or phone',
+    'filter' => 'Filter',
+    'clear' => 'Clear filter',
+    'no_results' => 'No pairs match the search.',
 ];

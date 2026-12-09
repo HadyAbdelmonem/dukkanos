@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Actions\UpdateBusinessSettingsAction;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Requests\UpdateBusinessSettingsRequest;
+use App\Modules\Fx\Support\Currencies;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -61,9 +62,10 @@ final class BusinessSettingsController extends Controller
                     ? Storage::url($settings->print_logo_path)
                     : null,
                 'data_retention_years' => $settings->data_retention_years,
-                'creditPolicies' => BusinessSettings::CREDIT_POLICIES,
-                'depositPolicies' => BusinessSettings::DEPOSIT_POLICIES,
             ],
+            'currencies' => Currencies::all(),
+            'creditPolicies' => BusinessSettings::CREDIT_POLICIES,
+            'depositPolicies' => BusinessSettings::DEPOSIT_POLICIES,
             'belowCostPolicies' => BusinessSettings::BELOW_COST_POLICIES,
             'returnPolicies' => BusinessSettings::RETURN_POLICIES,
             'shortagePolicies' => BusinessSettings::SHORTAGE_POLICIES,

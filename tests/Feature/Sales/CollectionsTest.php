@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Catalog\Models\PriceList;
 use App\Modules\Catalog\Models\Product;
@@ -19,6 +21,7 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\CustomerGroup;
 use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Sales\Models\CollectionNote;
 use App\Modules\Sales\Models\CollectionPromise;
@@ -238,11 +241,11 @@ it('lists the overdue customer with the right outstanding, age and bucket, and h
     $response->assertOk();
 
     $response->assertInertia(function ($page) {
-        $page->where('rows.0.customer_name', 'عميل التحصيل')
-            ->where('rows.0.outstanding', '100.0000')
-            ->where('rows.0.max_age_days', 10)
-            ->where('rows.0.bucket', CollectionAgingService::BUCKET_1_30)
-            ->where('rows.0.invoice_count', 1)
+        $page->where('rows.data.0.customer_name', 'عميل التحصيل')
+            ->where('rows.data.0.outstanding', '100.0000')
+            ->where('rows.data.0.max_age_days', 10)
+            ->where('rows.data.0.bucket', CollectionAgingService::BUCKET_1_30)
+            ->where('rows.data.0.invoice_count', 1)
             ->where('buckets.1_30.total', '100.0000')
             ->where('buckets.1_30.customers', 1)
             ->where('buckets.90_plus.total', '0.0000');
@@ -267,32 +270,32 @@ it('narrows the worklist with the branch, salesperson and group filters (E9.9)',
 
     get("/businesses/{$business->getKey()}/collections?branch_id={$branchId}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rows.0.customer_name', 'عميل التحصيل'));
+        ->assertInertia(fn ($page) => $page->where('rows.data.0.customer_name', 'عميل التحصيل'));
 
     get("/businesses/{$business->getKey()}/collections?salesperson_id={$owner->getKey()}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rows.0.customer_name', 'عميل التحصيل'));
+        ->assertInertia(fn ($page) => $page->where('rows.data.0.customer_name', 'عميل التحصيل'));
 
     get("/businesses/{$business->getKey()}/collections?group_id={$group->getKey()}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rows.0.customer_name', 'عميل التحصيل'));
+        ->assertInertia(fn ($page) => $page->where('rows.data.0.customer_name', 'عميل التحصيل'));
 
     // A branch that owns no overdue invoice shows an empty list.
     $otherBranch = createBranch(['business_id' => $business->getKey()]);
     get("/businesses/{$business->getKey()}/collections?branch_id={$otherBranch->getKey()}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rows', []));
+        ->assertInertia(fn ($page) => $page->where('rows.data', []));
 
     // A salesperson who sold nothing shows an empty list.
     get("/businesses/{$business->getKey()}/collections?salesperson_id={$manager->getKey()}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rows', []));
+        ->assertInertia(fn ($page) => $page->where('rows.data', []));
 
     // A group the customer does not belong to shows an empty list.
     $otherGroup = CustomerGroup::factory()->create(['business_id' => $business->getKey()]);
     get("/businesses/{$business->getKey()}/collections?group_id={$otherGroup->getKey()}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rows', []));
+        ->assertInertia(fn ($page) => $page->where('rows.data', []));
 });
 
 it('narrows the worklist to customers overdue 7+ days, keeping each row’s full outstanding (F9.6 patch)', function () {
@@ -320,11 +323,11 @@ it('narrows the worklist to customers overdue 7+ days, keeping each row’s full
     get("/businesses/{$business->getKey()}/collections")
         ->assertOk()
         ->assertInertia(function ($page) {
-            $page->where('rows.0.customer_name', 'عميل قديم')
-                ->where('rows.0.max_age_days', 10)
-                ->where('rows.0.invoices.0.age_days', 10)
-                ->where('rows.1.customer_name', 'عميل التحصيل')
-                ->where('rows.1.max_age_days', 5);
+            $page->where('rows.data.0.customer_name', 'عميل قديم')
+                ->where('rows.data.0.max_age_days', 10)
+                ->where('rows.data.0.invoices.0.age_days', 10)
+                ->where('rows.data.1.customer_name', 'عميل التحصيل')
+                ->where('rows.data.1.max_age_days', 5);
         });
 
     // 7+ days: only the 10-day customer remains, with its full
@@ -332,11 +335,11 @@ it('narrows the worklist to customers overdue 7+ days, keeping each row’s full
     get("/businesses/{$business->getKey()}/collections?min_age_days=7")
         ->assertOk()
         ->assertInertia(function ($page) {
-            $page->where('rows', fn ($rows) => $rows->count() === 1)
-                ->where('rows.0.customer_name', 'عميل قديم')
-                ->where('rows.0.max_age_days', 10)
-                ->where('rows.0.outstanding', '100.0000')
-                ->where('rows.0.invoices.0.age_days', 10);
+            $page->where('rows.data', fn ($rows) => $rows->count() === 1)
+                ->where('rows.data.0.customer_name', 'عميل قديم')
+                ->where('rows.data.0.max_age_days', 10)
+                ->where('rows.data.0.outstanding', '100.0000')
+                ->where('rows.data.0.invoices.0.age_days', 10);
         });
 });
 
@@ -603,4 +606,98 @@ it('reports overdue by age and collection effectiveness from the ledger (E9.9)',
             ->where('effectiveness.promises_kept', 1)
             ->where('effectiveness.promises_kept_amount', '100.0000')
             ->where('effectiveness.collected', '100.0000'));
+});
+
+it('records a collection payment allocated to the selected outstanding invoices', function () {
+    [$business, $owner, $cashier, $accountant, $manager, $warehouse, $customer, $product, $piece] = colBusiness();
+    actingAs($owner);
+    $first = colPostedInvoice($business, $warehouse, $customer, $product, $piece);
+    $second = colPostedInvoice($business, $warehouse, $customer, $product, $piece);
+    $first->update(['posted_at' => now()->subDays(40)]);
+    $second->update(['posted_at' => now()->subDays(35)]);
+
+    $methodId = (int) PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->value('id');
+    $accountId = (int) CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->value('id');
+
+    postJson("/businesses/{$business->getKey()}/collections/payments", [
+        'customer_id' => (int) $customer->getKey(),
+        'amount' => '150.0000',
+        'payment_method_id' => $methodId,
+        'cash_account_id' => $accountId,
+        'allocations' => [
+            ['sales_invoice_id' => (int) $first->getKey(), 'amount' => '100.0000'],
+            ['sales_invoice_id' => (int) $second->getKey(), 'amount' => '50.0000'],
+        ],
+    ])->assertCreated();
+
+    $payment = Payment::query()->where('business_id', $business->getKey())->latest('id')->firstOrFail();
+    expect((string) $payment->total_amount)->toBe('150.0000')
+        ->and($payment->allocations()->where('status', 'active')->count())->toBe(2)
+        ->and(CashAccountMovement::query()->where('source_type', 'payment')
+            ->where('source_id', $payment->getKey())->where('direction', 'in')->exists())->toBeTrue()
+        ->and(JournalEntry::query()->where('source_type', 'payment')
+            ->where('source_id', $payment->getKey())
+            ->where('status', JournalEntry::STATUS_POSTED)->exists())->toBeTrue()
+        ->and($first->fresh()->outstandingAmount())->toBe('0.0000')
+        ->and($second->fresh()->outstandingAmount())->toBe('50.0000');
+});
+
+it('refuses a collection payment whose allocations do not sum to the amount or exceed an invoice', function () {
+    [$business, $owner, $cashier, $accountant, $manager, $warehouse, $customer, $product, $piece] = colBusiness();
+    actingAs($owner);
+    $invoice = colPostedInvoice($business, $warehouse, $customer, $product, $piece);
+    $methodId = (int) PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->value('id');
+    $accountId = (int) CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->value('id');
+    $base = [
+        'customer_id' => (int) $customer->getKey(),
+        'payment_method_id' => $methodId,
+        'cash_account_id' => $accountId,
+    ];
+
+    postJson("/businesses/{$business->getKey()}/collections/payments", array_merge($base, [
+        'amount' => '90.0000',
+        'allocations' => [['sales_invoice_id' => (int) $invoice->getKey(), 'amount' => '100.0000']],
+    ]))->assertStatus(422)->assertJsonValidationErrors('amount');
+
+    postJson("/businesses/{$business->getKey()}/collections/payments", array_merge($base, [
+        'amount' => '100.0100',
+        'allocations' => [['sales_invoice_id' => (int) $invoice->getKey(), 'amount' => '100.0100']],
+    ]))->assertStatus(422);
+
+    expect(Payment::query()->where('business_id', $business->getKey())->count())->toBe(0);
+});
+
+it('the cashier cannot record a collection payment but the accountant can', function () {
+    [$business, $owner, $cashier, $accountant, $manager, $warehouse, $customer, $product, $piece] = colBusiness();
+    actingAs($owner);
+    $invoice = colPostedInvoice($business, $warehouse, $customer, $product, $piece);
+    $payload = [
+        'customer_id' => (int) $customer->getKey(),
+        'amount' => '100.0000',
+        'payment_method_id' => (int) PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->value('id'),
+        'cash_account_id' => (int) CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->value('id'),
+        'allocations' => [['sales_invoice_id' => (int) $invoice->getKey(), 'amount' => '100.0000']],
+    ];
+
+    actingAs($cashier);
+    postJson("/businesses/{$business->getKey()}/collections/payments", $payload)->assertForbidden();
+
+    actingAs($accountant);
+    postJson("/businesses/{$business->getKey()}/collections/payments", $payload)->assertCreated();
+});
+
+it('searches the collections worklist by customer and paginates it', function () {
+    [$business, $owner, $cashier, $accountant, $manager, $warehouse, $customer, $product, $piece] = colBusiness();
+    actingAs($owner);
+    $invoice = colPostedInvoice($business, $warehouse, $customer, $product, $piece);
+    $invoice->update(['posted_at' => now()->subDays(40)]);
+
+    get("/businesses/{$business->getKey()}/collections?q=".urlencode('التحصيل'))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('rows.data', 1)->has('rows.links')
+            ->where('canManage', true)->where('currency', (string) $business->base_currency));
+    get("/businesses/{$business->getKey()}/collections?q=no-such-customer")->assertOk()
+        ->assertInertia(fn ($page) => $page->has('rows.data', 0));
+
+    get("/businesses/{$business->getKey()}/collections/reports")->assertOk()
+        ->assertInertia(fn ($page) => $page->has('promises.data')->has('promises.links'));
 });

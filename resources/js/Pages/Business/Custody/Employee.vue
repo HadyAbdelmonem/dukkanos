@@ -5,6 +5,8 @@
 // with a running balance, plus the open documents.
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 interface StatementRow {
     date: string;
@@ -39,9 +41,19 @@ const props = defineProps<{
     custodyBalance: string;
     advanceBalance: string;
     shortageBalance: string;
-    statement: StatementRow[];
-    custodies: CustodyRow[];
-    advances: AdvanceRow[];
+    statement: {
+        data: StatementRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters?: { date_from: string | null; date_to: string | null };
+    custodies: {
+        data: CustodyRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    advances: {
+        data: AdvanceRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
     canManage: boolean;
 }>();
 
@@ -72,13 +84,52 @@ const statusLabel = (status: string): string => {
                 <h1 class="text-2xl font-bold">
                     {{ props.employee.name }}
                 </h1>
-                <a
-                    :href="`/businesses/${props.business.id}/custody`"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
-                >
-                    {{ $t("custody.title") }}
-                </a>
+                <div class="flex gap-2">
+                    <PrintButton label-key="custody.print_statement" />
+                    <a
+                        :href="`/businesses/${props.business.id}/custody`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
+                    >
+                        {{ $t("custody.title") }}
+                    </a>
+                </div>
             </div>
+
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 print:hidden"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("custody.date_from") }}
+                    <input
+                        type="date"
+                        name="date_from"
+                        :value="props.filters?.date_from ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("custody.date_to") }}
+                    <input
+                        type="date"
+                        name="date_to"
+                        :value="props.filters?.date_to ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/custody/employees/${props.employee.id}`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("custody.clear_filters") }}
+                </a>
+            </form>
 
             <div class="grid grid-cols-3 gap-3">
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -133,7 +184,7 @@ const statusLabel = (status: string): string => {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="(row, index) in props.statement"
+                            v-for="(row, index) in props.statement.data"
                             :key="index"
                             class="border-b last:border-0"
                         >
@@ -155,9 +206,12 @@ const statusLabel = (status: string): string => {
                     </tbody>
                 </table>
                 <EmptyState
-                    v-if="props.statement.length === 0"
+                    v-if="props.statement.data.length === 0"
                     :title="$t('custody.no_employees')"
                 />
+                <Pagination :links="props.advances.links" class="px-4 py-3" />
+                <Pagination :links="props.custodies.links" class="px-4 py-3" />
+                <Pagination :links="props.statement.links" class="px-4 py-3" />
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -183,7 +237,7 @@ const statusLabel = (status: string): string => {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="custody in props.custodies"
+                            v-for="custody in props.custodies.data"
                             :key="custody.id"
                             class="border-b last:border-0"
                         >
@@ -204,7 +258,7 @@ const statusLabel = (status: string): string => {
                     </tbody>
                 </table>
                 <EmptyState
-                    v-if="props.custodies.length === 0"
+                    v-if="props.custodies.data.length === 0"
                     :title="$t('custody.no_employees')"
                 />
             </div>
@@ -232,7 +286,7 @@ const statusLabel = (status: string): string => {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="advance in props.advances"
+                            v-for="advance in props.advances.data"
                             :key="advance.id"
                             class="border-b last:border-0"
                         >
@@ -248,7 +302,7 @@ const statusLabel = (status: string): string => {
                     </tbody>
                 </table>
                 <EmptyState
-                    v-if="props.advances.length === 0"
+                    v-if="props.advances.data.length === 0"
                     :title="$t('custody.no_employees')"
                 />
             </div>

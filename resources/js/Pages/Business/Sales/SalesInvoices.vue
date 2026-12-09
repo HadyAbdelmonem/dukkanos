@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { dateTime, money } from "../../../Components/Sales/salesFormat";
 
@@ -23,6 +25,7 @@ const props = defineProps<{
             status: string;
             total_amount: string;
             outstanding_amount: string;
+            due_date: string | null;
             // F8.11: the invoice profit — the
             // key exists only for permitted
             // viewers (null for drafts and
@@ -52,10 +55,15 @@ const props = defineProps<{
         outstanding: string | null;
     };
     branches: { id: number; name_ar: string }[];
+    customers?: { id: number; name: string; code: string; phone: string | null }[];
     salespeople: { id: number; name: string }[];
     canManage: boolean;
     canViewProfit: boolean;
 }>();
+
+const customerFilterId = ref<number | null>(
+    props.filters.customer_id ? Number(props.filters.customer_id) : null,
+);
 </script>
 
 <template>
@@ -89,12 +97,22 @@ const props = defineProps<{
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
-                <input
-                    v-if="props.filters.customer_id"
-                    type="hidden"
-                    name="customer_id"
-                    :value="props.filters.customer_id"
-                />
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.customer") }}
+                    <SalesEntitySearch
+                        v-model="customerFilterId"
+                        name="customer_id"
+                        allow-clear
+                        :placeholder="$t('sales.customer_search_placeholder')"
+                        :options="
+                            (props.customers ?? []).map((customer) => ({
+                                id: customer.id,
+                                label: customer.name,
+                                sublabel: customer.phone ?? customer.code,
+                            }))
+                        "
+                    />
+                </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.salesperson") }}
                     <select
@@ -207,6 +225,9 @@ const props = defineProps<{
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("sales.outstanding") }}
                             </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.due_date") }}
+                            </th>
                             <th
                                 v-if="props.canViewProfit"
                                 class="px-4 py-2 text-start font-medium text-slate-500"
@@ -259,6 +280,7 @@ const props = defineProps<{
                                         : "—"
                                 }}
                             </td>
+                            <td class="px-4 py-2">{{ invoice.due_date ?? "—" }}</td>
                             <td v-if="props.canViewProfit" class="px-4 py-2">
                                 {{ invoice.profit ? money(invoice.profit.profit) : "—" }}
                             </td>

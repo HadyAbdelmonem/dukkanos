@@ -4,6 +4,8 @@ import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Business documents (F2.7). Files are stored privately; the
 // download links are signed URLs that expire after 30 minutes.
@@ -23,13 +25,50 @@ interface Paginator {
     last_page: number;
     prev_page_url: string | null;
     next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
     total: number;
 }
 
 const props = defineProps<{
     business: { id: number; name: string };
     attachments: Paginator;
+    filters: {
+        q: string | null;
+        uploader_id: number | null;
+        date_from: string | null;
+        date_to: string | null;
+    };
+    uploaders: { id: number; name: string }[];
 }>();
+
+// Search by filename + uploader/date filters (Batch C).
+const filterForm = useForm({
+    q: props.filters.q ?? "",
+    uploader_id: props.filters.uploader_id ?? "",
+    date_from: props.filters.date_from ?? "",
+    date_to: props.filters.date_to ?? "",
+});
+
+const hasFilters = (): boolean =>
+    filterForm.q !== "" ||
+    filterForm.uploader_id !== "" ||
+    filterForm.date_from !== "" ||
+    filterForm.date_to !== "";
+
+function applyFilters(): void {
+    filterForm.get(`/businesses/${props.business.id}/attachments`, {
+        preserveState: true,
+        replace: true,
+    });
+}
+
+function clearFilters(): void {
+    filterForm.q = "";
+    filterForm.uploader_id = "";
+    filterForm.date_from = "";
+    filterForm.date_to = "";
+    applyFilters();
+}
 
 const uploadForm = useForm<{ file: File | null }>({
     file: null,
@@ -115,9 +154,90 @@ function formatSize(bytes: number): string {
                 </div>
             </form>
 
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyFilters"
+            >
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="q" class="block text-sm font-medium text-slate-700">
+                            {{ $t("attachments.search_filename") }}
+                        </label>
+                        <input
+                            id="q"
+                            v-model="filterForm.q"
+                            type="search"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <FieldError :message="filterForm.errors.q" />
+                    </div>
+                    <div>
+                        <label for="uploader_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("attachments.uploaded_by") }}
+                        </label>
+                        <select
+                            id="uploader_id"
+                            v-model="filterForm.uploader_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("attachments.all_uploaders") }}</option>
+                            <option
+                                v-for="uploader in props.uploaders"
+                                :key="uploader.id"
+                                :value="uploader.id"
+                            >
+                                {{ uploader.name }}
+                            </option>
+                        </select>
+                        <FieldError :message="filterForm.errors.uploader_id" />
+                    </div>
+                    <div>
+                        <label for="date_from" class="block text-sm font-medium text-slate-700">
+                            {{ $t("attachments.date_from") }}
+                        </label>
+                        <input
+                            id="date_from"
+                            v-model="filterForm.date_from"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <FieldError :message="filterForm.errors.date_from" />
+                    </div>
+                    <div>
+                        <label for="date_to" class="block text-sm font-medium text-slate-700">
+                            {{ $t("attachments.date_to") }}
+                        </label>
+                        <input
+                            id="date_to"
+                            v-model="filterForm.date_to"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <FieldError :message="filterForm.errors.date_to" />
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("attachments.apply_filters") }}
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="clearFilters"
+                    >
+                        {{ $t("attachments.clear_filters") }}
+                    </button>
+                </div>
+            </form>
+
             <EmptyState
                 v-if="props.attachments.data.length === 0"
-                :title="$t('attachments.no_attachments')"
+                :title="
+                    hasFilters() ? $t('attachments.no_results') : $t('attachments.no_attachments')
+                "
             />
 
             <div v-else class="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -173,31 +293,7 @@ function formatSize(bytes: number): string {
                 </table>
             </div>
 
-            <div
-                v-if="props.attachments.last_page > 1"
-                class="flex items-center justify-between text-sm"
-            >
-                <a
-                    v-if="props.attachments.prev_page_url"
-                    :href="props.attachments.prev_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ $t("audit.previous") }}
-                </a>
-                <span v-else class="px-3 py-1.5 text-slate-400">{{ $t("audit.previous") }}</span>
-                <span class="text-slate-500">
-                    {{ $t("audit.page") }} {{ props.attachments.current_page }} {{ $t("audit.of") }}
-                    {{ props.attachments.last_page }}
-                </span>
-                <a
-                    v-if="props.attachments.next_page_url"
-                    :href="props.attachments.next_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ $t("audit.next") }}
-                </a>
-                <span v-else class="px-3 py-1.5 text-slate-400">{{ $t("audit.next") }}</span>
-            </div>
+            <Pagination :links="props.attachments.links" />
         </div>
 
         <ConfirmDialog

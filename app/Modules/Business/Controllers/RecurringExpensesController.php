@@ -7,16 +7,20 @@ namespace App\Modules\Business\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Business\Actions\CreateRecurringExpenseAction;
+use App\Modules\Business\Actions\GenerateRecurringExpensesAction;
 use App\Modules\Business\Actions\SetRecurringExpenseStatusAction;
 use App\Modules\Business\Actions\UpdateRecurringExpenseAction;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\Expense;
 use App\Modules\Business\Models\RecurringExpense;
 use App\Modules\Business\Requests\RecurringExpenseRequest;
 use App\Modules\Business\Requests\SetRecurringExpenseStatusRequest;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Parties\Models\Supplier;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,21 +36,40 @@ final class RecurringExpensesController extends Controller
 
     public function __construct(private readonly PermissionService $permissions) {}
 
-    public function index(int $business): Response
+    public function index(Request $request, int $business): Response
     {
         $business = $this->accessibleBusiness($business);
         $this->authorizeView($business);
 
-        $templates = RecurringExpense::query()
+        // Batch D: status/category/due filters.
+        $query = RecurringExpense::query()
             ->where('business_id', $business->getKey())
             ->with(['category:id,code,name_ar,name_en', 'supplier:id,name', 'branch:id,name_ar'])
-            ->withCount('expenses')
-            ->orderByDesc('id')
-            ->paginate(15);
+            ->withCount('expenses');
+
+        if ($request->filled('status') && in_array($request->string('status')->toString(), RecurringExpense::STATUSES, true)) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        if ($request->filled('gl_account_id')) {
+            $query->where('gl_account_id', (int) $request->input('gl_account_id'));
+        }
+
+        if ($request->filled('due_from')) {
+            $query->whereDate('next_due_at', '>=', (string) $request->input('due_from'));
+        }
+
+        if ($request->filled('due_to')) {
+            $query->whereDate('next_due_at', '<=', (string) $request->input('due_to'));
+        }
+
+        $templates = $query->orderByDesc('id')->paginate(15)->withQueryString();
 
         return Inertia::render('Business/RecurringExpenses/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'templates' => $templates,
+            'filters' => $request->only(['status', 'gl_account_id', 'due_from', 'due_to']),
+            'categories' => $this->categoryOptions($business),
             'canManage' => $this->canManage($business),
         ]);
     }
@@ -61,6 +84,7 @@ final class RecurringExpensesController extends Controller
             'categories' => $this->categoryOptions($business),
             'branches' => $business->branches()->select(['id', 'name_ar'])->orderBy('name_ar')->get(),
             'suppliers' => Supplier::query()->where('business_id', $business->getKey())->select(['id', 'name'])->orderBy('name')->get(),
+            'payAccounts' => CashAccount::query()->where('business_id', $business->getKey())->where('status', CashAccount::STATUS_ACTIVE)->select(['id', 'name_ar', 'name_en', 'currency'])->orderBy('name_ar')->get(),
         ]);
     }
 
@@ -82,7 +106,7 @@ final class RecurringExpensesController extends Controller
         $this->authorizeView($business);
 
         $template = $this->templateFor($business, $recurring);
-        $template->load(['category:id,code,name_ar,name_en', 'supplier:id,name', 'branch:id,name_ar', 'creator:id,name']);
+        $template->load(['category:id,code,name_ar,name_en', 'supplier:id,name', 'branch:id,name_ar', 'creator:id,name', 'defaultCashAccount:id,name_ar,name_en']);
 
         $generated = Expense::query()
             ->where('business_id', $business->getKey())
@@ -96,6 +120,7 @@ final class RecurringExpensesController extends Controller
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'template' => $template,
             'generated' => $generated,
+            'upcomingDates' => $template->upcomingDates(),
             'canManage' => $this->canManage($business),
         ]);
     }
@@ -113,6 +138,7 @@ final class RecurringExpensesController extends Controller
             'categories' => $this->categoryOptions($business),
             'branches' => $business->branches()->select(['id', 'name_ar'])->orderBy('name_ar')->get(),
             'suppliers' => Supplier::query()->where('business_id', $business->getKey())->select(['id', 'name'])->orderBy('name')->get(),
+            'payAccounts' => CashAccount::query()->where('business_id', $business->getKey())->where('status', CashAccount::STATUS_ACTIVE)->select(['id', 'name_ar', 'name_en', 'currency'])->orderBy('name_ar')->get(),
         ]);
     }
 
@@ -128,6 +154,28 @@ final class RecurringExpensesController extends Controller
         );
 
         return redirect()->route('businesses.recurring-expenses.show', [$business, $template]);
+    }
+
+    /**
+     * Manual generate-now for ONE template (Batch D): runs the
+     * same idempotent generation the scheduler runs, scoped to
+     * this template and due as of today in the business timezone.
+     */
+    public function generate(int $business, int $recurring): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $this->authorizeManage($business);
+
+        $template = $this->templateFor($business, $recurring);
+
+        $generated = app(GenerateRecurringExpensesAction::class)(
+            $business,
+            CarbonImmutable::now($business->timezone ?: 'Africa/Cairo'),
+            (int) $template->getKey(),
+        );
+
+        return redirect()->route('businesses.recurring-expenses.show', [$business, $template])
+            ->with('status', trans('expenses.recurring_generated', ['count' => $generated]));
     }
 
     public function setStatus(SetRecurringExpenseStatusRequest $request, int $business, int $recurring): RedirectResponse
@@ -159,6 +207,7 @@ final class RecurringExpensesController extends Controller
             'gl_account_id' => (int) $request->input('gl_account_id'),
             'branch_id' => $request->input('branch_id') !== null ? (int) $request->input('branch_id') : null,
             'supplier_id' => $request->input('supplier_id') !== null ? (int) $request->input('supplier_id') : null,
+            'default_cash_account_id' => $request->input('default_cash_account_id') !== null ? (int) $request->input('default_cash_account_id') : null,
             'amount' => (string) $request->input('amount'),
             'tax_amount' => $request->input('tax_amount') !== null ? (string) $request->input('tax_amount') : '0.0000',
             'frequency' => (string) $request->input('frequency'),

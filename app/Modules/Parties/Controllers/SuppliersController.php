@@ -13,6 +13,8 @@ use App\Modules\Parties\Actions\UpdateSupplierAction;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Requests\StoreSupplierRequest;
 use App\Modules\Parties\Requests\UpdateSupplierRequest;
+use App\Modules\Parties\Services\PartyBalanceService;
+use App\Modules\Payments\Models\Payment;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,10 +55,38 @@ final class SuppliersController extends Controller
 
         $suppliers = $query->orderBy('name')->paginate(15)->withQueryString();
 
+        // Batch B: balance/overdue for the displayed page only,
+        // plus the last posted payment date in one grouped query.
+        $supplierIds = array_map(fn (Supplier $supplier): int => (int) $supplier->getKey(), $suppliers->items());
+        $balances = app(PartyBalanceService::class)->forParties($business, 'supplier', $supplierIds);
+        $lastPayments = $supplierIds === [] ? collect() : Payment::query()
+            ->where('business_id', $business->getKey())
+            ->where('party_type', 'supplier')
+            ->whereIn('party_id', $supplierIds)
+            ->where('payment_type', Payment::TYPE_PAYMENT)
+            ->where('status', Payment::STATUS_POSTED)
+            ->groupBy('party_id')
+            ->selectRaw('party_id, MAX(created_at) as last_payment_at')
+            ->pluck('last_payment_at', 'party_id');
+        $suppliers->through(fn (Supplier $supplier): array => [
+            'id' => (int) $supplier->getKey(),
+            'code' => $supplier->code,
+            'name' => $supplier->name,
+            'phone' => $supplier->phone,
+            'status' => $supplier->status,
+            'group_name' => $supplier->group_name,
+            'balance' => $balances[(int) $supplier->getKey()]['balance'] ?? '0.0000',
+            'overdue' => $balances[(int) $supplier->getKey()]['overdue'] ?? '0.0000',
+            'last_payment_at' => $lastPayments->get((int) $supplier->getKey()) !== null
+                ? substr((string) $lastPayments->get((int) $supplier->getKey()), 0, 10)
+                : null,
+        ]);
+
         return Inertia::render('Parties/Suppliers/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'suppliers' => $suppliers,
             'filters' => $request->only(['status', 'q']),
+            'canManage' => Gate::allows('create', [Supplier::class, $business]),
         ]);
     }
 
@@ -132,9 +162,15 @@ final class SuppliersController extends Controller
                 ],
             ])->all();
 
+        $balance = app(PartyBalanceService::class)->forParty($business, 'supplier', (int) $supplier->getKey());
+
         return Inertia::render('Parties/Suppliers/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'supplier' => $this->supplierData($supplier),
+            'balance' => $balance['balance'],
+            'overdue' => $balance['overdue'],
+            'aging' => $balance['aging'],
+            'canManage' => Gate::allows('update', [Supplier::class, $business]),
             'openingEntry' => $openingEntry === null ? null : [
                 'id' => $openingEntry->getKey(),
                 'document_number' => $openingEntry->document_number,
@@ -195,6 +231,8 @@ final class SuppliersController extends Controller
             'name' => $supplier->name,
             'phone' => $supplier->phone,
             'tax_id' => $supplier->tax_id,
+            'bank_account' => $supplier->bank_account,
+            'group_name' => $supplier->group_name,
             'payment_terms_days' => $supplier->payment_terms_days,
             'status' => $supplier->status,
             'notes' => $supplier->notes,

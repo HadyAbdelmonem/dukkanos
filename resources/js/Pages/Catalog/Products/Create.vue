@@ -7,6 +7,9 @@ const props = defineProps<{
     business: { id: number; name: string };
     categories: { id: number; name_ar: string }[];
     brands: { id: number; name: string }[];
+    units: { id: number; name_ar: string; symbol: string }[];
+    suppliers: { id: number; name: string }[];
+    canManagePrices: boolean;
 }>();
 
 const form = useForm({
@@ -24,6 +27,8 @@ const form = useForm({
     weight_kg: "0",
     volume_m3: "0",
     default_supplier_id: "" as string | number,
+    base_unit_id: "" as string | number,
+    sale_price: "",
 });
 
 function submit(): void {
@@ -31,6 +36,8 @@ function submit(): void {
         ...data,
         brand_id: data.brand_id === "" ? null : data.brand_id,
         default_supplier_id: data.default_supplier_id === "" ? null : data.default_supplier_id,
+        base_unit_id: data.base_unit_id === "" ? null : data.base_unit_id,
+        sale_price: data.sale_price.trim() === "" ? null : data.sale_price.trim(),
     })).post(`/businesses/${props.business.id}/products`);
 }
 </script>
@@ -110,7 +117,7 @@ function submit(): void {
                             v-model="form.brand_id"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            <option value="">{{ $t("catalog.no_supplier") }}</option>
+                            <option value="">{{ $t("catalog.no_brand") }}</option>
                             <option v-for="brand in brands" :key="brand.id" :value="brand.id">
                                 {{ brand.name }}
                             </option>
@@ -205,6 +212,73 @@ function submit(): void {
                         </select>
                         <p v-if="form.errors.product_type" class="mt-1 text-sm text-red-600">
                             {{ form.errors.product_type }}
+                        </p>
+                    </div>
+                    <div>
+                        <label for="base_unit_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.base_unit") }}
+                        </label>
+                        <select
+                            id="base_unit_id"
+                            v-model="form.base_unit_id"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="" disabled>{{ $t("catalog.base_unit") }}</option>
+                            <option v-for="unit in units" :key="unit.id" :value="unit.id">
+                                {{ unit.name_ar }} ({{ unit.symbol }})
+                            </option>
+                        </select>
+                        <p v-if="units.length === 0" class="mt-1 text-sm text-amber-700">
+                            {{ $t("catalog.no_units_hint") }}
+                        </p>
+                        <p v-if="form.errors.base_unit_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.base_unit_id }}
+                        </p>
+                    </div>
+                    <div v-if="canManagePrices">
+                        <label for="sale_price" class="block text-sm font-medium text-slate-700">
+                            {{ $t("catalog.sale_price") }}
+                        </label>
+                        <input
+                            id="sale_price"
+                            v-model="form.sale_price"
+                            type="number"
+                            min="0"
+                            step="0.0001"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ $t("catalog.sale_price_hint") }}
+                        </p>
+                        <p v-if="form.errors.sale_price" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.sale_price }}
+                        </p>
+                    </div>
+                    <div>
+                        <label
+                            for="default_supplier_id"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("catalog.default_supplier") }}
+                        </label>
+                        <select
+                            id="default_supplier_id"
+                            v-model="form.default_supplier_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("catalog.no_supplier") }}</option>
+                            <option
+                                v-for="supplier in suppliers"
+                                :key="supplier.id"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.default_supplier_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.default_supplier_id }}
                         </p>
                     </div>
                     <div>

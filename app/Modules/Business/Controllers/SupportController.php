@@ -16,6 +16,7 @@ use App\Modules\Business\Services\PilotChecklistService;
 use App\Modules\Business\Services\SupportReportService;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -36,7 +37,7 @@ final class SupportController extends Controller
         private readonly PilotChecklistService $checklist,
     ) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeReport($businessModel);
@@ -45,6 +46,10 @@ final class SupportController extends Controller
         $isOwner = $this->permissions->isOwnerOf($this->user(), $businessModel);
         $settings = $businessModel->settings()->first();
 
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+        $status = is_string($request->query('status')) ? $request->query('status') : '';
+        $status = in_array($status, SupportReport::STATUSES, true) ? $status : '';
+
         return Inertia::render('Business/Support/Index', [
             'business' => [
                 'id' => $businessModel->id,
@@ -52,7 +57,11 @@ final class SupportController extends Controller
             ],
             'canManage' => $canManage,
             'isOwner' => $isOwner,
-            'reports' => $canManage ? $this->reportsPayload($businessModel) : [],
+            'reports' => $canManage
+                ? $this->reportsPayload($businessModel, $search, $status)
+                : ['data' => [], 'links' => []],
+            'filters' => ['search' => $search, 'status' => $status],
+            'statuses' => SupportReport::STATUSES,
             'checklist' => $this->checklist->forBusiness($businessModel),
             'contacts' => [
                 'support_contact_name' => $settings?->support_contact_name,
@@ -133,16 +142,22 @@ final class SupportController extends Controller
             ->with('success', trans('support.checklist_updated'));
     }
 
-    /** @return list<array<string, mixed>> */
-    private function reportsPayload(Business $business): array
+    /** @return array<string, mixed> */
+    private function reportsPayload(Business $business, string $search, string $status): array
     {
         return SupportReport::query()
             ->where('business_id', $business->getKey())
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
+                ->where('title', 'like', "%{$search}%")
+                ->orWhere('description', 'like', "%{$search}%")
+                ->orWhere('page', 'like', "%{$search}%")
+                ->orWhereHas('reporter', fn ($reporter) => $reporter->where('name', 'like', "%{$search}%"))))
             ->with('reporter')
             ->orderBy('created_at', 'desc')
-            ->limit(50)
-            ->get()
-            ->map(fn (SupportReport $report): array => [
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (SupportReport $report): array => [
                 'id' => $report->getKey(),
                 'title' => $report->title,
                 'description' => $report->description,
@@ -154,7 +169,7 @@ final class SupportController extends Controller
                 'created_at' => $report->created_at?->toIso8601String(),
                 'resolved_at' => $report->resolved_at?->toIso8601String(),
             ])
-            ->all();
+            ->toArray();
     }
 
     private function authorizeReport(Business $business): void

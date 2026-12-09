@@ -36,6 +36,7 @@ use App\Modules\Sales\Requests\CheckoutSalesInvoiceRequest;
 use App\Modules\Sales\Requests\PostSalesInvoiceRequest;
 use App\Modules\Sales\Requests\StoreSalesInvoiceRequest;
 use App\Modules\Sales\Requests\UpdateSalesInvoiceRequest;
+use App\Modules\Sales\Services\CollectionAgingService;
 use App\Modules\Sales\Services\CreditControlService;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Modules\Sales\Services\SalesProfitService;
@@ -104,7 +105,7 @@ final class SalesInvoicesController
                 ->whereRaw(
                     "(total_amount - COALESCE((SELECT SUM(allocated_amount) FROM payment_allocations WHERE allocatable_type = 'sales_invoice' AND allocatable_id = CAST(sales_invoices.id AS CHAR) AND status = 'active'), 0)) > 0",
                 ))
-            ->with(['customer:id,name,code', 'salesperson:id,name', 'branch:id,name_ar'])
+            ->with(['customer:id,name,code,payment_terms_days', 'salesperson:id,name', 'branch:id,name_ar'])
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
@@ -128,6 +129,11 @@ final class SalesInvoicesController
             'status' => $invoice->status,
             'total_amount' => $invoice->total_amount,
             'outstanding_amount' => $invoice->outstandingAmount(),
+            // Effective due date: stored wins, else derived
+            // from customer terms once posted (Batch E).
+            'due_date' => $invoice->customer !== null
+                ? CollectionAgingService::dueDateFor($invoice, $invoice->customer)
+                : $invoice->due_date?->toDateString(),
             ...($canViewProfit ? ['profit' => $profits[(int) $invoice->getKey()] ?? null] : []),
             'notes' => $invoice->notes,
             'customer' => $invoice->customer !== null ? [
@@ -163,6 +169,7 @@ final class SalesInvoicesController
             ],
             'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
             'salespeople' => $this->salespeople($businessId),
+            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone'])->all(),
             'canManage' => Gate::allows('create', [SalesInvoice::class, $businessModel]),
             'canViewProfit' => $canViewProfit,
         ]);
@@ -314,6 +321,9 @@ final class SalesInvoicesController
             'copiedFrom' => $invoiceModel->copied_from_invoice_id !== null ? $invoiceModel->copiedFrom : null,
             'allocatedAmount' => $invoiceModel->allocatedAmount(),
             'outstandingAmount' => $invoiceModel->outstandingAmount(),
+            'effectiveDueDate' => $invoiceModel->customer !== null
+                ? CollectionAgingService::dueDateFor($invoiceModel, $invoiceModel->customer)
+                : $invoiceModel->due_date?->toDateString(),
             'payments' => $payments,
             'stockMovements' => $stockMovements,
             'accountMovements' => $accountMovements,
@@ -745,7 +755,7 @@ final class SalesInvoicesController
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'phone', 'is_walk_in'])
+                ->get(['id', 'name', 'code', 'phone', 'is_walk_in', 'credit_limit', 'payment_terms_days'])
                 ->all(),
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
             'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),

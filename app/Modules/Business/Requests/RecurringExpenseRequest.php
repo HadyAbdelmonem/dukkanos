@@ -21,6 +21,7 @@ final class RecurringExpenseRequest extends FormRequest
             'gl_account_id' => ['required', 'integer', 'exists:chart_of_accounts,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'default_cash_account_id' => ['nullable', 'integer', 'exists:cash_accounts,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'frequency' => ['required', 'in:weekly,monthly,yearly'],

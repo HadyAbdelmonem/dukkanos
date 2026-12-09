@@ -22,6 +22,10 @@ final class StorePaymentRequest extends FormRequest
             'party_type' => ['nullable', 'string', 'in:customer,supplier'],
             'party_id' => ['nullable', 'integer', 'min:1'],
             'branch_id' => ['nullable', 'integer', 'min:1', 'exists:branches,id'],
+            // Batch D: the receipt/payment date. Nullable =
+            // today (the engine refuses a future date in the
+            // business timezone).
+            'payment_date' => ['nullable', 'date_format:Y-m-d'],
             'total_amount' => ['required', 'numeric', 'gt:0'],
             'currency' => ['nullable', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:2000'],

@@ -13,6 +13,7 @@ use App\Modules\Business\Models\BranchSettings;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\CreateBranchRequest;
 use App\Modules\Business\Requests\UpdateBranchRequest;
+use App\Modules\Business\Support\BranchSettingDefinitions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -80,9 +81,11 @@ final class BranchController extends Controller
             ],
             'settings' => $branch->settings->map(fn (BranchSettings $setting) => [
                 'setting_key' => $setting->setting_key,
+                'label' => BranchSettingDefinitions::labelFor($setting->setting_key),
                 'setting_value' => $setting->setting_value,
             ])->values(),
             'allowedKeys' => config('branch_settings.allowed_keys', []),
+            'settingDefinitions' => BranchSettingDefinitions::all(),
         ]);
     }
 

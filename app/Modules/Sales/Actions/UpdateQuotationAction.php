@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  * rules apply the same way as at creation
  * (F8.7 decision 10).
  *
- * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, payment_terms?: string|null, delivery_terms?: string|null, payment_terms?: string|null, delivery_terms?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class UpdateQuotationAction extends Action
 {
@@ -48,7 +48,7 @@ final class UpdateQuotationAction extends Action
     {
         /** @var Business $business */
         /** @var Quotation $quotation */
-        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, payment_terms?: string|null, delivery_terms?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $quotation, $data, $actor] = $args;
 
@@ -188,6 +188,8 @@ final class UpdateQuotationAction extends Action
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
                 'total_amount' => $computed['total'],
+                'payment_terms' => $data['payment_terms'] ?? $quotation->payment_terms,
+                'delivery_terms' => $data['delivery_terms'] ?? $quotation->delivery_terms,
                 'notes' => $data['notes'] ?? $quotation->notes,
             ]);
 

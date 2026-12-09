@@ -98,3 +98,33 @@ it('shows history only to authorized users', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Catalog/Products/PriceHistory'));
 });
+
+it('filters history by price list and date (Batch B)', function () {
+    [$product, $piece, $carton, $retail] = pricedProduct();
+    $businessId = $product->business_id;
+    $wholesale = createPriceList(['business_id' => $businessId, 'name' => 'Wholesale']);
+
+    post("/businesses/{$businessId}/products/{$product->getKey()}/prices", [
+        'unit_id' => $piece->getKey(),
+        'price_list_id' => $retail->getKey(),
+        'price' => '12.5',
+    ])->assertRedirect();
+    post("/businesses/{$businessId}/products/{$product->getKey()}/prices", [
+        'unit_id' => $piece->getKey(),
+        'price_list_id' => $wholesale->getKey(),
+        'price' => '9',
+    ])->assertRedirect();
+
+    get("/businesses/{$businessId}/products/{$product->getKey()}/price-history?price_list_id={$wholesale->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Catalog/Products/PriceHistory')
+            ->has('history.data', 1)
+            ->where('history.data.0.price_list_id', (int) $wholesale->getKey())
+            ->has('price_lists'));
+
+    $tomorrow = now()->addDay()->toDateString();
+    get("/businesses/{$businessId}/products/{$product->getKey()}/price-history?from={$tomorrow}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('history.data', 0));
+});

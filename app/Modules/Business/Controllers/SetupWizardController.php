@@ -12,6 +12,7 @@ use App\Modules\Business\Requests\SetupBranchRequest;
 use App\Modules\Business\Requests\SetupBusinessRequest;
 use App\Modules\Business\Requests\SetupFinishRequest;
 use App\Modules\Business\Requests\SetupSettingsRequest;
+use App\Modules\Fx\Support\Currencies;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -97,6 +98,7 @@ final class SetupWizardController
                 'timezone' => $settings->timezone,
                 'fiscal_year_start' => $settings->fiscal_year_start,
             ],
+            'currencies' => Currencies::all(),
         ]);
     }
 

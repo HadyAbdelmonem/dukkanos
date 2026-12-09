@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -14,7 +15,22 @@ const props = defineProps<{
 const form = useForm({
     float_amount: "",
     denominations: {} as Record<string, number>,
+    opening_note: "",
 });
+
+// Live denomination total (Batch C): face × count, explained.
+const denominationsTotal = computed(() =>
+    props.denominations.reduce(
+        (sum, face) => sum + Number(face) * (Number(form.denominations[face]) || 0),
+        0,
+    ),
+);
+const hasDenominations = computed(() =>
+    props.denominations.some((face) => Number(form.denominations[face]) > 0),
+);
+const denominationsMatch = computed(
+    () => Math.abs(denominationsTotal.value - (Number(form.float_amount) || 0)) < 0.00005,
+);
 
 function submit() {
     const denominations: Record<string, number> = {};
@@ -27,6 +43,7 @@ function submit() {
     form.transform((data) => ({
         float_amount: data.float_amount,
         denominations: Object.keys(denominations).length > 0 ? denominations : null,
+        opening_note: data.opening_note === "" ? null : data.opening_note,
     })).post(`/businesses/${props.business.id}/cash-accounts/${props.account.id}/sessions`);
 }
 </script>
@@ -83,6 +100,34 @@ function submit() {
                     </div>
                     <p v-if="form.errors.denominations" class="mt-1 text-xs text-red-600">
                         {{ form.errors.denominations }}
+                    </p>
+                    <p class="mt-2 text-xs text-slate-500">
+                        {{ $t("cash_sessions.denominations_explained") }}
+                    </p>
+                    <p v-if="hasDenominations" class="mt-1 text-sm font-medium">
+                        {{ $t("cash_sessions.denominations_total") }}:
+                        {{ denominationsTotal.toFixed(4) }} {{ props.account.currency }}
+                        <span v-if="denominationsMatch" class="text-emerald-700">
+                            · {{ $t("cash_sessions.denominations_match") }}
+                        </span>
+                        <span v-else class="text-red-600">
+                            · {{ $t("cash_sessions.denominations_differ") }}
+                        </span>
+                    </p>
+                </div>
+
+                <div>
+                    <label for="opening_note" class="block text-sm font-medium text-slate-700">
+                        {{ $t("cash_sessions.opening_note") }}
+                    </label>
+                    <textarea
+                        id="opening_note"
+                        v-model="form.opening_note"
+                        rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.opening_note" class="mt-1 text-xs text-red-600">
+                        {{ form.errors.opening_note }}
                     </p>
                 </div>
 

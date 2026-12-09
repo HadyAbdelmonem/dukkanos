@@ -21,6 +21,8 @@ interface BatchRow {
     batch_id: string;
     created_at: string;
     changes: number;
+    executor_name: string | null;
+    reason: string | null;
 }
 
 interface PreviewRow {
@@ -44,6 +46,7 @@ const props = defineProps<{
     categories: CategoryOption[];
     brands: BrandOption[];
     suppliers: SupplierOption[];
+    priceLists: { id: number; name: string }[];
     batches: BatchRow[];
     preview?: PreviewRow[];
     previewInput?: Record<string, unknown>;
@@ -53,6 +56,7 @@ const form = useForm({
     category_id: "",
     brand_id: "",
     supplier_id: "" as string | number,
+    price_list_id: "" as string | number,
     mode: "percentage",
     amount: "",
     rounding_step: "0.5",
@@ -150,6 +154,24 @@ function confirmUndo(): void {
                         </select>
                     </div>
                     <div>
+                        <label for="price_list_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("pricing.filter_price_list") }}
+                        </label>
+                        <select
+                            id="price_list_id"
+                            v-model="form.price_list_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">—</option>
+                            <option v-for="list in priceLists" :key="list.id" :value="list.id">
+                                {{ list.name }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.price_list_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.price_list_id }}
+                        </p>
+                    </div>
+                    <div>
                         <label for="mode" class="block text-sm font-medium text-slate-700">
                             {{ $t("pricing.mode") }}
                         </label>
@@ -207,6 +229,22 @@ function confirmUndo(): void {
                         />
                     </div>
                 </div>
+                <p v-if="form.errors.category_id" class="text-sm text-red-600">
+                    {{ form.errors.category_id }}
+                </p>
+                <p v-if="form.errors.brand_id" class="text-sm text-red-600">
+                    {{ form.errors.brand_id }}
+                </p>
+                <p v-if="form.errors.supplier_id" class="text-sm text-red-600">
+                    {{ form.errors.supplier_id }}
+                </p>
+                <p v-if="form.errors.mode" class="text-sm text-red-600">{{ form.errors.mode }}</p>
+                <p v-if="form.errors.rounding_step" class="text-sm text-red-600">
+                    {{ form.errors.rounding_step }}
+                </p>
+                <p v-if="form.errors.reason" class="text-sm text-red-600">
+                    {{ form.errors.reason }}
+                </p>
                 <button
                     type="submit"
                     :disabled="form.processing"
@@ -270,7 +308,7 @@ function confirmUndo(): void {
             </div>
 
             <h2 class="text-base font-semibold">{{ $t("pricing.batches") }}</h2>
-            <EmptyState v-if="batches.length === 0" :title="$t('pricing.batches')" />
+            <EmptyState v-if="batches.length === 0" :title="$t('pricing.no_batches')" />
             <ul v-else class="flex flex-col gap-3">
                 <li
                     v-for="batch in batches"
@@ -278,7 +316,14 @@ function confirmUndo(): void {
                     class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     <span>
-                        {{ batch.batch_id }} — {{ batch.changes }} — {{ batch.created_at }}
+                        {{ batch.created_at }} — {{ batch.changes }}
+                        {{ $t("pricing.batch_changes") }}
+                        <span v-if="batch.executor_name">
+                            — {{ $t("pricing.batch_executor") }}: {{ batch.executor_name }}
+                        </span>
+                        <span v-if="batch.reason">
+                            — {{ $t("pricing.batch_reason") }}: {{ batch.reason }}
+                        </span>
                     </span>
                     <button
                         type="button"

@@ -25,6 +25,7 @@ interface Paginator {
 const props = defineProps<{
     business: { id: number; name: string };
     brands: Paginator;
+    filters: { q: string | null; status: string | null };
 }>();
 
 const form = useForm({ name: "" });
@@ -82,6 +83,50 @@ function confirmArchive(): void {
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("catalog.create_brand") }}
+                </button>
+            </form>
+
+            <form
+                method="get"
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-end"
+            >
+                <div class="w-full">
+                    <label for="q" class="block text-sm font-medium text-slate-700">
+                        {{ $t("app.actions.search") }}
+                    </label>
+                    <input
+                        id="q"
+                        name="q"
+                        type="search"
+                        :value="props.filters.q ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <div class="w-full">
+                    <label for="status" class="block text-sm font-medium text-slate-700">
+                        {{ $t("catalog.status") }}
+                    </label>
+                    <select
+                        id="status"
+                        name="status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="" :selected="!props.filters.status">
+                            {{ $t("app.all") }}
+                        </option>
+                        <option value="active" :selected="props.filters.status === 'active'">
+                            {{ $t("catalog.active") }}
+                        </option>
+                        <option value="archived" :selected="props.filters.status === 'archived'">
+                            {{ $t("catalog.archived") }}
+                        </option>
+                    </select>
+                </div>
+                <button
+                    type="submit"
+                    class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.actions.filter") }}
                 </button>
             </form>
 

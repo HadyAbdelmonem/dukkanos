@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
 // Create an owner transaction (F9.4): the form asks for the kind,
 // the cash account, the amount and the occurred date. Creating
@@ -34,6 +36,19 @@ const form = useForm({
 });
 
 const showIncomeAccount = computed(() => form.kind === "other_income");
+
+const cashAccountOptions = computed(() =>
+    props.cashAccounts.map((account) => ({
+        id: String(account.id),
+        label: `${account.name_ar} · ${account.currency}`,
+    })),
+);
+const incomeAccountOptions = computed(() =>
+    props.incomeAccounts.map((account) => ({
+        id: String(account.id),
+        label: `${account.code} · ${account.name_ar}`,
+    })),
+);
 
 function submit() {
     form.transform((data) => ({
@@ -82,48 +97,33 @@ function submit() {
                             {{ $t("owner_transactions.capital_injection") }}
                         </option>
                     </select>
+                    <FieldError :message="form.errors.kind" />
                 </div>
 
                 <div>
                     <label for="cash_account_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("owner_transactions.cash_account") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="cash_account_id"
                         v-model="form.cash_account_id"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="" disabled>—</option>
-                        <option
-                            v-for="account in props.cashAccounts"
-                            :key="account.id"
-                            :value="account.id"
-                        >
-                            {{ account.name_ar }} · {{ account.currency }}
-                        </option>
-                    </select>
+                        :options="cashAccountOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.cash_account_id" />
                 </div>
 
                 <div v-if="showIncomeAccount">
                     <label for="gl_account_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("owner_transactions.income_account") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="gl_account_id"
                         v-model="form.gl_account_id"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="" disabled>—</option>
-                        <option
-                            v-for="account in props.incomeAccounts"
-                            :key="account.id"
-                            :value="account.id"
-                        >
-                            {{ account.code }} · {{ account.name_ar }}
-                        </option>
-                    </select>
+                        :options="incomeAccountOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.gl_account_id" />
                 </div>
 
                 <div>
@@ -144,6 +144,7 @@ function submit() {
                             {{ branch.name_ar }}
                         </option>
                     </select>
+                    <FieldError :message="form.errors.branch_id" />
                 </div>
 
                 <div>
@@ -184,20 +185,8 @@ function submit() {
                         rows="2"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.notes" />
                 </div>
-
-                <p v-if="form.errors.cash_account_id" class="text-sm text-red-600">
-                    {{ form.errors.cash_account_id }}
-                </p>
-                <p v-if="form.errors.gl_account_id" class="text-sm text-red-600">
-                    {{ form.errors.gl_account_id }}
-                </p>
-                <p v-if="form.errors.amount" class="text-sm text-red-600">
-                    {{ form.errors.amount }}
-                </p>
-                <p v-if="form.errors.occurred_at" class="text-sm text-red-600">
-                    {{ form.errors.occurred_at }}
-                </p>
 
                 <button
                     type="submit"

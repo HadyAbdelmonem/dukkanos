@@ -64,6 +64,12 @@ function submitUpload(): void {
                 </div>
             </div>
 
+            <p
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+                {{ $t("catalog.import_guidance") }}
+            </p>
+
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submitUpload"
@@ -97,7 +103,7 @@ function submitUpload(): void {
                 </button>
             </form>
 
-            <EmptyState v-if="imports.length === 0" :title="$t('catalog.import')" />
+            <EmptyState v-if="imports.length === 0" :title="$t('catalog.import_no_imports')" />
             <ul v-else class="flex flex-col gap-3">
                 <li
                     v-for="row in imports"
@@ -112,9 +118,19 @@ function submitUpload(): void {
                             {{ row.original_filename }}
                         </a>
                         <span class="text-slate-500">
-                            — {{ row.status }} — {{ row.processed_rows }}/{{ row.total_rows }} —
-                            {{ row.created_count }} / {{ row.updated_count }} /
-                            {{ row.skipped_count }} / {{ row.failed_count }}
+                            —
+                            <span
+                                class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                            >
+                                {{ $t(`catalog.import_status_${row.status}`) }}
+                            </span>
+                            — {{ $t("catalog.import_processed_rows") }}: {{ row.processed_rows }}/{{
+                                row.total_rows
+                            }}
+                            — {{ $t("catalog.import_created_count") }}: {{ row.created_count }} —
+                            {{ $t("catalog.import_updated_count") }}: {{ row.updated_count }} —
+                            {{ $t("catalog.import_skipped_count") }}: {{ row.skipped_count }} —
+                            {{ $t("catalog.import_failed_count") }}: {{ row.failed_count }}
                         </span>
                         <span v-if="row.error" class="text-red-600">{{ row.error }}</span>
                     </div>

@@ -95,6 +95,7 @@ final class UpdateCustomerAction extends Action
                 'group_id' => $groupId,
                 'name' => $data['name'],
                 'phone' => $phone,
+                'email' => $data['email'] ?? null,
                 'tax_id' => $data['tax_id'] ?? null,
                 'credit_limit' => (string) ($data['credit_limit'] ?? '0'),
                 'payment_terms_days' => (int) ($data['payment_terms_days'] ?? 0),

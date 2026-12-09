@@ -9,8 +9,10 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Support\CatalogUniqueness;
 use App\Modules\Catalog\Support\ProductSearchTextService;
+use App\Modules\Catalog\Support\SeedDefaultPriceList;
 use App\Modules\Catalog\Support\TaxCalculator;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
@@ -22,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  * SKU is unique per business; barcode, when given, is unique per
  * business across products and variants.
  *
- * @param  array{name_ar: string, name_en?: string|null, category_id: int, brand_id?: int|null, sku: string, barcode?: string|null, product_type?: string, minimum_stock?: string, reorder_quantity?: string, default_supplier_id?: int|null}  $data
+ * @param  array{name_ar: string, name_en?: string|null, category_id: int, brand_id?: int|null, sku: string, barcode?: string|null, product_type?: string, tax_class?: string, scale_item_code?: string|null, minimum_stock?: string, reorder_quantity?: string, weight_kg?: string|null, volume_m3?: string|null, default_supplier_id?: int|null, base_unit_id?: int|null, sale_price?: string|null}  $data
  */
 final class CreateProductAction extends Action
 {
@@ -76,7 +78,33 @@ final class CreateProductAction extends Action
             'minimum_stock' => $data['minimum_stock'] ?? '0',
             'reorder_quantity' => $data['reorder_quantity'] ?? '0',
             'default_supplier_id' => $data['default_supplier_id'] ?? null,
+            'weight_kg' => $data['weight_kg'] ?? '0',
+            'volume_m3' => $data['volume_m3'] ?? '0',
         ]);
+
+        // Sellable immediately (Batch B): assign the base unit
+        // and, when a sale price was given, price it in the
+        // default Retail list (seeded on demand, exactly like
+        // catalog import — a business without a list yet gets
+        // one instead of an error). Same transaction as the
+        // product (Action base), so a bad unit/price rolls the
+        // whole creation back.
+        if (($data['base_unit_id'] ?? null) !== null) {
+            app(SetProductUnitAction::class)($product, [
+                'unit_id' => $data['base_unit_id'],
+                'unit_role' => ProductUnit::ROLE_BASE,
+                'conversion_factor' => '1',
+            ], $actor);
+        }
+
+        if (($data['sale_price'] ?? null) !== null && ($data['base_unit_id'] ?? null) !== null) {
+            $list = app(SeedDefaultPriceList::class)->for($business);
+            app(SetProductPriceAction::class)($product, [
+                'unit_id' => $data['base_unit_id'],
+                'price_list_id' => (int) $list->getKey(),
+                'price' => $data['sale_price'],
+            ], $actor);
+        }
 
         app(ProductSearchTextService::class)->rebuild($product);
 

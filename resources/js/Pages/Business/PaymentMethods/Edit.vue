@@ -41,6 +41,7 @@ const form = useForm({
     requires_attachment: props.method.requires_attachment,
     split_eligible: props.method.split_eligible,
     is_manual_entry: props.method.is_manual_entry,
+    is_active: props.method.is_active,
     branch_ids: [...(props.method.branch_ids ?? [])],
     allowed_account_ids: [...props.method.allowed_account_ids],
 });
@@ -122,6 +123,9 @@ function submit(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="form.errors.icon" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.icon }}
+                        </p>
                     </div>
 
                     <div>
@@ -134,6 +138,9 @@ function submit(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="form.errors.color" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.color }}
+                        </p>
                     </div>
 
                     <div>
@@ -240,6 +247,14 @@ function submit(): void {
                             class="h-4 w-4 rounded border-slate-300"
                         />
                         {{ $t("payment_methods.is_manual_entry") }}
+                    </label>
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <input
+                            v-model="form.is_active"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-slate-300"
+                        />
+                        {{ $t("payment_methods.active") }}
                     </label>
                 </div>
 

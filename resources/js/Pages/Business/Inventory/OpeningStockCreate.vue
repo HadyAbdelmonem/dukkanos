@@ -2,15 +2,13 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import InventoryProductPicker from "../../../Components/Inventory/InventoryProductPicker.vue";
 
-// Opening stock wizard (F6.3): per-line
-// warehouse + product + quantity + unit
-// cost, with a live review of the total
-// value. One line per key; a key with any
-// prior movement refuses (an adjustment
-// corrects it instead). The product is
-// picked from a list (name + SKU), not
-// typed by id.
+// Opening stock wizard (F6.3, Batch C): per-line warehouse +
+// live product search with variant/unit + quantity + unit cost,
+// per-line inline errors, explained total. One line per key; a
+// key with any prior movement refuses (an adjustment corrects
+// it instead).
 interface Line {
     warehouse_id: number;
     product_id: number;
@@ -22,18 +20,19 @@ interface Line {
 const props = defineProps<{
     business: { id: number; name: string };
     warehouses: { id: number; name: string }[];
-    products: { id: number; name_ar: string; sku: string }[];
 }>();
 
-const lines = ref<Line[]>([
-    {
+function blankLine(): Line {
+    return {
         warehouse_id: props.warehouses[0]?.id ?? 0,
         product_id: 0,
         variant_id: null,
         quantity: "0",
         unit_cost: "0",
-    },
-]);
+    };
+}
+
+const lines = ref<Line[]>([blankLine()]);
 
 const total = computed(() =>
     lines.value
@@ -44,21 +43,18 @@ const total = computed(() =>
 const form = useForm({ lines: lines.value });
 
 function addLine(): void {
-    lines.value.push({
-        warehouse_id: props.warehouses[0]?.id ?? 0,
-        product_id: 0,
-        variant_id: null,
-        quantity: "0",
-        unit_cost: "0",
-    });
+    lines.value.push(blankLine());
 }
 
 function removeLine(index: number): void {
     if (lines.value.length === 1) {
         return;
     }
-
     lines.value.splice(index, 1);
+}
+
+function lineError(index: number, field: string): string | undefined {
+    return (form.errors as Record<string, string>)[`lines.${index}.${field}`];
 }
 
 function submit(): void {
@@ -81,12 +77,10 @@ function submit(): void {
                 <div
                     v-for="(line, index) in lines"
                     :key="index"
-                    class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_2fr_1fr_1fr_auto] lg:items-end"
+                    class="flex flex-col gap-3 rounded-lg border border-slate-200 p-3"
                 >
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700">
-                            {{ $t("stock.warehouse") }}
-                        </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("stock.warehouse") }}
                         <select
                             v-model="line.warehouse_id"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -99,62 +93,67 @@ function submit(): void {
                                 {{ warehouse.name }}
                             </option>
                         </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700">
-                            {{ $t("stock.product") }}
-                        </label>
-                        <select
-                            v-model="line.product_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        <span
+                            v-if="lineError(index, 'warehouse_id')"
+                            class="mt-1 block text-sm font-normal text-red-600"
                         >
-                            <option :value="0" disabled>
-                                {{ $t("stock.choose_product") }}
-                            </option>
-                            <option
-                                v-for="product in props.products"
-                                :key="product.id"
-                                :value="product.id"
-                            >
-                                {{ product.name_ar }} ({{ product.sku }})
-                            </option>
-                        </select>
-                    </div>
-                    <div>
+                            {{ lineError(index, "warehouse_id") }}
+                        </span>
+                    </label>
+                    <InventoryProductPicker
+                        :business-id="props.business.id"
+                        :product-id="line.product_id"
+                        :variant-id="line.variant_id"
+                        :warehouse-id="line.warehouse_id"
+                        :show-stock="false"
+                        :error="lineError(index, 'product_id')"
+                        :variant-error="lineError(index, 'variant_id')"
+                        @update:product-id="line.product_id = $event"
+                        @update:variant-id="line.variant_id = $event"
+                    />
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                         <label class="block text-sm font-medium text-slate-700">
                             {{ $t("stock.quantity") }}
+                            <input
+                                v-model="line.quantity"
+                                type="text"
+                                inputmode="decimal"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <span
+                                v-if="lineError(index, 'quantity')"
+                                class="mt-1 block text-sm font-normal text-red-600"
+                            >
+                                {{ lineError(index, "quantity") }}
+                            </span>
                         </label>
-                        <input
-                            v-model="line.quantity"
-                            type="text"
-                            inputmode="decimal"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                    </div>
-                    <div>
                         <label class="block text-sm font-medium text-slate-700">
                             {{ $t("stock.unit_cost") }}
+                            <input
+                                v-model="line.unit_cost"
+                                type="text"
+                                inputmode="decimal"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <span
+                                v-if="lineError(index, 'unit_cost')"
+                                class="mt-1 block text-sm font-normal text-red-600"
+                            >
+                                {{ lineError(index, "unit_cost") }}
+                            </span>
                         </label>
-                        <input
-                            v-model="line.unit_cost"
-                            type="text"
-                            inputmode="decimal"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <button
+                            type="button"
+                            :disabled="lines.length === 1"
+                            class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            @click="removeLine(index)"
+                        >
+                            {{ $t("app.actions.remove") }}
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        :disabled="lines.length === 1"
-                        class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                        @click="removeLine(index)"
-                    >
-                        {{ $t("app.actions.remove") }}
-                    </button>
                 </div>
 
-                <p v-for="(message, key) in form.errors" :key="key" class="text-sm text-red-600">
-                    {{ message }}
-                </p>
+                <p v-if="form.errors.lines" class="text-sm text-red-600">{{ form.errors.lines }}</p>
 
                 <button
                     type="button"
@@ -164,7 +163,12 @@ function submit(): void {
                     {{ $t("app.actions.add_line") }}
                 </button>
 
-                <p class="text-base font-semibold">{{ $t("stock.opening_stock") }}: {{ total }}</p>
+                <div>
+                    <p class="text-base font-semibold">
+                        {{ $t("stock.opening_total_value") }}: {{ total }}
+                    </p>
+                    <p class="text-sm text-slate-500">{{ $t("stock.opening_total_hint") }}</p>
+                </div>
 
                 <button
                     type="submit"

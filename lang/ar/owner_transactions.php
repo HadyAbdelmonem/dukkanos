@@ -51,4 +51,5 @@ return [
     'already_reversed' => 'السجل معكوس بالفعل.',
     'reverse_reason_required' => 'سبب العكس مطلوب.',
     'journal_missing' => 'القيد غير موجود.',
+    'print_voucher' => 'طباعة السند',
 ];

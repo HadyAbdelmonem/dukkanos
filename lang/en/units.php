@@ -38,5 +38,6 @@ return [
     'remove' => 'Remove',
     'base' => 'Base',
     'empty_units' => 'No units yet. Create the first one.',
+    'search' => 'Search by name or symbol',
     'empty_product_units' => 'No unit is assigned to this product yet. The first assigned unit becomes the base.',
 ];

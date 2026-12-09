@@ -2,22 +2,26 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
-// Create a warehouse (F6.1): name, branch,
-// type (sellable / quarantine / damaged /
-// in-transit — consignment arrives in Phase 15).
+// Create a warehouse (F6.1, Batch C): name, branch, type
+// including consignment with its supplier, inline errors.
 const props = defineProps<{
     business: { id: number; name: string };
     branches: { id: number; name_ar: string }[];
+    suppliers: { id: number; name: string }[];
 }>();
 
 const form = useForm({
     name: "",
     branch_id: props.branches[0]?.id ?? 0,
     warehouse_type: "sellable",
+    supplier_id: null as number | null,
 });
 
 function submit(): void {
-    form.post(`/businesses/${props.business.id}/warehouses`);
+    form.transform((data) => ({
+        ...data,
+        supplier_id: data.warehouse_type === "consignment" ? data.supplier_id : null,
+    })).post(`/businesses/${props.business.id}/warehouses`);
 }
 </script>
 
@@ -39,6 +43,12 @@ function submit(): void {
                         type="text"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span
+                        v-if="form.errors.name"
+                        class="mt-1 block text-sm font-normal text-red-600"
+                    >
+                        {{ form.errors.name }}
+                    </span>
                 </label>
 
                 <label class="block text-sm font-medium text-slate-700">
@@ -55,6 +65,12 @@ function submit(): void {
                             {{ branch.name_ar }}
                         </option>
                     </select>
+                    <span
+                        v-if="form.errors.branch_id"
+                        class="mt-1 block text-sm font-normal text-red-600"
+                    >
+                        {{ form.errors.branch_id }}
+                    </span>
                 </label>
 
                 <label class="block text-sm font-medium text-slate-700">
@@ -67,7 +83,44 @@ function submit(): void {
                         <option value="quarantine">{{ $t("warehouses.types.quarantine") }}</option>
                         <option value="damaged">{{ $t("warehouses.types.damaged") }}</option>
                         <option value="in_transit">{{ $t("warehouses.types.in_transit") }}</option>
+                        <option value="consignment">
+                            {{ $t("warehouses.types.consignment") }}
+                        </option>
                     </select>
+                    <span
+                        v-if="form.errors.warehouse_type"
+                        class="mt-1 block text-sm font-normal text-red-600"
+                    >
+                        {{ form.errors.warehouse_type }}
+                    </span>
+                </label>
+
+                <label
+                    v-if="form.warehouse_type === 'consignment'"
+                    class="block text-sm font-medium text-slate-700"
+                >
+                    {{ $t("warehouses.supplier") }}
+                    <select
+                        v-model="form.supplier_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option :value="null" disabled>
+                            {{ $t("warehouses.choose_supplier") }}
+                        </option>
+                        <option
+                            v-for="supplier in props.suppliers"
+                            :key="supplier.id"
+                            :value="supplier.id"
+                        >
+                            {{ supplier.name }}
+                        </option>
+                    </select>
+                    <span
+                        v-if="form.errors.supplier_id"
+                        class="mt-1 block text-sm font-normal text-red-600"
+                    >
+                        {{ form.errors.supplier_id }}
+                    </span>
                 </label>
 
                 <button

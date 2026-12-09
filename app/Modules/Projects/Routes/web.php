@@ -23,3 +23,13 @@ Route::patch('/businesses/{business}/projects/{project}/close', [ProjectControll
     ->name('businesses.projects.close');
 Route::patch('/businesses/{business}/projects/{project}/cancel', [ProjectController::class, 'cancel'])
     ->name('businesses.projects.cancel');
+Route::patch('/businesses/{business}/projects/{project}', [ProjectController::class, 'update'])
+    ->name('businesses.projects.update');
+Route::patch('/businesses/{business}/projects/{project}/hold', [ProjectController::class, 'hold'])
+    ->name('businesses.projects.hold');
+Route::patch('/businesses/{business}/projects/{project}/resume', [ProjectController::class, 'resume'])
+    ->name('businesses.projects.resume');
+Route::patch('/businesses/{business}/projects/{project}/boq-lines/{line}', [ProjectController::class, 'updateLine'])
+    ->name('businesses.projects.boq-lines.update');
+Route::delete('/businesses/{business}/projects/{project}/boq-lines/{line}', [ProjectController::class, 'deleteLine'])
+    ->name('businesses.projects.boq-lines.destroy');

@@ -15,7 +15,7 @@ interface Session {
     is_current: boolean;
 }
 
-defineProps<{
+const props = defineProps<{
     sessions: Session[];
 }>();
 
@@ -25,6 +25,13 @@ const sessionToRevoke = ref<Session | null>(null);
 function askRevoke(session: Session): void {
     sessionToRevoke.value = session;
     confirmOpen.value = true;
+}
+
+const revokeOthersOpen = ref(false);
+
+function revokeOthers(): void {
+    router.post("/sessions/revoke-others", {}, { preserveScroll: true });
+    revokeOthersOpen.value = false;
 }
 
 function revoke(): void {
@@ -44,6 +51,15 @@ function revoke(): void {
                     {{ $t("auth.sessions_description") }}
                 </p>
             </div>
+
+            <button
+                v-if="props.sessions.some((session) => !session.is_current)"
+                type="button"
+                class="self-start rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                @click="revokeOthersOpen = true"
+            >
+                {{ $t("auth.revoke_other_sessions") }}
+            </button>
 
             <EmptyState
                 v-if="sessions.length === 0"
@@ -67,7 +83,10 @@ function revoke(): void {
                                 {{ $t("auth.current_session") }}
                             </span>
                         </p>
-                        <p class="mt-1 truncate text-sm text-slate-500">
+                        <p
+                            class="mt-1 max-w-md truncate text-sm text-slate-500"
+                            :title="session.user_agent ?? undefined"
+                        >
                             {{ session.user_agent ?? $t("auth.unknown_device") }}
                         </p>
                         <p class="mt-1 text-xs text-slate-500">
@@ -86,6 +105,14 @@ function revoke(): void {
             </ul>
         </div>
 
+        <ConfirmDialog
+            :open="revokeOthersOpen"
+            :title="$t('auth.revoke_other_sessions')"
+            :message="$t('auth.revoke_other_sessions_confirm')"
+            :confirm-label="$t('auth.revoke_other_sessions')"
+            @confirm="revokeOthers"
+            @cancel="revokeOthersOpen = false"
+        />
         <ConfirmDialog
             :open="confirmOpen"
             :title="$t('auth.revoke')"

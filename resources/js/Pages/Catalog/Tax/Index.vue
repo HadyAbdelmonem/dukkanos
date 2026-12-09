@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -45,6 +45,14 @@ const settingsForm = useForm({
 
 function submitRate(): void {
     rateForm.post(`/businesses/${props.business.id}/catalog/tax/rates`, { preserveScroll: true });
+}
+
+function deactivate(rateId: number): void {
+    router.post(
+        `/businesses/${props.business.id}/catalog/tax/rates/${rateId}/deactivate`,
+        {},
+        { preserveScroll: true },
+    );
 }
 
 function submitSettings(): void {
@@ -95,6 +103,15 @@ function submitSettings(): void {
                     />
                     {{ $t("catalog.tax_inclusive") }}
                 </label>
+                <p v-if="settingsForm.errors.vat_enabled" class="text-sm text-red-600">
+                    {{ settingsForm.errors.vat_enabled }}
+                </p>
+                <p v-if="settingsForm.errors.default_tax_class" class="text-sm text-red-600">
+                    {{ settingsForm.errors.default_tax_class }}
+                </p>
+                <p v-if="settingsForm.errors.tax_inclusive" class="text-sm text-red-600">
+                    {{ settingsForm.errors.tax_inclusive }}
+                </p>
                 <button
                     type="submit"
                     :disabled="settingsForm.processing"
@@ -112,9 +129,33 @@ function submitSettings(): void {
                     :key="rate.id"
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
-                    {{ rate.name }} — {{ rate.rate }}% —
-                    {{ rate.effective_from }}
-                    <span v-if="rate.effective_to">— {{ rate.effective_to }}</span>
+                    <div class="flex items-center justify-between gap-4">
+                        <span>
+                            {{ rate.name }} — {{ rate.rate }}% — {{ rate.effective_from }}
+                            <span v-if="rate.effective_to">— {{ rate.effective_to }}</span>
+                            <span
+                                :class="
+                                    rate.is_active
+                                        ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800'
+                                        : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700'
+                                "
+                            >
+                                {{
+                                    rate.is_active
+                                        ? $t("catalog.active")
+                                        : $t("catalog.tax_inactive")
+                                }}
+                            </span>
+                        </span>
+                        <button
+                            v-if="rate.is_active"
+                            type="button"
+                            class="shrink-0 rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                            @click="deactivate(rate.id)"
+                        >
+                            {{ $t("catalog.tax_deactivate") }}
+                        </button>
+                    </div>
                 </li>
             </ul>
 
@@ -163,6 +204,15 @@ function submitSettings(): void {
                         />
                     </div>
                 </div>
+                <p v-if="rateForm.errors.name" class="text-sm text-red-600">
+                    {{ rateForm.errors.name }}
+                </p>
+                <p v-if="rateForm.errors.rate" class="text-sm text-red-600">
+                    {{ rateForm.errors.rate }}
+                </p>
+                <p v-if="rateForm.errors.effective_from" class="text-sm text-red-600">
+                    {{ rateForm.errors.effective_from }}
+                </p>
                 <button
                     type="submit"
                     :disabled="rateForm.processing"

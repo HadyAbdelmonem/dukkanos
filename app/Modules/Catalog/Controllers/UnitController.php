@@ -14,6 +14,7 @@ use App\Modules\Catalog\Models\Unit;
 use App\Modules\Catalog\Requests\CreateUnitRequest;
 use App\Modules\Catalog\Requests\UpdateUnitRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,7 +28,7 @@ final class UnitController extends Controller
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
@@ -35,6 +36,13 @@ final class UnitController extends Controller
 
         $rows = Unit::query()
             ->where('business_id', $business->getKey())
+            ->when($request->query('q'), function ($query, $q): void {
+                $term = '%'.trim((string) $q).'%';
+                $query->where(fn ($inner) => $inner
+                    ->where('name_ar', 'like', $term)
+                    ->orWhere('name_en', 'like', $term)
+                    ->orWhere('symbol', 'like', $term));
+            })
             ->withCount('productUnits')
             ->ordered()
             ->paginate(15)
@@ -43,6 +51,7 @@ final class UnitController extends Controller
         return Inertia::render('Catalog/Units/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'units' => $rows,
+            'filters' => ['q' => $request->query('q')],
         ]);
     }
 

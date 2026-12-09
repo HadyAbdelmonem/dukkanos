@@ -21,6 +21,7 @@ use App\Modules\Business\Requests\StoreExpenseRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Projects\Models\Project;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,17 @@ final class ExpensesController extends Controller
         $query = Expense::query()
             ->where('business_id', $business->getKey())
             ->with(['category:id,code,name_ar,name_en', 'supplier:id,name', 'branch:id,name_ar', 'recurring:id,recurring_number']);
+
+        // Batch D: free-text search over number/notes/supplier/category.
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($sub) use ($search): void {
+                $sub->where('expense_number', 'like', '%'.$search.'%')
+                    ->orWhere('notes', 'like', '%'.$search.'%')
+                    ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))
+                    ->orWhereHas('category', fn ($category) => $category->where('name_ar', 'like', '%'.$search.'%')->orWhere('name_en', 'like', '%'.$search.'%'));
+            });
+        }
 
         if ($request->filled('status') && in_array($request->string('status')->toString(), Expense::STATUSES, true)) {
             $query->where('status', $request->string('status')->toString());
@@ -87,7 +99,7 @@ final class ExpensesController extends Controller
         return Inertia::render('Business/Expenses/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'expenses' => $expenses,
-            'filters' => $request->only(['status', 'gl_account_id', 'branch_id', 'supplier_id', 'date_from', 'date_to']),
+            'filters' => $request->only(['search', 'status', 'gl_account_id', 'branch_id', 'supplier_id', 'date_from', 'date_to']),
             'categories' => $this->categoryOptions($business),
             'branches' => $business->branches()->select(['id', 'name_ar'])->orderBy('name_ar')->get(),
             'suppliers' => Supplier::query()->where('business_id', $business->getKey())->select(['id', 'name'])->orderBy('name')->get(),
@@ -106,6 +118,16 @@ final class ExpensesController extends Controller
             'branches' => $business->branches()->select(['id', 'name_ar'])->orderBy('name_ar')->get(),
             'suppliers' => Supplier::query()->where('business_id', $business->getKey())->select(['id', 'name'])->orderBy('name')->get(),
             'payAccounts' => $this->payAccountOptions($business),
+            // Batch D: active projects for the project field
+            // (project_id was accepted but never offered, and
+            // store() dropped it).
+            'projects' => Project::query()
+                ->where('business_id', $business->getKey())
+                ->where('status', Project::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'code', 'name'])
+                ->map(fn (Project $project) => ['id' => $project->getKey(), 'code' => $project->code, 'name' => $project->name])
+                ->all(),
         ]);
     }
 
@@ -120,6 +142,7 @@ final class ExpensesController extends Controller
                 'gl_account_id' => (int) $request->input('gl_account_id'),
                 'branch_id' => $request->input('branch_id') !== null ? (int) $request->input('branch_id') : null,
                 'supplier_id' => $request->input('supplier_id') !== null ? (int) $request->input('supplier_id') : null,
+                'project_id' => $request->input('project_id') !== null ? (int) $request->input('project_id') : null,
                 'total_amount' => (string) $request->input('total_amount'),
                 'tax_amount' => $request->input('tax_amount') !== null ? (string) $request->input('tax_amount') : '0.0000',
                 'incurred_at' => (string) $request->input('incurred_at'),
@@ -131,6 +154,11 @@ final class ExpensesController extends Controller
             ],
             $request->user(),
         );
+
+        // Batch D: optional receipt attachment at create time.
+        if ($request->hasFile('attachment')) {
+            $this->attachments->store($business, $expense, $request->file('attachment'), $request->user());
+        }
 
         return redirect()->route('businesses.expenses.show', [$business, $expense]);
     }
@@ -337,6 +365,7 @@ final class ExpensesController extends Controller
                 'id' => $expense->supplier->getKey(),
                 'name' => $expense->supplier->name,
             ] : null,
+            'project_id' => $expense->project_id,
             'branch' => $expense->branch !== null ? [
                 'id' => $expense->branch->getKey(),
                 'name_ar' => $expense->branch->name_ar,

@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $branch_id
  * @property int $gl_account_id
  * @property int|null $supplier_id
+ * @property int|null $default_cash_account_id
  * @property string $recurring_number
  * @property string $amount
  * @property string $tax_amount
@@ -41,7 +42,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property int|null $created_by
  */
-#[Fillable(['business_id', 'branch_id', 'gl_account_id', 'supplier_id', 'recurring_number', 'amount', 'tax_amount', 'currency', 'frequency', 'interval', 'next_due_at', 'ends_at', 'status', 'notes', 'created_by'])]
+#[Fillable(['business_id', 'branch_id', 'gl_account_id', 'supplier_id', 'default_cash_account_id', 'recurring_number', 'amount', 'tax_amount', 'currency', 'frequency', 'interval', 'next_due_at', 'ends_at', 'status', 'notes', 'created_by'])]
 final class RecurringExpense extends Model
 {
     use BelongsToBusiness;
@@ -95,6 +96,12 @@ final class RecurringExpense extends Model
         return $this->belongsTo(ChartOfAccount::class, 'gl_account_id');
     }
 
+    /** @return BelongsTo<CashAccount, $this> */
+    public function defaultCashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class, 'default_cash_account_id');
+    }
+
     /** @return BelongsTo<Supplier, $this> */
     public function supplier(): BelongsTo
     {
@@ -144,6 +151,29 @@ final class RecurringExpense extends Model
         }
 
         return $this->ends_at === null || $this->ends_at->toDateString() >= $due;
+    }
+
+    /**
+     * The next $count occurrence dates from next_due_at
+     * (Batch D preview), stopping at ends_at. Pure calendar
+     * math — generation itself is unchanged.
+     *
+     * @return list<string>
+     */
+    public function upcomingDates(int $count = 5): array
+    {
+        $dates = [];
+        $due = CarbonImmutable::parse($this->next_due_at->toDateString());
+
+        while (count($dates) < $count) {
+            if ($this->ends_at !== null && $due->toDateString() > $this->ends_at->toDateString()) {
+                break;
+            }
+            $dates[] = $due->toDateString();
+            $due = $this->nextDueAfter($due);
+        }
+
+        return $dates;
     }
 
     /** The next due date after $date, advancing by frequency × interval. */

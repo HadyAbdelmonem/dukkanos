@@ -4,9 +4,13 @@
 // A WhatsApp reminder is opened from its wa.me link; the click
 // is recorded when the link opens, and "clicked" is the
 // strongest claim v1 makes — delivery is never claimed.
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import { money, dateOnly } from "../../../Components/Sales/salesFormat";
 
 interface OverdueInvoice {
     id: number;
@@ -62,8 +66,21 @@ interface ReminderRow {
     whatsapp_url: string | null;
 }
 
+interface OutstandingInvoice {
+    id: number;
+    document_number: string;
+    currency: string;
+    total: string;
+    outstanding: string;
+    due_date: string | null;
+}
+
 const props = defineProps<{
     business: { id: number; name: string };
+    currency: string;
+    outstandingInvoices: OutstandingInvoice[];
+    paymentMethods: { id: number; name: string; code: string }[];
+    cashAccounts: { id: number; name_ar: string; currency: string }[];
     customer: {
         id: number;
         name: string;
@@ -81,7 +98,7 @@ const props = defineProps<{
 
 const promiseForm = useForm({
     customer_id: props.customer.id,
-    sales_invoice_id: "",
+    sales_invoice_id: null as number | null,
     amount: "",
     promised_date: "",
     note: "",
@@ -89,7 +106,7 @@ const promiseForm = useForm({
 
 const noteForm = useForm({
     customer_id: props.customer.id,
-    sales_invoice_id: "",
+    sales_invoice_id: null as number | null,
     type: "call",
     note: "",
     outcome: "no_answer",
@@ -97,12 +114,52 @@ const noteForm = useForm({
 
 const reminderForm = useForm({
     customer_id: props.customer.id,
-    sales_invoice_id: "",
+    sales_invoice_id: null as number | null,
     channel: "whatsapp",
     template_key: "overdue",
 });
 
 const cancelForm = useForm({ reason: "" });
+
+// Actual collection payment: the entered amount is distributed
+// oldest-invoice-first by default; each share stays editable.
+const paymentForm = useForm({
+    customer_id: props.customer.id,
+    amount: props.outstanding,
+    payment_method_id: props.paymentMethods[0]?.id ?? null,
+    cash_account_id: props.cashAccounts[0]?.id ?? null,
+    allocations: props.outstandingInvoices.map((invoice) => ({
+        sales_invoice_id: invoice.id,
+        amount: "0",
+    })),
+    notes: "",
+});
+
+function distributePayment(): void {
+    let remaining = Number(paymentForm.amount || 0);
+    paymentForm.allocations = props.outstandingInvoices.map((invoice) => {
+        const share = Math.max(0, Math.min(Number(invoice.outstanding), remaining));
+        remaining -= share;
+        return {
+            sales_invoice_id: invoice.id,
+            amount: share.toFixed(4),
+        };
+    });
+}
+distributePayment();
+
+const allocatedTotal = computed(() =>
+    paymentForm.allocations.reduce((sum, allocation) => sum + Number(allocation.amount || 0), 0),
+);
+
+const confirmPaymentOpen = ref(false);
+
+const submitPayment = (): void => {
+    confirmPaymentOpen.value = false;
+    paymentForm.post(`/businesses/${props.business.id}/collections/payments`, {
+        preserveScroll: true,
+    });
+};
 
 const openPromiseIds = computed(() =>
     props.promises.filter((p) => p.status === "promised").map((p) => p.id),
@@ -155,7 +212,16 @@ const cancelPromise = (promiseId: number): void => {
                         </h1>
                         <p class="text-sm text-slate-500">
                             {{ $t("collections.outstanding") }}:
-                            {{ props.outstanding }}
+                            {{ money(props.outstanding, props.currency) }}
+                        </p>
+                        <p v-if="props.customer.phone" class="text-sm text-slate-500">
+                            {{ $t("collections.customer_phone") }}: {{ props.customer.phone }}
+                        </p>
+                        <p class="text-sm text-slate-500">
+                            {{ $t("collections.credit_limit") }}:
+                            {{ money(props.customer.credit_limit, props.currency) }} ·
+                            {{ $t("collections.payment_terms") }}:
+                            {{ props.customer.payment_terms_days }}
                         </p>
                     </div>
                     <a
@@ -188,8 +254,130 @@ const cancelPromise = (promiseId: number): void => {
                             {{ invoice.age_days }} {{ $t("collections.days") }}
                         </span>
                     </span>
-                    <span class="font-bold">{{ invoice.outstanding }}</span>
+                    <span class="font-bold">{{ money(invoice.outstanding, props.currency) }}</span>
                 </div>
+            </div>
+
+            <div
+                v-if="props.canManage"
+                class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
+                <h2 class="text-base font-semibold">{{ $t("collections.record_payment") }}</h2>
+                <SalesFormErrors :errors="paymentForm.errors" />
+                <p
+                    v-if="props.outstandingInvoices.length === 0"
+                    class="mt-2 text-sm text-slate-500"
+                >
+                    {{ $t("collections.no_outstanding_invoices") }}
+                </p>
+                <form
+                    v-else
+                    class="mt-3 grid grid-cols-2 gap-3 text-sm"
+                    @submit.prevent="confirmPaymentOpen = true"
+                >
+                    <div>
+                        <label class="block text-xs text-slate-500">{{
+                            $t("collections.payment_amount")
+                        }}</label>
+                        <input
+                            v-model="paymentForm.amount"
+                            type="text"
+                            inputmode="decimal"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                            @input="distributePayment"
+                        />
+                        <p v-if="paymentForm.errors.amount" class="text-sm text-red-600">
+                            {{ paymentForm.errors.amount }}
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500">{{
+                            $t("collections.payment_method")
+                        }}</label>
+                        <select
+                            v-model="paymentForm.payment_method_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        >
+                            <option
+                                v-for="method in props.paymentMethods"
+                                :key="method.id"
+                                :value="method.id"
+                            >
+                                {{ method.name }}
+                            </option>
+                        </select>
+                        <p v-if="paymentForm.errors.payment_method_id" class="text-sm text-red-600">
+                            {{ paymentForm.errors.payment_method_id }}
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500">{{
+                            $t("collections.cash_account")
+                        }}</label>
+                        <select
+                            v-model="paymentForm.cash_account_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        >
+                            <option
+                                v-for="account in props.cashAccounts"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.name_ar }} ({{ account.currency }})
+                            </option>
+                        </select>
+                        <p v-if="paymentForm.errors.cash_account_id" class="text-sm text-red-600">
+                            {{ paymentForm.errors.cash_account_id }}
+                        </p>
+                    </div>
+                    <div class="col-span-2">
+                        <p class="text-xs text-slate-500">
+                            {{ $t("collections.payment_invoices") }}
+                        </p>
+                        <p class="text-xs text-slate-400">
+                            {{ $t("collections.payment_allocation_hint") }}
+                        </p>
+                        <div
+                            v-for="(invoice, index) in props.outstandingInvoices"
+                            :key="invoice.id"
+                            class="mt-2 flex items-center justify-between gap-4 border-t border-slate-100 pt-2"
+                        >
+                            <span>
+                                {{ invoice.document_number }}
+                                <span v-if="invoice.due_date" class="text-slate-500">
+                                    · {{ $t("collections.due_date") }}:
+                                    {{ dateOnly(invoice.due_date) }}
+                                </span>
+                                <span class="text-slate-500">
+                                    · {{ $t("collections.outstanding") }}:
+                                    {{ money(invoice.outstanding, invoice.currency) }}
+                                </span>
+                            </span>
+                            <input
+                                v-model="paymentForm.allocations[index].amount"
+                                type="text"
+                                inputmode="decimal"
+                                class="w-32 rounded-lg border border-slate-300 px-2 py-1.5"
+                            />
+                        </div>
+                        <p v-if="paymentForm.errors.allocations" class="text-sm text-red-600">
+                            {{ paymentForm.errors.allocations }}
+                        </p>
+                        <p class="mt-2 text-slate-500">
+                            {{ $t("collections.total") }}:
+                            {{ money(allocatedTotal, props.currency) }}
+                        </p>
+                    </div>
+                    <div class="col-span-2">
+                        <button
+                            type="submit"
+                            :disabled="paymentForm.processing"
+                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+                        >
+                            {{ $t("collections.record_payment") }}
+                        </button>
+                    </div>
+                </form>
             </div>
 
             <div
@@ -225,6 +413,34 @@ const cancelPromise = (promiseId: number): void => {
                         <p v-if="promiseForm.errors.promised_date" class="text-sm text-red-600">
                             {{ promiseForm.errors.promised_date }}
                         </p>
+                        <p v-if="promiseForm.errors.customer_id" class="text-sm text-red-600">
+                            {{ promiseForm.errors.customer_id }}
+                        </p>
+                    </div>
+
+                    <div class="col-span-2">
+                        <label class="block text-xs text-slate-500">{{
+                            $t("collections.invoice_picker")
+                        }}</label>
+                        <select
+                            v-model="promiseForm.sales_invoice_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        >
+                            <option :value="null">
+                                {{ $t("collections.invoice_picker_none") }}
+                            </option>
+                            <option
+                                v-for="invoice in props.outstandingInvoices"
+                                :key="invoice.id"
+                                :value="invoice.id"
+                            >
+                                {{ invoice.document_number }} —
+                                {{ money(invoice.outstanding, invoice.currency) }}
+                            </option>
+                        </select>
+                        <p v-if="promiseForm.errors.sales_invoice_id" class="text-sm text-red-600">
+                            {{ promiseForm.errors.sales_invoice_id }}
+                        </p>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs text-slate-500">{{
@@ -235,6 +451,9 @@ const cancelPromise = (promiseId: number): void => {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         />
+                        <p v-if="promiseForm.errors.note" class="text-sm text-red-600">
+                            {{ promiseForm.errors.note }}
+                        </p>
                     </div>
                     <div class="col-span-2">
                         <button
@@ -249,13 +468,18 @@ const cancelPromise = (promiseId: number): void => {
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 class="text-base font-semibold">{{ $t("collections.promises") }}</h2>
+                <EmptyState
+                    v-if="props.promises.length === 0"
+                    :title="$t('collections.no_promises')"
+                />
                 <div
                     v-for="promise in props.promises"
                     :key="promise.id"
                     class="mt-2 flex items-center justify-between gap-4 border-t border-slate-100 pt-2 text-sm"
                 >
                     <span>
-                        {{ promise.amount }} · {{ promise.promised_date }}
+                        {{ money(promise.amount, props.currency) }} ·
+                        {{ dateOnly(promise.promised_date) }}
                         <span class="text-slate-500">
                             ({{ $t(`collections.${promise.status}`) }})
                         </span>
@@ -277,6 +501,9 @@ const cancelPromise = (promiseId: number): void => {
                         >
                             {{ $t("collections.cancel_promise") }}
                         </button>
+                        <p v-if="cancelForm.errors.reason" class="text-sm text-red-600">
+                            {{ cancelForm.errors.reason }}
+                        </p>
                     </form>
                 </div>
             </div>
@@ -300,6 +527,9 @@ const cancelPromise = (promiseId: number): void => {
                             <option value="message">{{ $t("collections.message") }}</option>
                             <option value="other">{{ $t("collections.other") }}</option>
                         </select>
+                        <p v-if="noteForm.errors.type" class="text-sm text-red-600">
+                            {{ noteForm.errors.type }}
+                        </p>
                     </div>
                     <div>
                         <label class="block text-xs text-slate-500">{{
@@ -315,6 +545,34 @@ const cancelPromise = (promiseId: number): void => {
                             <option value="refused">{{ $t("collections.refused") }}</option>
                             <option value="other">{{ $t("collections.other") }}</option>
                         </select>
+                        <p v-if="noteForm.errors.outcome" class="text-sm text-red-600">
+                            {{ noteForm.errors.outcome }}
+                        </p>
+                    </div>
+
+                    <div class="col-span-2">
+                        <label class="block text-xs text-slate-500">{{
+                            $t("collections.invoice_picker")
+                        }}</label>
+                        <select
+                            v-model="noteForm.sales_invoice_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        >
+                            <option :value="null">
+                                {{ $t("collections.invoice_picker_none") }}
+                            </option>
+                            <option
+                                v-for="invoice in props.outstandingInvoices"
+                                :key="invoice.id"
+                                :value="invoice.id"
+                            >
+                                {{ invoice.document_number }} —
+                                {{ money(invoice.outstanding, invoice.currency) }}
+                            </option>
+                        </select>
+                        <p v-if="noteForm.errors.sales_invoice_id" class="text-sm text-red-600">
+                            {{ noteForm.errors.sales_invoice_id }}
+                        </p>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs text-slate-500">{{
@@ -342,6 +600,7 @@ const cancelPromise = (promiseId: number): void => {
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 class="text-base font-semibold">{{ $t("collections.notes") }}</h2>
+                <EmptyState v-if="props.notes.length === 0" :title="$t('collections.no_notes')" />
                 <div
                     v-for="note in props.notes"
                     :key="note.id"
@@ -389,7 +648,41 @@ const cancelPromise = (promiseId: number): void => {
                             <option value="final">{{ $t("collections.template_final") }}</option>
                         </select>
                     </div>
+
                     <div class="col-span-2">
+                        <label class="block text-xs text-slate-500">{{
+                            $t("collections.invoice_picker")
+                        }}</label>
+                        <select
+                            v-model="reminderForm.sales_invoice_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        >
+                            <option :value="null">
+                                {{ $t("collections.invoice_picker_none") }}
+                            </option>
+                            <option
+                                v-for="invoice in props.outstandingInvoices"
+                                :key="invoice.id"
+                                :value="invoice.id"
+                            >
+                                {{ invoice.document_number }} —
+                                {{ money(invoice.outstanding, invoice.currency) }}
+                            </option>
+                        </select>
+                        <p v-if="reminderForm.errors.sales_invoice_id" class="text-sm text-red-600">
+                            {{ reminderForm.errors.sales_invoice_id }}
+                        </p>
+                    </div>
+                    <div class="col-span-2">
+                        <p v-if="reminderForm.errors.channel" class="text-sm text-red-600">
+                            {{ reminderForm.errors.channel }}
+                        </p>
+                        <p v-if="reminderForm.errors.template_key" class="text-sm text-red-600">
+                            {{ reminderForm.errors.template_key }}
+                        </p>
+                        <p v-if="reminderForm.errors.customer_id" class="text-sm text-red-600">
+                            {{ reminderForm.errors.customer_id }}
+                        </p>
                         <button
                             type="submit"
                             class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
@@ -402,6 +695,10 @@ const cancelPromise = (promiseId: number): void => {
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 class="text-base font-semibold">{{ $t("collections.reminders") }}</h2>
+                <EmptyState
+                    v-if="props.reminders.length === 0"
+                    :title="$t('collections.no_reminders')"
+                />
                 <div
                     v-for="reminder in props.reminders"
                     :key="reminder.id"
@@ -427,6 +724,13 @@ const cancelPromise = (promiseId: number): void => {
                     </a>
                 </div>
             </div>
+            <ConfirmDialog
+                :open="confirmPaymentOpen"
+                :title="$t('collections.payment_confirm_title')"
+                :message="$t('collections.payment_confirm_message')"
+                @confirm="submitPayment"
+                @cancel="confirmPaymentOpen = false"
+            />
         </div>
     </AppLayout>
 </template>

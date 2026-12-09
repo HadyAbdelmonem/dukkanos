@@ -31,6 +31,8 @@ const props = defineProps<{
         total_amount: string;
         currency: string;
         notes: string | null;
+        payment_terms?: string | null;
+        delivery_terms?: string | null;
         accepted_at: string | null;
         converted_invoice_id: number | null;
         converted_order_id: number | null;
@@ -182,6 +184,9 @@ function confirmPending(): void {
                 class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
             >
                 <p>{{ $t("sales.customer") }}: {{ props.quotation.customer?.name }}</p>
+                <p v-if="props.quotation.customer?.phone">
+                    {{ $t("sales.customer_phone") }}: {{ props.quotation.customer.phone }}
+                </p>
                 <p v-if="props.quotation.branch">
                     {{ $t("sales.branch") }}: {{ props.quotation.branch.name_ar }}
                 </p>
@@ -214,6 +219,12 @@ function confirmPending(): void {
                     >
                         {{ props.quotation.convertedOrder.document_number }}
                     </a>
+                </p>
+                <p v-if="props.quotation.payment_terms">
+                    {{ $t("sales.payment_terms") }}: {{ props.quotation.payment_terms }}
+                </p>
+                <p v-if="props.quotation.delivery_terms">
+                    {{ $t("sales.delivery_terms") }}: {{ props.quotation.delivery_terms }}
                 </p>
                 <p v-if="props.quotation.notes">
                     {{ $t("sales.notes") }}: {{ props.quotation.notes }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -17,6 +18,13 @@ const form = useForm({
     counted_closing: "",
     notes: "",
 });
+
+// Live difference (Batch C): counted − expected, before saving.
+const liveVariance = computed<number | null>(() =>
+    form.counted_closing === "" || Number.isNaN(Number(form.counted_closing))
+        ? null
+        : Number(form.counted_closing) - Number(props.expectedClosing),
+);
 
 function submit(): void {
     form.post(`/businesses/${props.business.id}/cash-accounts/${props.account.id}/reconciliations`);
@@ -48,6 +56,12 @@ function submit(): void {
                         type="date"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span
+                        v-if="form.errors.reconciliation_date"
+                        class="mt-1 block text-sm text-red-600"
+                    >
+                        {{ form.errors.reconciliation_date }}
+                    </span>
                 </label>
 
                 <label class="block text-sm font-medium text-slate-700">
@@ -58,7 +72,18 @@ function submit(): void {
                         inputmode="decimal"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span
+                        v-if="form.errors.counted_closing"
+                        class="mt-1 block text-sm text-red-600"
+                    >
+                        {{ form.errors.counted_closing }}
+                    </span>
                 </label>
+
+                <p v-if="liveVariance !== null" class="text-sm font-semibold">
+                    {{ $t("statements.live_variance") }}: {{ liveVariance.toFixed(4) }}
+                    {{ props.account.currency }}
+                </p>
 
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("app.notes") }}
@@ -67,6 +92,9 @@ function submit(): void {
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="3"
                     />
+                    <span v-if="form.errors.notes" class="mt-1 block text-sm text-red-600">
+                        {{ form.errors.notes }}
+                    </span>
                 </label>
 
                 <button

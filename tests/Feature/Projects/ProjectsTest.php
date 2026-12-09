@@ -9,6 +9,7 @@ use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Business\Actions\CreateExpenseAction;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\Permission;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Catalog\Models\PriceList;
 use App\Modules\Catalog\Models\Product;
@@ -40,6 +41,7 @@ uses(RefreshDatabase::class);
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
@@ -504,4 +506,236 @@ test('the projects gate allows the manager and refuses the cashier and other ten
     $project = Project::query()->where('business_id', $business->getKey())->firstOrFail();
     actingAs(auth()->user());
     get("/businesses/{$other->getKey()}/projects/{$project->getKey()}")->assertNotFound();
+});
+
+test('batch C: project data can be edited and foreign customer / bad dates are refused', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = prjBusiness();
+    $project = prjProject($business, $customer, $product, $piece);
+    $otherCustomer = Customer::factory()->create(['business_id' => $business->getKey(), 'name' => 'عميل آخر']);
+
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}", [
+        'customer_id' => (int) $otherCustomer->getKey(),
+        'name' => 'Villa wiring — renamed',
+        'site_address' => 'New site 9',
+        'start_date' => '2026-12-02',
+        'expected_end_date' => '2027-03-01',
+        'notes' => 'Updated notes',
+    ])->assertRedirect();
+
+    $fresh = $project->fresh();
+    expect($fresh->name)->toBe('Villa wiring — renamed')
+        ->and((int) $fresh->customer_id)->toBe((int) $otherCustomer->getKey())
+        ->and($fresh->site_address)->toBe('New site 9')
+        ->and($fresh->start_date?->toDateString())->toBe('2026-12-02')
+        ->and($fresh->expected_end_date?->toDateString())->toBe('2027-03-01')
+        ->and($fresh->notes)->toBe('Updated notes')
+        ->and($fresh->code)->toBe('PRJ-0001');
+
+    // End before start: 422 on expected_end_date (postJson-style refusal).
+    \Pest\Laravel\patchJson("/businesses/{$business->getKey()}/projects/{$project->getKey()}", [
+        'customer_id' => (int) $otherCustomer->getKey(),
+        'name' => 'Bad dates',
+        'start_date' => '2027-03-01',
+        'expected_end_date' => '2026-12-02',
+    ])->assertStatus(422)->assertJsonValidationErrors('expected_end_date');
+    expect($project->fresh()->name)->toBe('Villa wiring — renamed');
+
+    // A customer of another business is refused on customer_id.
+    $foreign = prjBusiness()[7];
+    actingAs($owner);
+    \Pest\Laravel\patchJson("/businesses/{$business->getKey()}/projects/{$project->getKey()}", [
+        'customer_id' => (int) $foreign->getKey(),
+        'name' => 'Foreign customer',
+    ])->assertStatus(422)->assertJsonValidationErrors('customer_id');
+
+    // Cashier (no projects.manage) cannot edit.
+    actingAs($cashier);
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}", [
+        'customer_id' => (int) $customer->getKey(),
+        'name' => 'Nope',
+    ])->assertForbidden();
+});
+
+test('batch C: BOQ line can be edited and deleted, delivered line cannot be deleted', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = prjBusiness();
+    prjBuy($business, $owner, $warehouse, $product, $piece);
+    $project = prjProject($business, $customer, $product, $piece);
+    $line = ProjectBoqLine::query()->where('project_id', $project->getKey())->firstOrFail();
+
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines/{$line->getKey()}", [
+        'product_id' => (int) $product->getKey(),
+        'description' => 'Copper wire 4mm',
+        'unit_id' => (int) $piece->getKey(),
+        'quantity' => '12',
+        'unit_price' => '11.5000',
+    ])->assertRedirect();
+
+    $fresh = $line->fresh();
+    expect($fresh->description)->toBe('Copper wire 4mm')
+        ->and((string) $fresh->quantity)->toBe('12.000')
+        ->and((string) $fresh->unit_price)->toBe('11.5000');
+
+    // Show page carries the edited line total and BOQ total (12 x 11.50).
+    get("/businesses/{$business->getKey()}/projects/{$project->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('boq.0.line_total', '138.0000')
+            ->where('boq_total', '138.0000')
+            ->where('boq.0.quantity', '12.000'));
+
+    // Foreign product / unit are refused with field errors.
+    [$foreignBusiness, , , , $foreignProduct, $foreignPiece] = prjBusiness();
+    actingAs($owner);
+    \Pest\Laravel\patchJson("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines/{$line->getKey()}", [
+        'product_id' => (int) $foreignProduct->getKey(),
+        'description' => 'Foreign product',
+        'unit_id' => (int) $piece->getKey(),
+        'quantity' => '1',
+        'unit_price' => '1.0000',
+    ])->assertStatus(422)->assertJsonValidationErrors('product_id');
+    \Pest\Laravel\patchJson("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines/{$line->getKey()}", [
+        'product_id' => (int) $product->getKey(),
+        'description' => 'Foreign unit',
+        'unit_id' => (int) $foreignPiece->getKey(),
+        'quantity' => '1',
+        'unit_price' => '1.0000',
+    ])->assertStatus(422)->assertJsonValidationErrors('unit_id');
+
+    // Deliver the line, then deletion is refused.
+    prjPostedInvoice($business, $customer, $warehouse, $product, $piece, (int) $project->getKey());
+    \Pest\Laravel\deleteJson("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines/{$line->getKey()}")
+        ->assertStatus(422)->assertJsonValidationErrors('boq_line');
+    expect(ProjectBoqLine::query()->whereKey($line->getKey())->exists())->toBeTrue();
+
+    // A fresh undelivered line can be deleted.
+    post("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines", [
+        'description' => 'Service item',
+        'quantity' => '1',
+        'unit_price' => '50.0000',
+    ])->assertRedirect();
+    $service = ProjectBoqLine::query()->where('project_id', $project->getKey())
+        ->where('description', 'Service item')->firstOrFail();
+    \Pest\Laravel\delete("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines/{$service->getKey()}")
+        ->assertRedirect();
+    expect(ProjectBoqLine::query()->whereKey($service->getKey())->exists())->toBeFalse();
+});
+
+test('batch C: hold and resume transitions, invalid transitions refused', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = prjBusiness();
+    $project = prjProject($business, $customer, $product, $piece);
+
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/hold")->assertRedirect();
+    expect($project->fresh()->status)->toBe(Project::STATUS_ON_HOLD);
+
+    // Holding again is refused; BOQ lines may still be added on hold.
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/hold")
+        ->assertSessionHasErrors('project');
+    post("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines", [
+        'description' => 'On-hold line',
+        'quantity' => '1',
+        'unit_price' => '5.0000',
+    ])->assertRedirect();
+
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/resume")->assertRedirect();
+    expect($project->fresh()->status)->toBe(Project::STATUS_ACTIVE);
+
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/resume")
+        ->assertSessionHasErrors('project');
+
+    actingAs($cashier);
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/hold")->assertForbidden();
+});
+
+test('batch C: projects index search, status/customer filters and pagination', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = prjBusiness();
+    $otherCustomer = Customer::factory()->create(['business_id' => $business->getKey(), 'name' => 'عميل الفلتر']);
+
+    for ($i = 1; $i <= 17; $i++) {
+        Project::create([
+            'business_id' => $business->getKey(),
+            'customer_id' => $i === 17 ? $otherCustomer->getKey() : $customer->getKey(),
+            'code' => sprintf('PRJ-%04d', $i),
+            'name' => $i === 17 ? 'Unique filter job' : "Job {$i}",
+            'status' => $i === 17 ? Project::STATUS_ON_HOLD : Project::STATUS_ACTIVE,
+            'created_by' => $owner->getKey(),
+        ]);
+    }
+
+    get("/businesses/{$business->getKey()}/projects")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('projects.data', 15)
+            ->where('projects.total', 17)
+            ->where('can_create', true));
+
+    get("/businesses/{$business->getKey()}/projects?page=2")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('projects.data', 2));
+
+    get("/businesses/{$business->getKey()}/projects?search=".urlencode('Unique filter'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('projects.data', 1)
+            ->where('projects.data.0.name', 'Unique filter job')
+            ->where('projects.data.0.status', 'on_hold'));
+
+    get("/businesses/{$business->getKey()}/projects?status=on_hold&customer_id={$otherCustomer->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('projects.data', 1));
+
+    get("/businesses/{$business->getKey()}/projects?status=active&customer_id={$otherCustomer->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('projects.data', 0));
+
+    getJson("/businesses/{$business->getKey()}/projects?status=bogus")
+        ->assertStatus(422)->assertJsonValidationErrors('status');
+});
+
+test('batch C: profit data absent without sales.view_profit, below-cost warning only with it', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = prjBusiness();
+    prjBuy($business, $owner, $warehouse, $product, $piece); // avg cost 6.00
+    $project = prjProject($business, $customer, $product, $piece);
+
+    // Reprice the BOQ line below cost (5.00 < 6.00): saving is
+    // NOT blocked (enforcement pending), only warned about.
+    $line = ProjectBoqLine::query()->where('project_id', $project->getKey())->firstOrFail();
+    patch("/businesses/{$business->getKey()}/projects/{$project->getKey()}/boq-lines/{$line->getKey()}", [
+        'product_id' => (int) $product->getKey(),
+        'description' => 'Below cost line',
+        'unit_id' => (int) $piece->getKey(),
+        'quantity' => '10',
+        'unit_price' => '5.0000',
+    ])->assertRedirect();
+    expect((string) $line->fresh()->unit_price)->toBe('5.0000');
+
+    get("/businesses/{$business->getKey()}/projects/{$project->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('can_view_profit', true)
+            ->where('boq.0.below_cost', true)
+            ->has('statement.profit')
+            ->has('statement.cogs'));
+
+    // A projects-only role: no profit/cogs keys, no below_cost key.
+    $limited = createUser();
+    $memberRow = addMemberWithRole($limited, $business, RoleTemplates::TEMPLATE_CASHIER);
+    $memberRow->memberRoles()->delete();
+    $role = $business->roles()->create([
+        'name' => 'Projects only',
+        'template' => RoleTemplates::TEMPLATE_CUSTOM,
+    ]);
+    $permission = Permission::query()
+        ->where('name', 'projects.manage')->firstOrFail();
+    $role->permissions()->attach($permission->getKey());
+    $memberRow->memberRoles()->create(['role_id' => $role->getKey()]);
+
+    actingAs($limited);
+    get("/businesses/{$business->getKey()}/projects/{$project->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('can_view_profit', false)
+            ->missing('statement.profit')
+            ->missing('statement.cogs')
+            ->missing('boq.0.below_cost')
+            ->has('statement.billed'));
 });

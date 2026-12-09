@@ -17,6 +17,20 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 final class StoreExpenseRequest extends FormRequest
 {
+    /** @return array<int, string> */
+    private function attachmentExtensions(): array
+    {
+        /** @var array<string, array{extensions: array<int, string>}> $kinds */
+        $kinds = config('attachments.kinds', []);
+        $extensions = [];
+
+        foreach ($kinds as $spec) {
+            $extensions = array_merge($extensions, $spec['extensions']);
+        }
+
+        return $extensions;
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -32,6 +46,9 @@ final class StoreExpenseRequest extends FormRequest
             'pay_now' => ['nullable', 'array'],
             'pay_now.cash_account_id' => ['required_with:pay_now', 'integer', 'exists:cash_accounts,id'],
             'pay_now.amount' => ['required_with:pay_now', 'numeric', 'gt:0'],
+            // Batch D: optional receipt photo at create, same
+            // kinds/ceiling as the standalone upload.
+            'attachment' => ['nullable', 'file', 'mimes:'.implode(',', $this->attachmentExtensions()), 'max:'.((int) config('attachments.max_kb', 10240))],
         ];
     }
 }

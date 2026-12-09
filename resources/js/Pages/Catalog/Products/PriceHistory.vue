@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -23,11 +25,29 @@ interface Paginator {
     total: number;
 }
 
-defineProps<{
+const props = defineProps<{
     business: { id: number; name: string };
     product: { id: number; name_ar: string };
     history: Paginator;
+    price_lists: { id: number; name: string }[];
+    filters: { price_list_id?: string | null; from?: string | null; to?: string | null };
 }>();
+
+const priceListId = ref(props.filters.price_list_id ?? "");
+const from = ref(props.filters.from ?? "");
+const to = ref(props.filters.to ?? "");
+
+function applyFilters(): void {
+    router.get(
+        `/businesses/${props.business.id}/products/${props.product.id}/price-history`,
+        {
+            price_list_id: priceListId.value || undefined,
+            from: from.value || undefined,
+            to: to.value || undefined,
+        },
+        { preserveState: true },
+    );
+}
 </script>
 
 <template>
@@ -38,6 +58,46 @@ defineProps<{
                     {{ $t("pricing.history") }} — {{ product.name_ar }}
                 </h1>
             </div>
+
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                @submit.prevent="applyFilters"
+            >
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("pricing.title") }}
+                    <select
+                        v-model="priceListId"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option v-for="list in price_lists" :key="list.id" :value="list.id">
+                            {{ list.name }}
+                        </option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("pricing.filter_from") }}
+                    <input
+                        v-model="from"
+                        type="date"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("pricing.filter_to") }}
+                    <input
+                        v-model="to"
+                        type="date"
+                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+            </form>
 
             <EmptyState v-if="history.data.length === 0" :title="$t('pricing.empty_history')" />
 
@@ -71,7 +131,13 @@ defineProps<{
                             :key="row.id"
                             class="border-t border-slate-200"
                         >
-                            <td class="px-4 py-2 font-medium">{{ row.change_type }}</td>
+                            <td class="px-4 py-2 font-medium">
+                                <span
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                >
+                                    {{ $t(`pricing.change_type_${row.change_type}`) }}
+                                </span>
+                            </td>
                             <td class="px-4 py-2">{{ row.old_value ?? "—" }}</td>
                             <td class="px-4 py-2">{{ row.new_value ?? "—" }}</td>
                             <td class="px-4 py-2">{{ row.reason ?? "—" }}</td>

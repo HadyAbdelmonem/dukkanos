@@ -31,6 +31,7 @@ describe("Catalog supplier pickers", () => {
                 categories: [],
                 brands: [],
                 suppliers,
+                priceLists: [],
                 batches: [],
             },
         });
@@ -51,6 +52,7 @@ describe("Catalog supplier pickers", () => {
                 business: { id: 1, name: "Shop" },
                 products: [{ id: 3, name_ar: "كابل", sku: "CAB-1" }],
                 suppliers,
+                warehouses: [{ id: 5, name: "المخزن الرئيسي" }],
             },
         });
 

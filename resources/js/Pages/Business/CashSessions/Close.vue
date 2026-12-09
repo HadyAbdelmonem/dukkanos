@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -18,7 +19,33 @@ const props = defineProps<{
 const form = useForm({
     counted_closing: "",
     denominations: {} as Record<string, number>,
+    variance_reason: "",
 });
+
+// Live difference before submit (Batch C). In blind mode the
+// expected amount never reaches this page, so no difference is
+// shown — only the denomination total.
+const denominationsTotal = computed(() =>
+    props.denominations.reduce(
+        (sum, face) => sum + Number(face) * (Number(form.denominations[face]) || 0),
+        0,
+    ),
+);
+const hasDenominations = computed(() =>
+    props.denominations.some((face) => Number(form.denominations[face]) > 0),
+);
+const counted = computed<number | null>(() => {
+    if (form.counted_closing !== "") {
+        return Number(form.counted_closing);
+    }
+
+    return hasDenominations.value ? denominationsTotal.value : null;
+});
+const liveVariance = computed<number | null>(() =>
+    counted.value !== null && !props.blind && props.expectedClosing !== null
+        ? counted.value - Number(props.expectedClosing)
+        : null,
+);
 
 function submit() {
     const denominations: Record<string, number> = {};
@@ -31,6 +58,7 @@ function submit() {
     form.transform((data) => ({
         counted_closing: data.counted_closing !== "" ? data.counted_closing : null,
         denominations: Object.keys(denominations).length > 0 ? denominations : null,
+        variance_reason: data.variance_reason === "" ? null : data.variance_reason,
     })).post(
         `/businesses/${props.business.id}/cash-accounts/${props.account.id}/sessions/${props.session.id}/close`,
     );
@@ -92,6 +120,30 @@ function submit() {
                     </div>
                     <p v-if="form.errors.denominations" class="mt-1 text-xs text-red-600">
                         {{ form.errors.denominations }}
+                    </p>
+                    <p v-if="hasDenominations" class="mt-2 text-sm font-medium">
+                        {{ $t("cash_sessions.counted_from_denominations") }}:
+                        {{ denominationsTotal.toFixed(4) }} {{ props.account.currency }}
+                    </p>
+                </div>
+
+                <p v-if="liveVariance !== null" class="text-sm font-semibold">
+                    {{ $t("cash_sessions.live_variance") }}: {{ liveVariance.toFixed(4) }}
+                    {{ props.account.currency }}
+                </p>
+
+                <div>
+                    <label for="variance_reason" class="block text-sm font-medium text-slate-700">
+                        {{ $t("cash_sessions.variance_reason") }}
+                    </label>
+                    <textarea
+                        id="variance_reason"
+                        v-model="form.variance_reason"
+                        rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p v-if="form.errors.variance_reason" class="mt-1 text-xs text-red-600">
+                        {{ form.errors.variance_reason }}
                     </p>
                 </div>
 

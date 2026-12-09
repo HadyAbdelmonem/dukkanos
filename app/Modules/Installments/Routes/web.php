@@ -10,10 +10,14 @@ Route::get('/businesses/{business}/installments', [InstallmentPlanController::cl
     ->name('businesses.installments.index');
 Route::get('/businesses/{business}/installments/create', [InstallmentPlanController::class, 'create'])
     ->name('businesses.installments.create');
+Route::get('/businesses/{business}/installments/invoice-search', [InstallmentPlanController::class, 'invoiceSearch'])
+    ->name('businesses.installments.invoice-search');
 Route::post('/businesses/{business}/installments', [InstallmentPlanController::class, 'store'])
     ->name('businesses.installments.store');
 Route::get('/businesses/{business}/installments/{installment}', [InstallmentPlanController::class, 'show'])
     ->name('businesses.installments.show');
+Route::post('/businesses/{business}/installments/{installment}/rows/{row}/collect', [InstallmentPlanController::class, 'collect'])
+    ->name('businesses.installments.rows.collect');
 Route::post('/businesses/{business}/installments/{installment}/rows/{row}/assess', [InstallmentPlanController::class, 'assess'])
     ->name('businesses.installments.rows.assess');
 Route::post('/businesses/{business}/installments/{installment}/rows/{row}/waive', [InstallmentPlanController::class, 'waive'])

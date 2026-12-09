@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -22,7 +24,23 @@ const props = defineProps<{
         prev_page_url: string | null;
         next_page_url: string | null;
     };
+    filters: { status: string | null; date_from: string | null; date_to: string | null };
+    canManage: boolean;
 }>();
+
+const filters = reactive({
+    status: props.filters.status ?? "",
+    date_from: props.filters.date_from ?? "",
+    date_to: props.filters.date_to ?? "",
+});
+
+function applyFilters(): void {
+    router.get(
+        `/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements`,
+        filters,
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+}
 </script>
 
 <template>
@@ -34,6 +52,7 @@ const props = defineProps<{
                     {{ props.account.name_ar }} / {{ props.account.name_en }}
                 </p>
                 <a
+                    v-if="props.canManage"
                     class="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements/create`"
                 >
@@ -41,9 +60,49 @@ const props = defineProps<{
                 </a>
             </div>
 
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyFilters"
+            >
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("bank_statements.status") }}
+                    <select
+                        v-model="filters.status"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                        @change="applyFilters"
+                    >
+                        <option value="">{{ $t("bank_statements.all_statuses") }}</option>
+                        <option value="draft">{{ $t("bank_statements.draft") }}</option>
+                        <option value="completed">{{ $t("bank_statements.completed") }}</option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("bank_statements.period_from") }}
+                    <input
+                        v-model="filters.date_from"
+                        type="date"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("bank_statements.period_to") }}
+                    <input
+                        v-model="filters.date_to"
+                        type="date"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+            </form>
+
             <EmptyState
                 v-if="props.statements.data.length === 0"
-                :title="$t('bank_statements.statements')"
+                :title="$t('bank_statements.no_statements')"
                 message=""
             />
 

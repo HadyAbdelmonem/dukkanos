@@ -30,6 +30,8 @@ describe("Business/CashSessions/Show", () => {
                     closed_at: null,
                     reviewed_at: null,
                     review_reason: null,
+                    opening_note: null,
+                    variance_reason: null,
                     opener: { id: 2, name: "Cashier" },
                     holder: { id: 2, name: "Cashier" },
                     closer: null,
@@ -52,6 +54,7 @@ describe("Business/CashSessions/Show", () => {
                     { id: 3, name: "Manager" },
                 ],
                 canManage: true,
+                canReview: true,
             },
             global: {
                 mocks: { $t: (key: string) => key },

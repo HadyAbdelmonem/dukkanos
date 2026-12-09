@@ -16,5 +16,6 @@ return [
     '500' => [
         'title' => 'Something went wrong',
         'message' => 'An unexpected error occurred. Please try again later.',
+        'reference' => 'Support reference: :id',
     ],
 ];

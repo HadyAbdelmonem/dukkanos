@@ -22,4 +22,6 @@ return [
     'view_alerts' => 'عرض كل التنبيهات',
     'view_reports' => 'عرض التقارير',
     'install_hint' => 'يمكنك تثبيت التطبيق من قائمة المتصفح لفتحه من الشاشة الرئيسية.',
+    'approve_confirm_title' => 'تأكيد اعتماد التحويل',
+    'approve_confirm' => 'سيُعتمد التحويل :number بمبلغ :amount :currency. هل أنت متأكد؟',
 ];

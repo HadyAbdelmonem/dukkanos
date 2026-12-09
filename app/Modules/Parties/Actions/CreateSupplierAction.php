@@ -91,6 +91,8 @@ final class CreateSupplierAction extends Action
                 'name' => $data['name'],
                 'phone' => $phone,
                 'tax_id' => $data['tax_id'] ?? null,
+                'bank_account' => $data['bank_account'] ?? null,
+                'group_name' => $data['group_name'] ?? null,
                 'payment_terms_days' => (int) ($data['payment_terms_days'] ?? 0),
                 'status' => $data['status'] ?? Supplier::STATUS_ACTIVE,
                 'notes' => $data['notes'] ?? null,

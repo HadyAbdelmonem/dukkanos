@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * product to another type is refused while it has active variants.
  * Every change rebuilds the product's search text.
  *
- * @param  array{name_ar?: string, name_en?: string|null, category_id?: int, brand_id?: int|null, sku?: string, barcode?: string|null, product_type?: string, minimum_stock?: string, reorder_quantity?: string, default_supplier_id?: int|null}  $data
+ * @param  array{name_ar?: string, name_en?: string|null, category_id?: int, brand_id?: int|null, sku?: string, barcode?: string|null, product_type?: string, tax_class?: string, scale_item_code?: string|null, minimum_stock?: string, reorder_quantity?: string, weight_kg?: string|null, volume_m3?: string|null, default_supplier_id?: int|null}  $data
  */
 final class UpdateProductAction extends Action
 {
@@ -72,7 +72,7 @@ final class UpdateProductAction extends Action
 
         $before = $product->only([
             'name_ar', 'name_en', 'category_id', 'brand_id', 'sku', 'barcode',
-            'tax_class', 'scale_item_code', 'product_type', 'minimum_stock', 'reorder_quantity', 'default_supplier_id',
+            'tax_class', 'scale_item_code', 'product_type', 'minimum_stock', 'reorder_quantity', 'weight_kg', 'volume_m3', 'default_supplier_id',
         ]);
 
         $product->update(array_filter([
@@ -87,6 +87,8 @@ final class UpdateProductAction extends Action
             'product_type' => $data['product_type'] ?? null,
             'minimum_stock' => $data['minimum_stock'] ?? null,
             'reorder_quantity' => $data['reorder_quantity'] ?? null,
+            'weight_kg' => $data['weight_kg'] ?? null,
+            'volume_m3' => $data['volume_m3'] ?? null,
             'default_supplier_id' => $data['default_supplier_id'] ?? null,
         ], fn ($v, $k) => array_key_exists($k, $data), ARRAY_FILTER_USE_BOTH));
 

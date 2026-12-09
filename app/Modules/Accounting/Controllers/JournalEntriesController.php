@@ -77,10 +77,32 @@ final class JournalEntriesController extends Controller
                 'status' => $period->status,
             ])->all();
 
+        // Full source filter: every source type actually present
+        // for this business, plus the core system sources, each
+        // with its Arabic label (unknown types fall back to the
+        // raw key rather than hiding entries).
+        $present = JournalEntry::query()
+            ->where('business_id', $business->getKey())
+            ->distinct()
+            ->pluck('source_type')
+            ->all();
+        $sourceTypes = array_values(array_unique(array_merge(
+            ['manual_journal', 'journal_reversal', 'opening_balances'],
+            $present,
+        )));
+        sort($sourceTypes);
+        $sources = array_map(fn (string $source) => [
+            'value' => $source,
+            'label' => trans()->has("accounting.source_type_{$source}")
+                ? trans("accounting.source_type_{$source}")
+                : $source,
+        ], $sourceTypes);
+
         return Inertia::render('Accounting/Journals/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'entries' => $entries,
             'periods' => $periods,
+            'sources' => $sources,
             'filters' => $request->only(['period_id', 'source_type', 'status', 'from', 'to', 'q']),
         ]);
     }
@@ -105,6 +127,7 @@ final class JournalEntriesController extends Controller
                 'currency' => $entry->currency,
                 'exchange_rate' => $entry->exchange_rate,
                 'status' => $entry->status,
+                'description' => $entry->description,
                 'reversed_by_id' => $entry->reversed_by_id,
                 'period' => [
                     'fiscal_year' => $entry->period->fiscal_year,
@@ -112,6 +135,11 @@ final class JournalEntriesController extends Controller
                     'period_end' => $entry->period->period_end->toDateString(),
                 ],
                 'created_at' => $entry->created_at->toDateTimeString(),
+                'posted_at' => $entry->created_at->toDateTimeString(),
+                'debit_total' => number_format((float) $entry->lines->sum(fn ($line) => (float) $line->debit), 4, '.', ''),
+                'credit_total' => number_format((float) $entry->lines->sum(fn ($line) => (float) $line->credit), 4, '.', ''),
+                'base_debit_total' => number_format((float) $entry->lines->sum(fn ($line) => (float) $line->base_debit), 4, '.', ''),
+                'base_credit_total' => number_format((float) $entry->lines->sum(fn ($line) => (float) $line->base_credit), 4, '.', ''),
                 'lines' => $entry->lines->map(fn ($line) => [
                     'id' => $line->getKey(),
                     'account_code' => $line->account->code,
@@ -120,6 +148,9 @@ final class JournalEntriesController extends Controller
                     'credit' => $line->credit,
                     'base_debit' => $line->base_debit,
                     'base_credit' => $line->base_credit,
+                    'description' => $line->description,
+                    'party_id' => $line->party_id,
+                    'party_type' => $line->party_type,
                 ])->all(),
             ],
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'journal_entry', $entry->getKey()),
@@ -162,6 +193,7 @@ final class JournalEntriesController extends Controller
             'source_type' => $entry->source_type,
             'status' => $entry->status,
             'currency' => $entry->currency,
+            'description' => $entry->description,
             'period' => $entry->period === null ? null : $entry->period->period_start->toDateString(),
             'posted_at' => $entry->created_at->toDateTimeString(),
             'debit_total' => number_format($debit, 4, '.', ''),

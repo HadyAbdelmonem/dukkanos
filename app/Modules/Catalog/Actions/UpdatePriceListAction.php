@@ -13,7 +13,7 @@ use App\Shared\Audit\AuditLogger;
  * Rename a price list (F3.3). Renaming never rewrites price
  * history — history rows carry the list id, not the name.
  *
- * @param  array{name?: string}  $data
+ * @param  array{name?: string, status?: string}  $data
  */
 final class UpdatePriceListAction extends Action
 {
@@ -23,10 +23,11 @@ final class UpdatePriceListAction extends Action
         /** @var User $actor */
         [$list, $data, $actor] = $args;
 
-        $before = $list->only(['name']);
+        $before = $list->only(['name', 'status']);
 
         $list->update(array_filter([
             'name' => $data['name'] ?? null,
+            'status' => $data['status'] ?? null,
         ], fn ($v, $k) => array_key_exists($k, $data), ARRAY_FILTER_USE_BOTH));
 
         $after = $list->fresh()->only(array_keys($before));

@@ -23,6 +23,7 @@ use App\Modules\Tax\Services\WithholdingService;
 use App\Shared\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,31 +43,66 @@ final class WithholdingDeductionController extends Controller
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeTax($businessModel);
 
+        $search = trim((string) $request->query('search', ''));
+        $direction = (string) $request->query('direction', '');
+        $status = (string) $request->query('status', '');
+        $periodStart = (string) $request->query('period_start', '');
+        $directions = [WithholdingDeduction::DIRECTION_PAYABLE, WithholdingDeduction::DIRECTION_RECEIVABLE];
+        $statuses = [
+            WithholdingDeduction::STATUS_PENDING,
+            WithholdingDeduction::STATUS_REMITTED,
+            WithholdingDeduction::STATUS_CLAIMED,
+            WithholdingDeduction::STATUS_REVERSED,
+        ];
+        $validPeriod = preg_match('/^\d{4}-\d{2}-\d{2}$/', $periodStart) === 1;
+
+        // Party search resolves names to ids per party type;
+        // the certificate number and the payment document
+        // number are searched directly.
+        $customerIds = $search === '' ? [] : Customer::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('name', 'like', '%'.$search.'%')
+            ->pluck('id')->all();
+        $supplierIds = $search === '' ? [] : Supplier::query()
+            ->where('business_id', $businessModel->getKey())
+            ->where('name', 'like', '%'.$search.'%')
+            ->pluck('id')->all();
+
         $deductions = WithholdingDeduction::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($search !== '', fn ($query) => $query->where(function ($inner) use ($search, $customerIds, $supplierIds): void {
+                $inner->where('certificate_number', 'like', '%'.$search.'%')
+                    ->orWhere(fn ($party) => $party->where('party_type', 'customer')->whereIn('party_id', $customerIds))
+                    ->orWhere(fn ($party) => $party->where('party_type', 'supplier')->whereIn('party_id', $supplierIds))
+                    ->orWhereHas('payment', fn ($payment) => $payment->where('document_number', 'like', '%'.$search.'%'));
+            }))
+            ->when(in_array($direction, $directions, true), fn ($query) => $query->where('direction', $direction))
+            ->when(in_array($status, $statuses, true), fn ($query) => $query->where('status', $status))
+            ->when($validPeriod, fn ($query) => $query->whereDate('period_start', $periodStart))
             ->orderByDesc('id')
-            ->limit(100)
-            ->get()
-            ->map(fn (WithholdingDeduction $deduction): array => $this->deductionPayload($deduction))
-            ->all();
+            ->paginate(25, ['*'], 'deductions_page')
+            ->withQueryString();
+
+        $deductions->through(fn (WithholdingDeduction $deduction): array => $this->deductionPayload($deduction));
 
         $remittances = WithholdingRemittance::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($validPeriod, fn ($query) => $query->whereDate('period_start', $periodStart))
             ->orderByDesc('id')
-            ->limit(12)
-            ->get()
-            ->map(fn (WithholdingRemittance $remittance): array => [
-                'id' => $remittance->getKey(),
-                'period_start' => $remittance->period_start->format('Y-m-d'),
-                'total_amount' => (string) $remittance->total_amount,
-                'remitted_at' => $remittance->remitted_at->toIso8601String(),
-            ])
-            ->all();
+            ->paginate(25, ['*'], 'remittances_page')
+            ->withQueryString();
+
+        $remittances->through(fn (WithholdingRemittance $remittance): array => [
+            'id' => $remittance->getKey(),
+            'period_start' => $remittance->period_start->format('Y-m-d'),
+            'total_amount' => (string) $remittance->total_amount,
+            'remitted_at' => $remittance->remitted_at->toIso8601String(),
+        ]);
 
         $cashAccounts = $businessModel->cashAccounts()
             ->where('status', 'active')
@@ -88,6 +124,14 @@ final class WithholdingDeductionController extends Controller
             'summary' => app(WithholdingService::class)->summary($businessModel),
             'deductions' => $deductions,
             'remittances' => $remittances,
+            'filters' => [
+                'search' => $search !== '' ? $search : null,
+                'direction' => in_array($direction, $directions, true) ? $direction : null,
+                'status' => in_array($status, $statuses, true) ? $status : null,
+                'period_start' => $validPeriod ? $periodStart : null,
+            ],
+            'directions' => $directions,
+            'statuses' => $statuses,
             'cashAccounts' => $cashAccounts,
             'currentQuarter' => app(WithholdingCalculator::class)->quarterStart(CarbonImmutable::now())->format('Y-m-d'),
             'categories' => WithholdingRule::CATEGORIES,

@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Recurring template show (F9.3, E9.6): the template, its
 // generated expenses, and pause/resume. Resuming never
@@ -22,6 +23,7 @@ interface Template {
     supplier: { id: number; name: string } | null;
     branch: { id: number; name_ar: string } | null;
     creator: { id: number; name: string } | null;
+    default_cash_account: { id: number; name_ar: string; name_en: string } | null;
 }
 
 interface GeneratedRow {
@@ -38,8 +40,7 @@ interface Paginator {
     data: GeneratedRow[];
     current_page: number;
     last_page: number;
-    prev_page_url: string | null;
-    next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
     total: number;
 }
 
@@ -47,12 +48,19 @@ const props = defineProps<{
     business: { id: number; name: string };
     template: Template;
     generated: Paginator;
+    upcomingDates?: string[];
     canManage: boolean;
 }>();
 
 const statusForm = useForm({
     status: "",
 });
+
+function generateNow() {
+    useForm({}).post(
+        `/businesses/${props.business.id}/recurring-expenses/${props.template.id}/generate`,
+    );
+}
 
 function setStatus(status: string) {
     statusForm
@@ -104,6 +112,20 @@ function setStatus(status: string) {
                             {{ props.template.supplier?.name ?? $t("expenses.no_supplier") }}
                         </dd>
                     </div>
+                    <div>
+                        <dt class="text-xs text-slate-500">
+                            {{ $t("expenses.default_cash_account") }}
+                        </dt>
+                        <dd class="font-medium">
+                            {{ props.template.default_cash_account?.name_ar ?? "—" }}
+                        </dd>
+                    </div>
+                    <div v-if="(props.upcomingDates ?? []).length > 0">
+                        <dt class="text-xs text-slate-500">
+                            {{ $t("expenses.upcoming_dates") }}
+                        </dt>
+                        <dd class="font-medium">{{ (props.upcomingDates ?? []).join(" · ") }}</dd>
+                    </div>
                 </dl>
                 <p v-if="props.template.notes" class="mt-3 text-slate-600">
                     {{ props.template.notes }}
@@ -124,6 +146,14 @@ function setStatus(status: string) {
                     @click="setStatus('paused')"
                 >
                     {{ $t("expenses.pause") }}
+                </button>
+                <button
+                    v-if="props.template.status === 'active'"
+                    type="button"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
+                    @click="generateNow"
+                >
+                    {{ $t("expenses.generate_now") }}
                 </button>
                 <button
                     v-if="props.template.status === 'paused'"
@@ -163,6 +193,7 @@ function setStatus(status: string) {
                         </span>
                     </li>
                 </ul>
+                <Pagination :links="props.generated.links" class="mt-3" />
             </div>
         </div>
     </AppLayout>

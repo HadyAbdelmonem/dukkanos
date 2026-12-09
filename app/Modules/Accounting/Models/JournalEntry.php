@@ -27,11 +27,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $currency
  * @property string $exchange_rate
  * @property string $status
+ * @property string|null $description
  * @property int|null $reversed_by_id
  * @property int $created_by
  * @property string $payload_hash
  */
-#[Fillable(['business_id', 'branch_id', 'period_id', 'source_type', 'source_id', 'document_number', 'currency', 'exchange_rate', 'status', 'reversed_by_id', 'created_by', 'payload_hash'])]
+#[Fillable(['business_id', 'branch_id', 'period_id', 'source_type', 'source_id', 'document_number', 'currency', 'exchange_rate', 'status', 'description', 'reversed_by_id', 'created_by', 'payload_hash'])]
 final class JournalEntry extends Model
 {
     public const STATUS_POSTED = 'posted';

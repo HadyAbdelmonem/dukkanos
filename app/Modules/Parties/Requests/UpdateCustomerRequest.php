@@ -24,6 +24,7 @@ final class UpdateCustomerRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
             'phone' => ['nullable', 'string', 'max:32'],
+            'email' => ['nullable', 'email', 'max:255'],
             'tax_id' => ['nullable', 'string', 'max:64'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:3650'],

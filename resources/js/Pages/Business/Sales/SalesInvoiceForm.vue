@@ -170,6 +170,7 @@ const props = defineProps<{
         invoice_discount_value?: string | null;
         payment_type?: string | null;
         paid_amount?: string | null;
+        due_date?: string | null;
         cash_account_id?: number | null;
         payment_method_id?: number | null;
         is_tax_inclusive: boolean;
@@ -184,6 +185,8 @@ const props = defineProps<{
         code: string;
         is_walk_in: boolean;
         phone?: string | null;
+        credit_limit?: string | null;
+        payment_terms_days?: number | null;
     }[];
     warehouses: { id: number; name: string }[];
     branches: { id: number; name_ar: string }[];
@@ -280,6 +283,7 @@ const form = useForm({
     salesperson_id: props.invoice?.salesperson_id ?? null,
     payment_type: initialPaymentType,
     paid_amount: props.invoice?.paid_amount ?? "",
+    due_date: props.invoice?.due_date ? props.invoice.due_date.slice(0, 10) : "",
     cash_account_id: props.invoice?.cash_account_id ?? props.cashAccounts?.[0]?.id ?? null,
     payment_method_id: props.invoice?.payment_method_id ?? props.paymentMethods?.[0]?.id ?? null,
     invoice_discount_type: (props.invoice?.invoice_discount_type === "percent"
@@ -340,6 +344,7 @@ form.transform((data) => ({
             : data.payment_type === "credit"
               ? "0"
               : null,
+    due_date: data.payment_type === "cash" ? null : data.due_date === "" ? null : data.due_date,
     cash_account_id: data.cash_account_id,
     payment_method_id: data.payment_method_id,
     invoice_discount_type: data.invoice_discount_type,
@@ -778,7 +783,15 @@ const customerQuery = ref(
 );
 const customerOpen = ref(false);
 const extraCustomers = ref<
-    { id: number; name: string; code: string; is_walk_in: boolean; phone: string | null }[]
+    {
+        id: number;
+        name: string;
+        code: string;
+        is_walk_in: boolean;
+        phone: string | null;
+        credit_limit?: string | null;
+        payment_terms_days?: number | null;
+    }[]
 >([]);
 const allCustomers = computed(() => [...props.customers, ...extraCustomers.value]);
 
@@ -822,6 +835,33 @@ watch(isWalkIn, (walkIn) => {
         form.payment_type = "cash";
     }
 });
+
+// Due date (Batch E): shown for credit/partial, defaulted
+// from the customer's payment terms (today + terms days)
+// until the user edits it by hand; a stored date counts as
+// edited. Cash invoices send no due date.
+const dueDateEdited = ref(Boolean(props.invoice?.due_date));
+const paymentTermsDays = computed(() => selectedCustomer.value?.payment_terms_days ?? null);
+
+function defaultDueDate(): string {
+    const days = paymentTermsDays.value;
+    if (days === null || days === undefined) {
+        return "";
+    }
+    const date = new Date();
+    date.setDate(date.getDate() + Number(days));
+    return date.toISOString().slice(0, 10);
+}
+
+watch(
+    [() => form.payment_type, () => form.customer_id],
+    () => {
+        if (form.payment_type !== "cash" && !dueDateEdited.value) {
+            form.due_date = defaultDueDate();
+        }
+    },
+    { immediate: true },
+);
 
 // Quick-add customer modal: posts JSON to the
 // customers store route and selects the
@@ -892,8 +932,8 @@ async function createCustomer(): Promise<void> {
 // Payment: cash pays the total in full (no
 // credit check), credit pays nothing now,
 // partial pays an amount strictly between 0
-// and the total. No due-date field exists —
-// it is derived from the customer's terms.
+// and the total. The due date defaults from
+// the customer's terms and stays editable.
 const totalNumber = computed(() => Number(preview.value?.total ?? 0));
 const paidNumber = computed(() =>
     form.payment_type === "cash"
@@ -1940,6 +1980,28 @@ void fetchPreview();
                                 class="text-sm font-normal text-red-700"
                             >
                                 {{ fieldError("paid_amount") }}
+                            </span>
+                        </label>
+                        <label v-if="form.payment_type !== 'cash'" :class="labelClass">
+                            {{ $t("sales.due_date") }}
+                            <input
+                                v-model="form.due_date"
+                                type="date"
+                                :class="inputClass"
+                                @input="dueDateEdited = true"
+                            />
+                            <span
+                                v-if="paymentTermsDays !== null && paymentTermsDays !== undefined"
+                                class="text-sm font-normal text-slate-600"
+                            >
+                                {{ $t("sales.payment_terms") }}: {{ paymentTermsDays }}
+                                {{ $t("sales.payment_terms_days") }}
+                            </span>
+                            <span
+                                v-if="fieldError('due_date')"
+                                class="text-sm font-normal text-red-700"
+                            >
+                                {{ fieldError("due_date") }}
                             </span>
                         </label>
                         <template

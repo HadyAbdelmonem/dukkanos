@@ -27,6 +27,10 @@ return [
     'all_permissions' => 'All permissions',
     'no_permissions' => 'No permissions',
     'roles_intro' => 'Each role controls what a member sees and can do; permissions are grouped like the sidebar.',
+    'search_roles' => 'Search roles…',
+    'all_roles' => 'All roles',
+    'member_count' => 'Members',
+    'no_matching_roles' => 'No roles match the search or type.',
     'templates' => [
         'owner' => 'Owner',
         'manager' => 'Manager',

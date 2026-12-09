@@ -7,6 +7,7 @@ namespace App\Modules\Business\Actions;
 use App\Actions\Action;
 use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\RecurringExpense;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Supplier;
@@ -27,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * @param array{
  *   gl_account_id: int,
  *   branch_id?: int|null,
- *   supplier_id?: int|null,
+ *   supplier_id?: int|null, default_cash_account_id?: int|null,
  *   amount: string,
  *   tax_amount?: string,
  *   frequency: string,
@@ -42,7 +43,7 @@ final class CreateRecurringExpenseAction extends Action
     protected function handle(mixed ...$args): RecurringExpense
     {
         /** @var Business $business */
-        /** @var array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, amount: string, tax_amount?: string, frequency: string, interval?: int, next_due_at: string, ends_at?: string|null, notes?: string|null} $data */
+        /** @var array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, default_cash_account_id?: int|null, amount: string, tax_amount?: string, frequency: string, interval?: int, next_due_at: string, ends_at?: string|null, notes?: string|null} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -56,6 +57,7 @@ final class CreateRecurringExpenseAction extends Action
                 'branch_id' => $data['branch_id'] ?? null,
                 'gl_account_id' => (int) $data['gl_account_id'],
                 'supplier_id' => $data['supplier_id'] ?? null,
+                'default_cash_account_id' => $data['default_cash_account_id'] ?? null,
                 'recurring_number' => app(DocumentNumberService::class)->next($businessId, null, 'recurring_expense', 'REXP-'),
                 'amount' => (string) BigDecimal::of((string) $data['amount'])->toScale(4),
                 'tax_amount' => (string) BigDecimal::of((string) ($data['tax_amount'] ?? '0.0000'))->toScale(4),
@@ -85,7 +87,7 @@ final class CreateRecurringExpenseAction extends Action
      * The template validations, shared with the update action so
      * the two can never disagree about what a valid template is.
      *
-     * @param  array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, amount: string, tax_amount?: string, frequency: string, interval?: int, next_due_at: string, ends_at?: string|null, notes?: string|null}  $data
+     * @param  array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, default_cash_account_id?: int|null, amount: string, tax_amount?: string, frequency: string, interval?: int, next_due_at: string, ends_at?: string|null, notes?: string|null}  $data
      */
     public static function assertTemplateData(Business $business, array $data): void
     {
@@ -115,6 +117,14 @@ final class CreateRecurringExpenseAction extends Action
         if ($supplierId !== null && ! Supplier::query()->where('business_id', $businessId)->where('id', (int) $supplierId)->exists()) {
             throw ValidationException::withMessages([
                 'supplier_id' => trans('expenses.supplier_foreign'),
+            ]);
+        }
+
+        $defaultAccountId = $data['default_cash_account_id'] ?? null;
+
+        if ($defaultAccountId !== null && ! CashAccount::query()->where('business_id', $businessId)->where('id', (int) $defaultAccountId)->exists()) {
+            throw ValidationException::withMessages([
+                'default_cash_account_id' => trans('expenses.pay_account_foreign'),
             ]);
         }
 

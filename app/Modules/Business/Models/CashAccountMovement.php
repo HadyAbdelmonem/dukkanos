@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * One money event on one cash account (F5.7).
@@ -41,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $external_reference
  * @property string $posting_status
  * @property int|null $reversal_id
+ * @property Carbon $transaction_at
  */
 #[Fillable(['business_id', 'branch_id', 'cash_account_id', 'movement_number', 'direction', 'signed_amount', 'currency', 'movement_type', 'source_type', 'source_id', 'source_number', 'counterparty_id', 'counterparty_type', 'payment_method_id', 'external_reference', 'transaction_at', 'recorded_at', 'posting_status', 'reversal_id', 'created_by', 'approved_by', 'notes'])]
 final class CashAccountMovement extends Model

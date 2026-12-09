@@ -2,6 +2,8 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
 // Create a cheque (F9.5): received from a customer or issued
 // to a supplier. Receiving posts at once (Dr cheques under
@@ -46,12 +48,25 @@ const form = useForm({
     issued_at: new Date().toISOString().slice(0, 10),
     due_date: "",
     issued_from_account_id: "",
+    allocations: [] as { invoice_id: number; amount: string }[],
     notes: "",
 });
 
 const allocations = ref<{ invoice_id: string; amount: string }[]>([]);
 
 const isReceived = computed(() => form.direction === "received");
+
+const customerOptions = computed(() =>
+    props.customers.map((customer) => ({ id: String(customer.id), label: customer.name })),
+);
+const supplierOptions = computed(() =>
+    props.suppliers.map((supplier) => ({ id: String(supplier.id), label: supplier.name })),
+);
+// Explained live total: allocated vs the cheque amount.
+const allocatedTotal = computed(() =>
+    allocations.value.reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
+);
+const allocationDifference = computed(() => (Number(form.amount) || 0) - allocatedTotal.value);
 
 const partyInvoices = computed(() => {
     if (isReceived.value) {
@@ -124,48 +139,33 @@ function submit() {
                         <option value="received">{{ $t("cheques.received") }}</option>
                         <option value="issued">{{ $t("cheques.issued") }}</option>
                     </select>
+                    <FieldError :message="form.errors.direction" />
                 </div>
 
                 <div v-if="isReceived">
                     <label for="customer_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.customer") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="customer_id"
                         v-model="form.customer_id"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="" disabled>—</option>
-                        <option
-                            v-for="customer in props.customers"
-                            :key="customer.id"
-                            :value="customer.id"
-                        >
-                            {{ customer.name }}
-                        </option>
-                    </select>
+                        :options="customerOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.customer_id" />
                 </div>
 
                 <div v-if="!isReceived">
                     <label for="supplier_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.supplier") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="supplier_id"
                         v-model="form.supplier_id"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="" disabled>—</option>
-                        <option
-                            v-for="supplier in props.suppliers"
-                            :key="supplier.id"
-                            :value="supplier.id"
-                        >
-                            {{ supplier.name }}
-                        </option>
-                    </select>
+                        :options="supplierOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.supplier_id" />
                 </div>
 
                 <div>
@@ -179,6 +179,7 @@ function submit() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.bank_name" />
                 </div>
 
                 <div>
@@ -220,6 +221,7 @@ function submit() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.received_at" />
                 </div>
 
                 <div v-if="!isReceived">
@@ -233,6 +235,7 @@ function submit() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.issued_at" />
                 </div>
 
                 <div>
@@ -246,6 +249,7 @@ function submit() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.due_date" />
                 </div>
 
                 <div v-if="!isReceived">
@@ -270,6 +274,7 @@ function submit() {
                             {{ account.name_ar }} · {{ account.currency }}
                         </option>
                     </select>
+                    <FieldError :message="form.errors.issued_from_account_id" />
                 </div>
 
                 <div>
@@ -290,6 +295,7 @@ function submit() {
                             {{ branch.name_ar }}
                         </option>
                     </select>
+                    <FieldError :message="form.errors.branch_id" />
                 </div>
 
                 <div v-if="partyInvoices.length > 0">
@@ -306,29 +312,29 @@ function submit() {
                         </button>
                     </div>
                     <div v-for="(row, index) in allocations" :key="index" class="mt-2 flex gap-2">
-                        <select
-                            v-model="row.invoice_id"
-                            class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-                        >
-                            <option value="" disabled>—</option>
-                            <option
-                                v-for="invoice in partyInvoices"
-                                :key="invoice.id"
-                                :value="invoice.id"
-                            >
-                                {{ invoice.document_number }} ·
-                                {{ $t("cheques.outstanding") }}
-                                {{ invoice.outstanding }}
-                            </option>
-                        </select>
-                        <input
-                            v-model="row.amount"
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            placeholder="0.00"
-                            class="w-32 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-                        />
+                        <div class="w-full">
+                            <SearchSelect
+                                v-model="row.invoice_id"
+                                :options="
+                                    partyInvoices.map((invoice) => ({
+                                        id: String(invoice.id),
+                                        label: `${invoice.document_number} · ${invoice.outstanding}`,
+                                    }))
+                                "
+                            />
+                            <FieldError :message="form.errors[`allocations.${index}.invoice_id`]" />
+                        </div>
+                        <div>
+                            <input
+                                v-model="row.amount"
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                placeholder="0.00"
+                                class="w-32 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                            />
+                            <FieldError :message="form.errors[`allocations.${index}.amount`]" />
+                        </div>
                         <button
                             type="button"
                             class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
@@ -338,6 +344,16 @@ function submit() {
                         </button>
                     </div>
                 </div>
+
+                <p v-if="allocations.length > 0" class="text-sm text-slate-600">
+                    {{ $t("cheques.allocated_total") }}: {{ allocatedTotal.toFixed(2) }} ·
+                    {{ $t("cheques.amount") }}: {{ form.amount || "0" }} ·
+                    {{ $t("cheques.allocation_difference") }}:
+                    <span :class="allocationDifference < 0 ? 'font-semibold text-red-600' : ''">
+                        {{ allocationDifference.toFixed(2) }}
+                    </span>
+                </p>
+                <FieldError :message="form.errors.allocations" />
 
                 <div>
                     <label for="notes" class="block text-sm font-medium text-slate-700">
@@ -349,14 +365,8 @@ function submit() {
                         rows="2"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.notes" />
                 </div>
-
-                <p v-if="form.errors.amount" class="text-sm text-red-600">
-                    {{ form.errors.amount }}
-                </p>
-                <p v-if="form.errors.cheque_number" class="text-sm text-red-600">
-                    {{ form.errors.cheque_number }}
-                </p>
 
                 <button
                     type="submit"

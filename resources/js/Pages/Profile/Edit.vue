@@ -140,6 +140,12 @@ function submitPassword(): void {
                             autocomplete="new-password"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p
+                            v-if="passwordForm.errors.password_confirmation"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ passwordForm.errors.password_confirmation }}
+                        </p>
                     </div>
 
                     <button
@@ -150,6 +156,24 @@ function submitPassword(): void {
                         {{ $t("auth.change_password") }}
                     </button>
                 </form>
+            </section>
+
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("auth.security") }}</h2>
+                <div class="mt-4 flex flex-col gap-2">
+                    <a
+                        href="/two-factor"
+                        class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("auth.two_factor_link") }}
+                    </a>
+                    <a
+                        href="/sessions"
+                        class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("auth.sessions_link") }}
+                    </a>
+                </div>
             </section>
         </div>
     </AppLayout>

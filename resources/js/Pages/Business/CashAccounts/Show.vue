@@ -38,14 +38,31 @@ const props = defineProps<{
         overdraft_allowed: boolean;
         allowed_methods: string[] | null;
         assigned_user_ids: number[];
+        branch_name: string | null;
     };
     canViewBalances: boolean;
     canViewLedger: boolean;
     canManage: boolean;
     assignedUsers: { id: number; name: string }[];
-    movements: unknown[];
+    movements: {
+        id: number;
+        movement_number: string;
+        direction: string;
+        signed_amount: string;
+        currency: string;
+        movement_type: string;
+        source_number: string | null;
+        posting_status: string;
+        transaction_at: string;
+    }[];
     linkedRecords: LinkedRecordNode | null;
 }>();
+
+const base = `/businesses/${props.business.id}/cash-accounts/${props.account.id}`;
+// Sessions are drawer-only (the backend refuses other types);
+// statements belong to bank/wallet-style accounts.
+const showSessions = props.account.type === "cashbox";
+const showStatements = !["cashbox", "custody"].includes(props.account.type);
 
 function setStatus(status: string): void {
     useForm({ status }).post(
@@ -79,6 +96,10 @@ function setStatus(status: string): void {
                         </dd>
                     </div>
                     <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">{{ $t("cash_accounts.branch") }}</dt>
+                        <dd class="font-medium">{{ props.account.branch_name ?? "—" }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
                         <dt class="text-slate-500">{{ $t("cash_accounts.currency") }}</dt>
                         <dd class="font-medium">{{ props.account.currency }}</dd>
                     </div>
@@ -89,7 +110,7 @@ function setStatus(status: string): void {
                         <dd class="font-medium">{{ props.account.masked_identifier }}</dd>
                     </div>
                     <div class="flex justify-between gap-4">
-                        <dt class="text-slate-500">{{ $t("cash_accounts.balance") }}</dt>
+                        <dt class="text-slate-500">{{ $t("cash_accounts.current_balance") }}</dt>
                         <dd class="font-medium">
                             <span v-if="props.canViewBalances && props.account.balance !== null">
                                 {{ props.account.balance }} {{ props.account.currency }}
@@ -97,6 +118,15 @@ function setStatus(status: string): void {
                             <span v-else class="text-slate-400">
                                 {{ $t("cash_accounts.balance_hidden") }}
                             </span>
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">{{ $t("cash_accounts.opening_balance") }}</dt>
+                        <dd class="font-medium">
+                            <span v-if="props.canViewBalances">
+                                {{ props.account.opening_balance }} {{ props.account.currency }}
+                            </span>
+                            <span v-else class="text-slate-400">—</span>
                         </dd>
                     </div>
                     <div v-if="props.account.opening_date" class="flex justify-between gap-4">
@@ -167,14 +197,68 @@ function setStatus(status: string): void {
                 </button>
             </div>
 
+            <div v-if="props.canViewLedger" class="flex flex-wrap gap-3">
+                <a
+                    :href="`${base}/movements`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"
+                >
+                    {{ $t("cash_accounts.ledger") }}
+                </a>
+                <a
+                    v-if="showSessions"
+                    :href="`${base}/sessions`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"
+                >
+                    {{ $t("cash_accounts.sessions") }}
+                </a>
+                <a
+                    :href="`${base}/reconciliations`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"
+                >
+                    {{ $t("cash_accounts.reconciliations") }}
+                </a>
+                <a
+                    v-if="showStatements"
+                    :href="`${base}/statements`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"
+                >
+                    {{ $t("cash_accounts.bank_statements") }}
+                </a>
+            </div>
+
             <div>
-                <h2 class="text-base font-semibold">{{ $t("cash_accounts.ledger") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("cash_accounts.recent_movements") }}</h2>
                 <div v-if="props.canViewLedger" class="mt-3">
                     <EmptyState
                         v-if="props.movements.length === 0"
                         :title="$t('cash_accounts.no_movements')"
                         message=""
                     />
+                    <ul v-else class="flex flex-col gap-2">
+                        <li
+                            v-for="movement in props.movements"
+                            :key="movement.id"
+                            class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                        >
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="font-semibold">{{ movement.movement_number }}</span>
+                                <span class="font-medium">
+                                    {{ movement.signed_amount }} {{ movement.currency }}
+                                </span>
+                            </div>
+                            <p class="mt-1 text-slate-500">
+                                {{
+                                    $t(
+                                        `cash_account_movements.movement_types.${movement.movement_type}`,
+                                    )
+                                }}
+                                <span v-if="movement.source_number">
+                                    · {{ movement.source_number }}
+                                </span>
+                                · {{ movement.transaction_at }}
+                            </p>
+                        </li>
+                    </ul>
                 </div>
                 <p v-else class="mt-3 text-sm text-slate-500">
                     {{ $t("cash_accounts.ledger_hidden") }}

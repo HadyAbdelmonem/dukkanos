@@ -43,4 +43,12 @@ return [
     'forgot_description' => 'أدخل بريدك الإلكتروني وسنرسل لك رابط الاستعادة.',
     'reset_heading' => 'اختر كلمة مرور جديدة',
     'back_to_login' => 'العودة لتسجيل الدخول',
+    'show_password' => 'إظهار كلمة المرور',
+    'hide_password' => 'إخفاء كلمة المرور',
+    'revoke_other_sessions' => 'إلغاء كل الجلسات الأخرى',
+    'revoke_other_sessions_confirm' => 'إلغاء كل الجلسات الأخرى؟ سيتم تسجيل خروج كل الأجهزة الأخرى وتبقى جلستك الحالية.',
+    'other_sessions_revoked' => 'تم إلغاء كل الجلسات الأخرى.',
+    'security' => 'الأمان',
+    'two_factor_link' => 'التحقق بخطوتين',
+    'sessions_link' => 'الجلسات والأجهزة',
 ];

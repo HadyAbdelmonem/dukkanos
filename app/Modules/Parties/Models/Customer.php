@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $code
  * @property string $name
  * @property string|null $phone
+ * @property string|null $email
  * @property string|null $tax_id
  * @property string $credit_limit
  * @property int $payment_terms_days
@@ -40,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $merged_into_customer_id
  * @property bool $marketing_consent
  */
-#[Fillable(['business_id', 'group_id', 'code', 'name', 'phone', 'tax_id', 'credit_limit', 'payment_terms_days', 'default_price_list_id', 'status', 'notes', 'opening_balance', 'tags', 'is_walk_in', 'merged_into_customer_id', 'marketing_consent'])]
+#[Fillable(['business_id', 'group_id', 'code', 'name', 'phone', 'email', 'tax_id', 'credit_limit', 'payment_terms_days', 'default_price_list_id', 'status', 'notes', 'opening_balance', 'tags', 'is_walk_in', 'merged_into_customer_id', 'marketing_consent'])]
 final class Customer extends Model
 {
     use BelongsToBusiness;

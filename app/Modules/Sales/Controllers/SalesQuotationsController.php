@@ -101,7 +101,7 @@ final class SalesQuotationsController extends Controller
         return Inertia::render('Business/Sales/Quotations', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
             'quotations' => $quotations,
-            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code']),
+            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone']),
             'salespeople' => $businessModel->members()->with('user:id,name')->get()->map(fn ($member) => [
                 'id' => $member->user_id,
                 'name' => $member->user !== null ? $member->user->name : '',

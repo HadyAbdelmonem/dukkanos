@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { useForm, usePage } from "@inertiajs/vue3";
+import { computed } from "vue";
+import { trans } from "laravel-vue-i18n";
+import FieldError from "../../../../../Components/FieldError.vue";
+import PrintButton from "../../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../../Layouts/AppLayout.vue";
 
 interface Rule {
@@ -34,13 +38,27 @@ const form = useForm({
 });
 
 const deactivateForm = useForm({});
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () => page.props.permissions === undefined || page.props.permissions.includes("tax.manage"),
+);
+
+function deactivate(ruleId: number): void {
+    if (!confirm(trans("stamp_duty.deactivate_confirm"))) {
+        return;
+    }
+    deactivateForm.patch(`/businesses/${props.business.id}/stamp-duty-rules/${ruleId}/deactivate`);
+}
 </script>
 
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ $t("stamp_duty.rules") }}</h1>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <h1 class="text-2xl font-bold">{{ $t("stamp_duty.rules") }}</h1>
+                    <PrintButton />
+                </div>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("stamp_duty.subtitle") }}</p>
             </div>
 
@@ -55,6 +73,7 @@ const deactivateForm = useForm({});
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("stamp_duty.rules") }}</h2>
                 <form
+                    v-if="canManage"
                     class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2"
                     @submit.prevent="form.post(`/businesses/${props.business.id}/stamp-duty-rules`)"
                 >
@@ -68,6 +87,7 @@ const deactivateForm = useForm({});
                                 {{ $t(`stamp_duty.document_${type}`) }}
                             </option>
                         </select>
+                        <FieldError :message="form.errors.document_type" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.calculation") }}
@@ -79,6 +99,7 @@ const deactivateForm = useForm({});
                                 {{ $t(`stamp_duty.calculation_${calc}`) }}
                             </option>
                         </select>
+                        <FieldError :message="form.errors.calculation" />
                     </label>
                     <label
                         v-if="form.calculation === 'fixed'"
@@ -92,6 +113,7 @@ const deactivateForm = useForm({});
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.amount" />
                     </label>
                     <label
                         v-if="form.calculation === 'percentage'"
@@ -106,6 +128,7 @@ const deactivateForm = useForm({});
                             max="100"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.rate" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.effective_from") }}
@@ -114,6 +137,7 @@ const deactivateForm = useForm({});
                             type="date"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.effective_from" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.effective_to") }}
@@ -122,6 +146,7 @@ const deactivateForm = useForm({});
                             type="date"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.effective_to" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.minimum_amount") }}
@@ -132,6 +157,7 @@ const deactivateForm = useForm({});
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.minimum_amount" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.maximum_amount") }}
@@ -142,24 +168,16 @@ const deactivateForm = useForm({});
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.maximum_amount" />
                     </label>
                     <button
                         type="submit"
                         :disabled="form.processing"
                         class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
-                        {{ $t("stamp_duty.rules") }}
+                        {{ $t("stamp_duty.add_rule") }}
                     </button>
                 </form>
-                <p v-if="form.errors.amount" class="mt-1 text-sm text-red-600">
-                    {{ form.errors.amount }}
-                </p>
-                <p v-if="form.errors.rate" class="mt-1 text-sm text-red-600">
-                    {{ form.errors.rate }}
-                </p>
-                <p v-if="form.errors.document_type" class="mt-1 text-sm text-red-600">
-                    {{ form.errors.document_type }}
-                </p>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -215,20 +233,37 @@ const deactivateForm = useForm({});
                                 <td class="px-4 py-2">{{ rule.effective_to ?? "—" }}</td>
                                 <td class="px-4 py-2">{{ rule.minimum_amount }}</td>
                                 <td class="px-4 py-2">{{ rule.maximum_amount ?? "—" }}</td>
-                                <td class="px-4 py-2">{{ rule.is_active ? "✓" : "—" }}</td>
                                 <td class="px-4 py-2">
-                                    <form
-                                        v-if="rule.is_active"
-                                        @submit.prevent="
-                                            deactivateForm.patch(
-                                                `/businesses/${props.business.id}/stamp-duty-rules/${rule.id}/deactivate`,
-                                            )
+                                    <span
+                                        class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                        :class="
+                                            rule.is_active
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : 'bg-slate-200 text-slate-700'
                                         "
                                     >
-                                        <button type="submit" class="text-sm text-red-700">
-                                            ✕
-                                        </button>
-                                    </form>
+                                        {{
+                                            rule.is_active
+                                                ? $t("stamp_duty.active")
+                                                : $t("stamp_duty.inactive")
+                                        }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2">
+                                    <button
+                                        v-if="canManage && rule.is_active"
+                                        type="button"
+                                        class="text-sm font-medium text-red-700 underline disabled:opacity-50"
+                                        :disabled="deactivateForm.processing"
+                                        @click="deactivate(rule.id)"
+                                    >
+                                        {{ $t("stamp_duty.deactivate") }}
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="props.rules.length === 0">
+                                <td class="px-4 py-2 text-slate-500" colspan="9">
+                                    {{ $t("stamp_duty.empty_rules") }}
                                 </td>
                             </tr>
                         </tbody>

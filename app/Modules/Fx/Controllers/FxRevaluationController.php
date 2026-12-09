@@ -34,12 +34,53 @@ final class FxRevaluationController extends Controller
         $settings = $businessModel->settings;
         $baseCurrency = $settings !== null && $settings->currency !== '' ? strtoupper($settings->currency) : 'EGP';
 
-        $revaluations = FxRevaluation::query()
-            ->where('business_id', $businessModel->getKey())
+        // Batch D: currency/status/period filters + pagination.
+        $query = FxRevaluation::query()->where('business_id', $businessModel->getKey());
+
+        $currency = request()->query('currency');
+        if (is_string($currency) && $currency !== '') {
+            $query->where('currency', strtoupper($currency));
+        }
+
+        $status = request()->query('status');
+        if (in_array($status, [FxRevaluation::STATUS_POSTED, FxRevaluation::STATUS_REVERSED], true)) {
+            $query->where('status', $status);
+        }
+
+        if (is_string(request()->query('date_from')) && request()->query('date_from') !== '') {
+            $query->whereDate('revalued_at', '>=', (string) request()->query('date_from'));
+        }
+
+        if (is_string(request()->query('date_to')) && request()->query('date_to') !== '') {
+            $query->whereDate('revalued_at', '<=', (string) request()->query('date_to'));
+        }
+
+        $revaluations = $query
             ->orderByDesc('revalued_at')
             ->orderBy('currency')
-            ->get()
-            ->map(fn (FxRevaluation $revaluation): array => [
+            ->paginate(15)
+            ->withQueryString();
+
+        // Batch D: read-only impact preview for a chosen date.
+        $previewDate = request()->query('preview_date');
+        $preview = null;
+        if (is_string($previewDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $previewDate) === 1) {
+            $preview = [
+                'date' => $previewDate,
+                'rows' => app(FxRevaluationService::class)->preview(
+                    $businessModel,
+                    CarbonImmutable::parse($previewDate),
+                ),
+            ];
+        }
+
+        return Inertia::render('Business/Fx/Revaluations/Index', [
+            'business' => [
+                'id' => $businessModel->getKey(),
+                'name' => $businessModel->name,
+            ],
+            'baseCurrency' => $baseCurrency,
+            'revaluations' => $revaluations->through(fn (FxRevaluation $revaluation): array => [
                 'id' => $revaluation->getKey(),
                 'revalued_at' => $revaluation->revalued_at->format('Y-m-d'),
                 'currency' => $revaluation->currency,
@@ -50,16 +91,15 @@ final class FxRevaluationController extends Controller
                 'reversal_journal_entry_id' => $revaluation->reversal_journal_entry_id,
                 'reversal_document_number' => $revaluation->reversalJournalEntry?->document_number,
                 'reversed_at' => $revaluation->reversed_at?->format('Y-m-d'),
-            ])
-            ->all();
-
-        return Inertia::render('Business/Fx/Revaluations/Index', [
-            'business' => [
-                'id' => $businessModel->getKey(),
-                'name' => $businessModel->name,
+            ]),
+            'filters' => [
+                'currency' => is_string($currency) ? $currency : null,
+                'status' => is_string($status) ? $status : null,
+                'date_from' => request()->query('date_from'),
+                'date_to' => request()->query('date_to'),
             ],
-            'baseCurrency' => $baseCurrency,
-            'revaluations' => $revaluations,
+            'preview' => $preview,
+            'canManage' => Gate::allows('create', [FxRevaluation::class, $businessModel]),
             'today' => CarbonImmutable::today()->format('Y-m-d'),
         ]);
     }

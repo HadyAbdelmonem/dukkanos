@@ -9,6 +9,9 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Services\CashAccountStatementService;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +31,7 @@ final class CashAccountMovementsController extends Controller
         private readonly CashAccountStatementService $statement,
     ) {}
 
-    public function index(int $business, int $account): Response
+    public function index(int $business, int $account, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
@@ -39,19 +42,40 @@ final class CashAccountMovementsController extends Controller
 
         Gate::authorize('viewLedger', $account);
 
+        // Batch C: period + direction filters inside the page.
+        $direction = (string) $request->query('direction', '');
+        $dateFrom = $this->parseDate($request->query('date_from'));
+        $dateTo = $this->parseDate($request->query('date_to'));
+
         $movements = CashAccountMovement::query()
             ->where('cash_account_id', $account->getKey())
+            ->when(in_array($direction, [CashAccountMovement::DIRECTION_IN, CashAccountMovement::DIRECTION_OUT], true),
+                fn ($query) => $query->where('direction', $direction))
+            ->when($dateFrom !== null, fn ($query) => $query->where('transaction_at', '>=', $dateFrom->startOfDay()))
+            ->when($dateTo !== null, fn ($query) => $query->where('transaction_at', '<=', $dateTo->endOfDay()))
             ->with('method')
+            // The TRUE running balance after each row: opening +
+            // every posted/reversed movement up to that row,
+            // regardless of page or filter (a page-local sum
+            // restarts at the opening balance on page 2).
+            ->select('cash_account_movements.*')
+            ->selectRaw(
+                '(select coalesce(sum(m2.signed_amount), 0) from cash_account_movements m2 '
+                .'where m2.cash_account_id = cash_account_movements.cash_account_id '
+                .'and m2.id <= cash_account_movements.id '
+                .'and m2.posting_status in (?, ?)) as cumulative_amount',
+                [CashAccountMovement::STATUS_POSTED, CashAccountMovement::STATUS_REVERSED],
+            )
             ->orderBy('id')
-            ->paginate(25);
+            ->paginate(25)
+            ->withQueryString();
 
-        $running = BigDecimal::of($account->opening_balance);
+        $cumulative = $movements->getCollection()
+            ->mapWithKeys(fn (CashAccountMovement $movement) => [$movement->getKey() => $movement->getAttribute('cumulative_amount')]);
+        $opening = BigDecimal::of($account->opening_balance);
         $enriched = $this->statement->enrich($movements->getCollection());
-        $rows = collect($enriched)->map(function (array $row) use (&$running): array {
-            // Both posted and reversed rows count (see balanceFor):
-            // a reversal movement is real money, and its original is
-            // undone by it, not by being excluded.
-            $running = $running->plus(BigDecimal::of($row['signed_amount']));
+        $rows = collect($enriched)->map(function (array $row) use ($cumulative, $opening): array {
+            $running = $opening->plus(BigDecimal::of((string) ($cumulative[$row['id']] ?? '0')));
 
             return [...$row, 'running_balance' => (string) $running->toScale(4)];
         });
@@ -68,6 +92,24 @@ final class CashAccountMovementsController extends Controller
                 'balance' => CashAccountMovement::balanceFor($account),
             ],
             'movements' => $movements,
+            'filters' => [
+                'direction' => in_array($direction, [CashAccountMovement::DIRECTION_IN, CashAccountMovement::DIRECTION_OUT], true) ? $direction : null,
+                'date_from' => $dateFrom?->toDateString(),
+                'date_to' => $dateTo?->toDateString(),
+            ],
         ]);
+    }
+
+    private function parseDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value, 'Africa/Cairo');
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 }

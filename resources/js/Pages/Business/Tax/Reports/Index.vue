@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from "vue";
+import { router, usePage } from "@inertiajs/vue3";
+import { computed, onUnmounted, reactive, ref } from "vue";
+import Pagination from "../../../../Components/Pagination.vue";
+import PrintButton from "../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
 
 interface TaxReport {
@@ -28,15 +31,51 @@ interface TaxExport {
 const props = defineProps<{
     business: { id: number; name: string };
     reports: TaxReport[];
-    filedReturns: FiledReturn[];
-    exports: TaxExport[];
+    filters: { group: string | null; basis: string | null; kind: string | null };
+    filterOptions: { groups: string[]; bases: string[]; kinds: string[] };
+    branches: { id: number; name: string }[];
+    canPreview: boolean;
+    filedReturns: {
+        data: FiledReturn[];
+        links: { url: string | null; label: string; active: boolean }[];
+        total: number;
+    };
+    exports: {
+        data: TaxExport[];
+        links: { url: string | null; label: string; active: boolean }[];
+        total: number;
+    };
 }>();
+
+const reportFilters = reactive({
+    group: props.filters.group ?? "",
+    basis: props.filters.basis ?? "",
+    kind: props.filters.kind ?? "",
+});
+
+function applyReportFilters(): void {
+    router.get(`/businesses/${props.business.id}/tax-reports`, reportFilters, {
+        preserveState: true,
+        replace: true,
+    });
+}
+
+function exportStatusBadgeClass(status: string): string {
+    if (status === "ready") {
+        return "bg-emerald-100 text-emerald-800";
+    }
+    if (status === "failed" || status === "expired") {
+        return "bg-red-100 text-red-800";
+    }
+    return "bg-amber-100 text-amber-800";
+}
 
 // Export (F10.4): the same flow as the report library —
 // POST to the export store, then poll the status URL until
 // the file is ready. Tax reports are gated on tax.manage
 // by the export controller.
 const exportFormat = ref("csv");
+const exportBranchId = ref<number | null>(null);
 const exportFrom = ref("");
 const exportTo = ref("");
 const exportingId = ref<string | null>(null);
@@ -94,7 +133,7 @@ async function requestExport(reportId: string): Promise<void> {
                     format: exportFormat.value,
                     from: exportFrom.value === "" ? null : exportFrom.value,
                     to: exportTo.value === "" ? null : exportTo.value,
-                    branch_id: null,
+                    branch_id: exportBranchId.value,
                 }),
             },
         );
@@ -116,14 +155,23 @@ async function requestExport(reportId: string): Promise<void> {
         exportingId.value = null;
     }
 }
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () => page.props.permissions === undefined || page.props.permissions.includes("tax.manage"),
+);
 </script>
 
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ $t("tax_reports.title") }}</h1>
-                <p class="mt-1 text-sm text-slate-500">{{ $t("tax_reports.subtitle") }}</p>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ $t("tax_reports.title") }}</h1>
+                        <p class="mt-1 text-sm text-slate-500">{{ $t("tax_reports.subtitle") }}</p>
+                    </div>
+                    <PrintButton />
+                </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -146,6 +194,22 @@ async function requestExport(reportId: string): Promise<void> {
                         />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("tax_reports.branch") }}
+                        <select
+                            v-model="exportBranchId"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option :value="null">{{ $t("tax_reports.all_branches") }}</option>
+                            <option
+                                v-for="branch in props.branches"
+                                :key="branch.id"
+                                :value="branch.id"
+                            >
+                                {{ branch.name }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
                         {{ $t("tax_reports.format") }}
                         <select
                             v-model="exportFormat"
@@ -163,12 +227,86 @@ async function requestExport(reportId: string): Promise<void> {
                 >
                     {{ $t("tax_reports.export_error") }}
                 </div>
+                <form
+                    class="mb-3 flex flex-wrap items-end gap-3 print:hidden"
+                    @submit.prevent="applyReportFilters"
+                >
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("tax_reports.group") }}
+                        <select
+                            v-model="reportFilters.group"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("tax_reports.all") }}</option>
+                            <option
+                                v-for="group in props.filterOptions.groups"
+                                :key="group"
+                                :value="group"
+                            >
+                                {{ $t(`reports.group_${group}`) }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("tax_reports.basis") }}
+                        <select
+                            v-model="reportFilters.basis"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("tax_reports.all") }}</option>
+                            <option
+                                v-for="basis in props.filterOptions.bases"
+                                :key="basis"
+                                :value="basis"
+                            >
+                                {{ $t(`reports.basis_${basis}`) }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("tax_reports.kind") }}
+                        <select
+                            v-model="reportFilters.kind"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("tax_reports.all") }}</option>
+                            <option
+                                v-for="kind in props.filterOptions.kinds"
+                                :key="kind"
+                                :value="kind"
+                            >
+                                {{ $t(`tax_reports.kind_${kind}`) }}
+                            </option>
+                        </select>
+                    </label>
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("tax_reports.filters") }}
+                    </button>
+                    <a
+                        :href="`/businesses/${props.business.id}/tax-reports`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("tax_reports.clear_filters") }}
+                    </a>
+                </form>
                 <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-slate-50 text-start">
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("tax_reports.report") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.group") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.basis") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("tax_reports.kind") }}
                                 </th>
                                 <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
                             </tr>
@@ -190,8 +328,21 @@ async function requestExport(reportId: string): Promise<void> {
                                         {{ $t("tax_reports.form41_note") }}
                                     </div>
                                 </td>
+                                <td class="px-4 py-2">{{ $t(`reports.group_${report.group}`) }}</td>
+                                <td class="px-4 py-2">{{ $t(`reports.basis_${report.basis}`) }}</td>
+                                <td class="px-4 py-2">
+                                    {{ $t(`tax_reports.kind_${report.kind}`) }}
+                                </td>
                                 <td class="px-4 py-2 text-end">
+                                    <a
+                                        v-if="props.canPreview"
+                                        :href="`/businesses/${props.business.id}/reports/${report.id}`"
+                                        class="me-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        {{ $t("tax_reports.preview") }}
+                                    </a>
                                     <button
+                                        v-if="canManage"
                                         type="button"
                                         class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                                         :disabled="exportingId !== null"
@@ -203,6 +354,11 @@ async function requestExport(reportId: string): Promise<void> {
                                                 : $t("tax_reports.export")
                                         }}
                                     </button>
+                                </td>
+                            </tr>
+                            <tr v-if="props.reports.length === 0">
+                                <td class="px-4 py-2 text-slate-500" colspan="5">
+                                    {{ $t("tax_reports.empty_reports") }}
                                 </td>
                             </tr>
                         </tbody>
@@ -237,7 +393,7 @@ async function requestExport(reportId: string): Promise<void> {
                         </thead>
                         <tbody>
                             <tr
-                                v-for="ret in props.filedReturns"
+                                v-for="ret in props.filedReturns.data"
                                 :key="ret.id"
                                 class="border-t border-slate-200"
                             >
@@ -247,12 +403,15 @@ async function requestExport(reportId: string): Promise<void> {
                                 <td class="px-4 py-2">{{ ret.net_payable }}</td>
                                 <td class="px-4 py-2">{{ ret.filed_at ?? "—" }}</td>
                             </tr>
-                            <tr v-if="props.filedReturns.length === 0">
-                                <td class="px-4 py-2 text-slate-500" colspan="3">—</td>
+                            <tr v-if="props.filedReturns.data.length === 0">
+                                <td class="px-4 py-2 text-slate-500" colspan="3">
+                                    {{ $t("tax_reports.empty_filed") }}
+                                </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                <Pagination :links="props.filedReturns.links" class="mt-3" />
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -278,7 +437,7 @@ async function requestExport(reportId: string): Promise<void> {
                         </thead>
                         <tbody>
                             <tr
-                                v-for="exp in props.exports"
+                                v-for="exp in props.exports.data"
                                 :key="exp.id"
                                 class="border-t border-slate-200"
                             >
@@ -286,7 +445,14 @@ async function requestExport(reportId: string): Promise<void> {
                                     {{ $t(`reports.title_${exp.report_id}`) }}
                                 </td>
                                 <td class="px-4 py-2">{{ exp.format }}</td>
-                                <td class="px-4 py-2">{{ exp.status }}</td>
+                                <td class="px-4 py-2">
+                                    <span
+                                        class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                        :class="exportStatusBadgeClass(exp.status)"
+                                    >
+                                        {{ $t(`tax_reports.status_${exp.status}`) }}
+                                    </span>
+                                </td>
                                 <td class="px-4 py-2">{{ exp.created_at ?? "—" }}</td>
                                 <td class="px-4 py-2 text-end">
                                     <a
@@ -298,12 +464,15 @@ async function requestExport(reportId: string): Promise<void> {
                                     </a>
                                 </td>
                             </tr>
-                            <tr v-if="props.exports.length === 0">
-                                <td class="px-4 py-2 text-slate-500" colspan="5">—</td>
+                            <tr v-if="props.exports.data.length === 0">
+                                <td class="px-4 py-2 text-slate-500" colspan="5">
+                                    {{ $t("tax_reports.empty_exports") }}
+                                </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                <Pagination :links="props.exports.links" class="mt-3" />
             </div>
         </div>
     </AppLayout>

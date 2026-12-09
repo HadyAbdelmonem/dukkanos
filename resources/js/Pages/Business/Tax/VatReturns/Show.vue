@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { useForm, usePage } from "@inertiajs/vue3";
+import { computed } from "vue";
 import { trans } from "laravel-vue-i18n";
+import PrintButton from "../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
 
 interface RateRow {
@@ -49,6 +51,7 @@ interface VatReturn {
         document_number: string;
         date: string;
         source_type: string;
+        source_label?: string;
         account: string;
         debit: string;
         credit: string;
@@ -62,8 +65,15 @@ const props = defineProps<{
 }>();
 
 const fileForm = useForm({ period_start: props.return.period_start });
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () => page.props.permissions === undefined || page.props.permissions.includes("tax.manage"),
+);
 
 function fileReturn() {
+    if (!confirm(trans("vat_returns.file_confirm"))) {
+        return;
+    }
     fileForm.post(`/businesses/${props.business.id}/vat-returns/file`);
 }
 
@@ -81,6 +91,23 @@ function documentsFor(key: (typeof sourceKeys)[number]): DocumentRow[] {
     return props.return.output.documents[key] ?? props.return.input.documents[key] ?? [];
 }
 
+function documentUrl(key: (typeof sourceKeys)[number], id: number): string {
+    const base = `/businesses/${props.business.id}`;
+    if (key === "sales_invoices" || key === "sales_cancellations") {
+        return `${base}/sales/invoices/${id}`;
+    }
+    if (key === "sales_returns") {
+        return `${base}/sales/returns/${id}`;
+    }
+    if (key === "purchase_invoices") {
+        return `${base}/purchasing/invoices/${id}`;
+    }
+    if (key === "purchase_returns") {
+        return `${base}/purchasing/returns/${id}`;
+    }
+    return `${base}/expenses/${id}`;
+}
+
 function sourceTotal(key: (typeof sourceKeys)[number]): string {
     return props.return.output.by_source[key] ?? props.return.input.by_source[key] ?? "0.0000";
 }
@@ -90,8 +117,13 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ $t("vat_returns.title") }}</h1>
-                <p class="mt-1 text-sm text-slate-500">{{ $t("vat_returns.subtitle") }}</p>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ $t("vat_returns.title") }}</h1>
+                        <p class="mt-1 text-sm text-slate-500">{{ $t("vat_returns.subtitle") }}</p>
+                    </div>
+                    <PrintButton />
+                </div>
             </div>
 
             <div
@@ -114,9 +146,16 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                         <div class="text-sm text-slate-500">{{ $t("vat_returns.status") }}</div>
-                        <div class="font-semibold">
+                        <span
+                            class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium"
+                            :class="
+                                props.return.status === 'filed'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                            "
+                        >
                             {{ $t(`vat_returns.${props.return.status}`) }}
-                        </div>
+                        </span>
                         <div v-if="props.return.filed_at" class="text-sm text-slate-500">
                             {{ $t("vat_returns.filed_at") }}: {{ props.return.filed_at }}
                         </div>
@@ -295,7 +334,14 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                                     :key="doc.id"
                                     class="border-t border-slate-200"
                                 >
-                                    <td class="px-4 py-2">{{ doc.document_number }}</td>
+                                    <td class="px-4 py-2">
+                                        <a
+                                            :href="documentUrl(key, doc.id)"
+                                            class="font-medium text-cyan-700 hover:underline"
+                                        >
+                                            {{ doc.document_number }}
+                                        </a>
+                                    </td>
                                     <td class="px-4 py-2">{{ doc.date }}</td>
                                     <td class="px-4 py-2">{{ doc.net }}</td>
                                     <td class="px-4 py-2">{{ doc.tax }}</td>
@@ -328,6 +374,9 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                                         {{ $t("vat_returns.source_type") }}
                                     </th>
                                     <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.account") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
                                         {{ $t("vat_returns.debit") }}
                                     </th>
                                     <th class="px-4 py-2 text-start font-medium text-slate-500">
@@ -341,9 +390,19 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                                     :key="line.entry_id"
                                     class="border-t border-slate-200"
                                 >
-                                    <td class="px-4 py-2">{{ line.document_number }}</td>
+                                    <td class="px-4 py-2">
+                                        <a
+                                            :href="`/businesses/${props.business.id}/accounting/journals/${line.entry_id}`"
+                                            class="font-medium text-cyan-700 hover:underline"
+                                        >
+                                            {{ line.document_number }}
+                                        </a>
+                                    </td>
                                     <td class="px-4 py-2">{{ line.date }}</td>
-                                    <td class="px-4 py-2">{{ line.source_type }}</td>
+                                    <td class="px-4 py-2">
+                                        {{ line.source_label ?? $t("vat_returns.source_unknown") }}
+                                    </td>
+                                    <td class="px-4 py-2">{{ line.account }}</td>
                                     <td class="px-4 py-2">{{ line.debit }}</td>
                                     <td class="px-4 py-2">{{ line.credit }}</td>
                                 </tr>
@@ -353,7 +412,7 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                 </div>
 
                 <div
-                    v-if="props.return.status === 'draft'"
+                    v-if="canManage && props.return.status === 'draft'"
                     class="rounded-xl border border-slate-200 bg-white px-4 py-4"
                 >
                     <p class="mb-3 text-sm text-slate-600">{{ $t("vat_returns.file_confirm") }}</p>

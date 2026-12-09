@@ -53,4 +53,11 @@ return [
     'employee' => 'الموظف',
     'reference' => 'المرجع',
     'method' => 'الطريقة',
+    'print_statement' => 'طباعة الكشف',
+    'period_from' => 'من',
+    'period_to' => 'إلى',
+    'direction' => 'الاتجاه',
+    'direction_in' => 'وارد',
+    'direction_out' => 'منصرف',
+    'all_directions' => 'كل الاتجاهات',
 ];

@@ -109,6 +109,7 @@ final class CreateCustomerAction extends Action
                 'code' => $code,
                 'name' => $data['name'],
                 'phone' => $phone,
+                'email' => $data['email'] ?? null,
                 'tax_id' => $data['tax_id'] ?? null,
                 // No explicit limit: the business
                 // default (50000 unless changed in

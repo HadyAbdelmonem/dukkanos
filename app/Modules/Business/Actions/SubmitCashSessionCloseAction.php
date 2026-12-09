@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  * what happens to it. A close is refused while a handover is
  * pending.
  *
- * @param  array{counted_closing?: string|null, denominations?: array<string, int>|null}  $data
+ * @param  array{counted_closing?: string|null, denominations?: array<string, int>|null, variance_reason?: string|null}  $data
  */
 final class SubmitCashSessionCloseAction extends Action
 {
@@ -33,7 +33,7 @@ final class SubmitCashSessionCloseAction extends Action
     {
         /** @var Business $business */
         /** @var CashSession $session */
-        /** @var array{counted_closing?: string|null, denominations?: array<string, int>|null} $data */
+        /** @var array{counted_closing?: string|null, denominations?: array<string, int>|null, variance_reason?: string|null} $data */
         /** @var User $actor */
         [$business, $session, $data, $actor] = $args;
 
@@ -93,7 +93,7 @@ final class SubmitCashSessionCloseAction extends Action
             ]);
         }
 
-        return DB::transaction(function () use ($business, $session, $countedAmount, $denominations, $actor): CashSession {
+        return DB::transaction(function () use ($business, $session, $countedAmount, $denominations, $data, $actor): CashSession {
             $now = CarbonImmutable::now();
 
             $session->update([
@@ -103,6 +103,7 @@ final class SubmitCashSessionCloseAction extends Action
                     ? CashSession::CLOSE_BLIND
                     : CashSession::CLOSE_STANDARD,
                 'counted_closing' => (string) $countedAmount->toScale(4),
+                'variance_reason' => $data['variance_reason'] ?? null,
                 'close_denominations' => $denominations,
                 'status' => CashSession::STATUS_PENDING_REVIEW,
             ]);

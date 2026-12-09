@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { Link, useForm } from "@inertiajs/vue3";
+import PrintButton from "../../../Components/PrintButton.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Opening balances CSV import (F12.8), step 2: preview. The rows were
@@ -101,7 +102,7 @@ function confirm(): void {
                         >
                             <td class="px-4 py-2">{{ row.line }}</td>
                             <td class="px-4 py-2">{{ row.code }} — {{ row.account_name }}</td>
-                            <td class="px-4 py-2">{{ row.side }}</td>
+                            <td class="px-4 py-2">{{ $t(`accounting.${row.side}`) }}</td>
                             <td class="px-4 py-2 text-end">{{ row.amount }}</td>
                         </tr>
                     </tbody>
@@ -114,9 +115,20 @@ function confirm(): void {
                 <p>{{ $t("opening_import.debit_total") }}: {{ props.parsed.debit_total }}</p>
                 <p>{{ $t("opening_import.credit_total") }}: {{ props.parsed.credit_total }}</p>
                 <p>
-                    {{ $t("opening_import.plug") }} ({{ props.parsed.plug_side }}):
-                    {{ props.parsed.plug }}
+                    {{ $t("opening_import.plug") }} ({{
+                        $t(`accounting.${props.parsed.plug_side}`)
+                    }}): {{ props.parsed.plug }}
                 </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2 print:hidden">
+                <PrintButton />
+                <Link
+                    :href="`/businesses/${props.business.id}/accounting/opening-balances/import`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("opening_import.cancel") }}
+                </Link>
             </div>
 
             <form v-if="props.token" @submit.prevent="confirm">

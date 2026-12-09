@@ -127,6 +127,50 @@ final class FxRevaluationService
     }
 
     /**
+     * Read-only preview of a run (Batch D): per open currency,
+     * the rate in force on the date and the exact journal lines
+     * revalue() would post — without creating anything. A
+     * currency already revalued on that date is flagged, since
+     * a re-run returns the existing record unchanged.
+     *
+     * @return list<array{currency: string, rate: string, already_run: bool, lines: array<int, array{role: string, side: string, amount: string}>, total_debit: string}>
+     */
+    public function preview(Business $business, CarbonImmutable $asOf): array
+    {
+        $date = $asOf->startOfDay();
+        $preview = [];
+
+        foreach ($this->openCurrencies($business) as $currency) {
+            $existing = FxRevaluation::query()
+                ->where('business_id', $business->getKey())
+                ->whereDate('revalued_at', $date->format('Y-m-d'))
+                ->where('currency', $currency)
+                ->exists();
+
+            $rate = BigDecimal::of(app(CurrencyConverter::class)->rateFor($business, $currency, $date));
+            $skippedRoles = [];
+            $lines = $existing ? [] : $this->revaluationLines($business, $currency, $rate, $skippedRoles);
+
+            $totalDebit = BigDecimal::zero();
+            foreach ($lines as $line) {
+                if ($line['side'] === 'debit') {
+                    $totalDebit = $totalDebit->plus(BigDecimal::of($line['amount']));
+                }
+            }
+
+            $preview[] = [
+                'currency' => $currency,
+                'rate' => (string) $rate->toScale(8),
+                'already_run' => $existing,
+                'lines' => $lines,
+                'total_debit' => (string) $totalDebit->toScale(4),
+            ];
+        }
+
+        return $preview;
+    }
+
+    /**
      * Reverse a revaluation: post the flipped lines of its journal
      * (or just mark it reversed when it had no journal) and refuse
      * a second reversal.

@@ -40,8 +40,8 @@ it('reports validation errors in Arabic by default', function () {
 });
 
 it('reports validation errors in English after switching locale', function () {
-    get('/');
-    post('/locale/en', ['_token' => session()->token()])->assertRedirect('/');
+    get('/login');
+    post('/locale/en', ['_token' => session()->token()])->assertRedirect('/login');
 
     post('/validate-test', ['name' => 'ab'])->assertRedirect();
 

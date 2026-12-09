@@ -18,6 +18,7 @@ use App\Modules\Business\Requests\CreateBusinessRequest;
 use App\Modules\Business\Requests\UpdateBusinessRequest;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Services\SetupChecklistService;
+use App\Modules\Business\Support\BranchSettingDefinitions;
 use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -85,6 +86,7 @@ final class BusinessController extends Controller
                 'effective_timezone' => $branch->effectiveTimezone(),
                 'settings' => $branch->settings->map(fn (BranchSettings $setting) => [
                     'setting_key' => $setting->setting_key,
+                    'label' => BranchSettingDefinitions::labelFor($setting->setting_key),
                     'setting_value' => $setting->setting_value,
                 ])->values(),
             ])->values(),
@@ -147,9 +149,17 @@ final class BusinessController extends Controller
 
         Gate::authorize('view', $businessModel);
 
+        $settings = $businessModel->settings;
+
         return Inertia::render('Business/PrivacyNotice', [
             'business' => $this->businessData($businessModel),
-            'retentionYears' => (int) ($businessModel->settings->data_retention_years ?? 5),
+            'retentionYears' => (int) ($settings->data_retention_years ?? 5),
+            // The real recorded support contact (F12.14 settings),
+            // shown only when the owner actually recorded one.
+            'supportContact' => [
+                'name' => $settings?->support_contact_name,
+                'phone' => $settings?->support_contact_phone,
+            ],
         ]);
     }
 

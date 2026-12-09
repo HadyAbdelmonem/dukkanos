@@ -21,6 +21,8 @@ final class StoreSupplierRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
             'tax_id' => ['nullable', 'string', 'max:64'],
+            'bank_account' => ['nullable', 'string', 'max:128'],
+            'group_name' => ['nullable', 'string', 'max:128'],
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'status' => ['nullable', 'string', 'in:'.Supplier::STATUS_ACTIVE.','.Supplier::STATUS_BLOCKED],
             'notes' => ['nullable', 'string'],

@@ -15,6 +15,7 @@ use App\Modules\Accounting\Requests\CreateChartAccountRequest;
 use App\Modules\Accounting\Requests\UpdateChartAccountRequest;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,19 +41,41 @@ final class ChartOfAccountsController extends Controller
             ->orderBy('code')
             ->get(['id', 'parent_id', 'code', 'name_ar', 'name_en', 'account_type', 'normal_balance', 'is_system', 'is_active']);
 
+        // Balance per account (base currency, debit − credit) in
+        // ONE aggregate query over the journal lines.
+        $balances = DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('journal_entries.business_id', $business->getKey())
+            ->groupBy('journal_entry_lines.gl_account_id')
+            ->select([
+                'journal_entry_lines.gl_account_id',
+                DB::raw('SUM(journal_entry_lines.base_debit) as debit_sum'),
+                DB::raw('SUM(journal_entry_lines.base_credit) as credit_sum'),
+            ])
+            ->get()
+            ->keyBy('gl_account_id');
+
         return Inertia::render('Accounting/Chart/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
-            'accounts' => $accounts->map(fn (ChartOfAccount $account) => [
-                'id' => $account->getKey(),
-                'parent_id' => $account->parent_id,
-                'code' => $account->code,
-                'name_ar' => $account->name_ar,
-                'name_en' => $account->name_en,
-                'account_type' => $account->account_type,
-                'normal_balance' => $account->normal_balance,
-                'is_system' => $account->is_system,
-                'is_active' => $account->is_active,
-            ])->all(),
+            'accounts' => $accounts->map(function (ChartOfAccount $account) use ($balances): array {
+                $balance = $balances->get($account->getKey());
+
+                return [
+                    'id' => $account->getKey(),
+                    'parent_id' => $account->parent_id,
+                    'code' => $account->code,
+                    'name_ar' => $account->name_ar,
+                    'name_en' => $account->name_en,
+                    'account_type' => $account->account_type,
+                    'normal_balance' => $account->normal_balance,
+                    'is_system' => $account->is_system,
+                    'is_active' => $account->is_active,
+                    'balance' => number_format(
+                        (float) ($balance->debit_sum ?? 0) - (float) ($balance->credit_sum ?? 0),
+                        4, '.', '',
+                    ),
+                ];
+            })->all(),
             'types' => ChartOfAccount::TYPES,
             'normalBalances' => ChartOfAccount::NORMAL_BALANCES,
         ]);

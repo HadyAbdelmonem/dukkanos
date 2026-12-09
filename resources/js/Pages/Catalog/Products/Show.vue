@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { router, useForm } from "@inertiajs/vue3";
-import { computed, ref } from "vue";
+import { Link, router, useForm } from "@inertiajs/vue3";
+import { computed, onUnmounted, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -72,6 +72,17 @@ interface ImageRow {
     mime_type: string;
     size: number;
     created_at: string;
+    url: string;
+}
+
+interface StockBalanceRow {
+    warehouse_id: number;
+    warehouse_name: string;
+    variant_id: number | null;
+    variant_name: string | null;
+    on_hand: string;
+    reserved: string;
+    available: string;
 }
 
 interface SupplierCodeRow {
@@ -126,6 +137,15 @@ const props = defineProps<{
     relationships: RelationshipRow[];
     relationshipTypes: string[];
     suppliers: { id: number; name: string }[];
+    stock_balances: StockBalanceRow[];
+    canUpdate: boolean;
+    canArchive: boolean;
+    canManagePrices: boolean;
+    canViewPriceHistory: boolean;
+    canUploadImages: boolean;
+    canDeleteImages: boolean;
+    canManageSupplierPrices: boolean;
+    canViewStock: boolean;
     supplier_prices: {
         summary: {
             last_from_supplier: {
@@ -202,8 +222,121 @@ const supplierCodeForm = useForm({
     supplier_name: "",
 });
 const relationshipForm = useForm({
-    related_product_id: "",
+    related_product_id: "" as string | number,
     type: "substitute",
+});
+
+// Variant edit (PATCH route): one inline form at a time.
+const editingVariantId = ref<number | null>(null);
+const variantEditForm = useForm({
+    name: "",
+    sku: "",
+    barcode: "",
+    is_active: true,
+});
+
+function startEditVariant(variant: VariantRow): void {
+    editingVariantId.value = variant.id;
+    variantEditForm.name = variant.name;
+    variantEditForm.sku = variant.sku;
+    variantEditForm.barcode = variant.barcode ?? "";
+    variantEditForm.is_active = variant.is_active;
+    variantEditForm.clearErrors();
+}
+
+function submitVariantEdit(): void {
+    if (editingVariantId.value === null) {
+        return;
+    }
+    variantEditForm
+        .transform((data) => ({
+            ...data,
+            barcode: data.barcode.trim() === "" ? null : data.barcode.trim(),
+        }))
+        .patch(`${base}/variants/${editingVariantId.value}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                editingVariantId.value = null;
+            },
+        });
+}
+
+function toggleVariantActive(variant: VariantRow): void {
+    router.patch(
+        `${base}/variants/${variant.id}`,
+        { is_active: !variant.is_active },
+        { preserveScroll: true },
+    );
+}
+
+function supplierName(supplierId: number | null): string {
+    if (supplierId === null) {
+        return "—";
+    }
+    return props.suppliers.find((supplier) => supplier.id === supplierId)?.name ?? "—";
+}
+
+// Related-product live search (catalog product-lookup):
+// type a name/SKU/barcode, pick from the results — no raw ids.
+interface RelatedCandidate {
+    id: number;
+    name_ar: string;
+    sku: string;
+    barcode: string | null;
+}
+const relatedQuery = ref("");
+const relatedResults = ref<RelatedCandidate[]>([]);
+const relatedSearching = ref(false);
+const relatedSearched = ref(false);
+let relatedTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function runRelatedSearch(): Promise<void> {
+    const q = relatedQuery.value.trim();
+    if (q === "") {
+        relatedResults.value = [];
+        relatedSearched.value = false;
+        return;
+    }
+    relatedSearching.value = true;
+    try {
+        const response = await fetch(
+            `/businesses/${props.business.id}/catalog/product-lookup?q=${encodeURIComponent(q)}&exclude_id=${props.product.id}`,
+            { headers: { Accept: "application/json" } },
+        );
+        if (!response.ok) {
+            throw new Error("lookup failed");
+        }
+        relatedResults.value = (
+            (await response.json()) as { products: RelatedCandidate[] }
+        ).products;
+        relatedSearched.value = true;
+    } catch {
+        relatedResults.value = [];
+        relatedSearched.value = true;
+    } finally {
+        relatedSearching.value = false;
+    }
+}
+
+function onRelatedInput(): void {
+    relationshipForm.related_product_id = "";
+    if (relatedTimer !== null) {
+        clearTimeout(relatedTimer);
+    }
+    relatedTimer = setTimeout(() => void runRelatedSearch(), 250);
+}
+
+function pickRelated(candidate: RelatedCandidate): void {
+    relationshipForm.related_product_id = candidate.id;
+    relatedQuery.value = `${candidate.name_ar} (${candidate.sku})`;
+    relatedResults.value = [];
+    relatedSearched.value = false;
+}
+
+onUnmounted(() => {
+    if (relatedTimer !== null) {
+        clearTimeout(relatedTimer);
+    }
 });
 const quoteForm = useForm({
     supplier_id: "",
@@ -340,7 +473,10 @@ function submitRelationship(): void {
         }))
         .post(`${base}/relationships`, {
             preserveScroll: true,
-            onSuccess: () => relationshipForm.reset(),
+            onSuccess: () => {
+                relationshipForm.reset();
+                relatedQuery.value = "";
+            },
         });
 }
 
@@ -447,15 +583,23 @@ function confirmDeleteAlias(): void {
                             v-if="product.status === 'active'"
                             class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
                         >
-                            {{ product.status }}
+                            {{ $t("catalog.active") }}
                         </span>
                         <span
                             v-else
                             class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >
-                            {{ product.status }}
+                            {{ $t("catalog.archived") }}
                         </span>
                         <a
+                            v-if="canViewStock"
+                            :href="`/businesses/${business.id}/inventory/item-card/${product.id}`"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            {{ $t("catalog.item_card") }}
+                        </a>
+                        <a
+                            v-if="canUpdate"
                             :href="`${base}/edit`"
                             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         >
@@ -477,13 +621,62 @@ function confirmDeleteAlias(): void {
                     <dt class="text-slate-500">{{ $t("catalog.brand") }}</dt>
                     <dd class="font-medium text-slate-900">{{ product.brand?.name ?? "—" }}</dd>
                     <dt class="text-slate-500">{{ $t("catalog.product_type") }}</dt>
-                    <dd class="font-medium text-slate-900">{{ product.product_type }}</dd>
+                    <dd class="font-medium text-slate-900">
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`catalog.type_${product.product_type}`) }}
+                        </span>
+                    </dd>
                     <dt class="text-slate-500">{{ $t("catalog.minimum_stock") }}</dt>
                     <dd class="font-medium text-slate-900">{{ product.minimum_stock }}</dd>
                     <dt class="text-slate-500">{{ $t("catalog.reorder_quantity") }}</dt>
                     <dd class="font-medium text-slate-900">{{ product.reorder_quantity }}</dd>
                 </dl>
             </div>
+
+            <section
+                v-if="canViewStock"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <h2 class="text-base font-semibold">{{ $t("stock.balances") }}</h2>
+                <EmptyState v-if="stock_balances.length === 0" :title="$t('stock.balances')" />
+                <div v-else class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-start">
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("stock.warehouse") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("stock.on_hand") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("stock.reserved") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("stock.available") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in stock_balances"
+                                :key="`${row.warehouse_id}-${row.variant_id ?? 0}`"
+                                class="border-t border-slate-200"
+                            >
+                                <td class="px-4 py-2 font-medium">
+                                    {{ row.warehouse_name }}
+                                    <span v-if="row.variant_name"> ({{ row.variant_name }}) </span>
+                                </td>
+                                <td class="px-4 py-2">{{ row.on_hand }}</td>
+                                <td class="px-4 py-2">{{ row.reserved }}</td>
+                                <td class="px-4 py-2 font-medium">{{ row.available }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("catalog.variants") }}</h2>
@@ -495,16 +688,109 @@ function confirmDeleteAlias(): void {
                     <li
                         v-for="variant in product.variants"
                         :key="variant.id"
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                        class="flex flex-col gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
-                        <span class="font-medium">{{ variant.name }} — {{ variant.sku }}</span>
-                        <span v-if="!variant.is_active" class="text-slate-500">
-                            ({{ $t("catalog.archived") }})
-                        </span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-medium">
+                                {{ variant.name }} — {{ variant.sku }}
+                                <span
+                                    v-if="variant.is_active"
+                                    class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+                                >
+                                    {{ $t("catalog.variant_active") }}
+                                </span>
+                                <span
+                                    v-else
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                >
+                                    {{ $t("catalog.archived") }}
+                                </span>
+                            </span>
+                            <span v-if="canUpdate" class="flex gap-2">
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    @click="startEditVariant(variant)"
+                                >
+                                    {{ $t("catalog.edit_variant") }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    @click="toggleVariantActive(variant)"
+                                >
+                                    {{
+                                        variant.is_active
+                                            ? $t("catalog.deactivate_variant")
+                                            : $t("catalog.activate_variant")
+                                    }}
+                                </button>
+                            </span>
+                        </div>
+                        <form
+                            v-if="canUpdate && editingVariantId === variant.id"
+                            class="flex flex-col gap-3 border-t border-slate-200 pt-3"
+                            @submit.prevent="submitVariantEdit"
+                        >
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("catalog.name") }}
+                                <input
+                                    v-model="variantEditForm.name"
+                                    type="text"
+                                    required
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("catalog.sku") }}
+                                <input
+                                    v-model="variantEditForm.sku"
+                                    type="text"
+                                    required
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="block text-sm font-medium text-slate-700">
+                                {{ $t("catalog.barcode") }}
+                                <input
+                                    v-model="variantEditForm.barcode"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label
+                                class="flex items-center gap-2 text-sm font-medium text-slate-700"
+                            >
+                                <input v-model="variantEditForm.is_active" type="checkbox" />
+                                {{ $t("catalog.variant_active") }}
+                            </label>
+                            <div v-if="variantEditForm.errors.sku" class="text-sm text-red-600">
+                                {{ variantEditForm.errors.sku }}
+                            </div>
+                            <div v-if="variantEditForm.errors.barcode" class="text-sm text-red-600">
+                                {{ variantEditForm.errors.barcode }}
+                            </div>
+                            <div class="flex gap-2">
+                                <button
+                                    type="submit"
+                                    :disabled="variantEditForm.processing"
+                                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                                >
+                                    {{ $t("app.save") }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    @click="editingVariantId = null"
+                                >
+                                    {{ $t("app.actions.cancel") }}
+                                </button>
+                            </div>
+                        </form>
                     </li>
                 </ul>
                 <form
-                    v-if="product.product_type === 'variant'"
+                    v-if="canUpdate && product.product_type === 'variant'"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitVariant"
                 >
@@ -563,10 +849,16 @@ function confirmDeleteAlias(): void {
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
                         <span class="font-medium">
-                            {{ attribute.attribute_name }} ({{ attribute.attribute_type }}):
-                            {{ attribute.attribute_value }}
+                            {{ attribute.attribute_name }}
+                            <span
+                                class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                            >
+                                {{ $t(`catalog.attribute_type_${attribute.attribute_type}`) }}
+                            </span>
+                            : {{ attribute.attribute_value }}
                         </span>
                         <button
+                            v-if="canUpdate"
                             type="button"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteAttributeId = attribute.id"
@@ -576,6 +868,7 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitAttribute"
                 >
@@ -594,11 +887,17 @@ function confirmDeleteAlias(): void {
                             v-model="attributeForm.attribute_type"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            <option value="text">text</option>
-                            <option value="number">number</option>
-                            <option value="boolean">boolean</option>
-                            <option value="select">select</option>
-                            <option value="date">date</option>
+                            <option value="text">{{ $t("catalog.attribute_type_text") }}</option>
+                            <option value="number">
+                                {{ $t("catalog.attribute_type_number") }}
+                            </option>
+                            <option value="boolean">
+                                {{ $t("catalog.attribute_type_boolean") }}
+                            </option>
+                            <option value="select">
+                                {{ $t("catalog.attribute_type_select") }}
+                            </option>
+                            <option value="date">{{ $t("catalog.attribute_type_date") }}</option>
                         </select>
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
@@ -651,6 +950,7 @@ function confirmDeleteAlias(): void {
                     >
                         <span class="font-medium">{{ alias.alias }}</span>
                         <button
+                            v-if="canUpdate"
                             type="button"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteAliasId = alias.id"
@@ -660,6 +960,7 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitAlias"
                 >
@@ -698,11 +999,15 @@ function confirmDeleteAlias(): void {
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
                         <span class="font-medium">
-                            {{ row.unit_name }} ({{ row.unit_symbol }}) — {{ row.unit_role }} ×
-                            {{ row.conversion_factor }}
-                            <span v-if="row.unit_role === 'base'">({{ $t("units.base") }})</span>
+                            {{ row.unit_name }} ({{ row.unit_symbol }})
+                            <span
+                                class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                            >
+                                {{ $t(`units.role_${row.unit_role}`) }}
+                            </span>
+                            × {{ row.conversion_factor }}
                         </span>
-                        <span class="flex gap-2">
+                        <span v-if="canUpdate" class="flex gap-2">
                             <button
                                 v-if="row.unit_role !== 'base'"
                                 type="button"
@@ -723,6 +1028,7 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitUnit"
                 >
@@ -790,6 +1096,7 @@ function confirmDeleteAlias(): void {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold">{{ $t("pricing.prices") }}</h2>
                     <a
+                        v-if="canViewPriceHistory"
                         :href="`${base}/price-history`"
                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
@@ -811,6 +1118,7 @@ function confirmDeleteAlias(): void {
                             </span>
                         </span>
                         <button
+                            v-if="canManagePrices"
                             type="button"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deletePriceId = row.id"
@@ -820,9 +1128,29 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canManagePrices"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitPrice"
                 >
+                    <label
+                        v-if="product.variants.length > 0"
+                        class="block text-sm font-medium text-slate-700"
+                    >
+                        {{ $t("catalog.price_variant") }}
+                        <select
+                            v-model="priceForm.variant_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("catalog.price_all_variants") }}</option>
+                            <option
+                                v-for="variant in product.variants"
+                                :key="variant.id"
+                                :value="variant.id"
+                            >
+                                {{ variant.name }} — {{ variant.sku }}
+                            </option>
+                        </select>
+                    </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("units.assign_unit") }}
                         <select
@@ -934,17 +1262,12 @@ function confirmDeleteAlias(): void {
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
                         <span class="font-medium">
-                            {{
-                                row.supplier_id === null
-                                    ? "—"
-                                    : $t("catalog.supplier_number", {
-                                          id: String(row.supplier_id),
-                                      })
-                            }}
+                            {{ supplierName(row.supplier_id) }}
                             — {{ row.supplier_code }}
                             <span v-if="row.supplier_name"> ({{ row.supplier_name }}) </span>
                         </span>
                         <button
+                            v-if="canUpdate"
                             type="button"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteSupplierCodeId = row.id"
@@ -954,6 +1277,7 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitSupplierCode"
                 >
@@ -1103,9 +1427,16 @@ function confirmDeleteAlias(): void {
                         {{ quote.supplier_name }} — {{ quote.price }} {{ quote.currency }}
                         <span v-if="quote.verified">({{ $t("purchasing.verified") }})</span>
                         <span v-else>({{ $t("purchasing.unverified_quote") }})</span>
+                        <span v-if="quote.valid_from">
+                            · {{ $t("purchasing.valid_from") }} {{ quote.valid_from }}
+                        </span>
+                        <span v-if="quote.valid_until">
+                            · {{ $t("purchasing.valid_until") }} {{ quote.valid_until }}
+                        </span>
                     </li>
                 </ul>
                 <form
+                    v-if="canManageSupplierPrices"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitQuote"
                 >
@@ -1145,6 +1476,28 @@ function confirmDeleteAlias(): void {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.valid_from") }}
+                        <input
+                            v-model="quoteForm.valid_from"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("purchasing.valid_until") }}
+                        <input
+                            v-model="quoteForm.valid_until"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <div v-if="quoteForm.errors.valid_from" class="text-sm text-red-600">
+                        {{ quoteForm.errors.valid_from }}
+                    </div>
+                    <div v-if="quoteForm.errors.valid_until" class="text-sm text-red-600">
+                        {{ quoteForm.errors.valid_until }}
+                    </div>
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input v-model="quoteForm.verified" type="checkbox" />
                         {{ $t("purchasing.verified") }}
@@ -1191,6 +1544,7 @@ function confirmDeleteAlias(): void {
                             {{ $t(`catalog.relationship_${row.type}`) }}
                         </span>
                         <Link
+                            v-if="canUpdate"
                             :href="`${base}/relationships/${row.id}`"
                             method="delete"
                             as="button"
@@ -1202,18 +1556,47 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitRelationship"
                 >
-                    <label class="block text-sm font-medium text-slate-700">
-                        {{ $t("catalog.related_product_id") }}
+                    <div class="block text-sm font-medium text-slate-700">
+                        <label for="related_product_search">
+                            {{ $t("catalog.related_product") }}
+                        </label>
                         <input
-                            v-model="relationshipForm.related_product_id"
-                            type="text"
+                            id="related_product_search"
+                            v-model="relatedQuery"
+                            type="search"
                             required
+                            :placeholder="$t('catalog.search_products')"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @input="onRelatedInput"
                         />
-                    </label>
+                        <p v-if="relatedSearching" class="mt-1 text-sm text-slate-500">
+                            {{ $t("catalog.searching") }}
+                        </p>
+                        <p
+                            v-else-if="relatedSearched && relatedResults.length === 0"
+                            class="mt-1 text-sm text-slate-500"
+                        >
+                            {{ $t("catalog.no_search_results") }}
+                        </p>
+                        <ul v-if="relatedResults.length > 0" class="mt-2 flex flex-col gap-1">
+                            <li v-for="candidate in relatedResults" :key="candidate.id">
+                                <button
+                                    type="button"
+                                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-start text-sm hover:bg-slate-100"
+                                    @click="pickRelated(candidate)"
+                                >
+                                    {{ candidate.name_ar }} ({{ candidate.sku }})
+                                    <span v-if="candidate.barcode">
+                                        — {{ candidate.barcode }}
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("catalog.relationship_type") }}
                         <select
@@ -1259,6 +1642,7 @@ function confirmDeleteAlias(): void {
                             <span> — {{ candidate.matched_on.join(", ") }} </span>
                         </span>
                         <button
+                            v-if="canArchive"
                             type="button"
                             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="mergeDuplicateId = candidate.id"
@@ -1278,10 +1662,17 @@ function confirmDeleteAlias(): void {
                         :key="image.id"
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                     >
-                        <span class="font-medium">
+                        <span class="flex items-center gap-3 font-medium">
+                            <img
+                                v-if="image.mime_type.startsWith('image/')"
+                                :src="image.url"
+                                :alt="image.original_name"
+                                class="h-16 w-16 rounded-lg border border-slate-200 object-cover"
+                            />
                             {{ image.original_name }} ({{ image.size }} B)
                         </span>
                         <button
+                            v-if="canDeleteImages"
                             type="button"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="deleteImageId = image.id"
@@ -1291,6 +1682,7 @@ function confirmDeleteAlias(): void {
                     </li>
                 </ul>
                 <form
+                    v-if="canUploadImages"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
                     @submit.prevent="submitImage"
                 >

@@ -14,7 +14,10 @@ use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Requests\CreateBrandRequest;
 use App\Modules\Catalog\Requests\UpdateBrandRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,7 +30,7 @@ final class BrandController extends Controller
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
@@ -35,6 +38,9 @@ final class BrandController extends Controller
 
         $rows = Brand::query()
             ->where('business_id', $business->getKey())
+            ->when($request->query('q'), fn ($query, $q) => $query->where('name', 'like', '%'.trim((string) $q).'%'))
+            ->when($request->query('status') === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($request->query('status') === 'archived', fn ($query) => $query->where('is_active', false))
             ->withCount('products')
             ->orderBy('name')
             ->paginate(15)
@@ -43,6 +49,10 @@ final class BrandController extends Controller
         return Inertia::render('Catalog/Brands/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'brands' => $rows,
+            'filters' => [
+                'q' => $request->query('q'),
+                'status' => $request->query('status'),
+            ],
         ]);
     }
 
@@ -74,6 +84,7 @@ final class BrandController extends Controller
                 'id' => $brand->getKey(),
                 'name' => $brand->name,
                 'logo_path' => $brand->logo_path,
+                'logo_url' => $brand->logo_path !== null ? Storage::url($brand->logo_path) : null,
                 'is_active' => $brand->is_active,
             ],
         ]);
@@ -90,7 +101,20 @@ final class BrandController extends Controller
 
         Gate::authorize('update', $brand);
 
-        $action($brand, $request->validated(), $this->user());
+        $data = $request->validated();
+
+        // Brand logo upload (Batch D), mirroring the business
+        // print logo: public disk, old file deleted on replace.
+        if (($data['logo'] ?? null) instanceof UploadedFile) {
+            $old = $brand->logo_path;
+            $data['logo_path'] = $data['logo']->store("brand-logos/{$business->getKey()}", 'public');
+            if (is_string($old) && $old !== '') {
+                Storage::disk('public')->delete($old);
+            }
+        }
+        unset($data['logo']);
+
+        $action($brand, $data, $this->user());
 
         return redirect()->route('businesses.brands.index', $business)
             ->with('success', trans('catalog.brand_updated'));

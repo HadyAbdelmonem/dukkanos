@@ -6,6 +6,7 @@
 // F12.11) are shown greyed and can never fire.
 import { reactive } from "vue";
 import { Link, router } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 interface RuleItem {
@@ -39,6 +40,22 @@ for (const rule of props.rules) {
     saving[rule.key] = false;
 }
 
+// Arabic save errors (Settings/rest Batch C): the server's own
+// validation message when it sends one, otherwise a translated
+// generic message — never a raw English statusText/"failed".
+async function errorMessage(response: Response): Promise<string> {
+    try {
+        const payload = (await response.json()) as {
+            message?: string;
+            errors?: Record<string, string[]>;
+        };
+        const first = payload.errors ? Object.values(payload.errors)[0]?.[0] : undefined;
+        return first ?? trans("alerts.save_failed");
+    } catch {
+        return trans("alerts.save_failed");
+    }
+}
+
 function csrfToken(): string {
     const match = document.cookie.split("; ").find((part) => part.startsWith("XSRF-TOKEN="));
     return match !== undefined ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : "";
@@ -64,14 +81,14 @@ async function saveRule(rule: RuleItem): Promise<void> {
             }),
         });
         if (!response.ok) {
-            errors[rule.key] = response.statusText;
+            errors[rule.key] = await errorMessage(response);
             saving[rule.key] = false;
             return;
         }
         saving[rule.key] = false;
         router.reload({ only: ["rules"] });
     } catch {
-        errors[rule.key] = "failed";
+        errors[rule.key] = trans("alerts.save_failed");
         saving[rule.key] = false;
     }
 }
@@ -91,10 +108,10 @@ async function toggleSubscription(rule: RuleItem): Promise<void> {
             },
         );
         if (!response.ok) {
-            errors[rule.key] = response.statusText;
+            errors[rule.key] = await errorMessage(response);
         }
     } catch {
-        errors[rule.key] = "failed";
+        errors[rule.key] = trans("alerts.save_failed");
     }
 }
 

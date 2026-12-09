@@ -5,6 +5,8 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 interface CloseRow {
     id: number;
@@ -20,7 +22,11 @@ const props = defineProps<{
     business: { id: number; name: string };
     today: string;
     canLock: boolean;
-    closes: CloseRow[];
+    filters?: { status?: string; date_from?: string; date_to?: string };
+    closes: {
+        data: CloseRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
 }>();
 
 const createForm = useForm({
@@ -60,9 +66,61 @@ const createClose = (): void => {
                 >
                     {{ $t("day_close.create_close") }}
                 </button>
+                <FieldError :message="createForm.errors.date" class="w-full" />
             </form>
 
-            <EmptyState v-if="props.closes.length === 0" :title="$t('day_close.no_closes')" />
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("day_close.status") }}
+                    <select
+                        name="status"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option value="open" :selected="props.filters?.status === 'open'">
+                            {{ $t("day_close.open") }}
+                        </option>
+                        <option value="locked" :selected="props.filters?.status === 'locked'">
+                            {{ $t("day_close.locked") }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("day_close.date_from") }}
+                    <input
+                        type="date"
+                        name="date_from"
+                        :value="props.filters?.date_from ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("day_close.date_to") }}
+                    <input
+                        type="date"
+                        name="date_to"
+                        :value="props.filters?.date_to ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/day-closes`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("day_close.clear_filters") }}
+                </a>
+            </form>
+
+            <EmptyState v-if="props.closes.data.length === 0" :title="$t('day_close.no_closes')" />
 
             <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
@@ -90,7 +148,7 @@ const createClose = (): void => {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="close in props.closes"
+                            v-for="close in props.closes.data"
                             :key="close.id"
                             class="border-t border-slate-200"
                         >
@@ -124,6 +182,8 @@ const createClose = (): void => {
                     </tbody>
                 </table>
             </div>
+
+            <Pagination :links="props.closes.links" />
         </div>
     </AppLayout>
 </template>

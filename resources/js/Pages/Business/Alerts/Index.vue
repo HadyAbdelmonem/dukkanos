@@ -6,7 +6,9 @@
 // permission for (the server filters the query).
 import { ref } from "vue";
 import { Link, router, useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
 
 interface AlertItem {
     id: number;
@@ -97,12 +99,12 @@ async function markRead(alertId: number): Promise<void> {
             headers: { Accept: "application/json", "X-XSRF-TOKEN": csrfToken() },
         });
         if (!response.ok) {
-            readError.value = response.statusText;
+            readError.value = trans("alerts.action_failed");
             return;
         }
         router.reload({ only: ["alerts", "unreadCount", "pagination"] });
     } catch {
-        readError.value = "failed";
+        readError.value = trans("alerts.action_failed");
     }
 }
 
@@ -114,12 +116,12 @@ async function markAllRead(): Promise<void> {
             headers: { Accept: "application/json", "X-XSRF-TOKEN": csrfToken() },
         });
         if (!response.ok) {
-            readError.value = response.statusText;
+            readError.value = trans("alerts.action_failed");
             return;
         }
         router.reload({ only: ["alerts", "unreadCount", "pagination"] });
     } catch {
-        readError.value = "failed";
+        readError.value = trans("alerts.action_failed");
     }
 }
 
@@ -133,7 +135,7 @@ async function evaluateNow(): Promise<void> {
             headers: { Accept: "application/json", "X-XSRF-TOKEN": csrfToken() },
         });
         if (!response.ok) {
-            evaluateError.value = response.statusText;
+            evaluateError.value = trans("alerts.action_failed");
             evaluating.value = false;
             return;
         }
@@ -142,11 +144,14 @@ async function evaluateNow(): Promise<void> {
             resolved: number;
             recipients: number;
         };
-        evaluateMessage.value = `created ${payload.created}, resolved ${payload.resolved}`;
+        evaluateMessage.value = trans("alerts.evaluate_done", {
+            created: String(payload.created),
+            resolved: String(payload.resolved),
+        });
         evaluating.value = false;
         router.reload({ only: ["alerts", "unreadCount", "pagination", "groups"] });
     } catch {
-        evaluateError.value = "failed";
+        evaluateError.value = trans("alerts.action_failed");
         evaluating.value = false;
     }
 }
@@ -214,6 +219,7 @@ async function evaluateNow(): Promise<void> {
                                 {{ $t(`alerts.rules.${rule.key}`) }}
                             </option>
                         </select>
+                        <FieldError :message="filterForm.errors.rule_key" />
                     </div>
                     <div>
                         <label for="alerts_status" class="block text-sm font-medium text-slate-700">
@@ -228,6 +234,7 @@ async function evaluateNow(): Promise<void> {
                             <option value="open">{{ $t("alerts.open") }}</option>
                             <option value="resolved">{{ $t("alerts.resolved") }}</option>
                         </select>
+                        <FieldError :message="filterForm.errors.status" />
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-4">
@@ -240,6 +247,8 @@ async function evaluateNow(): Promise<void> {
                         {{ $t("alerts.group_by_rule") }}
                     </label>
                 </div>
+                <FieldError :message="filterForm.errors.unread" />
+                <FieldError :message="filterForm.errors.group" />
                 <div class="flex flex-wrap gap-2">
                     <button
                         type="submit"

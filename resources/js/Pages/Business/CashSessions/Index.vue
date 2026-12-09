@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -33,7 +35,31 @@ const props = defineProps<{
     business: { id: number; name: string };
     account: { id: number; name_ar: string; name_en: string; currency: string; type: string };
     sessions: Paginator;
+    filters: {
+        status: string | null;
+        cashier_id: number | null;
+        date_from: string | null;
+        date_to: string | null;
+    };
+    statuses: string[];
+    cashiers: { id: number; name: string }[];
+    canManage: boolean;
 }>();
+
+const filters = reactive({
+    status: props.filters.status ?? "",
+    cashier_id: props.filters.cashier_id === null ? "" : String(props.filters.cashier_id),
+    date_from: props.filters.date_from ?? "",
+    date_to: props.filters.date_to ?? "",
+});
+
+function applyFilters(): void {
+    router.get(
+        `/businesses/${props.business.id}/cash-accounts/${props.account.id}/sessions`,
+        filters,
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+}
 
 const accountName = props.account.name_ar || props.account.name_en;
 </script>
@@ -49,12 +75,71 @@ const accountName = props.account.name_ar || props.account.name_en;
                     </p>
                 </div>
                 <a
+                    v-if="props.canManage"
                     :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/sessions/create`"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
                 >
                     {{ $t("cash_sessions.open_session") }}
                 </a>
             </div>
+
+            <form
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyFilters"
+            >
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_sessions.status") }}
+                    <select
+                        v-model="filters.status"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                        @change="applyFilters"
+                    >
+                        <option value="">{{ $t("cash_sessions.all_statuses") }}</option>
+                        <option v-for="status in props.statuses" :key="status" :value="status">
+                            {{ $t(`cash_sessions.${status}`) }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_sessions.cashier") }}
+                    <select
+                        v-model="filters.cashier_id"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                        @change="applyFilters"
+                    >
+                        <option value="">{{ $t("cash_sessions.all_cashiers") }}</option>
+                        <option
+                            v-for="cashier in props.cashiers"
+                            :key="cashier.id"
+                            :value="String(cashier.id)"
+                        >
+                            {{ cashier.name }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_accounts.period_from") }}
+                    <input
+                        v-model="filters.date_from"
+                        type="date"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_accounts.period_to") }}
+                    <input
+                        v-model="filters.date_to"
+                        type="date"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+            </form>
 
             <EmptyState
                 v-if="props.sessions.data.length === 0"

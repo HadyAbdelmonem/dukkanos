@@ -38,7 +38,7 @@ use Illuminate\Validation\ValidationException;
 final class PostingService
 {
     /**
-     * @param  array<int, array{gl_account_id: int, debit: string, credit: string, party_id?: int|null, party_type?: string|null}>  $lines
+     * @param  array<int, array{gl_account_id: int, debit: string, credit: string, party_id?: int|null, party_type?: string|null, description?: string|null}>  $lines
      */
     public function post(
         Business $business,
@@ -51,6 +51,7 @@ final class PostingService
         array $lines,
         ?int $branchId,
         User $actor,
+        ?string $description = null,
     ): JournalEntry {
         // The day-lock guard (F9.8, D6): a journal dated on a locked
         // day needs day_close.post_backdated. It runs before this
@@ -68,7 +69,7 @@ final class PostingService
             return DB::transaction(function () use (
                 $business, $sourceType, $sourceId, $documentNumber,
                 $currency, $exchangeRate, $at, $lines, $branchId,
-                $actor, $payloadHash,
+                $actor, $payloadHash, $description,
             ): JournalEntry {
                 $existing = $this->findBySource($business, $sourceType, $sourceId);
 
@@ -79,7 +80,7 @@ final class PostingService
                 return $this->create(
                     $business, $sourceType, $sourceId, $documentNumber,
                     $currency, $exchangeRate, $at, $lines, $branchId,
-                    $actor, $payloadHash,
+                    $actor, $payloadHash, $description,
                 );
             });
         } catch (QueryException $e) {
@@ -114,7 +115,7 @@ final class PostingService
     }
 
     /**
-     * @param  array<int, array{gl_account_id: int, debit: string, credit: string, party_id?: int|null, party_type?: string|null}>  $lines
+     * @param  array<int, array{gl_account_id: int, debit: string, credit: string, party_id?: int|null, party_type?: string|null, description?: string|null}>  $lines
      */
     private function create(
         Business $business,
@@ -128,6 +129,7 @@ final class PostingService
         ?int $branchId,
         User $actor,
         string $payloadHash,
+        ?string $description = null,
     ): JournalEntry {
         $businessId = $business->getKey();
 
@@ -244,6 +246,7 @@ final class PostingService
                 'currency' => $currency,
                 'base_debit' => (string) $baseDebit,
                 'base_credit' => (string) $baseCredit,
+                'description' => $line['description'] ?? null,
             ];
         }
 
@@ -263,6 +266,7 @@ final class PostingService
             'currency' => $currency,
             'exchange_rate' => (string) $rate->toScale(8, RoundingMode::HalfUp),
             'status' => JournalEntry::STATUS_POSTED,
+            'description' => $description,
             'created_by' => $actor->getKey(),
             'payload_hash' => $payloadHash,
         ]);

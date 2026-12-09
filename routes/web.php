@@ -7,11 +7,13 @@ use App\Http\Controllers\PwaIconController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+// Root (Settings/rest Batch C): no public landing/showcase page —
+// guests go to login, signed-in users to their businesses (the
+// two-factor middleware on that route still applies from there).
 Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'laravelVersion' => app()->version(),
-        'phpVersion' => PHP_VERSION,
-    ]);
+    return auth()->check()
+        ? redirect()->route('businesses.index')
+        : redirect()->route('login');
 });
 
 // User manual (F12.7): the Arabic-first help page, behind auth so only

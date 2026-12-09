@@ -51,4 +51,11 @@ return [
     'filed_returns' => 'الإقرارات المقدمة',
     'current_period' => 'الفترة الحالية',
     'view' => 'عرض',
+    'search_placeholder' => 'ابحث بالفترة (2026 أو 2026-01)…',
+    'filters' => 'تصفية',
+    'clear_filters' => 'مسح الفلاتر',
+    'empty_filed' => 'لا توجد إقرارات مقدَّمة مطابقة.',
+    'account' => 'الحساب',
+    'source_unknown' => 'مصدر آخر',
+    'status_label' => 'الحالة',
 ];

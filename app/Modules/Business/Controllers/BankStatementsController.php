@@ -17,6 +17,8 @@ use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Services\PermissionService;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -39,24 +41,40 @@ final class BankStatementsController
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business, int $account): Response
+    public function index(int $business, int $account, Request $request): Response
     {
         $businessModel = self::accessibleBusiness($business);
         $accountModel = $this->accountFor($businessModel, $account);
 
         Gate::authorize('viewLedger', $accountModel);
 
+        // Batch C filters: status + statement period overlap.
+        $status = (string) $request->query('status', '');
+        $dateFrom = $this->parseDate($request->query('date_from'));
+        $dateTo = $this->parseDate($request->query('date_to'));
+
         $statements = BankStatement::query()
             ->where('business_id', $businessModel->getKey())
             ->where('cash_account_id', $accountModel->getKey())
+            ->when(in_array($status, [BankStatement::STATUS_DRAFT, BankStatement::STATUS_COMPLETED], true),
+                fn ($query) => $query->where('status', $status))
+            ->when($dateFrom !== null, fn ($query) => $query->where('period_to', '>=', $dateFrom->toDateString()))
+            ->when($dateTo !== null, fn ($query) => $query->where('period_from', '<=', $dateTo->toDateString()))
             ->orderByDesc('period_to')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('Business/BankStatements/Index', [
             'business' => $businessModel,
             'account' => $accountModel,
             'statements' => $statements,
+            'filters' => [
+                'status' => in_array($status, [BankStatement::STATUS_DRAFT, BankStatement::STATUS_COMPLETED], true) ? $status : null,
+                'date_from' => $dateFrom?->toDateString(),
+                'date_to' => $dateTo?->toDateString(),
+            ],
+            'canManage' => $this->permissions->userCan($this->user(), $businessModel, 'bank_statement.manage'),
         ]);
     }
 
@@ -298,5 +316,18 @@ final class BankStatementsController
         return BankStatementItem::query()
             ->where('bank_statement_id', $statement->getKey())
             ->findOrFail($item);
+    }
+
+    private function parseDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value, 'Africa/Cairo');
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 }

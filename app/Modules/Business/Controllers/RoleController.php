@@ -36,7 +36,7 @@ final class RoleController extends Controller
         // Explicit order: without one, sqlite may return the rows in
         // unique-index order (business_id, name) — alphabetical — and
         // the Owner template would not come first.
-        $roles = $business->roles()->with('permissions')->orderBy('id')->get();
+        $roles = $business->roles()->with('permissions')->withCount('memberRoles')->orderBy('id')->get();
 
         return Inertia::render('Business/Roles/Index', [
             'business' => [
@@ -49,6 +49,7 @@ final class RoleController extends Controller
                 'template' => $role->template,
                 'is_template' => $role->isTemplate(),
                 'permissions' => $role->permissions->pluck('name')->values(),
+                'member_count' => $role->member_roles_count,
             ])->values(),
             'catalog' => $this->catalog(),
         ]);

@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  * search text of every product under it (directly or via a
  * descendant category).
  *
- * @param  array{name_ar?: string, name_en?: string|null, parent_id?: int|null}  $data
+ * @param  array{name_ar?: string, name_en?: string|null, parent_id?: int|null, status?: string}  $data
  */
 final class UpdateCategoryAction extends Action
 {
@@ -29,7 +29,7 @@ final class UpdateCategoryAction extends Action
         /** @var User $actor */
         [$category, $data, $actor] = $args;
 
-        $before = $category->only(['name_ar', 'name_en', 'parent_id']);
+        $before = $category->only(['name_ar', 'name_en', 'parent_id', 'status']);
 
         if (array_key_exists('parent_id', $data)) {
             $parentId = $data['parent_id'];
@@ -68,13 +68,14 @@ final class UpdateCategoryAction extends Action
             'name_ar' => $data['name_ar'] ?? null,
             'name_en' => $data['name_en'] ?? null,
             'parent_id' => $data['parent_id'] ?? $category->parent_id,
+            'status' => $data['status'] ?? null,
         ], fn ($v, $k) => array_key_exists($k, $data), ARRAY_FILTER_USE_BOTH));
 
         if ($nameChanged) {
             $this->rebuildProducts($category);
         }
 
-        $after = $category->fresh()->only(['name_ar', 'name_en', 'parent_id']);
+        $after = $category->fresh()->only(['name_ar', 'name_en', 'parent_id', 'status']);
         $changes = [];
         foreach ($after as $field => $new) {
             if ($before[$field] !== $new) {

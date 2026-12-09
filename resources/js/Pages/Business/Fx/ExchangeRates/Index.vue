@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../../components/ui/EmptyState.vue";
+import FieldError from "../../../../Components/FieldError.vue";
+import Pagination from "../../../../Components/Pagination.vue";
 
 interface Rate {
     id: number;
@@ -15,7 +18,12 @@ const props = defineProps<{
     business: { id: number; name: string };
     baseCurrency: string;
     currencies: Record<string, { name_ar: string; name_en: string; symbol: string }>;
-    rates: Rate[];
+    rates: {
+        data: Rate[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters?: { currency: string | null };
+    canManage?: boolean;
 }>();
 
 const currencyCodes = Object.keys(props.currencies).filter((code) => code !== props.baseCurrency);
@@ -63,6 +71,7 @@ const deactivateForm = useForm({});
                                     {{ code }} — {{ props.currencies[code]?.name_ar }}
                                 </option>
                             </select>
+                            <FieldError :message="form.errors.currency" />
                         </div>
                         <div>
                             <label for="fx_rate" class="block text-sm font-medium text-slate-700">
@@ -76,6 +85,7 @@ const deactivateForm = useForm({});
                                 min="0"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <FieldError :message="form.errors.rate" />
                         </div>
                         <div>
                             <label
@@ -90,6 +100,7 @@ const deactivateForm = useForm({});
                                 type="date"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <FieldError :message="form.errors.effective_from" />
                         </div>
                     </div>
                     <button
@@ -101,18 +112,46 @@ const deactivateForm = useForm({});
                     </button>
                 </form>
                 <p class="mt-2 text-sm text-slate-500">{{ $t("fx.rate_hint") }}</p>
-                <p v-if="form.errors.rate" class="mt-2 text-sm text-red-600">
-                    {{ form.errors.rate }}
-                </p>
-                <p v-if="form.errors.currency" class="mt-2 text-sm text-red-600">
-                    {{ form.errors.currency }}
-                </p>
-                <p v-if="form.errors.effective_from" class="mt-2 text-sm text-red-600">
-                    {{ form.errors.effective_from }}
-                </p>
             </div>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("fx.currency") }}
+                    <select
+                        name="currency"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("app.all") }}</option>
+                        <option
+                            v-for="code in currencyCodes"
+                            :key="code"
+                            :value="code"
+                            :selected="props.filters?.currency === code"
+                        >
+                            {{ code }}
+                        </option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/exchange-rates`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("fx.clear_filters") }}
+                </a>
+            </form>
+
+            <EmptyState v-if="props.rates.data.length === 0" :title="$t('fx.no_rates')" />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-start">
@@ -136,7 +175,7 @@ const deactivateForm = useForm({});
                     </thead>
                     <tbody>
                         <tr
-                            v-for="rate in props.rates"
+                            v-for="rate in props.rates.data"
                             :key="rate.id"
                             class="border-b border-slate-100 last:border-0"
                         >
@@ -144,10 +183,12 @@ const deactivateForm = useForm({});
                             <td class="px-4 py-2">{{ rate.rate }}</td>
                             <td class="px-4 py-2">{{ rate.effective_from }}</td>
                             <td class="px-4 py-2">{{ rate.effective_to ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ rate.is_active ? "✓" : "—" }}</td>
+                            <td class="px-4 py-2">
+                                {{ rate.is_active ? $t("fx.active") : $t("fx.inactive") }}
+                            </td>
                             <td class="px-4 py-2">
                                 <form
-                                    v-if="rate.is_active"
+                                    v-if="rate.is_active && props.canManage"
                                     @submit.prevent="
                                         deactivateForm.patch(
                                             `/businesses/${props.business.id}/exchange-rates/${rate.id}/deactivate`,
@@ -158,19 +199,16 @@ const deactivateForm = useForm({});
                                         type="submit"
                                         class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                                     >
-                                        ✕
+                                        {{ $t("fx.deactivate") }}
                                     </button>
                                 </form>
-                            </td>
-                        </tr>
-                        <tr v-if="props.rates.length === 0">
-                            <td class="px-4 py-2 text-slate-500" colspan="6">
-                                {{ $t("fx.no_rates") }}
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+
+            <Pagination :links="props.rates.links" />
         </div>
     </AppLayout>
 </template>

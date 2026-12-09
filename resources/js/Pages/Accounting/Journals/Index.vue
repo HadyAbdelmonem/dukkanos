@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Link, router } from "@inertiajs/vue3";
-import { reactive } from "vue";
+import { Link, router, usePage } from "@inertiajs/vue3";
+import { computed, reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import Pagination from "../../../Components/Pagination.vue";
 
@@ -32,6 +32,7 @@ const props = defineProps<{
         period_end: string;
         status: string;
     }[];
+    sources: { value: string; label: string }[];
     filters: {
         period_id?: string;
         source_type?: string;
@@ -51,6 +52,17 @@ const filters = reactive({
     q: props.filters.q ?? "",
 });
 
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () =>
+        page.props.permissions === undefined ||
+        page.props.permissions.includes("accounting.manage"),
+);
+
+function sourceLabel(source: string): string {
+    return props.sources.find((s) => s.value === source)?.label ?? source;
+}
+
 function applyFilters(): void {
     router.get(`/businesses/${props.business.id}/accounting/journals`, filters, {
         preserveState: true,
@@ -62,8 +74,17 @@ function applyFilters(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("accounting.journal_list") }}</h1>
+                <Link
+                    v-if="canManage"
+                    :href="`/businesses/${props.business.id}/accounting/journals/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("accounting.journal_create") }}
+                </Link>
             </div>
 
             <form
@@ -100,12 +121,12 @@ function applyFilters(): void {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option value="">{{ $t("app.none") }}</option>
-                            <option value="manual_journal">
-                                {{ $t("accounting.manual_journal") }}
-                            </option>
-                            <option value="journal_reversal">journal_reversal</option>
-                            <option value="opening_balances">
-                                {{ $t("accounting.opening_balances") }}
+                            <option
+                                v-for="source in props.sources"
+                                :key="source.value"
+                                :value="source.value"
+                            >
+                                {{ source.label }}
                             </option>
                         </select>
                     </div>
@@ -119,8 +140,12 @@ function applyFilters(): void {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option value="">{{ $t("app.none") }}</option>
-                            <option value="posted">{{ $t("accounting.journal_posted") }}</option>
-                            <option value="reversed">reversed</option>
+                            <option value="posted">
+                                {{ $t("accounting.journal_status_posted") }}
+                            </option>
+                            <option value="reversed">
+                                {{ $t("accounting.journal_status_reversed") }}
+                            </option>
                         </select>
                     </div>
                     <div>
@@ -167,7 +192,13 @@ function applyFilters(): void {
 
             <p class="text-sm text-slate-500">{{ props.entries.total }}</p>
 
-            <ul class="flex flex-col gap-2">
+            <p
+                v-if="props.entries.data.length === 0"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
+            >
+                {{ $t("accounting.journal_empty") }}
+            </p>
+            <ul v-else class="flex flex-col gap-2">
                 <li
                     v-for="entry in props.entries.data"
                     :key="entry.id"
@@ -179,8 +210,19 @@ function applyFilters(): void {
                     >
                         {{ entry.document_number }}
                     </Link>
+                    <span
+                        class="ms-2 rounded-full px-2 py-0.5 text-xs font-medium"
+                        :class="
+                            entry.status === 'posted'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-red-100 text-red-800'
+                        "
+                    >
+                        {{ $t(`accounting.journal_status_${entry.status}`) }}
+                    </span>
                     <span class="text-slate-500">
-                        — {{ entry.source_type }} — {{ entry.status }} — {{ entry.period }} —
+                        — {{ sourceLabel(entry.source_type) }} — {{ entry.period }} —
+                        {{ entry.posted_at }} — {{ entry.currency }} —
                         {{ $t("accounting.journal_total_debit") }} {{ entry.debit_total }} /
                         {{ $t("accounting.journal_total_credit") }} {{ entry.credit_total }}
                     </span>

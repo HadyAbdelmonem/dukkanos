@@ -12,6 +12,9 @@ interface ResultRow {
     sku: string;
     barcode: string | null;
     status: string;
+    category_name: string | null;
+    stock_available: string | null;
+    price: string | null;
 }
 
 interface Paginator {
@@ -48,6 +51,9 @@ describe("Catalog Search page (F3.4)", () => {
                     sku: "LED-9W",
                     barcode: "6221001111111",
                     status: "active",
+                    category_name: "إنارة",
+                    stock_available: "9.000",
+                    price: "42.5000",
                 },
             ],
             current_page: 1,

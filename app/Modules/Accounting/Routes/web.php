@@ -95,6 +95,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.accounting.opening-balances.store');
 
     // Opening balances CSV import wizard (F12.8).
+    Route::get('/businesses/{business}/accounting/opening-balances/import/template', [OpeningBalancesController::class, 'template'])
+        ->name('businesses.accounting.opening-balances.import.template');
     Route::get('/businesses/{business}/accounting/opening-balances/import', [OpeningBalancesController::class, 'import'])
         ->name('businesses.accounting.opening-balances.import');
     Route::post('/businesses/{business}/accounting/opening-balances/import/preview', [OpeningBalancesController::class, 'preview'])

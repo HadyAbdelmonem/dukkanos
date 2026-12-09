@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
@@ -78,6 +79,7 @@ final class SalesOrdersController extends Controller
                 'total_amount' => $order->total_amount,
                 'notes' => $order->notes,
                 'awaiting_lines_count' => (int) $order->awaiting_lines_count,
+                'delivery_date' => $order->delivery_date?->toDateString(),
                 'customer' => $order->customer !== null ? [
                     'id' => $order->customer->getKey(),
                     'name' => $order->customer->name,
@@ -97,7 +99,7 @@ final class SalesOrdersController extends Controller
         return Inertia::render('Business/Sales/SalesOrders', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
             'orders' => $orders,
-            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code']),
+            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone']),
             'salespeople' => $businessModel->members()->with('user:id,name')->get()->map(fn ($member) => [
                 'id' => $member->user_id,
                 'name' => $member->user !== null ? $member->user->name : '',
@@ -383,7 +385,7 @@ final class SalesOrdersController extends Controller
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'is_walk_in'])
+                ->get(['id', 'name', 'code', 'phone', 'is_walk_in', 'credit_limit', 'payment_terms_days'])
                 ->all(),
             'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
             'salespeople' => $this->salespeople($businessId),
@@ -407,6 +409,7 @@ final class SalesOrdersController extends Controller
                     'name' => $variant->name,
                 ])
                 ->all(),
+            'canEditPrice' => $this->canEditPrice($businessModel),
             'paymentMethods' => PaymentMethod::query()->where('business_id', $businessId)->orderBy('name_ar')->get(['id', 'name_ar', 'name_en'])->all(),
             'cashAccounts' => $businessModel->cashAccounts()->select('id', 'name_ar', 'name_en', 'type')->orderBy('name_ar')->get()->all(),
         ];
@@ -449,6 +452,13 @@ final class SalesOrdersController extends Controller
                 'conversion_factor' => (string) $row->conversion_factor,
             ])
             ->all();
+    }
+
+    private function canEditPrice(Business $businessModel): bool
+    {
+        $user = request()->user();
+
+        return $user !== null && app(PermissionService::class)->userCan($user, $businessModel, 'sales.edit_price');
     }
 
     private function orderInBusiness(int $businessId, int $orderId): SalesOrder

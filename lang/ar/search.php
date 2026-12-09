@@ -12,4 +12,10 @@ return [
     'empty_query' => 'اكتب كلمة للبحث في منتجات المنشأة.',
     'sku' => 'الكود',
     'barcode' => 'الباركود',
+    'category' => 'التصنيف',
+    'price' => 'السعر',
+    'stock_available' => 'المتاح في المخزون',
+    'status' => 'الحالة',
+    'status_active' => 'نشط',
+    'status_archived' => 'مؤرشف',
 ];

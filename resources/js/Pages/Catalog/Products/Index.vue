@@ -14,6 +14,8 @@ interface ProductRow {
     status: string;
     category: { id: number; name_ar: string } | null;
     brand: { id: number; name: string } | null;
+    stock_on_hand: string;
+    sale_price: string | null;
 }
 
 interface Paginator {
@@ -29,9 +31,16 @@ const props = defineProps<{
     business: { id: number; name: string };
     products: Paginator;
     categories: { id: number; name_ar: string }[];
-    filters: { status?: string; category_id?: string; type?: string };
+    filters: { status?: string; category_id?: string; type?: string; search?: string | null };
+    canCreate: boolean;
+    canUpdate: boolean;
+    canArchive: boolean;
+    canImport: boolean;
+    canExport: boolean;
+    canPrintLabels: boolean;
 }>();
 
+const search = ref(props.filters.search ?? "");
 const status = ref(props.filters.status ?? "");
 const categoryId = ref(props.filters.category_id ?? "");
 const type = ref(props.filters.type ?? "");
@@ -41,6 +50,7 @@ function applyFilters(): void {
     router.get(
         `/businesses/${props.business.id}/products`,
         {
+            search: search.value.trim() || undefined,
             status: status.value || undefined,
             category_id: categoryId.value || undefined,
             type: type.value || undefined,
@@ -82,6 +92,7 @@ function printLabels(): void {
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <h1 class="text-2xl font-bold">{{ $t("catalog.products") }}</h1>
                 <a
+                    v-if="canCreate"
                     :href="`/businesses/${business.id}/products/create`"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                 >
@@ -91,12 +102,14 @@ function printLabels(): void {
 
             <div class="flex flex-wrap gap-2">
                 <a
+                    v-if="canImport"
                     :href="`/businesses/${business.id}/catalog/imports`"
                     class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                     {{ $t("catalog.import") }}
                 </a>
                 <a
+                    v-if="canExport"
                     :href="`/businesses/${business.id}/catalog/export`"
                     class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
@@ -109,6 +122,7 @@ function printLabels(): void {
                     {{ $t("search.title") }}
                 </a>
                 <a
+                    v-if="canPrintLabels"
                     :href="`/businesses/${business.id}/catalog/labels`"
                     class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
@@ -117,6 +131,7 @@ function printLabels(): void {
             </div>
 
             <form
+                v-if="canPrintLabels"
                 class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="printLabels"
             >
@@ -143,6 +158,15 @@ function printLabels(): void {
                 class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="applyFilters"
             >
+                <label class="block text-sm font-medium text-slate-700">
+                    {{ $t("app.actions.search") }}
+                    <input
+                        v-model="search"
+                        type="search"
+                        :placeholder="$t('catalog.search_products')"
+                        class="mt-1 w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("catalog.status") }}
                     <select
@@ -210,6 +234,12 @@ function printLabels(): void {
                                 {{ $t("catalog.brand") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.stock_on_hand") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.sale_price") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("catalog.product_type") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
@@ -238,18 +268,40 @@ function printLabels(): void {
                             <td class="px-4 py-2">{{ product.sku }}</td>
                             <td class="px-4 py-2">{{ product.category?.name_ar ?? "—" }}</td>
                             <td class="px-4 py-2">{{ product.brand?.name ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ product.product_type }}</td>
-                            <td class="px-4 py-2">{{ product.status }}</td>
+                            <td class="px-4 py-2">{{ product.stock_on_hand }}</td>
+                            <td class="px-4 py-2">{{ product.sale_price ?? "—" }}</td>
+                            <td class="px-4 py-2">
+                                <span
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                >
+                                    {{ $t(`catalog.type_${product.product_type}`) }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2">
+                                <span
+                                    v-if="product.status === 'active'"
+                                    class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+                                >
+                                    {{ $t("catalog.active") }}
+                                </span>
+                                <span
+                                    v-else
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                >
+                                    {{ $t("catalog.archived") }}
+                                </span>
+                            </td>
                             <td class="px-4 py-2">
                                 <div class="flex items-center gap-2">
                                     <a
+                                        v-if="canUpdate"
                                         :href="`/businesses/${business.id}/products/${product.id}/edit`"
                                         class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                     >
                                         {{ $t("app.edit") }}
                                     </a>
                                     <button
-                                        v-if="product.status === 'active'"
+                                        v-if="canArchive && product.status === 'active'"
                                         type="button"
                                         class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                                         @click="archiveId = product.id"

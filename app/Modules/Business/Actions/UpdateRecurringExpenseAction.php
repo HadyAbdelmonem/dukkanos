@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  * @param array{
  *   gl_account_id: int,
  *   branch_id?: int|null,
- *   supplier_id?: int|null,
+ *   supplier_id?: int|null, default_cash_account_id?: int|null,
  *   amount: string,
  *   tax_amount?: string,
  *   frequency: string,
@@ -41,7 +41,7 @@ final class UpdateRecurringExpenseAction extends Action
     {
         /** @var Business $business */
         /** @var RecurringExpense $template */
-        /** @var array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, amount: string, tax_amount?: string, frequency: string, interval?: int, next_due_at: string, ends_at?: string|null, notes?: string|null} $data */
+        /** @var array{gl_account_id: int, branch_id?: int|null, supplier_id?: int|null, default_cash_account_id?: int|null, amount: string, tax_amount?: string, frequency: string, interval?: int, next_due_at: string, ends_at?: string|null, notes?: string|null} $data */
         /** @var User $actor */
         [$business, $template, $data, $actor] = $args;
 
@@ -53,13 +53,14 @@ final class UpdateRecurringExpenseAction extends Action
 
         CreateRecurringExpenseAction::assertTemplateData($business, $data);
 
-        $before = $template->only(['gl_account_id', 'branch_id', 'supplier_id', 'amount', 'tax_amount', 'frequency', 'interval', 'next_due_at', 'ends_at', 'notes']);
+        $before = $template->only(['gl_account_id', 'branch_id', 'supplier_id', 'default_cash_account_id', 'amount', 'tax_amount', 'frequency', 'interval', 'next_due_at', 'ends_at', 'notes']);
 
         return DB::transaction(function () use ($business, $template, $data, $actor, $before): RecurringExpense {
             $template->update([
                 'branch_id' => $data['branch_id'] ?? null,
                 'gl_account_id' => (int) $data['gl_account_id'],
                 'supplier_id' => $data['supplier_id'] ?? null,
+                'default_cash_account_id' => $data['default_cash_account_id'] ?? null,
                 'amount' => (string) BigDecimal::of((string) $data['amount'])->toScale(4),
                 'tax_amount' => (string) BigDecimal::of((string) ($data['tax_amount'] ?? '0.0000'))->toScale(4),
                 'frequency' => $data['frequency'],
@@ -72,7 +73,7 @@ final class UpdateRecurringExpenseAction extends Action
             AuditLogger::record('recurring_expenses.updated', $template->fresh(), [
                 'recurring_number' => $template->recurring_number,
                 'before' => $before,
-                'after' => $template->fresh()->only(['gl_account_id', 'branch_id', 'supplier_id', 'amount', 'tax_amount', 'frequency', 'interval', 'next_due_at', 'ends_at', 'notes']),
+                'after' => $template->fresh()->only(['gl_account_id', 'branch_id', 'supplier_id', 'default_cash_account_id', 'amount', 'tax_amount', 'frequency', 'interval', 'next_due_at', 'ends_at', 'notes']),
             ], $actor, (int) $business->getKey());
 
             return $template->fresh();

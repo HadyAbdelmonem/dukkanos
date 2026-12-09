@@ -10,6 +10,7 @@ return [
     'removed' => 'Member removed.',
     'invite_accepted' => 'Invitation accepted. Welcome to the business.',
     'invite_declined' => 'Invitation declined.',
+    'updated' => 'Member role and scope updated.',
 
     // Validation
     'role_not_in_business' => 'The selected role does not belong to this business.',
@@ -18,6 +19,9 @@ return [
     'not_your_invite' => 'This invitation is not yours.',
     'invite_not_pending' => 'This invitation is no longer pending.',
     'last_owner' => 'The last active owner cannot be suspended or removed. Assign another owner first.',
+    'last_owner_demote' => 'The last active owner cannot be demoted. Assign another owner first.',
+    'cannot_edit_self' => 'You cannot edit your own role or scope.',
+    'branch_not_in_business' => 'The selected branch does not belong to this business.',
 
     // Pages
     'members' => 'Members',
@@ -45,4 +49,19 @@ return [
     'cash_account_scope' => 'Cash-account scope (optional)',
     'cash_account_scope_hint' => 'Leave empty for the role to cover all accounts, or pick one account to restrict it to — a cashier sees and uses only their assigned account.',
     'all_cash_accounts' => 'All accounts',
+    'status_active' => 'Active',
+    'status_invited' => 'Invitation pending',
+    'status_suspended' => 'Suspended',
+    'status_declined' => 'Declined',
+    'edit_member' => 'Edit member',
+    'edit_member_confirm' => 'The new role and scope apply to this member immediately. Save?',
+    'search_members' => 'Search by name or email…',
+    'all_statuses' => 'All statuses',
+    'no_matching_members' => 'No members match the search or status.',
+    'pending_invitations' => 'Pending outgoing invitations',
+    'no_pending_invitations' => 'No pending outgoing invitations.',
+    'warehouse_scope' => 'Warehouse scope',
+    'invited_by' => 'Invited by',
+    'accept_confirm' => 'Accept this invitation and join the business?',
+    'decline_confirm' => 'Decline this invitation? You will not be able to join with it afterwards.',
 ];

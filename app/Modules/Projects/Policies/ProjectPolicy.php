@@ -60,4 +60,29 @@ final class ProjectPolicy
     {
         return $this->manage($user, $business);
     }
+
+    public function update(User $user, Business $business, Project $project): bool
+    {
+        return $this->manage($user, $business);
+    }
+
+    public function updateBoqLine(User $user, Business $business, Project $project): bool
+    {
+        return $this->manage($user, $business);
+    }
+
+    public function deleteBoqLine(User $user, Business $business, Project $project): bool
+    {
+        return $this->manage($user, $business);
+    }
+
+    public function hold(User $user, Business $business, Project $project): bool
+    {
+        return $this->manage($user, $business);
+    }
+
+    public function resume(User $user, Business $business, Project $project): bool
+    {
+        return $this->manage($user, $business);
+    }
 }

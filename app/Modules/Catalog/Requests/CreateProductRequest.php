@@ -60,7 +60,23 @@ final class CreateProductRequest extends FormRequest
             'reorder_quantity' => ['nullable', 'numeric', 'min:0'],
             'weight_kg' => ['nullable', 'numeric', 'min:0'],
             'volume_m3' => ['nullable', 'numeric', 'min:0'],
-            'default_supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'default_supplier_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('suppliers', 'id')->where('business_id', $businessId),
+            ],
+            // Sellable immediately (Batch B): the base unit is
+            // required by the create form; the backend keeps it
+            // optional so import/demo creation (which attach
+            // their own unit) and older clients keep working.
+            // A sale price without a base unit is meaningless.
+            'base_unit_id' => [
+                'required_with:sale_price',
+                'nullable',
+                'integer',
+                Rule::exists('units', 'id')->where('business_id', $businessId),
+            ],
+            'sale_price' => ['nullable', 'numeric', 'decimal:0,4', 'min:0'],
         ];
     }
 }

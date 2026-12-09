@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed, watch } from "vue";
 import { useForm } from "@inertiajs/vue3";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Create a custom chart account (F4.1): the code
@@ -20,6 +22,26 @@ const form = useForm({
     normal_balance: "debit",
     parent_id: "",
 });
+
+// Parent must share the account type (backend enforces it):
+// only offer same-type parents, with live search.
+const parentOptions = computed(() =>
+    props.accounts
+        .filter((account) => account.account_type === form.account_type)
+        .map((account) => ({ id: account.id, label: `${account.code} — ${account.name_ar}` })),
+);
+
+watch(
+    () => form.account_type,
+    () => {
+        if (
+            form.parent_id !== "" &&
+            !parentOptions.value.some((option) => String(option.id) === String(form.parent_id))
+        ) {
+            form.parent_id = "";
+        }
+    },
+);
 
 function submit(): void {
     form.transform((data) => ({
@@ -51,9 +73,14 @@ function submit(): void {
                             id="code"
                             v-model="form.code"
                             type="text"
+                            inputmode="numeric"
+                            maxlength="4"
                             required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p class="mt-1 text-xs text-slate-500">
+                            {{ $t("accounting.chart_code_hint") }}
+                        </p>
                         <div v-if="form.errors.code" class="mt-1 text-sm text-red-600">
                             {{ form.errors.code }}
                         </div>
@@ -100,6 +127,9 @@ function submit(): void {
                                 {{ $t(`accounting.chart_type_${type}`) }}
                             </option>
                         </select>
+                        <div v-if="form.errors.account_type" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.account_type }}
+                        </div>
                     </div>
                     <div>
                         <label
@@ -121,26 +151,21 @@ function submit(): void {
                                 {{ $t(`accounting.chart_normal_${balance}`) }}
                             </option>
                         </select>
+                        <div v-if="form.errors.normal_balance" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.normal_balance }}
+                        </div>
                     </div>
                 </div>
                 <div>
                     <label for="parent_id" class="block text-sm font-medium text-slate-700">
-                        {{ $t("accounting.chart_account") }}
+                        {{ $t("accounting.chart_parent") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="parent_id"
                         v-model="form.parent_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="">{{ $t("accounting.chart_no_parent") }}</option>
-                        <option
-                            v-for="account in props.accounts"
-                            :key="account.id"
-                            :value="account.id"
-                        >
-                            {{ account.code }} — {{ account.name_ar }}
-                        </option>
-                    </select>
+                        :options="parentOptions"
+                        class="mt-1"
+                    />
                     <div v-if="form.errors.parent_id" class="mt-1 text-sm text-red-600">
                         {{ form.errors.parent_id }}
                     </div>

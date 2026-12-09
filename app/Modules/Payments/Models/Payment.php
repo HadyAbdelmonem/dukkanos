@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Payment / receipt header (F5.6). One row
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property int $business_id
  * @property int|null $branch_id
  * @property string $document_number
+ * @property Carbon|null $payment_date
  * @property string $payment_type
  * @property int|null $party_id
  * @property string|null $party_type
@@ -48,7 +50,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property int|null $sales_return_id
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'sales_return_id', 'notes', 'created_by', 'approved_by'])]
+#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_date', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'sales_return_id', 'notes', 'created_by', 'approved_by'])]
 final class Payment extends Model
 {
     use BelongsToBusiness;
@@ -69,6 +71,7 @@ final class Payment extends Model
         'total_amount' => 'decimal:4',
         'exchange_rate' => 'decimal:8',
         'has_duplicate_reference' => 'boolean',
+        'payment_date' => 'date',
     ];
 
     protected static function newFactory(): PaymentFactory

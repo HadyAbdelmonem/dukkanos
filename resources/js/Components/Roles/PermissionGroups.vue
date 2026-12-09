@@ -27,7 +27,7 @@ const search = ref("");
 interface PermissionGroup {
     key: string;
     label: string;
-    permissions: { name: string; label: string }[];
+    permissions: { name: string; label: string; description: string }[];
 }
 
 const groups = computed<PermissionGroup[]>(() => {
@@ -38,6 +38,7 @@ const groups = computed<PermissionGroup[]>(() => {
         if (
             needle !== "" &&
             !definition.label.toLowerCase().includes(needle) &&
+            !definition.description.toLowerCase().includes(needle) &&
             !definition.group_label.toLowerCase().includes(needle)
         ) {
             continue;
@@ -47,7 +48,11 @@ const groups = computed<PermissionGroup[]>(() => {
             group = { key: definition.group, label: definition.group_label, permissions: [] };
             byGroup.set(definition.group, group);
         }
-        group.permissions.push({ name, label: definition.label });
+        group.permissions.push({
+            name,
+            label: definition.label,
+            description: definition.description,
+        });
     }
 
     return [...byGroup.values()];
@@ -141,7 +146,12 @@ function clearGroup(group: PermissionGroup): void {
                             toggle(permission.name, ($event.target as HTMLInputElement).checked)
                         "
                     />
-                    <span>{{ permission.label }}</span>
+                    <span>
+                        {{ permission.label }}
+                        <span class="block text-xs text-slate-500">
+                            {{ permission.description }}
+                        </span>
+                    </span>
                 </label>
             </div>
         </fieldset>

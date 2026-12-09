@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 // Payment detail (F5.6): splits, allocations,
 // unapplied credit, reversal. A split's
@@ -18,6 +19,7 @@ interface PaymentData {
     status: string;
     has_duplicate_reference: boolean;
     unapplied_amount: string;
+    payment_date: string | null;
     reverses_payment_id: number | null;
     reversed_by_id: number | null;
     splits: {
@@ -98,13 +100,20 @@ function deleteAttachment(attachmentId: number): void {
                             {{ $t(`payments.${props.payment.payment_type}`) }}
                             ·
                             {{ props.payment.total_amount }} {{ props.payment.currency }}
+                            <template v-if="props.payment.payment_date">
+                                · {{ $t("payments.payment_date") }}:
+                                {{ props.payment.payment_date }}
+                            </template>
                         </p>
                     </div>
-                    <span
-                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                    >
-                        {{ $t(`payments.${props.payment.status}`) }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`payments.${props.payment.status}`) }}
+                        </span>
+                        <PrintButton label-key="payments.print_voucher" />
+                    </div>
                 </div>
                 <p v-if="props.payment.has_duplicate_reference" class="mt-3 text-sm text-amber-600">
                     {{ $t("payments.duplicate_reference_warning") }}
@@ -130,7 +139,13 @@ function deleteAttachment(attachmentId: number): void {
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("payments.allocations") }}</h2>
-                <ul class="mt-3 flex flex-col gap-2">
+                <p
+                    v-if="props.payment.allocations.length === 0"
+                    class="mt-3 text-sm text-slate-500"
+                >
+                    {{ $t("payments.no_allocations") }}
+                </p>
+                <ul v-else class="mt-3 flex flex-col gap-2">
                     <li
                         v-for="(allocation, index) in props.payment.allocations"
                         :key="index"
@@ -177,6 +192,9 @@ function deleteAttachment(attachmentId: number): void {
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("payments.attachments") }}</h2>
+                <p v-if="props.attachments.length === 0" class="mt-3 text-sm text-slate-500">
+                    {{ $t("payments.no_attachments") }}
+                </p>
                 <ul v-if="props.attachments.length > 0" class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="attachment in props.attachments"
@@ -215,6 +233,9 @@ function deleteAttachment(attachmentId: number): void {
                     >
                         {{ $t("payments.upload_attachment") }}
                     </button>
+                    <p v-if="uploadForm.errors.file" class="w-full text-sm text-red-600">
+                        {{ uploadForm.errors.file }}
+                    </p>
                 </form>
             </section>
             <LinkedRecords v-if="props.linkedRecords" :records="props.linkedRecords" />

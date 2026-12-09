@@ -15,6 +15,8 @@ use App\Modules\Business\Models\CashReconciliation;
 use App\Modules\Business\Requests\StoreCashAccountRequest;
 use App\Modules\Business\Requests\UpdateCashAccountRequest;
 use App\Modules\Business\Services\PermissionService;
+use App\Modules\Fx\Support\Currencies;
+use App\Modules\Payments\Models\PaymentMethod;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -92,8 +94,22 @@ final class CashAccountController
             ->get()
             ->groupBy('cash_account_id');
 
+        // Batch C filters: name search + type/status/branch,
+        // applied to the already permission-scoped id list.
+        $search = trim((string) $request->query('q', ''));
+        $type = (string) $request->query('type', '');
+        $status = (string) $request->query('status', '');
+        $branchId = $request->integer('branch_id');
+
         $rows = CashAccount::query()
             ->whereIn('id', $visibleIds)
+            ->when($search !== '', fn ($query) => $query->where(fn ($where) => $where
+                ->where('name_ar', 'like', '%'.$search.'%')
+                ->orWhere('name_en', 'like', '%'.$search.'%')))
+            ->when(in_array($type, CashAccount::TYPES, true), fn ($query) => $query->where('type', $type))
+            ->when(in_array($status, CashAccount::STATUSES, true), fn ($query) => $query->where('status', $status))
+            ->when($branchId !== 0, fn ($query) => $query->where('branch_id', $branchId))
+            ->with('branch:id,name_ar')
             ->orderBy('id')
             ->paginate(15)
             ->withQueryString();
@@ -123,6 +139,8 @@ final class CashAccountController
                 'currency' => $account->currency,
                 'status' => $account->status,
                 'masked_identifier' => $account->masked_identifier,
+                'branch_id' => $account->branch_id,
+                'branch_name' => $account->branch?->name_ar,
                 // F9.1: the opening balance is its own column; the
                 // expected balance is opening + all posted/reversed
                 // movements, never the opening alone.
@@ -164,6 +182,15 @@ final class CashAccountController
             'accounts' => $rows,
             'period' => ['from' => $dateFrom->toDateString(), 'to' => $dateTo->toDateString()],
             'totals' => $totals,
+            'filters' => [
+                'q' => $search,
+                'type' => in_array($type, CashAccount::TYPES, true) ? $type : null,
+                'status' => in_array($status, CashAccount::STATUSES, true) ? $status : null,
+                'branch_id' => $branchId === 0 ? null : $branchId,
+            ],
+            'types' => CashAccount::TYPES,
+            'statuses' => CashAccount::STATUSES,
+            'branches' => $this->branchOptions($business->getKey()),
             'canManage' => $this->permissions->userCan($this->user(), $business, 'cash_account.manage'),
         ]);
     }
@@ -212,6 +239,9 @@ final class CashAccountController
             'members' => $this->memberOptions($business->getKey()),
             'types' => CashAccount::TYPES,
             'reconciliationPolicies' => CashAccount::RECONCILIATION_POLICIES,
+            'paymentMethods' => $this->paymentMethodOptions($business->getKey()),
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $business->base_currency,
         ]);
     }
 
@@ -251,6 +281,9 @@ final class CashAccountController
             'members' => $this->memberOptions($business->getKey()),
             'types' => CashAccount::TYPES,
             'reconciliationPolicies' => CashAccount::RECONCILIATION_POLICIES,
+            'paymentMethods' => $this->paymentMethodOptions($business->getKey()),
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $business->base_currency,
         ]);
     }
 
@@ -320,7 +353,31 @@ final class CashAccountController
         );
 
         $accountData = $this->accountData($account);
-        $accountData['balance'] = $canViewBalances ? $account->opening_balance : null;
+        // Batch C: the REAL current balance — opening + posted/
+        // reversed movements (the same ledger math as the index
+        // expected balance), never the opening alone.
+        $accountData['balance'] = $canViewBalances ? CashAccountMovement::balanceFor($account) : null;
+        $accountData['branch_name'] = $account->branch?->name_ar;
+
+        $movements = $canViewLedger
+            ? CashAccountMovement::query()
+                ->where('business_id', $business->getKey())
+                ->where('cash_account_id', $account->getKey())
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get(['id', 'movement_number', 'direction', 'signed_amount', 'currency', 'movement_type', 'source_number', 'posting_status', 'transaction_at'])
+                ->map(fn (CashAccountMovement $movement) => [
+                    'id' => $movement->getKey(),
+                    'movement_number' => $movement->movement_number,
+                    'direction' => $movement->direction,
+                    'signed_amount' => $movement->signed_amount,
+                    'currency' => $movement->currency,
+                    'movement_type' => $movement->movement_type,
+                    'source_number' => $movement->source_number,
+                    'posting_status' => $movement->posting_status,
+                    'transaction_at' => $movement->transaction_at->toDateTimeString(),
+                ])->all()
+            : [];
 
         return Inertia::render('Business/CashAccounts/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
@@ -333,9 +390,7 @@ final class CashAccountController
                 'id' => $u->getKey(),
                 'name' => $u->name,
             ])->all(),
-            // No movements exist yet — the ledger arrives at F5.7.
-            // The empty list is the honest state, not a placeholder.
-            'movements' => [],
+            'movements' => $movements,
         ]);
     }
 
@@ -358,6 +413,27 @@ final class CashAccountController
             'allowed_methods' => $account->allowed_methods,
             'assigned_user_ids' => $account->assignedUsers()->pluck('users.id')->all(),
         ];
+    }
+
+    /**
+     * The business's payment methods for the allowed-methods
+     * multi-select: the stored value stays the method CODE
+     * (the payments engine checks codes), the label is the name.
+     *
+     * @return array<int, array{code: string, name_ar: string, name_en: string, is_active: bool}>
+     */
+    private function paymentMethodOptions(int $businessId): array
+    {
+        return PaymentMethod::query()
+            ->where('business_id', $businessId)
+            ->orderBy('name_ar')
+            ->get(['code', 'name_ar', 'name_en', 'is_active'])
+            ->map(fn (PaymentMethod $method) => [
+                'code' => $method->code,
+                'name_ar' => $method->name_ar,
+                'name_en' => $method->name_en,
+                'is_active' => (bool) $method->is_active,
+            ])->all();
     }
 
     /** @return array<int, array{id: int, name_ar: string}> */

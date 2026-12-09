@@ -2,6 +2,8 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 // Cheque show (F9.5): the cheque, its allocations, its cash
 // movements, the receipt + settlement + fee journals, the photo,
@@ -142,7 +144,10 @@ function submitReturn() {
     returnForm.post(transitionUrl("return"));
 }
 
-const endorseForm = useForm({ supplier_id: "" });
+const endorseForm = useForm({
+    supplier_id: "",
+    allocations: [] as { invoice_id: number; amount: string }[],
+});
 const endorseAllocations = ref<{ invoice_id: string; amount: string }[]>([]);
 const endorseInvoices = computed(() => {
     const supplierId = Number(endorseForm.supplier_id);
@@ -187,11 +192,14 @@ function submitAttach() {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <div class="flex items-center justify-between gap-4">
                     <h1 class="text-2xl font-bold">{{ props.cheque.document_number }}</h1>
-                    <span
-                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                    >
-                        {{ $t(`cheques.${props.cheque.status}`) }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`cheques.${props.cheque.status}`) }}
+                        </span>
+                        <PrintButton label-key="cheques.print_cheque" />
+                    </div>
                 </div>
             </div>
 
@@ -271,12 +279,14 @@ function submitAttach() {
                     >
                         <div>
                             {{ $t("cheques.invoice") }} {{ allocation.allocatable_id }}
-                            <span class="text-xs text-slate-500"> · {{ allocation.status }} </span>
+                            <span class="text-xs text-slate-500">
+                                · {{ $t(`cheques.${allocation.status}`) }}
+                            </span>
                         </div>
                         <div class="font-medium">{{ allocation.allocated_amount }}</div>
                     </li>
                 </ul>
-                <p v-else class="mt-2 text-sm text-slate-500">—</p>
+                <p v-else class="mt-2 text-sm text-slate-500">{{ $t("cheques.no_allocations") }}</p>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -290,8 +300,13 @@ function submitAttach() {
                         <div>
                             <div class="font-medium">{{ movement.movement_number }}</div>
                             <div class="text-xs text-slate-500">
-                                {{ movement.movement_type }} · {{ movement.transaction_at }} ·
-                                {{ movement.status }}
+                                {{
+                                    $t(
+                                        `cash_account_movements.movement_types.${movement.movement_type}`,
+                                    )
+                                }}
+                                · {{ movement.transaction_at }} ·
+                                {{ $t(`cheques.${movement.status}`) }}
                             </div>
                         </div>
                         <div class="font-medium">
@@ -299,7 +314,7 @@ function submitAttach() {
                         </div>
                     </li>
                 </ul>
-                <p v-else class="mt-2 text-sm text-slate-500">—</p>
+                <p v-else class="mt-2 text-sm text-slate-500">{{ $t("cheques.no_movements") }}</p>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -394,6 +409,7 @@ function submitAttach() {
                         {{ account.name_ar }} · {{ account.currency }}
                     </option>
                 </select>
+                <FieldError :message="depositForm.errors.deposit_account_id" />
                 <button
                     type="submit"
                     :disabled="depositForm.processing"
@@ -434,6 +450,7 @@ function submitAttach() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="bounceForm.errors.reason" />
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">
@@ -446,6 +463,7 @@ function submitAttach() {
                         min="0"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="bounceForm.errors.fee_amount" />
                 </div>
                 <button
                     type="submit"
@@ -472,6 +490,7 @@ function submitAttach() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="returnForm.errors.reason" />
                 </div>
                 <button
                     type="submit"
@@ -502,6 +521,7 @@ function submitAttach() {
                         {{ supplier.name }}
                     </option>
                 </select>
+                <FieldError :message="endorseForm.errors.supplier_id" />
                 <div v-if="endorseInvoices.length > 0">
                     <div class="flex items-center justify-between">
                         <span class="block text-sm font-medium text-slate-700">
@@ -535,14 +555,19 @@ function submitAttach() {
                                 {{ invoice.outstanding }}
                             </option>
                         </select>
-                        <input
-                            v-model="row.amount"
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            placeholder="0.00"
-                            class="w-32 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-                        />
+                        <div>
+                            <input
+                                v-model="row.amount"
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                placeholder="0.00"
+                                class="w-32 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                            />
+                            <FieldError
+                                :message="endorseForm.errors[`allocations.${index}.amount`]"
+                            />
+                        </div>
                         <button
                             type="button"
                             class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
@@ -577,6 +602,7 @@ function submitAttach() {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="cancelForm.errors.reason" />
                 </div>
                 <button
                     type="submit"

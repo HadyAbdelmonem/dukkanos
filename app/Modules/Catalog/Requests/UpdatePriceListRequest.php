@@ -29,6 +29,7 @@ final class UpdatePriceListRequest extends FormRequest
                 'max:255',
                 Rule::unique('price_lists', 'name')->where('business_id', $businessId)->ignore($listId),
             ],
+            'status' => ['sometimes', 'string', Rule::in(['active', 'archived'])],
         ];
     }
 }

@@ -23,9 +23,14 @@ return [
         'quarantine' => 'Quarantine / defective',
         'damaged' => 'Damaged',
         'in_transit' => 'In-transit',
+        'consignment' => 'Consignment',
     ],
     'statuses' => [
         'active' => 'Active',
         'archived' => 'Archived',
     ],
+    'supplier' => 'Supplier (consignment owner)',
+    'choose_supplier' => 'Choose a supplier',
+    'search' => 'Search by warehouse name',
+    'no_warehouses' => 'No matching warehouses.',
 ];

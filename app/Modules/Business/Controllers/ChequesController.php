@@ -55,6 +55,16 @@ final class ChequesController extends Controller
             ->where('business_id', $business->getKey())
             ->with(['customer:id,name', 'supplier:id,name', 'endorsedSupplier:id,name', 'branch:id,name_ar']);
 
+        // Batch D: cheque-number / document search.
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($sub) use ($search): void {
+                $sub->where('cheque_number', 'like', '%'.$search.'%')
+                    ->orWhere('document_number', 'like', '%'.$search.'%')
+                    ->orWhere('bank_name', 'like', '%'.$search.'%');
+            });
+        }
+
         if ($request->filled('direction') && in_array($request->string('direction')->toString(), Cheque::DIRECTIONS, true)) {
             $query->where('direction', $request->string('direction')->toString());
         }
@@ -91,7 +101,9 @@ final class ChequesController extends Controller
         return Inertia::render('Business/Cheques/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'cheques' => $cheques,
-            'filters' => $request->only(['direction', 'status', 'party_id', 'due_soon', 'due_from', 'due_to']),
+            'filters' => $request->only(['search', 'direction', 'status', 'party_id', 'due_soon', 'due_from', 'due_to']),
+            'customers' => Customer::query()->where('business_id', $business->getKey())->select(['id', 'name'])->orderBy('name')->get(),
+            'suppliers' => Supplier::query()->where('business_id', $business->getKey())->select(['id', 'name'])->orderBy('name')->get(),
             'branches' => $business->branches()->select(['id', 'name_ar'])->orderBy('name_ar')->get(),
             'canManage' => $this->canManage($business),
         ]);

@@ -21,4 +21,5 @@ return [
     'invalid_decision' => 'Invalid decision.',
     'not_authorized' => 'You do not have permission to approve this action.',
     'self_approval' => 'You cannot approve an action you created yourself when the maker-checker rule is on.',
+    'no_rules' => 'No approval rules yet.',
 ];

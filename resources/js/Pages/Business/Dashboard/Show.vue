@@ -8,6 +8,8 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 interface EstimateData {
     total: number;
@@ -171,6 +173,7 @@ const varianceClass = (variance: string): string =>
                     />
                 </div>
                 <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
+                <PrintButton class="mt-3" />
                 <p class="mt-1 text-sm text-slate-500">
                     {{ $t("onboarding.dashboard_hint") }}
                     <a href="/help/manual" class="font-medium text-cyan-700 hover:underline">
@@ -180,7 +183,7 @@ const varianceClass = (variance: string): string =>
             </div>
 
             <form
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 print:hidden"
                 @submit.prevent="applyFilter"
             >
                 <label class="flex flex-col text-sm font-medium text-slate-700">
@@ -190,6 +193,7 @@ const varianceClass = (variance: string): string =>
                         type="date"
                         class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="filterForm.errors.from" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("dashboard.to") }}
@@ -198,6 +202,7 @@ const varianceClass = (variance: string): string =>
                         type="date"
                         class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="filterForm.errors.to" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("dashboard.branch") }}
@@ -214,6 +219,7 @@ const varianceClass = (variance: string): string =>
                             {{ branch.name_ar }}
                         </option>
                     </select>
+                    <FieldError :message="filterForm.errors.branch_id" />
                 </label>
                 <button
                     type="submit"

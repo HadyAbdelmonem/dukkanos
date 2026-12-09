@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name_ar
  * @property string|null $name_en
  * @property string $status
+ * @property int $children_count
+ * @property int $products_count
  */
 #[Fillable(['business_id', 'parent_id', 'name_ar', 'name_en', 'status'])]
 final class Category extends Model

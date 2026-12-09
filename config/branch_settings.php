@@ -22,4 +22,21 @@ return [
     'allowed_keys' => [
         'timezone',
     ],
+
+    /*
+     * Typed metadata per allowed key (Settings/rest Batch B): the
+     * branch page renders an Arabic label, a hint and a typed input
+     * (select / number / checkbox / text) from this, and the Form
+     * Request validates the value against the declared type.
+     * `options_source` names a backend-provided option list;
+     * `options` may instead carry a fixed value list.
+     */
+    'definitions' => [
+        'timezone' => [
+            'type' => 'select',
+            'label_key' => 'business.branch_setting_timezone',
+            'hint_key' => 'business.branch_setting_timezone_hint',
+            'options_source' => 'timezones',
+        ],
+    ],
 ];

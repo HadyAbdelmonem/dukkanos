@@ -43,4 +43,12 @@ return [
     'forgot_description' => 'Enter your email and we will send you a reset link.',
     'reset_heading' => 'Choose a new password',
     'back_to_login' => 'Back to log in',
+    'show_password' => 'Show password',
+    'hide_password' => 'Hide password',
+    'revoke_other_sessions' => 'Revoke all other sessions',
+    'revoke_other_sessions_confirm' => 'Revoke all other sessions? Every other device will be signed out; your current session stays.',
+    'other_sessions_revoked' => 'All other sessions have been revoked.',
+    'security' => 'Security',
+    'two_factor_link' => 'Two-factor authentication',
+    'sessions_link' => 'Sessions and devices',
 ];

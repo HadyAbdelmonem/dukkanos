@@ -58,4 +58,7 @@ return [
     'exc_wrong_branch' => 'قيد فرعه يختلف عن فرع مستنده: :number',
     'exc_wrong_currency' => 'حركة نقدية بعملة تختلف عن عملة حسابها',
     'as_of_future' => 'تاريخ العرض لا يمكن أن يكون في المستقبل.',
+    'severity' => 'الخطورة',
+    'severity_error' => 'خطأ',
+    'severity_warning' => 'تحذير',
 ];

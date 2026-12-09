@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { computed } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Create a cable roll (F3.12): the roll code is
@@ -10,6 +11,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     products: { id: number; name_ar: string; sku: string }[];
     suppliers: { id: number; name: string }[];
+    warehouses: { id: number; name: string }[];
 }>();
 
 const form = useForm({
@@ -19,7 +21,16 @@ const form = useForm({
     total_cost: "",
     supplier_id: "" as string | number,
     receipt_reference: "",
-    warehouse_name: "",
+    warehouse_id: "" as string | number,
+});
+
+const costPerMeter = computed<string | null>(() => {
+    const length = Number(form.original_length_m);
+    const cost = Number(form.total_cost);
+    if (!Number.isFinite(length) || !Number.isFinite(cost) || length <= 0) {
+        return null;
+    }
+    return (cost / length).toFixed(4);
 });
 
 function submit(): void {
@@ -27,7 +38,7 @@ function submit(): void {
         ...data,
         product_id: Number(data.product_id),
         supplier_id: data.supplier_id === "" ? null : Number(data.supplier_id),
-        warehouse_name: data.warehouse_name.trim() === "" ? null : data.warehouse_name.trim(),
+        warehouse_id: data.warehouse_id === "" ? null : Number(data.warehouse_id),
     })).post(`/businesses/${props.business.id}/catalog/cable-rolls`, {
         preserveScroll: true,
     });
@@ -138,6 +149,9 @@ function submit(): void {
                                 {{ supplier.name }}
                             </option>
                         </select>
+                        <p v-if="form.errors.supplier_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.supplier_id }}
+                        </p>
                     </div>
                     <div>
                         <label
@@ -152,20 +166,34 @@ function submit(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="form.errors.receipt_reference" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.receipt_reference }}
+                        </p>
                     </div>
                     <div>
-                        <label
-                            for="warehouse_name"
-                            class="block text-sm font-medium text-slate-700"
-                        >
+                        <label for="warehouse_id" class="block text-sm font-medium text-slate-700">
                             {{ $t("catalog.warehouse_name") }}
                         </label>
-                        <input
-                            id="warehouse_name"
-                            v-model="form.warehouse_name"
-                            type="text"
+                        <select
+                            id="warehouse_id"
+                            v-model="form.warehouse_id"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        >
+                            <option value="">{{ $t("app.all") }}</option>
+                            <option
+                                v-for="warehouse in props.warehouses"
+                                :key="warehouse.id"
+                                :value="warehouse.id"
+                            >
+                                {{ warehouse.name }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.warehouse_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.warehouse_id }}
+                        </p>
+                    </div>
+                    <div v-if="costPerMeter !== null" class="text-sm text-slate-700">
+                        {{ $t("catalog.cost_per_meter") }}: {{ costPerMeter }}
                     </div>
                 </div>
                 <button

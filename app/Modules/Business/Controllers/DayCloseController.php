@@ -45,19 +45,31 @@ final class DayCloseController extends Controller
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeView($businessModel);
 
-        /** @var list<DayClose> $closes */
-        $closes = DayClose::query()
+        // Batch D: period/status filters + pagination.
+        $query = DayClose::query()
             ->where('business_id', $businessModel->getKey())
-            ->with(['lockedBy:id,name', 'lines:id,day_close_id'])
-            ->orderByDesc('date')
-            ->get()
-            ->all();
+            ->with(['lockedBy:id,name', 'lines:id,day_close_id']);
+
+        if ($request->filled('status') && in_array($request->string('status')->toString(), DayClose::STATUSES, true)) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('date', '>=', (string) $request->input('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('date', '<=', (string) $request->input('date_to'));
+        }
+
+        $closes = $query->orderByDesc('date')->paginate(15)->withQueryString();
 
         return Inertia::render('Business/DayCloses/Index', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'today' => CarbonImmutable::now($businessModel->timezone ?: 'Africa/Cairo')->toDateString(),
             'canLock' => $this->canLock($businessModel),
-            'closes' => collect($closes)->map(fn (DayClose $close) => [
+            'filters' => $request->only(['status', 'date_from', 'date_to']),
+            'closes' => $closes->through(fn (DayClose $close) => [
                 'id' => $close->getKey(),
                 'date' => $close->dateString(),
                 'status' => $close->status,
@@ -65,7 +77,7 @@ final class DayCloseController extends Controller
                 'locked_at' => $close->locked_at?->toDateTimeString(),
                 'note' => $close->note,
                 'accounts_count' => $close->lines->count(),
-            ])->all(),
+            ]),
         ]);
     }
 

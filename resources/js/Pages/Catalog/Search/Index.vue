@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
+import { onBeforeUnmount, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -11,6 +12,9 @@ interface ResultRow {
     sku: string;
     barcode: string | null;
     status: string;
+    category_name: string | null;
+    stock_available: string | null;
+    price: string | null;
 }
 
 interface Paginator {
@@ -34,8 +38,26 @@ function submit(): void {
     router.get(`/businesses/${props.business.id}/search`, form.data(), {
         preserveState: true,
         preserveScroll: true,
+        replace: true,
     });
 }
+
+// Live search while typing (debounced).
+let debounce: ReturnType<typeof setTimeout> | null = null;
+watch(
+    () => form.q,
+    () => {
+        if (debounce !== null) {
+            clearTimeout(debounce);
+        }
+        debounce = setTimeout(submit, 350);
+    },
+);
+onBeforeUnmount(() => {
+    if (debounce !== null) {
+        clearTimeout(debounce);
+    }
+});
 </script>
 
 <template>
@@ -92,6 +114,25 @@ function submit(): void {
                             — {{ $t("search.sku") }}: {{ row.sku }}
                             <span v-if="row.barcode">
                                 — {{ $t("search.barcode") }}: {{ row.barcode }}
+                            </span>
+                            <span v-if="row.category_name">
+                                — {{ $t("search.category") }}: {{ row.category_name }}
+                            </span>
+                            <span v-if="row.price !== null">
+                                — {{ $t("search.price") }}: {{ row.price }}
+                            </span>
+                            <span v-if="row.stock_available !== null">
+                                — {{ $t("search.stock_available") }}: {{ row.stock_available }}
+                            </span>
+                            —
+                            <span
+                                :class="
+                                    row.status === 'active'
+                                        ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800'
+                                        : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700'
+                                "
+                            >
+                                {{ $t(`search.status_${row.status}`) }}
                             </span>
                         </span>
                     </li>

@@ -45,6 +45,7 @@ final class ReverseJournalEntryAction extends Action
             'credit' => (string) $line->debit,
             'party_id' => $line->party_id,
             'party_type' => $line->party_type,
+            'description' => $line->description,
         ])->all();
 
         return DB::transaction(function () use ($original, $business, $at, $actor, $reversedLines): JournalEntry {
@@ -63,6 +64,7 @@ final class ReverseJournalEntryAction extends Action
                 $reversedLines,
                 $original->branch_id,
                 $actor,
+                $original->description,
             );
 
             $original->update([

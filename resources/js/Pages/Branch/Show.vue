@@ -22,7 +22,16 @@ interface BranchRow {
 
 interface BranchSetting {
     setting_key: string;
+    label: string;
     setting_value: string | null;
+}
+
+interface SettingDefinition {
+    key: string;
+    type: string;
+    label: string;
+    hint: string | null;
+    options: { value: string; label: string }[];
 }
 
 const props = defineProps<{
@@ -30,19 +39,34 @@ const props = defineProps<{
     branch: BranchRow;
     settings: BranchSetting[];
     allowedKeys: string[];
+    settingDefinitions: SettingDefinition[];
 }>();
 
-const settingForm = useForm({
-    setting_key: props.allowedKeys[0] ?? "timezone",
-    setting_value: "",
-});
+// One typed form per registered setting definition (Arabic label,
+// hint and select/number/checkbox/text input from the backend).
+function formFor(definition: SettingDefinition) {
+    const current = props.settings.find((setting) => setting.setting_key === definition.key);
+    return useForm({
+        setting_key: definition.key,
+        setting_value:
+            definition.type === "boolean"
+                ? current?.setting_value === "1"
+                : (current?.setting_value ?? ""),
+    });
+}
+
+const settingForms = new Map(
+    props.settingDefinitions.map((definition) => [definition.key, formFor(definition)]),
+);
 
 const archiveBranch = ref(false);
 
-function submitSetting(): void {
-    settingForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/settings`, {
-        onSuccess: () => settingForm.reset("setting_value"),
-    });
+function submitSetting(key: string): void {
+    settingForms
+        .get(key)
+        ?.post(`/businesses/${props.business.id}/branches/${props.branch.id}/settings`, {
+            preserveScroll: true,
+        });
 }
 
 function confirmArchive(): void {
@@ -108,53 +132,81 @@ function confirmArchive(): void {
                         :key="setting.setting_key"
                         class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                     >
-                        <span class="font-medium">{{ setting.setting_key }}</span>
+                        <span class="font-medium">{{ setting.label }}</span>
                         <span class="text-slate-500">: {{ setting.setting_value ?? "—" }}</span>
                     </li>
                 </ul>
 
                 <form
-                    v-if="props.allowedKeys.length > 0"
+                    v-for="definition in props.settingDefinitions"
+                    :key="definition.key"
                     class="mt-4 flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
-                    @submit.prevent="submitSetting"
+                    @submit.prevent="submitSetting(definition.key)"
                 >
                     <div>
-                        <label for="setting_key" class="block text-sm font-medium text-slate-700">
-                            {{ $t("business.setting_key") }}
+                        <label
+                            :for="`setting-${definition.key}`"
+                            class="block text-sm font-medium text-slate-700"
+                        >
+                            {{ definition.label }}
                         </label>
                         <select
-                            id="setting_key"
-                            v-model="settingForm.setting_key"
+                            v-if="definition.type === 'select'"
+                            :id="`setting-${definition.key}`"
+                            v-model="settingForms.get(definition.key)!.setting_value"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            <option v-for="key in props.allowedKeys" :key="key" :value="key">
-                                {{ key }}
+                            <option value="">{{ $t("business.branch_setting_inherit") }}</option>
+                            <option
+                                v-for="option in definition.options"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
                             </option>
                         </select>
-                        <p v-if="settingForm.errors.setting_key" class="mt-1 text-sm text-red-600">
-                            {{ settingForm.errors.setting_key }}
-                        </p>
-                    </div>
-                    <div>
-                        <label for="setting_value" class="block text-sm font-medium text-slate-700">
-                            {{ $t("business.setting_value") }}
-                        </label>
                         <input
-                            id="setting_value"
-                            v-model="settingForm.setting_value"
-                            type="text"
+                            v-else-if="definition.type === 'number'"
+                            :id="`setting-${definition.key}`"
+                            v-model="settingForms.get(definition.key)!.setting_value"
+                            type="number"
+                            step="any"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <input
+                            v-else-if="definition.type === 'boolean'"
+                            :id="`setting-${definition.key}`"
+                            v-model="settingForms.get(definition.key)!.setting_value"
+                            type="checkbox"
+                            class="mt-1 h-4 w-4 rounded border-slate-300"
+                        />
+                        <input
+                            v-else
+                            :id="`setting-${definition.key}`"
+                            v-model="settingForms.get(definition.key)!.setting_value"
+                            type="text"
+                            maxlength="255"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="definition.hint" class="mt-1 text-xs text-slate-500">
+                            {{ definition.hint }}
+                        </p>
                         <p
-                            v-if="settingForm.errors.setting_value"
+                            v-if="settingForms.get(definition.key)!.errors.setting_value"
                             class="mt-1 text-sm text-red-600"
                         >
-                            {{ settingForm.errors.setting_value }}
+                            {{ settingForms.get(definition.key)!.errors.setting_value }}
+                        </p>
+                        <p
+                            v-if="settingForms.get(definition.key)!.errors.setting_key"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ settingForms.get(definition.key)!.errors.setting_key }}
                         </p>
                     </div>
                     <button
                         type="submit"
-                        :disabled="settingForm.processing"
+                        :disabled="settingForms.get(definition.key)!.processing"
                         class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                         {{ $t("business.set_setting") }}

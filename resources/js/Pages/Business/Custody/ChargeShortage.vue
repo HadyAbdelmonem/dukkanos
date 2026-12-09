@@ -4,9 +4,12 @@
 // variance that were never charged appear here, each with
 // its loss-value cap. The charge needs a reason and a second
 // member's approval — never the maker's.
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
 interface EmployeeOption {
     id: number;
@@ -39,6 +42,16 @@ const form = useForm({
         reason: "",
     },
 });
+
+const candidateOptions = computed(() =>
+    props.candidates.map((candidate) => ({
+        id: String(candidate.stock_count_line_id),
+        label: `${candidate.count_number} · ${candidate.product.name ?? ""} · ${candidate.loss_value}`,
+    })),
+);
+const employeeOptions = computed(() =>
+    props.employees.map((employee) => ({ id: String(employee.id), label: employee.name })),
+);
 
 const selected = (): Candidate | undefined =>
     props.candidates.find(
@@ -124,20 +137,11 @@ const submit = (): void => {
                     <label class="block text-xs text-slate-500">{{
                         $t("custody.count_line")
                     }}</label>
-                    <select
+                    <SearchSelect
                         v-model="form.stock_count_line_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                    >
-                        <option value="">—</option>
-                        <option
-                            v-for="candidate in props.candidates"
-                            :key="candidate.stock_count_line_id"
-                            :value="candidate.stock_count_line_id"
-                        >
-                            {{ candidate.count_number }} · {{ candidate.product.name }} ·
-                            {{ candidate.loss_value }}
-                        </option>
-                    </select>
+                        :options="candidateOptions"
+                        class="mt-1"
+                    />
                     <p v-if="form.errors.stock_count_line_id" class="mt-1 text-xs text-red-600">
                         {{ form.errors.stock_count_line_id }}
                     </p>
@@ -148,19 +152,11 @@ const submit = (): void => {
                 </div>
                 <div>
                     <label class="block text-xs text-slate-500">{{ $t("custody.employee") }}</label>
-                    <select
+                    <SearchSelect
                         v-model="form.employee_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                    >
-                        <option value="">—</option>
-                        <option
-                            v-for="employee in props.employees"
-                            :key="employee.id"
-                            :value="employee.id"
-                        >
-                            {{ employee.name }}
-                        </option>
-                    </select>
+                        :options="employeeOptions"
+                        class="mt-1"
+                    />
                     <p v-if="form.errors.employee_id" class="mt-1 text-xs text-red-600">
                         {{ form.errors.employee_id }}
                     </p>
@@ -201,6 +197,7 @@ const submit = (): void => {
                                 type="email"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                             />
+                            <FieldError :message="form.errors['approval.approver_email']" />
                         </div>
                         <div>
                             <label class="block text-xs text-slate-500">{{
@@ -211,6 +208,7 @@ const submit = (): void => {
                                 type="password"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                             />
+                            <FieldError :message="form.errors['approval.approver_password']" />
                         </div>
                         <div>
                             <label class="block text-xs text-slate-500">{{
@@ -221,6 +219,7 @@ const submit = (): void => {
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                             />
+                            <FieldError :message="form.errors['approval.reason']" />
                         </div>
                         <p v-if="form.errors.approval" class="text-xs text-red-600">
                             {{ form.errors.approval }}

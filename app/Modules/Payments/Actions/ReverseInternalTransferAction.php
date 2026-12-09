@@ -38,6 +38,7 @@ final class ReverseInternalTransferAction extends Action
         /** @var InternalTransfer $transfer */
         /** @var User $actor */
         [$business, $transfer, $actor] = $args;
+        $reason = $args[3] ?? null;
 
         if ((int) $transfer->business_id !== (int) $business->getKey()) {
             throw ValidationException::withMessages([
@@ -51,7 +52,7 @@ final class ReverseInternalTransferAction extends Action
             ]);
         }
 
-        return DB::transaction(function () use ($business, $transfer, $actor): InternalTransfer {
+        return DB::transaction(function () use ($business, $transfer, $actor, $reason): InternalTransfer {
             $from = CashAccount::query()->findOrFail($transfer->from_account_id);
             $to = CashAccount::query()->findOrFail($transfer->to_account_id);
             $fromMethod = PaymentPostingService::methodKeyFor($from);
@@ -152,6 +153,7 @@ final class ReverseInternalTransferAction extends Action
             $transfer->update([
                 'status' => InternalTransfer::STATUS_REVERSED,
                 'reversed_by_id' => $reversal->getKey(),
+                'reversal_reason' => $reason,
             ]);
 
             return $reversal;

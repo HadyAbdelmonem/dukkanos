@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -39,7 +41,26 @@ const props = defineProps<{
         prev_page_url: string | null;
         next_page_url: string | null;
     };
+    filters: { direction: string | null; date_from: string | null; date_to: string | null };
 }>();
+
+const filters = reactive({
+    direction: props.filters.direction ?? "",
+    date_from: props.filters.date_from ?? "",
+    date_to: props.filters.date_to ?? "",
+});
+
+function applyFilters(): void {
+    router.get(
+        `/businesses/${props.business.id}/cash-accounts/${props.account.id}/movements`,
+        filters,
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+}
+
+function printStatement(): void {
+    window.print();
+}
 </script>
 
 <template>
@@ -54,7 +75,56 @@ const props = defineProps<{
                     {{ $t("cash_account_movements.balance") }}: {{ props.account.balance }}
                     {{ props.account.currency }}
                 </p>
+                <button
+                    type="button"
+                    class="no-print mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"
+                    @click="printStatement"
+                >
+                    {{ $t("cash_account_movements.print_statement") }}
+                </button>
             </div>
+
+            <form
+                class="no-print flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyFilters"
+            >
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_account_movements.period_from") }}
+                    <input
+                        v-model="filters.date_from"
+                        type="date"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_account_movements.period_to") }}
+                    <input
+                        v-model="filters.date_to"
+                        type="date"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm text-slate-600">
+                    {{ $t("cash_account_movements.direction") }}
+                    <select
+                        v-model="filters.direction"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5"
+                        @change="applyFilters"
+                    >
+                        <option value="">{{ $t("cash_account_movements.all_directions") }}</option>
+                        <option value="in">{{ $t("cash_account_movements.direction_in") }}</option>
+                        <option value="out">
+                            {{ $t("cash_account_movements.direction_out") }}
+                        </option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+            </form>
 
             <EmptyState
                 v-if="props.movements.data.length === 0"

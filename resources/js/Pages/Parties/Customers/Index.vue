@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link, router, useForm } from "@inertiajs/vue3";
-import { reactive, ref } from "vue";
+import { reactive, ref, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import Pagination from "../../../Components/Pagination.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // Customers list (F5.1): search + group/status
 // filters, paginated.
@@ -14,8 +15,12 @@ const props = defineProps<{
             code: string;
             name: string;
             phone: string | null;
+            email: string | null;
             status: string;
             is_walk_in: boolean;
+            credit_limit: string;
+            balance: string;
+            overdue: string;
             group: { name_ar: string } | null;
         }[];
         links: { url: string | null; label: string; active: boolean }[];
@@ -25,6 +30,7 @@ const props = defineProps<{
     };
     groups: { id: number; name_ar: string; is_active: boolean }[];
     filters: { group_id?: string; status?: string; q?: string };
+    canManage: boolean;
 }>();
 
 const filters = reactive({
@@ -36,9 +42,20 @@ const filters = reactive({
 function applyFilters(): void {
     router.get(`/businesses/${props.business.id}/parties/customers`, filters, {
         preserveState: true,
+        preserveScroll: true,
         replace: true,
     });
 }
+
+// Live search (Batch B): debounced typing, filters preserved.
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+    () => filters.q,
+    () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyFilters, 300);
+    },
+);
 
 // Bulk edit (F12.8): select customers (never the walk-in), set the
 // fields to change, apply once. Empty fields are left unchanged.
@@ -73,8 +90,17 @@ function applyBulk(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("parties.customers") }}</h1>
+                <Link
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/parties/customers/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("parties.create_customer") }}
+                </Link>
             </div>
 
             <form
@@ -90,6 +116,7 @@ function applyBulk(): void {
                             id="group_id"
                             v-model="filters.group_id"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @change="applyFilters"
                         >
                             <option value="">{{ $t("app.none") }}</option>
                             <option v-for="group in props.groups" :key="group.id" :value="group.id">
@@ -105,6 +132,7 @@ function applyBulk(): void {
                             id="status"
                             v-model="filters.status"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @change="applyFilters"
                         >
                             <option value="">{{ $t("app.none") }}</option>
                             <option value="active">{{ $t("parties.customer_active") }}</option>
@@ -123,18 +151,12 @@ function applyBulk(): void {
                         />
                     </div>
                 </div>
-                <button
-                    type="submit"
-                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("app.actions.search") }}
-                </button>
             </form>
 
             <p class="text-sm text-slate-500">{{ props.customers.total }}</p>
 
             <form
-                v-if="selected.size > 0"
+                v-if="props.canManage && selected.size > 0"
                 class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="applyBulk"
             >
@@ -156,6 +178,9 @@ function applyBulk(): void {
                             {{ group.name_ar }}
                         </option>
                     </select>
+                    <p v-if="bulkForm.errors.group_id" class="mt-1 text-sm text-red-600">
+                        {{ bulkForm.errors.group_id }}
+                    </p>
                 </div>
                 <div>
                     <label for="bulk_credit_limit" class="block text-sm font-medium text-slate-700">
@@ -169,6 +194,9 @@ function applyBulk(): void {
                         step="0.01"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-32"
                     />
+                    <p v-if="bulkForm.errors.credit_limit" class="mt-1 text-sm text-red-600">
+                        {{ bulkForm.errors.credit_limit }}
+                    </p>
                 </div>
                 <div>
                     <label
@@ -185,6 +213,9 @@ function applyBulk(): void {
                         max="365"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-24"
                     />
+                    <p v-if="bulkForm.errors.payment_terms_days" class="mt-1 text-sm text-red-600">
+                        {{ bulkForm.errors.payment_terms_days }}
+                    </p>
                 </div>
                 <div>
                     <label for="bulk_status" class="block text-sm font-medium text-slate-700">
@@ -199,7 +230,13 @@ function applyBulk(): void {
                         <option value="active">{{ $t("parties.customer_active") }}</option>
                         <option value="blocked">{{ $t("parties.customer_blocked") }}</option>
                     </select>
+                    <p v-if="bulkForm.errors.status" class="mt-1 text-sm text-red-600">
+                        {{ bulkForm.errors.status }}
+                    </p>
                 </div>
+                <p v-if="bulkForm.errors.customer_ids" class="w-full text-sm text-red-600">
+                    {{ bulkForm.errors.customer_ids }}
+                </p>
                 <button
                     type="submit"
                     :disabled="bulkForm.processing"
@@ -209,13 +246,19 @@ function applyBulk(): void {
                 </button>
             </form>
 
-            <ul class="flex flex-col gap-2">
+            <EmptyState
+                v-if="props.customers.data.length === 0"
+                :title="$t('parties.no_customers')"
+            />
+
+            <ul v-else class="flex flex-col gap-2">
                 <li
                     v-for="customer in props.customers.data"
                     :key="customer.id"
                     class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     <input
+                        v-if="props.canManage"
                         type="checkbox"
                         :disabled="customer.is_walk_in"
                         :checked="selected.has(customer.id)"
@@ -237,10 +280,25 @@ function applyBulk(): void {
                         {{ $t("parties.customer_active") }}
                     </span>
                     <span
-                        v-else
+                        v-else-if="customer.status === 'archived'"
                         class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                     >
+                        {{ $t("parties.customer_archived") }}
+                    </span>
+                    <span
+                        v-else
+                        class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800"
+                    >
                         {{ $t("parties.customer_blocked") }}
+                    </span>
+                    <span class="text-slate-600">
+                        {{ $t("parties.current_balance") }}: {{ customer.balance }}
+                    </span>
+                    <span class="text-slate-600">
+                        {{ $t("parties.customer_credit_limit") }}: {{ customer.credit_limit }}
+                    </span>
+                    <span class="text-slate-600">
+                        {{ $t("parties.overdue_amount") }}: {{ customer.overdue }}
                     </span>
                     <span v-if="customer.is_walk_in" class="text-slate-500">
                         ({{ $t("parties.walk_in_customer") }})

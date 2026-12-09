@@ -94,7 +94,7 @@ final class RoleTemplates
             ],
             'members.manage' => [
                 'scope' => 'tenant',
-                'description' => 'Suspend, reactivate, or remove members.',
+                'description' => 'Edit member role/scope, suspend, reactivate, or remove members.',
             ],
             'roles.view' => [
                 'scope' => 'tenant',

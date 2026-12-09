@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Accounting\Support\PostingMatrix;
+use App\Modules\Accounting\Support\SystemAccountRole;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -42,6 +43,8 @@ final class PostingMatrixController extends Controller
                 'name_ar' => $row['name_ar'],
                 'debit_role' => $row['debit'],
                 'credit_role' => $row['credit'],
+                'debit_role_name' => $row['debit'] === null ? null : (SystemAccountRole::find($row['debit'])['name_ar'] ?? $row['debit']),
+                'credit_role_name' => $row['credit'] === null ? null : (SystemAccountRole::find($row['credit'])['name_ar'] ?? $row['credit']),
                 'debit_account' => $debit === null ? null : ['code' => $debit->code, 'name_ar' => $debit->name_ar],
                 'credit_account' => $credit === null ? null : ['code' => $credit->code, 'name_ar' => $credit->name_ar],
             ];

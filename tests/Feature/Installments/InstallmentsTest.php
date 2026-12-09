@@ -10,6 +10,7 @@ use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Alert;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Services\AlertEvaluationService;
 use App\Modules\Business\Services\ReportService;
 use App\Modules\Business\Support\RoleTemplates;
@@ -650,4 +651,143 @@ test('the installments gate blocks the cashier and tenant isolation holds', func
     // Another business's owner sees nothing here.
     actingAsOwner();
     get("/businesses/{$business->getKey()}/installments/{$plan->getKey()}")->assertNotFound();
+});
+
+test('collecting one installment row posts a payment, movement and journal and updates balances', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = insBusiness();
+    insBuy($business, $owner, $warehouse, $product, $piece);
+    $invoice = insPostedInvoice($business, $customer, $warehouse, $product, $piece);
+    $plan = insCreatePlan($business, $invoice, ['installment_count' => 4, 'start_date' => '2026-12-01']);
+    $row = $plan->rows()->orderBy('number')->firstOrFail();
+    $account = insAccount($business, CashAccount::TYPE_CASHBOX);
+
+    post("/businesses/{$business->getKey()}/installments/{$plan->getKey()}/rows/{$row->getKey()}/collect", [
+        'amount' => '25.0000',
+        'payment_method_id' => insMethod($business, 'cash')->getKey(),
+        'cash_account_id' => $account->getKey(),
+    ])->assertRedirect();
+
+    $payment = Payment::query()->where('business_id', $business->getKey())->latest('id')->firstOrFail();
+    expect((string) $payment->total_amount)->toBe('25.0000')
+        ->and($payment->allocations()->where('allocatable_type', 'installment')
+            ->where('allocatable_id', (string) $row->getKey())
+            ->where('status', 'active')->exists())->toBeTrue()
+        ->and(CashAccountMovement::query()
+            ->where('business_id', $business->getKey())
+            ->where('cash_account_id', $account->getKey())
+            ->where('source_type', 'payment')
+            ->where('source_id', $payment->getKey())
+            ->where('direction', 'in')->exists())->toBeTrue()
+        ->and(JournalEntry::query()
+            ->where('business_id', $business->getKey())
+            ->where('source_type', 'payment')
+            ->where('source_id', $payment->getKey())
+            ->where('status', JournalEntry::STATUS_POSTED)->exists())->toBeTrue()
+        ->and((string) CashAccountMovement::query()
+            ->where('source_type', 'payment')->where('source_id', $payment->getKey())
+            ->value('signed_amount'))->toBe('25.0000')
+        ->and($row->fresh()->status)->toBe(InstallmentRow::STATUS_PAID);
+
+    get("/businesses/{$business->getKey()}/installments/{$plan->getKey()}")->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('rows.0.status', 'paid')
+            ->where('rows.0.paid_amount', '25.0000')
+            ->where('rows.0.outstanding_amount', '0.0000')
+            ->where('plan.remaining_amount', '75.0000'));
+});
+
+test('partial collection of one installment row leaves it partial', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = insBusiness();
+    insBuy($business, $owner, $warehouse, $product, $piece);
+    $invoice = insPostedInvoice($business, $customer, $warehouse, $product, $piece);
+    $plan = insCreatePlan($business, $invoice, ['installment_count' => 4, 'start_date' => '2026-12-01']);
+    $row = $plan->rows()->orderBy('number')->firstOrFail();
+
+    post("/businesses/{$business->getKey()}/installments/{$plan->getKey()}/rows/{$row->getKey()}/collect", [
+        'amount' => '10.0000',
+        'payment_method_id' => insMethod($business, 'cash')->getKey(),
+        'cash_account_id' => insAccount($business, CashAccount::TYPE_CASHBOX)->getKey(),
+    ])->assertRedirect();
+
+    expect($row->fresh()->status)->toBe(InstallmentRow::STATUS_PARTIAL);
+    get("/businesses/{$business->getKey()}/installments/{$plan->getKey()}")->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('rows.0.outstanding_amount', '15.0000')
+            ->where('plan.remaining_amount', '90.0000'));
+});
+
+test('collecting more than the row outstanding or on a closed plan is refused', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = insBusiness();
+    insBuy($business, $owner, $warehouse, $product, $piece);
+    $invoice = insPostedInvoice($business, $customer, $warehouse, $product, $piece);
+    $plan = insCreatePlan($business, $invoice, ['installment_count' => 4, 'start_date' => '2026-12-01']);
+    $row = $plan->rows()->orderBy('number')->firstOrFail();
+    $payload = [
+        'payment_method_id' => insMethod($business, 'cash')->getKey(),
+        'cash_account_id' => insAccount($business, CashAccount::TYPE_CASHBOX)->getKey(),
+    ];
+
+    postJson("/businesses/{$business->getKey()}/installments/{$plan->getKey()}/rows/{$row->getKey()}/collect",
+        array_merge($payload, ['amount' => '25.0100']))->assertStatus(422)
+        ->assertJsonValidationErrors('amount');
+    expect(Payment::query()->where('business_id', $business->getKey())->count())->toBe(0);
+
+    patch("/businesses/{$business->getKey()}/installments/{$plan->getKey()}/cancel")->assertRedirect();
+    postJson("/businesses/{$business->getKey()}/installments/{$plan->getKey()}/rows/{$row->getKey()}/collect",
+        array_merge($payload, ['amount' => '25.0000']))->assertStatus(422)
+        ->assertJsonValidationErrors('amount');
+    expect(Payment::query()->where('business_id', $business->getKey())->count())->toBe(0);
+});
+
+test('the cashier cannot collect an installment row', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = insBusiness();
+    insBuy($business, $owner, $warehouse, $product, $piece);
+    $invoice = insPostedInvoice($business, $customer, $warehouse, $product, $piece);
+    $plan = insCreatePlan($business, $invoice);
+    $row = $plan->rows()->orderBy('number')->firstOrFail();
+
+    actingAs($cashier);
+    post("/businesses/{$business->getKey()}/installments/{$plan->getKey()}/rows/{$row->getKey()}/collect", [
+        'amount' => '25.0000',
+        'payment_method_id' => insMethod($business, 'cash')->getKey(),
+        'cash_account_id' => insAccount($business, CashAccount::TYPE_CASHBOX)->getKey(),
+    ])->assertForbidden();
+});
+
+test('the installments index paginates, searches, filters overdue and shows the next installment', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = insBusiness();
+    insBuy($business, $owner, $warehouse, $product, $piece);
+    $invoice = insPostedInvoice($business, $customer, $warehouse, $product, $piece);
+    // Rows due from 2026-11-01: the first is overdue at 2026-12-05.
+    insCreatePlan($business, $invoice, ['installment_count' => 4, 'start_date' => '2026-10-01']);
+
+    get("/businesses/{$business->getKey()}/installments")->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('plans.data.0.remaining_amount', '100.0000')
+            ->where('plans.data.0.next_installment.amount', '25.0000')
+            ->where('plans.data.0.next_installment.due_date', '2026-11-01')
+            ->where('canCreate', true)
+            ->has('plans.links'));
+
+    get("/businesses/{$business->getKey()}/installments?overdue=1")->assertOk()
+        ->assertInertia(fn ($page) => $page->has('plans.data', 1));
+    get("/businesses/{$business->getKey()}/installments?status=completed")->assertOk()
+        ->assertInertia(fn ($page) => $page->has('plans.data', 0));
+    get("/businesses/{$business->getKey()}/installments?q=".urlencode((string) $invoice->document_number))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('plans.data', 1));
+    get("/businesses/{$business->getKey()}/installments?q=no-such-customer")->assertOk()
+        ->assertInertia(fn ($page) => $page->has('plans.data', 0));
+});
+
+test('the invoice search finds posted invoices by number or customer with a balance', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $piece, $warehouse, $customer] = insBusiness();
+    insBuy($business, $owner, $warehouse, $product, $piece);
+    $invoice = insPostedInvoice($business, $customer, $warehouse, $product, $piece);
+
+    get("/businesses/{$business->getKey()}/installments/invoice-search?q=".urlencode((string) $invoice->document_number))
+        ->assertOk()
+        ->assertJsonPath('invoices.0.id', (int) $invoice->getKey())
+        ->assertJsonPath('invoices.0.outstanding_amount', '100.0000');
+    get("/businesses/{$business->getKey()}/installments/invoice-search?q=no-match")
+        ->assertOk()->assertJsonPath('invoices', []);
 });

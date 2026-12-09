@@ -62,6 +62,13 @@ return Application::configure(basePath: dirname(__DIR__))
             if (in_array($status, [403, 404, 419, 500], true)) {
                 return Inertia::render("Errors/{$status}", [
                     'status' => $status,
+                    // The F12.13 request id (also the X-Request-Id
+                    // response header and the log context), shown on
+                    // the 500 page so support can find the log lines.
+                    // It is an opaque id only — no internals leak.
+                    'requestId' => $status === 500
+                        ? $request->attributes->get('request_id')
+                        : null,
                 ])->toResponse($request)->setStatusCode($status);
             }
 

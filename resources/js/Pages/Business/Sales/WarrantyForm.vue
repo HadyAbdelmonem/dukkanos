@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 
 // Warranty form (F8.15): register a card
 // from a posted invoice line. Pick the
@@ -65,9 +66,15 @@ async function fetchLines(invoiceId: number): Promise<void> {
     }
 }
 
-function onInvoiceChange(event: Event): void {
-    const id = Number((event.target as HTMLSelectElement).value);
-    selectedInvoiceId.value = id === 0 ? null : id;
+const selectedInvoice = computed(
+    () => props.invoices.find((row) => row.id === selectedInvoiceId.value) ?? null,
+);
+const selectedLine = computed(
+    () => invoiceLines.value.find((line) => line.id === form.sales_invoice_line_id) ?? null,
+);
+
+function onInvoiceChange(id: number | null): void {
+    selectedInvoiceId.value = id;
     if (selectedInvoiceId.value !== null) {
         const invoice = props.invoices.find((row) => row.id === selectedInvoiceId.value);
         if (invoice?.posted_at) {
@@ -95,22 +102,22 @@ function submit(): void {
                 @submit.prevent="submit"
             >
                 <SalesFormErrors :errors="form.errors" />
-                <label class="flex flex-col gap-1 text-sm">
+                <div class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.invoice") }}
-                    <select
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        @change="onInvoiceChange"
-                    >
-                        <option value="0">{{ $t("warranty.choose_invoice") }}</option>
-                        <option
-                            v-for="invoice in props.invoices"
-                            :key="invoice.id"
-                            :value="invoice.id"
-                        >
-                            {{ invoice.document_number }} — {{ invoice.customer_name ?? "" }}
-                        </option>
-                    </select>
-                </label>
+                    <SalesEntitySearch
+                        :model-value="selectedInvoiceId"
+                        allow-clear
+                        :placeholder="$t('sales.invoice_search_placeholder')"
+                        :options="
+                            props.invoices.map((invoice) => ({
+                                id: invoice.id,
+                                label: invoice.document_number,
+                                sublabel: invoice.customer_name,
+                            }))
+                        "
+                        @update:model-value="onInvoiceChange"
+                    />
+                </div>
 
                 <label v-if="selectedInvoiceId !== null" class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.choose_line") }}
@@ -129,6 +136,27 @@ function submit(): void {
                     </select>
                 </label>
                 <p v-if="linesError !== null" class="text-sm text-red-600">{{ linesError }}</p>
+                <p v-if="form.errors.sales_invoice_line_id" class="text-sm text-red-600">
+                    {{ form.errors.sales_invoice_line_id }}
+                </p>
+                <div
+                    v-if="selectedInvoice !== null"
+                    class="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm"
+                >
+                    <p>
+                        {{ $t("sales.selected_customer") }}:
+                        <strong>{{ selectedInvoice.customer_name ?? "—" }}</strong>
+                        · {{ $t("warranty.invoice") }}: {{ selectedInvoice.document_number }}
+                    </p>
+                    <p v-if="selectedLine !== null">
+                        {{ $t("sales.selected_product") }}:
+                        <strong>{{ selectedLine.product?.name_ar ?? "—" }}</strong>
+                        <span v-if="selectedLine.product?.sku">
+                            ({{ selectedLine.product.sku }})
+                        </span>
+                        · {{ selectedLine.unit_quantity }} {{ selectedLine.unit?.name_ar ?? "" }}
+                    </p>
+                </div>
 
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.serial_number") }}
@@ -137,6 +165,9 @@ function submit(): void {
                         type="text"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span v-if="form.errors.serial_number" class="text-sm text-red-600">{{
+                        form.errors.serial_number
+                    }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.lot_number") }}
@@ -145,6 +176,9 @@ function submit(): void {
                         type="text"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span v-if="form.errors.lot_number" class="text-sm text-red-600">{{
+                        form.errors.lot_number
+                    }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_start_date") }}
@@ -153,6 +187,9 @@ function submit(): void {
                         type="date"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span v-if="form.errors.coverage_start_date" class="text-sm text-red-600">{{
+                        form.errors.coverage_start_date
+                    }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_end_date") }}
@@ -161,6 +198,9 @@ function submit(): void {
                         type="date"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <span v-if="form.errors.coverage_end_date" class="text-sm text-red-600">{{
+                        form.errors.coverage_end_date
+                    }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.terms") }}
@@ -169,17 +209,10 @@ function submit(): void {
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="3"
                     ></textarea>
+                    <span v-if="form.errors.terms" class="text-sm text-red-600">{{
+                        form.errors.terms
+                    }}</span>
                 </label>
-
-                <div v-if="form.errors.sales_invoice_line_id" class="text-sm text-red-600">
-                    {{ form.errors.sales_invoice_line_id }}
-                </div>
-                <div v-if="form.errors.serial_number" class="text-sm text-red-600">
-                    {{ form.errors.serial_number }}
-                </div>
-                <div v-if="form.errors.coverage_end_date" class="text-sm text-red-600">
-                    {{ form.errors.coverage_end_date }}
-                </div>
 
                 <button
                     type="submit"

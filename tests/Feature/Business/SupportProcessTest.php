@@ -109,7 +109,7 @@ it('files a bug report with the diagnostics captured', function () {
         ->assertInertia(fn ($page) => $page
             ->component('Business/Support/Index')
             ->where('canManage', true)
-            ->has('reports', 1));
+            ->has('reports.data', 1));
 });
 
 it('keeps the queue tenant-isolated and hidden from the cashier', function () {
@@ -126,7 +126,7 @@ it('keeps the queue tenant-isolated and hidden from the cashier', function () {
         ->assertInertia(fn ($page) => $page
             ->component('Business/Support/Index')
             ->where('canManage', true)
-            ->has('reports', 0));
+            ->has('reports.data', 0));
 
     // The cashier sees the form but no queue.
     actingAs($cashier);
@@ -136,7 +136,7 @@ it('keeps the queue tenant-isolated and hidden from the cashier', function () {
         ->assertInertia(fn ($page) => $page
             ->component('Business/Support/Index')
             ->where('canManage', false)
-            ->has('reports', 0));
+            ->has('reports.data', 0));
 });
 
 it('moves a report through the status workflow', function () {

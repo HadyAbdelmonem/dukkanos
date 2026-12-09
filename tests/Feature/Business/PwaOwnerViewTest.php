@@ -246,7 +246,7 @@ test('the mobile home exposes no write except the transfer approve', function ()
 test('the app shell links the manifest and registers the worker', function (): void {
     [$business] = pwaBusiness();
 
-    get('/')
+    get('/businesses')
         ->assertOk()
         ->assertSee('manifest.webmanifest')
         ->assertSee('serviceWorker.register');

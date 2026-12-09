@@ -3,6 +3,9 @@
 // effectiveness, and the kept/broken promise list. All computed
 // from the ledger; nothing here is stored.
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
+import { money, dateOnly } from "../../../Components/Sales/salesFormat";
 
 interface Bucket {
     total: string;
@@ -20,6 +23,7 @@ interface PromiseRow {
 
 const props = defineProps<{
     business: { id: number; name: string };
+    currency: string;
     overdueByAge: Record<string, Bucket>;
     effectiveness: {
         promises_kept: number;
@@ -28,7 +32,10 @@ const props = defineProps<{
         promises_broken_amount: string;
         collected: string;
     };
-    promises: PromiseRow[];
+    promises: {
+        data: PromiseRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
     filters: { from?: string; to?: string };
 }>();
 
@@ -46,12 +53,21 @@ const bucketLabel = (bucket: string): string => {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <div class="flex items-center justify-between gap-4">
                     <h1 class="text-2xl font-bold">{{ $t("collections.reports") }}</h1>
-                    <a
-                        :href="`/businesses/${props.business.id}/collections`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
-                    >
-                        {{ $t("collections.worklist") }}
-                    </a>
+                    <div class="flex gap-2">
+                        <button
+                            type="button"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium print:hidden"
+                            onclick="window.print()"
+                        >
+                            {{ $t("collections.print") }}
+                        </button>
+                        <a
+                            :href="`/businesses/${props.business.id}/collections`"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium"
+                        >
+                            {{ $t("collections.worklist") }}
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -70,7 +86,7 @@ const bucketLabel = (bucket: string): string => {
                         {{ $t("collections.invoice_count") }}
                     </span>
                     <span class="font-bold">{{
-                        props.overdueByAge[bucket]?.total ?? "0.0000"
+                        money(props.overdueByAge[bucket]?.total ?? "0.0000", props.currency)
                     }}</span>
                 </div>
             </div>
@@ -98,6 +114,9 @@ const bucketLabel = (bucket: string): string => {
                         class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                     />
                 </div>
+                <p class="col-span-2 text-xs text-slate-500">
+                    {{ $t("collections.date_filter_scope") }}
+                </p>
                 <div class="col-span-2">
                     <button
                         type="submit"
@@ -114,34 +133,42 @@ const bucketLabel = (bucket: string): string => {
                     <p>
                         {{ $t("collections.promises_kept") }}:
                         <strong>{{ props.effectiveness.promises_kept }}</strong>
-                        ({{ props.effectiveness.promises_kept_amount }})
+                        ({{ money(props.effectiveness.promises_kept_amount, props.currency) }})
                     </p>
                     <p>
                         {{ $t("collections.promises_broken") }}:
                         <strong>{{ props.effectiveness.promises_broken }}</strong>
-                        ({{ props.effectiveness.promises_broken_amount }})
+                        ({{ money(props.effectiveness.promises_broken_amount, props.currency) }})
                     </p>
                     <p class="col-span-2">
                         {{ $t("collections.collected") }}:
-                        <strong>{{ props.effectiveness.collected }}</strong>
+                        <strong>{{ money(props.effectiveness.collected, props.currency) }}</strong>
                     </p>
                 </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 class="text-base font-semibold">{{ $t("collections.promises") }}</h2>
+                <EmptyState
+                    v-if="props.promises.data.length === 0"
+                    :title="$t('collections.no_promises')"
+                />
                 <div
-                    v-for="promise in props.promises"
+                    v-for="promise in props.promises.data"
                     :key="promise.id"
                     class="mt-2 flex items-center justify-between gap-4 border-t border-slate-100 pt-2 text-sm"
                 >
                     <span>{{ promise.customer?.name ?? "—" }}</span>
                     <span>
-                        {{ promise.amount }} · {{ promise.promised_date }}
+                        {{ money(promise.amount, props.currency) }} ·
+                        {{ dateOnly(promise.promised_date) }}
                         <span class="text-slate-500">
                             ({{ $t(`collections.${promise.status}`) }})
                         </span>
                     </span>
+                </div>
+                <div class="mt-4">
+                    <Pagination :links="props.promises.links" />
                 </div>
             </div>
         </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useForm } from "@inertiajs/vue3";
+import { Link, useForm } from "@inertiajs/vue3";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Opening balances wizard (F4.6): one amount
@@ -23,7 +24,7 @@ const props = defineProps<{
     }[];
 }>();
 
-type OtherLine = { gl_account_id: string; side: string; amount: string };
+type OtherLine = { gl_account_id: number | string; side: string; amount: string };
 
 const form = useForm({
     posted_at: new Date().toISOString().slice(0, 10),
@@ -77,6 +78,34 @@ function removeOtherLine(index: number): void {
     form.other_lines.splice(index, 1);
 }
 
+const accountOptions = computed(() =>
+    props.accounts
+        .filter((a) => a.is_active)
+        .map((a) => ({ id: a.id, label: `${a.code} — ${a.name_ar}` })),
+);
+
+// A category with an amount but no mapped account (or an
+// unmapped equity plug) will be refused by the backend —
+// block saving in the UI with the explanation instead.
+const unmappedBlocking = computed(() => {
+    const plugUnmapped = mappingFor("opening_balance_equity")?.account == null;
+    if (plugUnmapped && plug.value > 0) {
+        return true;
+    }
+    return categories.some(
+        (category) =>
+            num(form.balances[category.key]) > 0 && mappingFor(category.key)?.account == null,
+    );
+});
+
+function balanceError(key: string): string | undefined {
+    return (form.errors as Record<string, string>)[`balances.${key}`];
+}
+
+function otherLineError(index: number, field: string): string | undefined {
+    return (form.errors as Record<string, string>)[`other_lines.${index}.${field}`];
+}
+
 function mappingFor(role: string) {
     return props.mappings.find((m) => m.role === role);
 }
@@ -96,8 +125,16 @@ function submit(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("accounting.opening_balances") }}</h1>
+                <Link
+                    :href="`/businesses/${props.business.id}/accounting/opening-balances/import`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("accounting.opening_import_link") }}
+                </Link>
             </div>
 
             <form
@@ -146,6 +183,9 @@ function submit(): void {
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <div v-if="balanceError(category.key)" class="mt-1 text-sm text-red-600">
+                            {{ balanceError(category.key) }}
+                        </div>
                     </div>
                 </div>
 
@@ -159,20 +199,17 @@ function submit(): void {
                         <label class="block text-sm font-medium text-slate-700">
                             {{ $t("accounting.chart_account") }}
                         </label>
-                        <select
+                        <SearchSelect
                             v-model="line.gl_account_id"
-                            required
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            :options="accountOptions"
+                            class="mt-1"
+                        />
+                        <div
+                            v-if="otherLineError(index, 'gl_account_id')"
+                            class="mt-1 text-sm text-red-600"
                         >
-                            <option value="">{{ $t("accounting.chart_of_accounts") }}</option>
-                            <option
-                                v-for="account in props.accounts.filter((a) => a.is_active)"
-                                :key="account.id"
-                                :value="account.id"
-                            >
-                                {{ account.code }} — {{ account.name_ar }}
-                            </option>
-                        </select>
+                            {{ otherLineError(index, "gl_account_id") }}
+                        </div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">
@@ -185,6 +222,9 @@ function submit(): void {
                             <option value="debit">{{ $t("accounting.debit") }}</option>
                             <option value="credit">{{ $t("accounting.credit") }}</option>
                         </select>
+                        <div v-if="otherLineError(index, 'side')" class="mt-1 text-sm text-red-600">
+                            {{ otherLineError(index, "side") }}
+                        </div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">
@@ -197,6 +237,12 @@ function submit(): void {
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <div
+                            v-if="otherLineError(index, 'amount')"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ otherLineError(index, "amount") }}
+                        </div>
                     </div>
                     <button
                         type="button"
@@ -224,10 +270,16 @@ function submit(): void {
                 <div v-if="form.errors.balances" class="text-sm text-red-600">
                     {{ form.errors.balances }}
                 </div>
+                <p
+                    v-if="unmappedBlocking"
+                    class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+                >
+                    {{ $t("accounting.opening_unmapped_block") }}
+                </p>
 
                 <button
                     type="submit"
-                    :disabled="form.processing"
+                    :disabled="form.processing || unmappedBlocking"
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("app.actions.save") }}

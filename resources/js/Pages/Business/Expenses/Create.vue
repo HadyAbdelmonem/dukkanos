@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
 // Create an expense (F9.3): the form asks for the category, the
 // incurred date, the total and the tax from the receipt. Creating
@@ -14,12 +16,15 @@ const props = defineProps<{
     branches: { id: number; name_ar: string }[];
     suppliers: { id: number; name: string }[];
     payAccounts: { id: number; name_ar: string; name_en: string; currency: string; type: string }[];
+    projects?: { id: number; code: string; name: string }[];
 }>();
 
 const form = useForm({
     gl_account_id: "",
     branch_id: "",
     supplier_id: "",
+    project_id: "",
+    attachment: null as File | null,
     total_amount: "",
     tax_amount: "",
     incurred_at: new Date().toISOString().slice(0, 10),
@@ -33,11 +38,31 @@ const form = useForm({
 
 const showPayNow = computed(() => form.pay_now_enabled);
 
+// Explained live net: total − tax (the accrual splits these).
+const netAmount = computed(() => (Number(form.total_amount) || 0) - (Number(form.tax_amount) || 0));
+const categoryOptions = computed(() =>
+    props.categories.map((category) => ({
+        id: String(category.id),
+        label: `${category.code} · ${category.name_ar}`,
+    })),
+);
+const supplierOptions = computed(() =>
+    props.suppliers.map((supplier) => ({ id: String(supplier.id), label: supplier.name })),
+);
+const projectOptions = computed(() =>
+    (props.projects ?? []).map((project) => ({
+        id: String(project.id),
+        label: `${project.code} · ${project.name}`,
+    })),
+);
+
 function submit() {
     form.transform((data) => ({
         gl_account_id: data.gl_account_id === "" ? null : Number(data.gl_account_id),
         branch_id: data.branch_id === "" ? null : Number(data.branch_id),
         supplier_id: data.supplier_id === "" ? null : Number(data.supplier_id),
+        project_id: data.project_id === "" ? null : Number(data.project_id),
+        attachment: data.attachment,
         total_amount: data.total_amount,
         tax_amount: data.tax_amount === "" ? null : data.tax_amount,
         incurred_at: data.incurred_at,
@@ -48,7 +73,7 @@ function submit() {
                   amount: data.pay_now.amount,
               }
             : null,
-    })).post(`/businesses/${props.business.id}/expenses`);
+    })).post(`/businesses/${props.business.id}/expenses`, { forceFormData: true });
 }
 </script>
 
@@ -67,21 +92,12 @@ function submit() {
                     <label for="gl_account_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("expenses.category") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="gl_account_id"
                         v-model="form.gl_account_id"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="" disabled>—</option>
-                        <option
-                            v-for="category in props.categories"
-                            :key="category.id"
-                            :value="category.id"
-                        >
-                            {{ category.code }} · {{ category.name_ar }}
-                        </option>
-                    </select>
+                        :options="categoryOptions"
+                        class="mt-1"
+                    />
                     <p v-if="form.errors.gl_account_id" class="mt-1 text-xs text-red-600">
                         {{ form.errors.gl_account_id }}
                     </p>
@@ -106,26 +122,33 @@ function submit() {
                                 {{ branch.name_ar }}
                             </option>
                         </select>
+                        <FieldError :message="form.errors.branch_id" />
                     </div>
                     <div>
                         <label for="supplier_id" class="block text-sm font-medium text-slate-700">
                             {{ $t("expenses.supplier") }}
                         </label>
-                        <select
+                        <SearchSelect
                             id="supplier_id"
                             v-model="form.supplier_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        >
-                            <option value="">—</option>
-                            <option
-                                v-for="supplier in props.suppliers"
-                                :key="supplier.id"
-                                :value="supplier.id"
-                            >
-                                {{ supplier.name }}
-                            </option>
-                        </select>
+                            :options="supplierOptions"
+                            class="mt-1"
+                        />
+                        <FieldError :message="form.errors.supplier_id" />
                     </div>
+                </div>
+
+                <div v-if="(props.projects ?? []).length > 0">
+                    <label for="project_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("expenses.project") }}
+                    </label>
+                    <SearchSelect
+                        id="project_id"
+                        v-model="form.project_id"
+                        :options="projectOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.project_id" />
                 </div>
 
                 <div class="grid grid-cols-3 gap-3">
@@ -179,6 +202,11 @@ function submit() {
                     </div>
                 </div>
 
+                <p class="text-sm text-slate-600">
+                    {{ $t("expenses.net_explained") }}: {{ netAmount.toFixed(2) }}
+                    {{ props.business.currency }}
+                </p>
+
                 <div>
                     <label for="notes" class="block text-sm font-medium text-slate-700">
                         {{ $t("expenses.notes") }}
@@ -189,6 +217,25 @@ function submit() {
                         rows="2"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.notes" />
+                </div>
+
+                <div>
+                    <label for="attachment" class="block text-sm font-medium text-slate-700">
+                        {{ $t("expenses.attachment") }}
+                    </label>
+                    <input
+                        id="attachment"
+                        type="file"
+                        class="mt-1 w-full text-sm"
+                        @change="
+                            (event) => {
+                                const target = event.target as HTMLInputElement;
+                                form.attachment = target.files?.[0] ?? null;
+                            }
+                        "
+                    />
+                    <FieldError :message="form.errors.attachment" />
                 </div>
 
                 <div class="rounded-lg border border-slate-200 p-3">
@@ -219,6 +266,7 @@ function submit() {
                                     {{ account.name_ar }} · {{ account.currency }}
                                 </option>
                             </select>
+                            <FieldError :message="form.errors['pay_now.cash_account_id']" />
                         </div>
                         <div>
                             <label

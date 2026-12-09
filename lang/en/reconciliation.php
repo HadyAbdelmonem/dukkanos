@@ -58,4 +58,7 @@ return [
     'exc_wrong_branch' => 'Journal branch differs from its document branch: :number',
     'exc_wrong_currency' => 'Cash movement in a currency different from its account',
     'as_of_future' => 'The as-of date cannot be in the future.',
+    'severity' => 'Severity',
+    'severity_error' => 'Error',
+    'severity_warning' => 'Warning',
 ];

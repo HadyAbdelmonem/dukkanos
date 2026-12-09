@@ -53,4 +53,11 @@ return [
     'employee' => 'Employee',
     'reference' => 'Reference',
     'method' => 'Method',
+    'print_statement' => 'Print statement',
+    'period_from' => 'From',
+    'period_to' => 'To',
+    'direction' => 'Direction',
+    'direction_in' => 'Inflow',
+    'direction_out' => 'Outflow',
+    'all_directions' => 'All directions',
 ];

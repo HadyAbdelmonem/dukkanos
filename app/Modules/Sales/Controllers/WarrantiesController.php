@@ -6,6 +6,8 @@ namespace App\Modules\Sales\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Parties\Models\Customer;
 use App\Modules\Sales\Actions\CreateWarrantyAction;
 use App\Modules\Sales\Actions\UpdateWarrantyAction;
 use App\Modules\Sales\Actions\VoidWarrantyAction;
@@ -47,6 +49,10 @@ final class WarrantiesController extends Controller
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
             ->when($request->query('expired') === '1', fn ($query) => $query->whereDate('coverage_end_date', '<', today()))
             ->when($request->query('expired') === '0', fn ($query) => $query->whereDate('coverage_end_date', '>=', today()))
+            ->when($request->query('customer_id'), fn ($query, $customerId) => $query->where('customer_id', (int) $customerId))
+            ->when($request->query('product_id'), fn ($query, $productId) => $query->where('product_id', (int) $productId))
+            ->when($request->query('expiry_from'), fn ($query, $from) => $query->whereDate('coverage_end_date', '>=', $from))
+            ->when($request->query('expiry_to'), fn ($query, $to) => $query->whereDate('coverage_end_date', '<=', $to))
             ->when($request->query('q'), function ($query, $q) {
                 $query->where(function ($inner) use ($q) {
                     $inner->where('warranty_number', 'like', '%'.$q.'%')
@@ -88,7 +94,9 @@ final class WarrantiesController extends Controller
         return Inertia::render('Business/Sales/Warranties', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
             'warranties' => $warranties,
-            'filters' => $request->only(['status', 'expired', 'q']),
+            'filters' => $request->only(['status', 'expired', 'q', 'customer_id', 'product_id', 'expiry_from', 'expiry_to']),
+            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone'])->all(),
+            'products' => Product::query()->where('business_id', $businessId)->orderBy('name_ar')->get(['id', 'name_ar', 'sku'])->all(),
             'statuses' => Warranty::STATUSES,
             'canManage' => Gate::allows('create', [Warranty::class, $businessModel]),
         ]);

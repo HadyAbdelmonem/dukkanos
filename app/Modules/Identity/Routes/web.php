@@ -61,6 +61,8 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password.change');
 
         Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
+        Route::post('/sessions/revoke-others', [SessionController::class, 'revokeOthers'])
+            ->name('sessions.revoke_others');
         Route::delete('/sessions/{session}', [SessionController::class, 'revoke'])
             ->name('sessions.revoke');
 

@@ -12,4 +12,10 @@ return [
     'empty_query' => 'Type a word to search the business products.',
     'sku' => 'SKU',
     'barcode' => 'Barcode',
+    'category' => 'Category',
+    'price' => 'Price',
+    'stock_available' => 'Available stock',
+    'status' => 'Status',
+    'status_active' => 'Active',
+    'status_archived' => 'Archived',
 ];

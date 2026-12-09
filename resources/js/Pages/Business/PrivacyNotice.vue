@@ -6,6 +6,7 @@ import AppLayout from "../../Layouts/AppLayout.vue";
 defineProps<{
     business: { id: number; name: string };
     retentionYears: number;
+    supportContact: { name: string | null; phone: string | null };
 }>();
 </script>
 
@@ -58,6 +59,28 @@ defineProps<{
                 <section class="flex flex-col gap-1">
                     <h2 class="text-base font-semibold">{{ $t("privacy.contact") }}</h2>
                     <p class="text-sm text-slate-600">{{ $t("privacy.contact_body") }}</p>
+                    <p
+                        v-if="supportContact.name || supportContact.phone"
+                        class="text-sm text-slate-600"
+                    >
+                        {{ supportContact.name }}
+                        <a
+                            v-if="supportContact.phone"
+                            :href="`tel:${supportContact.phone}`"
+                            class="font-medium text-cyan-700 hover:underline"
+                            dir="ltr"
+                        >
+                            {{ supportContact.phone }}
+                        </a>
+                    </p>
+                    <p class="text-sm">
+                        <a
+                            :href="`/businesses/${business.id}/support`"
+                            class="font-medium text-cyan-700 hover:underline"
+                        >
+                            {{ $t("privacy.contact_via_support") }}
+                        </a>
+                    </p>
                 </section>
             </div>
         </div>

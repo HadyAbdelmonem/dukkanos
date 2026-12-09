@@ -29,6 +29,7 @@ final class UpdatePaymentMethodRequest extends FormRequest
             'requires_attachment' => ['sometimes', 'boolean'],
             'split_eligible' => ['sometimes', 'boolean'],
             'is_manual_entry' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
             'branch_ids' => ['sometimes', 'nullable', 'array'],
             'branch_ids.*' => ['integer', 'exists:branches,id'],
             'allowed_account_ids' => ['sometimes', 'nullable', 'array'],

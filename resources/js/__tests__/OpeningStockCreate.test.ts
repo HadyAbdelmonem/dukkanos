@@ -4,7 +4,7 @@ import OpeningStockCreate from "../Pages/Business/Inventory/OpeningStockCreate.v
 
 // Opening stock wizard (F6.3): per-line warehouse +
 // product + quantity + unit cost, with a live total.
-// The product is picked from a list, not typed by id,
+// The product is picked by live search (Batch C),
 // and every field is labelled like the other pages.
 describe("Business/Inventory/OpeningStockCreate", () => {
     function mountPage() {
@@ -12,7 +12,6 @@ describe("Business/Inventory/OpeningStockCreate", () => {
             props: {
                 business: { id: 1, name: "Shop" },
                 warehouses: [{ id: 1, name: "المخزن الرئيسي" }],
-                products: [{ id: 5, name_ar: "لمبة LED", sku: "LED-9W" }],
             },
             global: {
                 mocks: { $t: (key: string) => key },
@@ -23,7 +22,7 @@ describe("Business/Inventory/OpeningStockCreate", () => {
         });
     }
 
-    it("labels every field and lists the products by name and SKU", () => {
+    it("labels every field and searches products live", () => {
         const wrapper = mountPage();
 
         expect(wrapper.text()).toContain("stock.opening_stock");
@@ -31,9 +30,8 @@ describe("Business/Inventory/OpeningStockCreate", () => {
         expect(wrapper.text()).toContain("stock.product");
         expect(wrapper.text()).toContain("stock.quantity");
         expect(wrapper.text()).toContain("stock.unit_cost");
-        expect(wrapper.text()).toContain("stock.choose_product");
-        expect(wrapper.text()).toContain("لمبة LED");
-        expect(wrapper.text()).toContain("LED-9W");
+        expect(wrapper.text()).toContain("stock.opening_total_value");
+        expect(wrapper.find("input[placeholder='stock.product_search']").exists()).toBe(true);
         expect(wrapper.find("select").exists()).toBe(true);
         expect(wrapper.findAll("input[type='number']").length).toBe(0);
     });
@@ -46,8 +44,9 @@ describe("Business/Inventory/OpeningStockCreate", () => {
         expect(addButton).toBeDefined();
         await addButton?.trigger("click");
 
-        // Two lines now: two product selects.
-        expect(wrapper.findAll("select").length).toBe(4);
+        // Two lines now: two warehouse selects + two search boxes.
+        expect(wrapper.findAll("select").length).toBe(2);
+        expect(wrapper.findAll("input[placeholder='stock.product_search']").length).toBe(2);
 
         const removeButton = wrapper
             .findAll("button")
@@ -55,6 +54,6 @@ describe("Business/Inventory/OpeningStockCreate", () => {
         expect(removeButton).toBeDefined();
         await removeButton?.trigger("click");
 
-        expect(wrapper.findAll("select").length).toBe(2);
+        expect(wrapper.findAll("select").length).toBe(1);
     });
 });

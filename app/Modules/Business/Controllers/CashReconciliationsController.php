@@ -15,6 +15,8 @@ use App\Modules\Business\Models\ReconciliationMatch;
 use App\Modules\Business\Services\DayCloseService;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -33,24 +35,40 @@ final class CashReconciliationsController
 {
     use ResolvesBusiness;
 
-    public function index(int $business, int $account): Response
+    public function index(int $business, int $account, Request $request): Response
     {
         $businessModel = self::accessibleBusiness($business);
         $accountModel = $this->accountFor($businessModel, $account);
 
         Gate::authorize('viewLedger', $accountModel);
 
+        // Batch C filters: status + reconciliation period.
+        $status = (string) $request->query('status', '');
+        $dateFrom = $this->parseDate($request->query('date_from'));
+        $dateTo = $this->parseDate($request->query('date_to'));
+
         $reconciliations = CashReconciliation::query()
             ->where('business_id', $businessModel->getKey())
             ->where('cash_account_id', $accountModel->getKey())
+            ->when(in_array($status, [CashReconciliation::STATUS_DRAFT, CashReconciliation::STATUS_COMPLETED], true),
+                fn ($query) => $query->where('status', $status))
+            ->when($dateFrom !== null, fn ($query) => $query->where('reconciliation_date', '>=', $dateFrom->toDateString()))
+            ->when($dateTo !== null, fn ($query) => $query->where('reconciliation_date', '<=', $dateTo->toDateString()))
             ->orderByDesc('reconciliation_date')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('Business/CashReconciliations/Index', [
             'business' => $businessModel,
             'account' => $accountModel,
             'reconciliations' => $reconciliations,
+            'filters' => [
+                'status' => in_array($status, [CashReconciliation::STATUS_DRAFT, CashReconciliation::STATUS_COMPLETED], true) ? $status : null,
+                'date_from' => $dateFrom?->toDateString(),
+                'date_to' => $dateTo?->toDateString(),
+            ],
+            'canReconcile' => Gate::allows('reconcile', $accountModel),
         ]);
     }
 
@@ -132,6 +150,7 @@ final class CashReconciliationsController
             'reconciliation' => $reconciliationModel,
             'movements' => $movements,
             'matched' => $matched,
+            'canReconcile' => Gate::allows('reconcile', $accountModel),
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($businessModel, $this->user(), 'cash_reconciliation', $reconciliationModel->getKey()),
         ]);
     }
@@ -185,5 +204,18 @@ final class CashReconciliationsController
             ->where('business_id', $business->getKey())
             ->where('cash_account_id', $account->getKey())
             ->findOrFail($reconciliation);
+    }
+
+    private function parseDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value, 'Africa/Cairo');
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 }

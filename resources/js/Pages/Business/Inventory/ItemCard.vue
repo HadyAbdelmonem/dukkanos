@@ -29,6 +29,7 @@ const props = defineProps<{
     from: string | null;
     to: string | null;
     movementType: string | null;
+    movementTypes: string[];
     card: { rows: CardRow[]; final_balance: string; final_valuation: string };
 }>();
 
@@ -48,6 +49,76 @@ function exportUrl(): string {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ props.product.name_ar }}</h1>
             </div>
+
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("stock.warehouse") }}
+                    <select
+                        name="warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("stock.all_warehouses") }}</option>
+                        <option
+                            v-for="warehouse in props.warehouses"
+                            :key="warehouse.id"
+                            :value="warehouse.id"
+                            :selected="props.warehouseId === warehouse.id"
+                        >
+                            {{ warehouse.name }}
+                        </option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.from") }}
+                    <input
+                        type="date"
+                        name="from"
+                        :value="props.from ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.to") }}
+                    <input
+                        type="date"
+                        name="to"
+                        :value="props.to ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("stock.movement_type") }}
+                    <select
+                        name="movement_type"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("sales.all") }}</option>
+                        <option
+                            v-for="type in props.movementTypes"
+                            :key="type"
+                            :value="type"
+                            :selected="props.movementType === type"
+                        >
+                            {{ $t(`stock.movement_types.${type}`) }}
+                        </option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("sales.filters") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/inventory/item-card/${props.product.id}`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("stock.clear_filters") }}
+                </a>
+            </form>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
                 <p>
@@ -102,6 +173,11 @@ function exportUrl(): string {
                         </tr>
                     </thead>
                     <tbody>
+                        <tr v-if="props.card.rows.length === 0">
+                            <td colspan="10" class="px-4 py-6 text-center text-slate-500">
+                                {{ $t("stock.no_results") }}
+                            </td>
+                        </tr>
                         <tr
                             v-for="row in props.card.rows"
                             :key="row.movement_id"
@@ -109,7 +185,9 @@ function exportUrl(): string {
                         >
                             <td class="px-4 py-2">{{ row.created_at }}</td>
                             <td class="px-4 py-2">{{ row.warehouse }}</td>
-                            <td class="px-4 py-2">{{ row.movement_type }}</td>
+                            <td class="px-4 py-2">
+                                {{ $t(`stock.movement_types.${row.movement_type}`) }}
+                            </td>
                             <td class="px-4 py-2">
                                 <Link
                                     v-if="row.source_url"

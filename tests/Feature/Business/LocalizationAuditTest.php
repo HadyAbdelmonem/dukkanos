@@ -182,11 +182,11 @@ test('buttons in layouts and ui components have text or an aria-label', function
 });
 
 test('html dir follows the locale: rtl for Arabic, ltr for English', function (): void {
-    get('/')->assertOk()->assertSee('dir="rtl"', false);
+    get('/login')->assertOk()->assertSee('dir="rtl"', false);
 
     post('/locale/en')->assertRedirect();
 
-    get('/')->assertOk()->assertSee('dir="ltr"', false);
+    get('/login')->assertOk()->assertSee('dir="ltr"', false);
 });
 
 /**

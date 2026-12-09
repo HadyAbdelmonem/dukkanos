@@ -7,9 +7,13 @@ namespace App\Modules\Payments\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
+use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
+use App\Modules\Business\Services\PermissionService;
+use App\Modules\Fx\Support\Currencies;
 use App\Modules\Payments\Actions\ApproveInternalTransferAction;
 use App\Modules\Payments\Actions\ConfirmInternalTransferReceiptAction;
 use App\Modules\Payments\Actions\CreateInternalTransferAction;
@@ -19,7 +23,10 @@ use App\Modules\Payments\Models\InternalTransfer;
 use App\Modules\Payments\Requests\StoreInternalTransferRequest;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,17 +42,55 @@ final class InternalTransfersController extends Controller
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function __construct(
+        private readonly PermissionService $permissions,
+    ) {}
+
+    public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
         Gate::authorize('viewAny', [InternalTransfer::class, $business]);
 
+        // Batch C: search (number/notes/account name) + status/
+        // account/period filters. The period reads the document
+        // date, falling back to the creation date for transfers
+        // recorded before transfer_date existed.
+        $search = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', '');
+        $accountId = $request->integer('account_id');
+        $dateFrom = $this->parseDate($request->query('date_from'));
+        $dateTo = $this->parseDate($request->query('date_to'));
+        $statuses = [
+            InternalTransfer::STATUS_DRAFT,
+            InternalTransfer::STATUS_PENDING_APPROVAL,
+            InternalTransfer::STATUS_APPROVED,
+            InternalTransfer::STATUS_IN_TRANSIT,
+            InternalTransfer::STATUS_COMPLETED,
+            InternalTransfer::STATUS_REVERSED,
+        ];
+
         $transfers = InternalTransfer::query()
             ->where('business_id', $business->getKey())
+            ->when($search !== '', fn ($query) => $query->where(fn ($where) => $where
+                ->where('transfer_number', 'like', '%'.$search.'%')
+                ->orWhere('notes', 'like', '%'.$search.'%')
+                ->orWhereHas('fromAccount', fn ($account) => $account->where('name_ar', 'like', '%'.$search.'%')->orWhere('name_en', 'like', '%'.$search.'%'))
+                ->orWhereHas('toAccount', fn ($account) => $account->where('name_ar', 'like', '%'.$search.'%')->orWhere('name_en', 'like', '%'.$search.'%'))))
+            ->when(in_array($status, $statuses, true), fn ($query) => $query->where('status', $status))
+            ->when($accountId !== 0, fn ($query) => $query->where(fn ($where) => $where
+                ->where('from_account_id', $accountId)
+                ->orWhere('to_account_id', $accountId)))
+            ->when($dateFrom !== null, fn ($query) => $query->whereRaw(
+                'coalesce(transfer_date, date(created_at)) >= ?', [$dateFrom->toDateString()]
+            ))
+            ->when($dateTo !== null, fn ($query) => $query->whereRaw(
+                'coalesce(transfer_date, date(created_at)) <= ?', [$dateTo->toDateString()]
+            ))
             ->with(['fromAccount', 'toAccount'])
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $rows = $transfers->getCollection()->map(fn (InternalTransfer $transfer): array => [
             'id' => $transfer->getKey(),
@@ -57,6 +102,7 @@ final class InternalTransfersController extends Controller
             'currency' => $transfer->currency,
             'in_transit' => $transfer->in_transit,
             'status' => $transfer->status,
+            'transfer_date' => $transfer->transfer_date?->toDateString(),
         ]);
 
         $transfers->setCollection($rows);
@@ -64,6 +110,30 @@ final class InternalTransfersController extends Controller
         return Inertia::render('Business/InternalTransfers/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'transfers' => $transfers,
+            'filters' => [
+                'q' => $search,
+                'status' => in_array($status, $statuses, true) ? $status : null,
+                'account_id' => $accountId === 0 ? null : $accountId,
+                'date_from' => $dateFrom?->toDateString(),
+                'date_to' => $dateTo?->toDateString(),
+            ],
+            'statuses' => $statuses,
+            'accounts' => CashAccount::query()
+                ->where('business_id', $business->getKey())
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar', 'name_en'])
+                ->map(fn (CashAccount $account) => [
+                    'id' => $account->getKey(),
+                    'name_ar' => $account->name_ar,
+                    'name_en' => $account->name_en,
+                ])->all(),
+            // UI visibility only: creating still needs the
+            // transfer permission on BOTH chosen accounts.
+            'canCreate' => in_array(
+                'cash_account.transfer',
+                $this->permissions->permissionsFor($this->user(), $business),
+                true,
+            ),
         ]);
     }
 
@@ -71,15 +141,36 @@ final class InternalTransfersController extends Controller
     {
         $business = $this->accessibleBusiness($business);
 
+        $user = $this->user();
         $accounts = CashAccount::query()
             ->where('business_id', $business->getKey())
             ->where('status', CashAccount::STATUS_ACTIVE)
             ->orderBy('name_ar')
-            ->get(['id', 'name_ar', 'name_en', 'type', 'currency']);
+            ->get(['id', 'name_ar', 'name_en', 'type', 'currency', 'branch_id', 'opening_balance'])
+            ->map(fn (CashAccount $account) => [
+                'id' => $account->getKey(),
+                'name_ar' => $account->name_ar,
+                'name_en' => $account->name_en,
+                'type' => $account->type,
+                'currency' => $account->currency,
+                // The real current balance, only when the user
+                // may view that account's balances.
+                'balance' => $this->permissions->userCan(
+                    $user, $business, 'cash_account.view_balances',
+                    branchId: $account->branch_id, cashAccountId: $account->getKey(),
+                ) ? CashAccountMovement::balanceFor($account) : null,
+            ])->all();
 
         return Inertia::render('Business/InternalTransfers/Create', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'accounts' => $accounts,
+            'branches' => Branch::query()
+                ->where('business_id', $business->getKey())
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar'])
+                ->map(fn (Branch $branch) => ['id' => $branch->getKey(), 'name_ar' => $branch->name_ar])
+                ->all(),
+            'currencies' => Currencies::all(),
         ]);
     }
 
@@ -99,6 +190,7 @@ final class InternalTransfersController extends Controller
             'in_transit' => (bool) ($data['in_transit'] ?? false),
             'branch_id' => $data['branch_id'] ?? null,
             'notes' => $data['notes'] ?? null,
+            'transfer_date' => $data['transfer_date'] ?? null,
         ], $request->user());
 
         AuditLogger::record('internal_transfers.created', $transfer, [
@@ -134,7 +226,13 @@ final class InternalTransfersController extends Controller
                 'dispatched_at' => $transfer->dispatched_at?->toDateTimeString(),
                 'received_at' => $transfer->received_at?->toDateTimeString(),
                 'notes' => $transfer->notes,
+                'transfer_date' => $transfer->transfer_date?->toDateString(),
+                'reversal_reason' => $transfer->reversal_reason,
             ],
+            'canApprove' => Gate::allows('approve', $transfer),
+            'canDispatch' => Gate::allows('dispatch', $transfer),
+            'canConfirmReceipt' => Gate::allows('confirmReceipt', $transfer),
+            'canReverse' => Gate::allows('reverse', $transfer),
             'linkedRecords' => app(LinkedRecordsService::class)->forRecordOrNull($business, request()->user(), 'internal_transfer', $transfer->getKey()),
             // F12.4: the attachments section (upload gated on
             // attachments.upload, delete on attachments.delete).
@@ -240,14 +338,20 @@ final class InternalTransfersController extends Controller
         ]);
     }
 
-    public function reverse(int $business, int $transfer): RedirectResponse
+    public function reverse(Request $request, int $business, int $transfer): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
         $transfer = $this->transferFor($business->getKey(), $transfer);
 
         Gate::authorize('reverse', $transfer);
 
-        $reversal = app(ReverseInternalTransferAction::class)($business, $transfer, request()->user());
+        $data = $request->validate([
+            'reversal_reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $reversal = app(ReverseInternalTransferAction::class)(
+            $business, $transfer, request()->user(), $data['reversal_reason'] ?? null,
+        );
 
         AuditLogger::record('internal_transfers.reversed', $transfer, [
             'transfer_number' => $transfer->transfer_number,
@@ -267,5 +371,18 @@ final class InternalTransfersController extends Controller
             ->where('id', $transferId)
             ->with(['fromAccount', 'toAccount'])
             ->firstOrFail();
+    }
+
+    private function parseDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value, 'Africa/Cairo');
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 }

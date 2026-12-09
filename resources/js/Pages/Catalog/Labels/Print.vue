@@ -31,6 +31,7 @@ interface TemplateRow {
 const props = defineProps<{
     business: { id: number; name: string };
     items: { product_id: number; unit_id?: number; variant_id?: number; copies?: number }[];
+    rollId?: number | null;
     template: TemplateRow;
     templates: { id: number; name: string }[];
     labels: LabelRow[];
@@ -41,7 +42,7 @@ function changeTemplate(event: Event): void {
     const target = event.target as HTMLSelectElement;
     router.get(
         `/businesses/${props.business.id}/catalog/labels/print`,
-        { template_id: target.value, items: props.items },
+        { template_id: target.value, items: props.items, roll_id: props.rollId ?? undefined },
         { preserveState: true },
     );
 }

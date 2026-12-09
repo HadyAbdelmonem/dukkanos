@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { reactive, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -58,6 +60,32 @@ const props = defineProps<{
     filters: Filters;
     accounts: { id: number; name_ar: string; name_en: string }[];
 }>();
+
+const filters = reactive({
+    q: props.filters.q,
+    account_id: props.filters.account_id === null ? "" : String(props.filters.account_id),
+    direction: props.filters.direction ?? "",
+    date_from: props.filters.date_from ?? "",
+    date_to: props.filters.date_to ?? "",
+});
+
+function applyFilters(): void {
+    router.get(`/businesses/${props.business.id}/cash/search`, filters, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
+
+// Live search (Batch C): debounced typing, filters preserved.
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+    () => filters.q,
+    () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyFilters, 300);
+    },
+);
 </script>
 
 <template>
@@ -69,15 +97,14 @@ const props = defineProps<{
             </div>
 
             <form
-                method="get"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                @submit.prevent="applyFilters"
             >
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("cash_accounts.search_placeholder") }}
                     <input
+                        v-model="filters.q"
                         type="search"
-                        name="q"
-                        :value="props.filters.q"
                         :placeholder="$t('cash_accounts.search_placeholder')"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
@@ -86,15 +113,15 @@ const props = defineProps<{
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.account") }}
                         <select
-                            name="account_id"
+                            v-model="filters.account_id"
                             class="rounded-lg border border-slate-300 px-2 py-1.5"
+                            @change="applyFilters"
                         >
                             <option value="">{{ $t("cash_accounts.all_accounts") }}</option>
                             <option
                                 v-for="account in props.accounts"
                                 :key="account.id"
-                                :value="account.id"
-                                :selected="props.filters.account_id === account.id"
+                                :value="String(account.id)"
                             >
                                 {{ account.name_ar }}
                             </option>
@@ -103,14 +130,15 @@ const props = defineProps<{
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.direction") }}
                         <select
-                            name="direction"
+                            v-model="filters.direction"
                             class="rounded-lg border border-slate-300 px-2 py-1.5"
+                            @change="applyFilters"
                         >
                             <option value="">{{ $t("cash_accounts.all_directions") }}</option>
-                            <option value="in" :selected="props.filters.direction === 'in'">
+                            <option value="in">
                                 {{ $t("cash_accounts.direction_in") }}
                             </option>
-                            <option value="out" :selected="props.filters.direction === 'out'">
+                            <option value="out">
                                 {{ $t("cash_accounts.direction_out") }}
                             </option>
                         </select>
@@ -118,18 +146,16 @@ const props = defineProps<{
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.period_from") }}
                         <input
+                            v-model="filters.date_from"
                             type="date"
-                            name="date_from"
-                            :value="props.filters.date_from ?? ''"
                             class="rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                     </label>
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.period_to") }}
                         <input
+                            v-model="filters.date_to"
                             type="date"
-                            name="date_to"
-                            :value="props.filters.date_to ?? ''"
                             class="rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                     </label>

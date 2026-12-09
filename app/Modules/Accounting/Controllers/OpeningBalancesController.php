@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -107,6 +108,20 @@ final class OpeningBalancesController extends Controller
 
         return redirect()->route('businesses.accounting.journals.show', [$business, $entry])
             ->with('success', trans('accounting.opening_posted'));
+    }
+
+    /** Downloadable CSV template for the opening-balances import. */
+    public function template(int $business): HttpResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        Gate::authorize('create', [JournalEntry::class, $businessModel]);
+
+        $csv = "gl_account_code,side,amount\n1110,debit,5000\n1210,debit,12000\n2110,credit,3000\n";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="opening-balances-template.csv"',
+        ]);
     }
 
     /**

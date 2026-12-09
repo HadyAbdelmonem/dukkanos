@@ -57,11 +57,30 @@ function submitApply(): void {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ props.import.original_filename }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ $t("catalog.import_status") }}: {{ props.import.status }}
+                    {{ $t("catalog.import_status") }}:
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`catalog.import_status_${props.import.status}`) }}
+                    </span>
                 </p>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ props.import.valid_rows }} / {{ props.import.total_rows }}
+                    {{ $t("catalog.import_valid_rows") }}: {{ props.import.valid_rows }} /
+                    {{ $t("catalog.import_total_rows") }}: {{ props.import.total_rows }} —
+                    {{ $t("catalog.import_invalid_rows") }}: {{ props.import.invalid_rows }}
                 </p>
+                <p
+                    v-if="props.import.status === 'completed' || props.import.status === 'failed'"
+                    class="mt-1 text-sm text-slate-500"
+                >
+                    {{ $t("catalog.import_result") }} — {{ $t("catalog.import_created_count") }}:
+                    {{ props.import.created_count }} — {{ $t("catalog.import_updated_count") }}:
+                    {{ props.import.updated_count }} — {{ $t("catalog.import_skipped_count") }}:
+                    {{ props.import.skipped_count }} — {{ $t("catalog.import_failed_count") }}:
+                    {{ props.import.failed_count }} — {{ $t("catalog.import_processed_rows") }}:
+                    {{ props.import.processed_rows }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">{{ $t("catalog.import_guidance") }}</p>
                 <p v-if="props.import.error" class="mt-1 text-sm text-red-600">
                     {{ props.import.error }}
                 </p>
@@ -151,6 +170,9 @@ function submitApply(): void {
                         </option>
                     </select>
                 </div>
+                <p v-if="form.errors.duplicate_mode" class="text-sm text-red-600">
+                    {{ form.errors.duplicate_mode }}
+                </p>
                 <button
                     type="submit"
                     :disabled="form.processing"
@@ -162,7 +184,7 @@ function submitApply(): void {
 
             <EmptyState
                 v-if="!props.import.preview || props.import.preview.length === 0"
-                :title="$t('catalog.import')"
+                :title="$t('catalog.import_no_preview')"
             />
             <ul v-else class="flex flex-col gap-3">
                 <li

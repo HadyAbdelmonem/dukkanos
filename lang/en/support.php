@@ -75,4 +75,12 @@ return [
     'runbook_discrepancy_desc' => 'At the end of each day, compare the cashbox with the ledger balance and review stock movements against the day\u2019s invoices. Any difference is recorded in the discrepancy log with its cause before the day is closed.',
     'runbook_escalation_title' => 'Escalation',
     'runbook_escalation_desc' => 'If the shop cannot resolve it, file a report from this page with the request ID and a screenshot, then call the support contact recorded above. Critical reports (sales stopped or data loss) take priority.',
+    'queue_search' => 'Search reports',
+    'queue_search_placeholder' => 'Title, description, page or reporter',
+    'queue_status_filter' => 'Filter by status',
+    'queue_all_statuses' => 'All statuses',
+    'queue_filter' => 'Filter',
+    'queue_clear' => 'Clear filter',
+    'queue_no_results' => 'No reports match the filter.',
+    'errors_title' => 'The form was not sent — fix these errors:',
 ];

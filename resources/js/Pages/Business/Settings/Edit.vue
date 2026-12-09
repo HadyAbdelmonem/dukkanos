@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { computed, ref } from "vue";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Business settings (F2.3): currency, timezone, fiscal year, negative
@@ -47,6 +49,7 @@ const props = defineProps<{
     belowCostPolicies: string[];
     creditPolicies: string[];
     depositPolicies: string[];
+    currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
 }>();
 
 const form = useForm({
@@ -90,13 +93,56 @@ function onLogoChange(event: Event): void {
 }
 
 function submit(): void {
-    form.patch(`/businesses/${props.business.id}/settings`);
+    form.patch(`/businesses/${props.business.id}/settings`, { preserveScroll: true });
 }
+
+// Settings search: jump to a field by its (translated) label; the
+// single form below is untouched, so submit still sends everything.
+const search = ref("");
+const searchableFields = [
+    ["currency", "business.currency"],
+    ["timezone", "business.timezone"],
+    ["fiscal_year_start", "business.fiscal_year_start"],
+    ["negative_stock_allowed", "business.negative_stock_allowed"],
+    ["return_policy", "business.return_policy"],
+    ["sales_return_policy", "business.sales_return_policy"],
+    ["below_cost_policy", "business.below_cost_policy"],
+    ["discount_limit_cashier", "business.discount_limit_cashier"],
+    ["discount_limit_manager", "business.discount_limit_manager"],
+    ["credit_policy", "business.credit_policy"],
+    ["overdue_block_threshold", "business.overdue_block_threshold"],
+    ["default_customer_credit_limit", "business.default_customer_credit_limit"],
+    ["default_payment_terms_days", "business.default_payment_terms_days"],
+    ["data_retention_years", "business.data_retention_years"],
+    ["fraud_high_discount_percent", "business.fraud_high_discount_percent"],
+    ["fraud_cash_variance_amount", "business.fraud_cash_variance_amount"],
+    ["deposit_policy", "business.deposit_policy"],
+    ["deposit_fee_percent", "business.deposit_fee_percent"],
+    ["shortage_policy", "business.shortage_policy"],
+    ["cash_session_blind_close", "business.cash_session_blind_close"],
+    ["rounding_mode", "business.rounding_mode"],
+    ["approval_threshold_amount", "business.approval_threshold_amount"],
+    ["print_footer_text", "business.print_footer_text"],
+    ["print_logo", "business.print_logo"],
+] as const;
+const searchMatches = computed(() => {
+    const needle = search.value.trim().toLowerCase();
+    if (needle === "") return [];
+    return searchableFields
+        .map(([id, labelKey]) => ({ id, label: trans(labelKey) }))
+        .filter((field) => field.label.toLowerCase().includes(needle));
+});
+function jumpTo(id: string): void {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.focus();
+}
+const errorMessages = computed(() => Object.values(form.errors));
 </script>
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex w-full max-w-md flex-col gap-6">
+        <div class="mx-auto flex w-full max-w-2xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">
                     {{ $t("business.edit_settings") }} — {{ props.business.name }}
@@ -108,17 +154,78 @@ function submit(): void {
                 @submit.prevent="submit"
             >
                 <div>
+                    <label for="settings_search" class="block text-sm font-medium text-slate-700">
+                        {{ $t("business.settings_search") }}
+                    </label>
+                    <input
+                        id="settings_search"
+                        v-model="search"
+                        type="search"
+                        :placeholder="$t('business.settings_search_hint')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <ul v-if="searchMatches.length > 0" class="mt-2 flex flex-wrap gap-2">
+                        <li v-for="match in searchMatches" :key="match.id">
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="jumpTo(match.id)"
+                            >
+                                {{ match.label }}
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <nav class="flex flex-wrap gap-2 text-sm font-medium text-cyan-700">
+                    <a href="#settings-general" class="hover:underline">
+                        {{ $t("business.settings_section_general") }}
+                    </a>
+                    <a href="#settings-policies" class="hover:underline">
+                        {{ $t("business.settings_section_policies") }}
+                    </a>
+                    <a href="#settings-credit" class="hover:underline">
+                        {{ $t("business.settings_section_credit") }}
+                    </a>
+                    <a href="#settings-fraud" class="hover:underline">
+                        {{ $t("business.settings_section_fraud") }}
+                    </a>
+                    <a href="#settings-print" class="hover:underline">
+                        {{ $t("business.print_section") }}
+                    </a>
+                </nav>
+                <div
+                    v-if="form.hasErrors"
+                    role="alert"
+                    class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                    <p class="font-semibold">{{ $t("business.settings_errors_title") }}</p>
+                    <ul class="mt-1 list-inside list-disc">
+                        <li v-for="(message, index) in errorMessages" :key="index">
+                            {{ message }}
+                        </li>
+                    </ul>
+                </div>
+                <h2 id="settings-general" class="text-base font-semibold">
+                    {{ $t("business.settings_section_general") }}
+                </h2>
+                <div>
                     <label for="currency" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.currency") }}
                     </label>
-                    <input
+                    <select
                         id="currency"
                         v-model="form.currency"
-                        type="text"
                         required
-                        maxlength="3"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
-                    />
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option
+                            v-for="currency in props.currencies"
+                            :key="currency.code"
+                            :value="currency.code"
+                        >
+                            {{ currency.code }} — {{ currency.name_ar }}
+                        </option>
+                    </select>
                     <p v-if="form.errors.currency" class="mt-1 text-sm text-red-600">
                         {{ form.errors.currency }}
                     </p>
@@ -177,9 +284,18 @@ function submit(): void {
                         <p class="mt-1 text-xs text-slate-500">
                             {{ $t("business.negative_stock_hint") }}
                         </p>
+                        <p
+                            v-if="form.errors.negative_stock_allowed"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ form.errors.negative_stock_allowed }}
+                        </p>
                     </div>
                 </div>
 
+                <h2 id="settings-policies" class="text-base font-semibold">
+                    {{ $t("business.settings_section_policies") }}
+                </h2>
                 <div>
                     <label for="return_policy" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.return_policy") }}
@@ -197,6 +313,9 @@ function submit(): void {
                             {{ $t(`business.return_${policy}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.return_policy" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.return_policy }}
+                    </p>
                 </div>
 
                 <div>
@@ -219,6 +338,9 @@ function submit(): void {
                             {{ $t(`business.return_${policy}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.sales_return_policy" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.sales_return_policy }}
+                    </p>
                 </div>
 
                 <div>
@@ -238,8 +360,14 @@ function submit(): void {
                             {{ $t(`business.below_cost_${policy}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.below_cost_policy" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.below_cost_policy }}
+                    </p>
                 </div>
 
+                <h2 id="settings-credit" class="text-base font-semibold">
+                    {{ $t("business.settings_section_credit") }}
+                </h2>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label
@@ -257,6 +385,12 @@ function submit(): void {
                             step="0.01"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p
+                            v-if="form.errors['discount_limits.cashier']"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ form.errors["discount_limits.cashier"] }}
+                        </p>
                     </div>
                     <div>
                         <label
@@ -274,6 +408,12 @@ function submit(): void {
                             step="0.01"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p
+                            v-if="form.errors['discount_limits.manager']"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ form.errors["discount_limits.manager"] }}
+                        </p>
                     </div>
                 </div>
 
@@ -294,6 +434,9 @@ function submit(): void {
                             {{ $t(`business.credit_${policy}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.credit_policy" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.credit_policy }}
+                    </p>
                 </div>
 
                 <div>
@@ -311,6 +454,9 @@ function submit(): void {
                         step="0.01"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <p v-if="form.errors.overdue_block_threshold" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.overdue_block_threshold }}
+                    </p>
                 </div>
 
                 <div>
@@ -360,6 +506,9 @@ function submit(): void {
                     </p>
                 </div>
 
+                <h2 id="settings-fraud" class="text-base font-semibold">
+                    {{ $t("business.settings_section_fraud") }}
+                </h2>
                 <div>
                     <label
                         for="data_retention_years"
@@ -464,6 +613,9 @@ function submit(): void {
                     </p>
                 </div>
 
+                <h2 class="text-base font-semibold">
+                    {{ $t("business.settings_section_policies") }}
+                </h2>
                 <div>
                     <label for="deposit_policy" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.deposit_policy") }}
@@ -481,6 +633,9 @@ function submit(): void {
                             {{ $t(`business.deposit_${policy}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.deposit_policy" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.deposit_policy }}
+                    </p>
                 </div>
 
                 <div>
@@ -499,6 +654,9 @@ function submit(): void {
                         step="0.01"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <p v-if="form.errors.deposit_fee_percent" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.deposit_fee_percent }}
+                    </p>
                 </div>
 
                 <div>
@@ -518,6 +676,9 @@ function submit(): void {
                             {{ $t(`business.shortage_${policy}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.shortage_policy" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.shortage_policy }}
+                    </p>
                     <p class="mt-1 text-xs text-slate-500">
                         {{ $t("business.shortage_warning") }}
                     </p>
@@ -536,6 +697,12 @@ function submit(): void {
                     >
                         {{ $t("business.cash_session_blind_close") }}
                     </label>
+                    <p
+                        v-if="form.errors.cash_session_blind_close"
+                        class="mt-1 text-sm text-red-600"
+                    >
+                        {{ form.errors.cash_session_blind_close }}
+                    </p>
                 </div>
 
                 <div>
@@ -551,6 +718,9 @@ function submit(): void {
                             {{ $t(`business.rounding_${mode}`) }}
                         </option>
                     </select>
+                    <p v-if="form.errors.rounding_mode" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.rounding_mode }}
+                    </p>
                 </div>
 
                 <div>
@@ -579,7 +749,7 @@ function submit(): void {
                     </p>
                 </div>
 
-                <h2 class="text-base font-semibold">
+                <h2 id="settings-print" class="text-base font-semibold">
                     {{ $t("business.print_section") }}
                 </h2>
 

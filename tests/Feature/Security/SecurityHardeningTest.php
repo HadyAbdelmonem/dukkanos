@@ -149,7 +149,7 @@ function secPostOpening(Business $business, User $owner): JournalEntry
 }
 
 it('sends the secure headers on every web response', function () {
-    get('/')->assertOk()
+    get('/login')->assertOk()
         ->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Edit a chart account (F4.1): names and parent
@@ -26,6 +28,12 @@ const form = useForm({
     parent_id: props.account.parent_id === null ? "" : String(props.account.parent_id),
 });
 
+const parentOptions = computed(() =>
+    props.accounts
+        .filter((account) => account.account_type === props.account.account_type)
+        .map((account) => ({ id: account.id, label: `${account.code} — ${account.name_ar}` })),
+);
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -43,6 +51,33 @@ function submit(): void {
                 <h1 class="text-2xl font-bold">
                     {{ props.account.code }} — {{ props.account.name_ar }}
                 </h1>
+            </div>
+
+            <div
+                class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm sm:grid-cols-2"
+            >
+                <p>{{ $t("accounting.chart_code") }}: {{ props.account.code }}</p>
+                <p>
+                    {{ $t("accounting.chart_type") }}:
+                    {{ $t(`accounting.chart_type_${props.account.account_type}`) }}
+                </p>
+                <p>
+                    {{ $t("accounting.chart_normal_balance") }}:
+                    {{ $t(`accounting.chart_normal_${props.account.normal_balance}`) }}
+                </p>
+                <p>
+                    {{
+                        props.account.is_system
+                            ? $t("accounting.chart_system")
+                            : $t("accounting.chart_custom")
+                    }}
+                    —
+                    {{
+                        props.account.is_active
+                            ? $t("accounting.chart_active")
+                            : $t("accounting.chart_inactive")
+                    }}
+                </p>
             </div>
 
             <form
@@ -80,22 +115,14 @@ function submit(): void {
                 </div>
                 <div>
                     <label for="parent_id" class="block text-sm font-medium text-slate-700">
-                        {{ $t("accounting.chart_account") }}
+                        {{ $t("accounting.chart_parent") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="parent_id"
                         v-model="form.parent_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="">{{ $t("accounting.chart_no_parent") }}</option>
-                        <option
-                            v-for="option in props.accounts"
-                            :key="option.id"
-                            :value="option.id"
-                        >
-                            {{ option.code }} — {{ option.name_ar }}
-                        </option>
-                    </select>
+                        :options="parentOptions"
+                        class="mt-1"
+                    />
                     <div v-if="form.errors.parent_id" class="mt-1 text-sm text-red-600">
                         {{ form.errors.parent_id }}
                     </div>

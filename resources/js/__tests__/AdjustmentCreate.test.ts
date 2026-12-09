@@ -4,7 +4,7 @@ import AdjustmentCreate from "../Pages/Business/Inventory/AdjustmentCreate.vue";
 
 // Stock adjustment create form (F6.4): warehouse +
 // product + signed quantity + reason + notes.
-// The product is picked from a list, not typed by id,
+// The product is picked by live search (Batch C),
 // and every field is labelled like the other pages.
 describe("Business/Inventory/AdjustmentCreate", () => {
     function mountPage() {
@@ -12,7 +12,6 @@ describe("Business/Inventory/AdjustmentCreate", () => {
             props: {
                 business: { id: 1, name: "Shop" },
                 warehouses: [{ id: 1, name: "المخزن الرئيسي" }],
-                products: [{ id: 5, name_ar: "لمبة LED", sku: "LED-9W" }],
                 reasons: ["other"],
             },
             global: {
@@ -24,7 +23,7 @@ describe("Business/Inventory/AdjustmentCreate", () => {
         });
     }
 
-    it("labels every field and lists the products by name and SKU", () => {
+    it("labels every field and searches products live", () => {
         const wrapper = mountPage();
 
         expect(wrapper.text()).toContain("stock.adjustment");
@@ -33,9 +32,8 @@ describe("Business/Inventory/AdjustmentCreate", () => {
         expect(wrapper.text()).toContain("stock.quantity");
         expect(wrapper.text()).toContain("stock.reason");
         expect(wrapper.text()).toContain("app.notes");
-        expect(wrapper.text()).toContain("stock.choose_product");
-        expect(wrapper.text()).toContain("لمبة LED");
-        expect(wrapper.text()).toContain("LED-9W");
+        expect(wrapper.text()).toContain("stock.signed_quantity_hint");
+        expect(wrapper.find("input[placeholder='stock.product_search']").exists()).toBe(true);
         expect(wrapper.find("select").exists()).toBe(true);
         expect(wrapper.findAll("input[type='number']").length).toBe(0);
     });

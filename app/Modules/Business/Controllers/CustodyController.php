@@ -35,6 +35,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -73,11 +74,21 @@ final class CustodyController extends Controller
                 continue;
             }
 
+            $custodyBalance = $this->ledger->custodyBalance($businessModel, $employee);
+            $advanceBalance = $this->ledger->advanceBalance($businessModel, $employee);
+            $shortageBalance = $this->ledger->shortageBalance($businessModel, $employee);
+
             $rows[] = [
                 'employee' => ['id' => $employee->getKey(), 'name' => $employee->name],
-                'custody_balance' => $this->ledger->custodyBalance($businessModel, $employee),
-                'advance_balance' => $this->ledger->advanceBalance($businessModel, $employee),
-                'shortage_balance' => $this->ledger->shortageBalance($businessModel, $employee),
+                'custody_balance' => $custodyBalance,
+                'advance_balance' => $advanceBalance,
+                'shortage_balance' => $shortageBalance,
+                // Batch D: the total is computed server-side
+                // with decimal math, not Number() in the UI.
+                'total_balance' => (string) BigDecimal::of($custodyBalance)
+                    ->plus(BigDecimal::of($advanceBalance))
+                    ->plus(BigDecimal::of($shortageBalance))
+                    ->toScale(4),
             ];
         }
 
@@ -99,9 +110,29 @@ final class CustodyController extends Controller
             ])
             ->all();
 
+        // Batch D: employee search + pagination over the
+        // computed balance rows.
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $row): bool => str_contains(mb_strtolower((string) $row['employee']['name']), mb_strtolower($search)),
+            ));
+        }
+
+        $page = max(1, (int) $request->query('page', '1'));
+        $paginatedRows = new LengthAwarePaginator(
+            array_slice($rows, ($page - 1) * 15, 15),
+            count($rows),
+            15,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return Inertia::render('Business/Custody/Index', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
-            'rows' => $rows,
+            'rows' => $paginatedRows,
+            'filters' => ['search' => $search !== '' ? $search : null],
             'oldCustodies' => $oldCustodies,
             'alertDays' => $alertDays,
             'reconcile' => $this->ledger->reconcile($businessModel),
@@ -112,7 +143,7 @@ final class CustodyController extends Controller
         ]);
     }
 
-    public function employee(int $business, int $user): Response
+    public function employee(Request $request, int $business, int $user): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeView($businessModel);
@@ -124,41 +155,66 @@ final class CustodyController extends Controller
             404,
         );
 
+        // Batch D: optional period filter over the statement
+        // and the custody/advance lists, plus pagination.
+        $dateFrom = is_string($request->query('date_from')) ? $request->query('date_from') : null;
+        $dateTo = is_string($request->query('date_to')) ? $request->query('date_to') : null;
+
+        $statement = array_values(array_filter(
+            $this->ledger->statement($businessModel, $employee),
+            fn (array $row): bool => ($dateFrom === null || $row['date'] >= $dateFrom)
+                && ($dateTo === null || $row['date'] <= $dateTo),
+        ));
+
+        $page = max(1, (int) $request->query('page', '1'));
+        $paginatedStatement = new LengthAwarePaginator(
+            array_slice($statement, ($page - 1) * 15, 15),
+            count($statement),
+            15,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return Inertia::render('Business/Custody/Employee', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'employee' => ['id' => $employee->getKey(), 'name' => $employee->name],
             'custodyBalance' => $this->ledger->custodyBalance($businessModel, $employee),
             'advanceBalance' => $this->ledger->advanceBalance($businessModel, $employee),
             'shortageBalance' => $this->ledger->shortageBalance($businessModel, $employee),
-            'statement' => $this->ledger->statement($businessModel, $employee),
+            'statement' => $paginatedStatement,
+            'filters' => ['date_from' => $dateFrom, 'date_to' => $dateTo],
             'custodies' => EmployeeCustody::query()
                 ->where('business_id', $businessModel->getKey())
                 ->where('employee_id', $employee->getKey())
+                ->when($dateFrom !== null, fn ($query) => $query->whereDate('issued_date', '>=', $dateFrom))
+                ->when($dateTo !== null, fn ($query) => $query->whereDate('issued_date', '<=', $dateTo))
                 ->orderByDesc('issued_date')
-                ->get()
-                ->map(fn (EmployeeCustody $custody) => [
+                ->paginate(15, ['*'], 'custodies_page')
+                ->withQueryString()
+                ->through(fn (EmployeeCustody $custody) => [
                     'id' => $custody->getKey(),
                     'document_number' => $custody->document_number,
                     'amount' => (string) $custody->amount,
                     'remaining' => $custody->remainingAmount(),
                     'status' => $custody->status,
                     'issued_date' => $custody->issued_date->toDateString(),
-                ])
-                ->all(),
+                ]),
             'advances' => EmployeeAdvance::query()
                 ->where('business_id', $businessModel->getKey())
                 ->where('employee_id', $employee->getKey())
+                ->when($dateFrom !== null, fn ($query) => $query->whereDate('issued_date', '>=', $dateFrom))
+                ->when($dateTo !== null, fn ($query) => $query->whereDate('issued_date', '<=', $dateTo))
                 ->orderByDesc('issued_date')
-                ->get()
-                ->map(fn (EmployeeAdvance $advance) => [
+                ->paginate(15, ['*'], 'advances_page')
+                ->withQueryString()
+                ->through(fn (EmployeeAdvance $advance) => [
                     'id' => $advance->getKey(),
                     'document_number' => $advance->document_number,
                     'amount' => (string) $advance->amount,
                     'remaining' => $advance->remainingAmount(),
                     'status' => $advance->status,
                     'issued_date' => $advance->issued_date->toDateString(),
-                ])
-                ->all(),
+                ]),
             'canManage' => $this->canManage($businessModel),
         ]);
     }

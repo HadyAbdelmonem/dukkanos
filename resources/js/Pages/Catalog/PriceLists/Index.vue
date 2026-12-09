@@ -85,7 +85,10 @@ function confirmArchive(): void {
                 </button>
             </form>
 
-            <EmptyState v-if="priceLists.data.length === 0" :title="$t('pricing.title')" />
+            <EmptyState
+                v-if="priceLists.data.length === 0"
+                :title="$t('pricing.empty_price_lists')"
+            />
 
             <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
@@ -118,7 +121,11 @@ function confirmArchive(): void {
                                             : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700'
                                     "
                                 >
-                                    {{ list.status }}
+                                    {{
+                                        list.status === "active"
+                                            ? $t("catalog.active")
+                                            : $t("catalog.archived")
+                                    }}
                                 </span>
                             </td>
                             <td class="px-4 py-2">{{ list.prices_count }}</td>

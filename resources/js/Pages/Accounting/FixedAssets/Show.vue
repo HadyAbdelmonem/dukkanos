@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
+import FieldError from "../../../Components/FieldError.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // One fixed asset (F11.5): its figures, the depreciation
@@ -47,13 +51,35 @@ const disposeForm = useForm({
     cash_account_id: null as number | null,
     notes: "",
 });
+
+function dispose(): void {
+    if (!confirm(trans("fixed_assets.dispose_confirm"))) {
+        return;
+    }
+    disposeForm.post(
+        `/businesses/${props.business.id}/accounting/fixed-assets/${props.asset.id}/dispose`,
+    );
+}
+
+function statusBadgeClass(status: string): string {
+    if (status === "active") {
+        return "bg-emerald-100 text-emerald-800";
+    }
+    if (status === "disposed") {
+        return "bg-red-100 text-red-800";
+    }
+    return "bg-slate-200 text-slate-700";
+}
 </script>
 
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ props.asset.name }}</h1>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <h1 class="text-2xl font-bold">{{ props.asset.name }}</h1>
+                    <PrintButton />
+                </div>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ $t(`fixed_assets.category_${props.asset.category}`) }}
                     · {{ props.asset.account }}
@@ -76,7 +102,48 @@ const disposeForm = useForm({
                 <dt class="text-slate-500">{{ $t("fixed_assets.book_value") }}</dt>
                 <dd class="font-semibold">{{ props.asset.book_value }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.status") }}</dt>
-                <dd class="font-medium">{{ $t(`fixed_assets.status_${props.asset.status}`) }}</dd>
+                <dd>
+                    <span
+                        class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                        :class="statusBadgeClass(props.asset.status)"
+                    >
+                        {{ $t(`fixed_assets.status_${props.asset.status}`) }}
+                    </span>
+                </dd>
+                <template v-if="props.asset.notes">
+                    <dt class="text-slate-500">{{ $t("fixed_assets.notes") }}</dt>
+                    <dd class="font-medium">{{ props.asset.notes }}</dd>
+                </template>
+                <template v-if="props.asset.disposed_at">
+                    <dt class="text-slate-500">{{ $t("fixed_assets.disposed_at") }}</dt>
+                    <dd class="font-medium">{{ props.asset.disposed_at }}</dd>
+                </template>
+                <template v-if="props.asset.disposal_sale_amount !== null">
+                    <dt class="text-slate-500">{{ $t("fixed_assets.sale_amount") }}</dt>
+                    <dd class="font-medium">{{ props.asset.disposal_sale_amount }}</dd>
+                </template>
+                <template v-if="props.asset.acquisition_journal_id">
+                    <dt class="text-slate-500">{{ $t("fixed_assets.acquisition_journal") }}</dt>
+                    <dd>
+                        <a
+                            class="font-medium text-cyan-700 hover:underline"
+                            :href="`/businesses/${props.business.id}/accounting/journals/${props.asset.acquisition_journal_id}`"
+                        >
+                            {{ $t("fixed_assets.journal") }}
+                        </a>
+                    </dd>
+                </template>
+                <template v-if="props.asset.disposal_journal_id">
+                    <dt class="text-slate-500">{{ $t("fixed_assets.disposal_journal") }}</dt>
+                    <dd>
+                        <a
+                            class="font-medium text-cyan-700 hover:underline"
+                            :href="`/businesses/${props.business.id}/accounting/journals/${props.asset.disposal_journal_id}`"
+                        >
+                            {{ $t("fixed_assets.journal") }}
+                        </a>
+                    </dd>
+                </template>
             </dl>
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -107,7 +174,18 @@ const disposeForm = useForm({
                             >
                                 <td class="px-4 py-2">{{ row.period }}</td>
                                 <td class="px-4 py-2">{{ row.amount }}</td>
-                                <td class="px-4 py-2">{{ $t(`fixed_assets.${row.status}`) }}</td>
+                                <td class="px-4 py-2">
+                                    <span
+                                        class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                        :class="
+                                            row.status === 'posted'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : 'bg-amber-100 text-amber-800'
+                                        "
+                                    >
+                                        {{ $t(`fixed_assets.${row.status}`) }}
+                                    </span>
+                                </td>
                                 <td class="px-4 py-2">
                                     <a
                                         v-if="row.journal_id"
@@ -126,11 +204,7 @@ const disposeForm = useForm({
             <form
                 v-if="props.canManage && props.asset.status !== 'disposed'"
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
-                @submit.prevent="
-                    disposeForm.post(
-                        `/businesses/${props.business.id}/accounting/fixed-assets/${props.asset.id}/dispose`,
-                    )
-                "
+                @submit.prevent="dispose"
             >
                 <h2 class="text-base font-semibold">{{ $t("fixed_assets.dispose") }}</h2>
                 <p class="text-sm text-slate-500">
@@ -147,6 +221,7 @@ const disposeForm = useForm({
                         type="date"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="disposeForm.errors.disposal_date" />
                 </div>
 
                 <div>
@@ -161,25 +236,36 @@ const disposeForm = useForm({
                         min="0"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="disposeForm.errors.sale_amount" />
                 </div>
 
                 <div v-if="Number(disposeForm.sale_amount) > 0">
                     <label for="cash_account_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("fixed_assets.cash_account") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="cash_account_id"
                         v-model="disposeForm.cash_account_id"
+                        :options="
+                            props.cashAccounts.map((account) => ({
+                                id: account.id,
+                                label: account.name_ar,
+                            }))
+                        "
+                    />
+                    <FieldError :message="disposeForm.errors.cash_account_id" />
+                </div>
+
+                <div>
+                    <label for="dispose_notes" class="block text-sm font-medium text-slate-700">
+                        {{ $t("fixed_assets.notes") }}
+                    </label>
+                    <textarea
+                        id="dispose_notes"
+                        v-model="disposeForm.notes"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option
-                            v-for="account in props.cashAccounts"
-                            :key="account.id"
-                            :value="account.id"
-                        >
-                            {{ account.name_ar }}
-                        </option>
-                    </select>
+                    ></textarea>
+                    <FieldError :message="disposeForm.errors.notes" />
                 </div>
 
                 <button

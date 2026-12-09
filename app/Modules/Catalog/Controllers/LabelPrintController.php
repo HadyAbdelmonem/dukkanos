@@ -7,6 +7,7 @@ namespace App\Modules\Catalog\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
+use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\LabelTemplate;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Support\BarcodeService;
@@ -45,7 +46,8 @@ final class LabelPrintController extends Controller
 
         $validated = $request->validate([
             'template_id' => ['nullable', 'integer'],
-            'items' => ['required', 'array', 'min:1'],
+            'roll_id' => ['nullable', 'integer'],
+            'items' => ['required_without:roll_id', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.unit_id' => ['nullable', 'integer'],
             'items.*.variant_id' => ['nullable', 'integer'],
@@ -63,7 +65,31 @@ final class LabelPrintController extends Controller
 
         $labels = [];
         $skipped = [];
-        foreach ($validated['items'] as $item) {
+
+        // A cable roll label (Batch D): the roll's own barcode
+        // (or its roll code) on the same template infra.
+        if (isset($validated['roll_id'])) {
+            $roll = CableRoll::query()
+                ->where('business_id', $business->getKey())
+                ->with('product:id,name_ar,sku')
+                ->find((int) $validated['roll_id']);
+
+            if ($roll !== null) {
+                $rendered = $barcodes->render($roll->barcode ?? $roll->roll_code);
+                $labels[] = [
+                    'product_id' => $roll->product_id,
+                    'name_ar' => $roll->product->name_ar.' — '.$roll->roll_code,
+                    'sku' => $roll->roll_code,
+                    'unit_name' => null,
+                    'price' => null,
+                    'barcode_value' => $rendered['value'],
+                    'barcode_type' => $rendered['type'],
+                    'barcode_svg' => $rendered['svg'],
+                ];
+            }
+        }
+
+        foreach ($validated['items'] ?? [] as $item) {
             $product = Product::query()
                 ->where('business_id', $business->getKey())
                 ->where('status', Product::STATUS_ACTIVE)
@@ -140,7 +166,8 @@ final class LabelPrintController extends Controller
 
         return Inertia::render('Catalog/Labels/Print', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
-            'items' => array_values($validated['items']),
+            'items' => array_values($validated['items'] ?? []),
+            'rollId' => isset($validated['roll_id']) ? (int) $validated['roll_id'] : null,
             'template' => [
                 'id' => $template->getKey(),
                 'name' => $template->name,

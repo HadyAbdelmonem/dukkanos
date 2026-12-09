@@ -172,7 +172,7 @@ it('deactivates a method, audited, and keeps it visible', function () {
 
     get("/businesses/{$business->getKey()}/payment-methods")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('methods', 8));
+        ->assertInertia(fn ($page) => $page->has('methods.data', 8));
 });
 
 it('forbids a cashier from the settings pages', function () {

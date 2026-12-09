@@ -18,6 +18,8 @@ use App\Modules\Business\Models\CashSessionHandover;
 use App\Modules\Business\Services\CashSessionService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Identity\Models\User;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -41,23 +43,45 @@ final class CashSessionsController extends Controller
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business, int $account): Response
+    public function index(int $business, int $account, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
         $account = $this->accountFor($business, $account);
 
         Gate::authorize('viewLedger', $account);
 
+        // Batch C filters: status, opened period, cashier (opener).
+        $status = (string) $request->query('status', '');
+        $cashierId = $request->integer('cashier_id');
+        $dateFrom = $this->parseDate($request->query('date_from'));
+        $dateTo = $this->parseDate($request->query('date_to'));
+
         $sessions = CashSession::query()
             ->where('cash_account_id', $account->getKey())
+            ->when(in_array($status, CashSession::STATUSES, true), fn ($query) => $query->where('status', $status))
+            ->when($cashierId !== 0, fn ($query) => $query->where('opened_by', $cashierId))
+            ->when($dateFrom !== null, fn ($query) => $query->where('opened_at', '>=', $dateFrom->startOfDay()))
+            ->when($dateTo !== null, fn ($query) => $query->where('opened_at', '<=', $dateTo->endOfDay()))
             ->with(['opener', 'holder', 'reviewer'])
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('Business/CashSessions/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'account' => $this->accountRow($account),
             'sessions' => $sessions,
+            'filters' => [
+                'status' => in_array($status, CashSession::STATUSES, true) ? $status : null,
+                'cashier_id' => $cashierId === 0 ? null : $cashierId,
+                'date_from' => $dateFrom?->toDateString(),
+                'date_to' => $dateTo?->toDateString(),
+            ],
+            'statuses' => CashSession::STATUSES,
+            'cashiers' => $this->memberOptions($business->getKey()),
+            'canManage' => $this->permissions->userCan(
+                $this->user(), $business, 'cash_session.manage', cashAccountId: $account->getKey()
+            ),
         ]);
     }
 
@@ -90,6 +114,7 @@ final class CashSessionsController extends Controller
             'canManage' => $this->permissions->userCan(
                 $this->user(), $business, 'cash_session.manage', cashAccountId: $account->getKey()
             ),
+            'canReview' => Gate::allows('reconcile', $account),
         ]);
     }
 
@@ -118,11 +143,12 @@ final class CashSessionsController extends Controller
             'float_amount' => ['required', 'numeric', 'min:0'],
             'denominations' => ['nullable', 'array'],
             'denominations.*' => ['integer', 'min:0'],
+            'opening_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $session = app(OpenCashSessionAction::class)(
             $business, $account,
-            ['float_amount' => (string) $data['float_amount'], 'denominations' => $data['denominations'] ?? null],
+            ['float_amount' => (string) $data['float_amount'], 'denominations' => $data['denominations'] ?? null, 'opening_note' => $data['opening_note'] ?? null],
             $request->user(),
         );
 
@@ -162,11 +188,12 @@ final class CashSessionsController extends Controller
             'counted_closing' => ['nullable', 'numeric', 'min:0'],
             'denominations' => ['nullable', 'array'],
             'denominations.*' => ['integer', 'min:0'],
+            'variance_reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
         app(SubmitCashSessionCloseAction::class)(
             $business, $session,
-            ['counted_closing' => isset($data['counted_closing']) ? (string) $data['counted_closing'] : null, 'denominations' => $data['denominations'] ?? null],
+            ['counted_closing' => isset($data['counted_closing']) ? (string) $data['counted_closing'] : null, 'denominations' => $data['denominations'] ?? null, 'variance_reason' => $data['variance_reason'] ?? null],
             $request->user(),
         );
 
@@ -291,5 +318,18 @@ final class CashSessionsController extends Controller
             $this->permissions->userCan($this->user(), $business, 'cash_session.manage', cashAccountId: $account->getKey()),
             403
         );
+    }
+
+    private function parseDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value, 'Africa/Cairo');
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 }

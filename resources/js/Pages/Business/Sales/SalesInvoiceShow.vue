@@ -38,7 +38,15 @@ const props = defineProps<{
         cancel_reason: string | null;
         notes: string | null;
         customer_id: number;
-        customer: { id: number; name: string; code: string; is_walk_in: boolean } | null;
+        customer: {
+            id: number;
+            name: string;
+            code: string;
+            is_walk_in: boolean;
+            payment_terms_days?: number | null;
+        } | null;
+        due_date?: string | null;
+        payment_type?: string | null;
         warehouse: { id: number; name: string } | null;
         branch: { id: number; name_ar: string } | null;
         salesperson: { id: number; name: string } | null;
@@ -64,6 +72,7 @@ const props = defineProps<{
     copiedFrom: { id: number; document_number: string } | null;
     allocatedAmount: string;
     outstandingAmount: string;
+    effectiveDueDate?: string | null;
     whatsappUrl: string | null;
     payments: {
         id: number;
@@ -268,6 +277,20 @@ function confirmCancel(): void {
                 class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
             >
                 <p>{{ $t("sales.customer") }}: {{ props.invoice.customer?.name }}</p>
+                <p v-if="props.effectiveDueDate">
+                    {{ $t("sales.due_date") }}: {{ props.effectiveDueDate }}
+                    <span
+                        v-if="
+                            props.invoice.customer?.payment_terms_days !== null &&
+                            props.invoice.customer?.payment_terms_days !== undefined
+                        "
+                        class="text-slate-600"
+                    >
+                        · {{ $t("sales.payment_terms") }}:
+                        {{ props.invoice.customer.payment_terms_days }}
+                        {{ $t("sales.payment_terms_days") }}
+                    </span>
+                </p>
                 <p>{{ $t("sales.warehouse") }}: {{ props.invoice.warehouse?.name }}</p>
                 <p v-if="props.invoice.branch">
                     {{ $t("sales.branch") }}: {{ props.invoice.branch.name_ar }}

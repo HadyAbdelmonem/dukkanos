@@ -6,6 +6,7 @@ import AppLayout from "../../Layouts/AppLayout.vue";
 const props = defineProps<{
     business: { id: number; name: string };
     settings: { currency: string; timezone: string; fiscal_year_start: string };
+    currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
 }>();
 
 const form = useForm({
@@ -40,10 +41,13 @@ const form = useForm({
                         v-model="form.currency"
                         class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        <option value="EGP">EGP</option>
-                        <option value="USD">USD</option>
-                        <option value="EUR">EUR</option>
-                        <option value="SAR">SAR</option>
+                        <option
+                            v-for="currency in props.currencies"
+                            :key="currency.code"
+                            :value="currency.code"
+                        >
+                            {{ currency.code }} — {{ currency.name_ar }}
+                        </option>
                     </select>
                     <p v-if="form.errors.currency" class="mt-1 text-sm text-red-600">
                         {{ form.errors.currency }}

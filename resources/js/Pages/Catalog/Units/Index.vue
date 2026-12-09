@@ -27,6 +27,7 @@ interface Paginator {
 const props = defineProps<{
     business: { id: number; name: string };
     units: Paginator;
+    filters: { q: string | null };
 }>();
 
 const form = useForm({ name_ar: "", name_en: "", symbol: "", precision: 0 });
@@ -130,6 +131,31 @@ function confirmDelete(): void {
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("units.create") }}
+                </button>
+            </form>
+
+            <form
+                method="get"
+                class="flex items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <div class="w-full">
+                    <label for="q" class="block text-sm font-medium text-slate-700">
+                        {{ $t("app.actions.search") }}
+                    </label>
+                    <input
+                        id="q"
+                        name="q"
+                        type="search"
+                        :value="props.filters.q ?? ''"
+                        :placeholder="$t('units.search')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <button
+                    type="submit"
+                    class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.actions.search") }}
                 </button>
             </form>
 

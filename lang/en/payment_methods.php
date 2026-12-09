@@ -37,4 +37,6 @@ return [
     'allowed_account_foreign' => 'One of the allowed accounts does not belong to this business.',
     'default_account_not_allowed' => 'The default account must be one of the allowed accounts.',
     'branch_foreign' => 'One of the branches does not belong to this business.',
+    'search_document' => 'Search by code or name…',
+    'clear_filters' => 'Clear filters',
 ];

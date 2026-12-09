@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
+import { ref } from "vue";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../components/ui/EmptyState.vue";
 import { roleDisplayName } from "../../Components/Roles/roleName";
 
@@ -12,18 +14,30 @@ interface InviteRow {
     business: { id: number; name: string };
     roles: { role_name: string; template: string; branch_id: number | null }[];
     invited_at: string | null;
+    invited_by: string | null;
 }
 
 const props = defineProps<{
     invites: InviteRow[];
 }>();
 
-function accept(id: number): void {
-    router.post(`/invites/${id}/accept`, {}, { preserveScroll: true });
+const acceptId = ref<number | null>(null);
+const declineId = ref<number | null>(null);
+
+function confirmAccept(): void {
+    if (acceptId.value === null) {
+        return;
+    }
+    router.post(`/invites/${acceptId.value}/accept`, {}, { preserveScroll: true });
+    acceptId.value = null;
 }
 
-function decline(id: number): void {
-    router.post(`/invites/${id}/decline`, {}, { preserveScroll: true });
+function confirmDecline(): void {
+    if (declineId.value === null) {
+        return;
+    }
+    router.post(`/invites/${declineId.value}/decline`, {}, { preserveScroll: true });
+    declineId.value = null;
 }
 </script>
 
@@ -66,19 +80,25 @@ function decline(id: number): void {
                                     .join(" · ")
                             }}
                         </p>
+                        <p v-if="invite.invited_by" class="mt-0.5 text-xs text-slate-500">
+                            {{ $t("members.invited_by") }}: {{ invite.invited_by }}
+                        </p>
+                        <p v-if="invite.invited_at" class="mt-0.5 text-xs text-slate-500">
+                            {{ $t("members.invited_at") }}: {{ invite.invited_at }}
+                        </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">
                         <button
                             type="button"
                             class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
-                            @click="accept(invite.id)"
+                            @click="acceptId = invite.id"
                         >
                             {{ $t("members.accept") }}
                         </button>
                         <button
                             type="button"
                             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                            @click="decline(invite.id)"
+                            @click="declineId = invite.id"
                         >
                             {{ $t("members.decline") }}
                         </button>
@@ -86,5 +106,22 @@ function decline(id: number): void {
                 </li>
             </ul>
         </div>
+
+        <ConfirmDialog
+            :open="acceptId !== null"
+            :title="$t('members.accept')"
+            :message="$t('members.accept_confirm')"
+            :confirm-label="$t('members.accept')"
+            @confirm="confirmAccept"
+            @cancel="acceptId = null"
+        />
+        <ConfirmDialog
+            :open="declineId !== null"
+            :title="$t('members.decline')"
+            :message="$t('members.decline_confirm')"
+            :confirm-label="$t('members.decline')"
+            @confirm="confirmDecline"
+            @cancel="declineId = null"
+        />
     </AppLayout>
 </template>

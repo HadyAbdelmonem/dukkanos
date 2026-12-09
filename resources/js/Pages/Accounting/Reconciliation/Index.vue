@@ -4,6 +4,7 @@ import { router } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 // Reconciliation center (F11.3): the live sub-ledger vs
 // GL tie-out by as-of day and branch, plus the exception
@@ -65,8 +66,11 @@ function apply(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
                 <h1 class="text-2xl font-bold">{{ $t("reconciliation.page_title") }}</h1>
+                <PrintButton />
             </div>
 
             <form
@@ -172,7 +176,18 @@ function apply(): void {
                                 <td class="px-4 py-2">{{ row.gl ?? "—" }}</td>
                                 <td class="px-4 py-2">{{ row.variance ?? "—" }}</td>
                                 <td class="px-4 py-2">
-                                    {{ $t("reconciliation.status_" + row.status) }}
+                                    <span
+                                        class="rounded-full px-2 py-0.5 text-xs font-medium"
+                                        :class="
+                                            row.status === 'matched'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : row.status === 'difference'
+                                                  ? 'bg-red-100 text-red-800'
+                                                  : 'bg-slate-100 text-slate-700'
+                                        "
+                                    >
+                                        {{ $t("reconciliation.status_" + row.status) }}
+                                    </span>
                                 </td>
                                 <td class="px-4 py-2">
                                     <a
@@ -233,6 +248,17 @@ function apply(): void {
                         class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                     >
                         <span>
+                            <span
+                                class="me-2 rounded-full px-2 py-0.5 text-xs font-medium"
+                                :class="
+                                    exception.severity === 'error'
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                "
+                            >
+                                {{ $t("reconciliation.severity") }}:
+                                {{ $t("reconciliation.severity_" + exception.severity) }}
+                            </span>
                             {{ $t("reconciliation.exc_type_" + exception.type) }} —
                             {{ exception.label }}
                             <span v-if="exception.amount !== null">({{ exception.amount }})</span>

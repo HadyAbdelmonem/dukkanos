@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * the previous shift is visible as the opening variance — it is
  * never journaled at open.
  *
- * @param  array{float_amount: string, denominations?: array<string, int>|null}  $data
+ * @param  array{float_amount: string, denominations?: array<string, int>|null, opening_note?: string|null}  $data
  */
 final class OpenCashSessionAction extends Action
 {
@@ -36,7 +36,7 @@ final class OpenCashSessionAction extends Action
     {
         /** @var Business $business */
         /** @var CashAccount $account */
-        /** @var array{float_amount: string, denominations?: array<string, int>|null} $data */
+        /** @var array{float_amount: string, denominations?: array<string, int>|null, opening_note?: string|null} $data */
         /** @var User $actor */
         [$business, $account, $data, $actor] = $args;
 
@@ -108,7 +108,7 @@ final class OpenCashSessionAction extends Action
             ]);
         }
 
-        return DB::transaction(function () use ($business, $account, $actor, $float, $denominations, $openingBalance): CashSession {
+        return DB::transaction(function () use ($business, $account, $actor, $float, $denominations, $openingBalance, $data): CashSession {
             $session = CashSession::create([
                 'business_id' => $business->getKey(),
                 'branch_id' => $account->branch_id,
@@ -120,6 +120,7 @@ final class OpenCashSessionAction extends Action
                 'current_holder_id' => $actor->getKey(),
                 'opened_at' => CarbonImmutable::now(),
                 'float_amount' => (string) $float->toScale(4),
+                'opening_note' => $data['opening_note'] ?? null,
                 'open_denominations' => $denominations,
                 'opening_balance' => $openingBalance,
                 'status' => CashSession::STATUS_OPEN,

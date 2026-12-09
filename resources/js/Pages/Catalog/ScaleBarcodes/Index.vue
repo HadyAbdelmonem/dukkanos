@@ -153,6 +153,24 @@ function submitParse(): void {
                     />
                     {{ $t("catalog.scale_check_digit") }}
                 </label>
+                <p v-if="form.errors.prefixes" class="text-sm text-red-600">
+                    {{ form.errors.prefixes }}
+                </p>
+                <p v-if="form.errors.item_code_length" class="text-sm text-red-600">
+                    {{ form.errors.item_code_length }}
+                </p>
+                <p v-if="form.errors.item_code_position" class="text-sm text-red-600">
+                    {{ form.errors.item_code_position }}
+                </p>
+                <p v-if="form.errors.value_field" class="text-sm text-red-600">
+                    {{ form.errors.value_field }}
+                </p>
+                <p v-if="form.errors.value_decimals" class="text-sm text-red-600">
+                    {{ form.errors.value_decimals }}
+                </p>
+                <p v-if="form.errors.check_digit" class="text-sm text-red-600">
+                    {{ form.errors.check_digit }}
+                </p>
                 <button
                     type="submit"
                     :disabled="form.processing"
@@ -178,6 +196,9 @@ function submitParse(): void {
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </div>
+                <p v-if="parseForm.errors.barcode" class="text-sm text-red-600">
+                    {{ parseForm.errors.barcode }}
+                </p>
                 <button
                     type="submit"
                     :disabled="parseForm.processing"
@@ -190,7 +211,15 @@ function submitParse(): void {
                 v-if="props.parsed"
                 class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
             >
-                {{ props.parsed.product_name }} — {{ props.parsed.value }}
+                {{ props.parsed.product_name }} — {{ $t("catalog.scale_item_code") }}:
+                {{ props.parsed.item_code }} — {{ $t("catalog.scale_value") }}:
+                {{ props.parsed.value }}
+                <span v-if="props.parsed.quantity !== null">
+                    — {{ $t("catalog.scale_quantity") }}: {{ props.parsed.quantity }}
+                </span>
+                <span v-if="props.parsed.line_total !== null">
+                    — {{ $t("catalog.scale_line_total") }}: {{ props.parsed.line_total }}
+                </span>
             </p>
             <p v-if="props.parseError" class="text-sm text-red-600">{{ props.parseError }}</p>
         </div>

@@ -17,6 +17,7 @@ use App\Modules\Parties\Models\CustomerGroup;
 use App\Modules\Parties\Requests\StoreCustomerRequest;
 use App\Modules\Parties\Requests\UpdateCustomerRequest;
 use App\Modules\Parties\Services\CustomerDataExportService;
+use App\Modules\Parties\Services\PartyBalanceService;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Illuminate\Http\JsonResponse;
@@ -62,6 +63,27 @@ final class CustomersController extends Controller
 
         $customers = $query->orderBy('name')->paginate(15)->withQueryString();
 
+        // Batch B: balance/overdue for the displayed page only
+        // (statement closing + aging, see PartyBalanceService).
+        $balances = app(PartyBalanceService::class)->forParties(
+            $business,
+            'customer',
+            array_map(fn (Customer $customer): int => (int) $customer->getKey(), $customers->items()),
+        );
+        $customers->through(fn (Customer $customer): array => [
+            'id' => (int) $customer->getKey(),
+            'code' => $customer->code,
+            'name' => $customer->name,
+            'phone' => $customer->phone,
+            'email' => $customer->email,
+            'status' => $customer->status,
+            'is_walk_in' => $customer->is_walk_in,
+            'credit_limit' => $customer->credit_limit,
+            'balance' => $balances[(int) $customer->getKey()]['balance'] ?? '0.0000',
+            'overdue' => $balances[(int) $customer->getKey()]['overdue'] ?? '0.0000',
+            'group' => $customer->group === null ? null : ['name_ar' => $customer->group->name_ar],
+        ]);
+
         $groups = CustomerGroup::query()
             ->where('business_id', $business->getKey())
             ->orderBy('name_ar')
@@ -77,6 +99,7 @@ final class CustomersController extends Controller
             'customers' => $customers,
             'groups' => $groups,
             'filters' => $request->only(['group_id', 'status', 'q']),
+            'canManage' => Gate::allows('create', [Customer::class, $business]),
         ]);
     }
 
@@ -151,9 +174,15 @@ final class CustomersController extends Controller
             ->where('source_id', $customer->getKey())
             ->first();
 
+        $balance = app(PartyBalanceService::class)->forParty($business, 'customer', (int) $customer->getKey());
+
         return Inertia::render('Parties/Customers/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'customer' => $this->customerData($customer),
+            'balance' => $balance['balance'],
+            'overdue' => $balance['overdue'],
+            'aging' => $balance['aging'],
+            'canManage' => Gate::allows('update', [Customer::class, $business]),
             'canExportData' => Gate::allows('exportData', [Customer::class, $business]),
             'canAnonymize' => Gate::allows('anonymize', [Customer::class, $business]),
             'openingEntry' => $openingEntry === null ? null : [
@@ -327,7 +356,10 @@ final class CustomersController extends Controller
             'name' => $customer->name,
             'group_id' => $customer->group_id,
             'phone' => $customer->phone,
+            'email' => $customer->email,
             'tax_id' => $customer->tax_id,
+            'group_name' => $customer->group?->name_ar,
+            'price_list_name' => $customer->defaultPriceList?->name,
             'credit_limit' => $customer->credit_limit,
             'payment_terms_days' => $customer->payment_terms_days,
             'default_price_list_id' => $customer->default_price_list_id,

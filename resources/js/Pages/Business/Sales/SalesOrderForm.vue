@@ -7,6 +7,7 @@ import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
 import SalesProductSearch from "../../../Components/Sales/SalesProductSearch.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import type { LookupProduct } from "../../../Components/Sales/salesTypes";
 import { money } from "../../../Components/Sales/salesFormat";
 
@@ -33,7 +34,12 @@ type LineInput = {
     variant_id: number | null;
     unit_id: number | null;
     unit_quantity: string;
-    discount_percent: string;
+    discount_type: "percent" | "amount";
+    discount_value: string;
+    unit_price_override: string;
+    price_edited: boolean;
+    product_name: string;
+    available_qty: string | null;
     is_tax_inclusive: boolean | null;
 };
 
@@ -43,6 +49,9 @@ type StoredLine = {
     unit_id: number | null;
     unit_quantity: string;
     discount_percent: string;
+    discount_amount?: string | null;
+    discount_type?: string | null;
+    unit_price_override?: string | null;
     is_tax_inclusive: boolean;
     product: { id: number; name_ar: string; sku: string } | null;
     variant: { id: number; name: string } | null;
@@ -79,6 +88,11 @@ type Preview = {
     total: string;
     warnings: PriceViolation[];
     violations: PriceViolation[];
+    credit: {
+        outstanding: string;
+        limit: string;
+        overdue_outstanding: string;
+    } | null;
 };
 
 const props = defineProps<{
@@ -89,12 +103,24 @@ const props = defineProps<{
         branch_id: number | null;
         salesperson_id: number | null;
         warehouse_id: number | null;
+        delivery_date?: string | null;
         discount_amount: string;
+        invoice_discount_type?: string | null;
+        invoice_discount_value?: string | null;
         is_tax_inclusive: boolean;
         notes: string | null;
         lines: StoredLine[];
     } | null;
-    customers: { id: number; name: string; code: string; is_walk_in: boolean }[];
+    customers: {
+        id: number;
+        name: string;
+        code: string;
+        phone?: string | null;
+        is_walk_in: boolean;
+        credit_limit?: string | null;
+        payment_terms_days?: number | null;
+    }[];
+    canEditPrice?: boolean;
     branches: { id: number; name_ar: string }[];
     salespeople: { id: number; name: string }[];
     warehouses: { id: number; name: string }[];
@@ -116,7 +142,12 @@ const form = useForm({
     branch_id: props.order?.branch_id ?? null,
     salesperson_id: props.order?.salesperson_id ?? null,
     warehouse_id: props.order?.warehouse_id ?? null,
-    invoice_discount_amount: props.order?.discount_amount ?? "0",
+    delivery_date: props.order?.delivery_date ? props.order.delivery_date.slice(0, 10) : "",
+    invoice_discount_type: (props.order?.invoice_discount_type === "percent"
+        ? "percent"
+        : "amount") as "percent" | "amount",
+    invoice_discount_value:
+        props.order?.invoice_discount_value ?? props.order?.discount_amount ?? "0",
     is_tax_inclusive: props.order?.is_tax_inclusive ?? false,
     notes: props.order?.notes ?? "",
     approval: null as { approver_email: string; approver_password: string; reason: string } | null,
@@ -126,7 +157,15 @@ const form = useForm({
               variant_id: line.variant_id,
               unit_id: line.unit_id,
               unit_quantity: line.unit_quantity,
-              discount_percent: line.discount_percent,
+              discount_type: line.discount_type === "amount" ? "amount" : "percent",
+              discount_value:
+                  line.discount_type === "amount"
+                      ? (line.discount_amount ?? "0")
+                      : line.discount_percent,
+              unit_price_override: line.unit_price_override ?? "",
+              price_edited: Boolean(line.unit_price_override),
+              product_name: line.product?.name_ar ?? "",
+              available_qty: null,
               is_tax_inclusive: line.is_tax_inclusive,
           }))
         : [
@@ -135,11 +174,52 @@ const form = useForm({
                   variant_id: null,
                   unit_id: null,
                   unit_quantity: "1",
-                  discount_percent: "0",
+                  discount_type: "percent",
+                  discount_value: "0",
+                  unit_price_override: "",
+                  price_edited: false,
+                  product_name: "",
+                  available_qty: null,
                   is_tax_inclusive: null,
               },
           ]) as LineInput[],
 });
+
+// Clean payload: discount percent XOR amount, override only
+// when typed by hand, no UI-only fields.
+function linePayload(line: LineInput): Record<string, unknown> {
+    return {
+        product_id: line.product_id,
+        variant_id: line.variant_id,
+        unit_id: line.unit_id,
+        unit_quantity: line.unit_quantity,
+        discount_type: line.discount_type,
+        ...(line.discount_type === "percent"
+            ? { discount_percent: line.discount_value === "" ? "0" : line.discount_value }
+            : { discount_amount: line.discount_value === "" ? "0" : line.discount_value }),
+        unit_price_override:
+            line.price_edited && line.unit_price_override !== "" ? line.unit_price_override : null,
+        is_tax_inclusive: line.is_tax_inclusive,
+    };
+}
+
+form.transform((data) => ({
+    customer_id: data.customer_id,
+    branch_id: data.branch_id,
+    salesperson_id: data.salesperson_id,
+    warehouse_id: data.warehouse_id,
+    delivery_date: data.delivery_date === "" ? null : data.delivery_date,
+    invoice_discount_type: data.invoice_discount_type,
+    invoice_discount_value: data.invoice_discount_value === "" ? "0" : data.invoice_discount_value,
+    is_tax_inclusive: data.is_tax_inclusive,
+    notes: data.notes,
+    approval: data.approval,
+    lines: data.lines.map(linePayload),
+}));
+
+const selectedCustomer = computed(
+    () => orderCustomers.value.find((customer) => customer.id === form.customer_id) ?? null,
+);
 
 function unitsFor(productId: number) {
     return props.productUnits.filter((unit) => unit.product_id === productId);
@@ -154,15 +234,6 @@ function baseUnitOf(productId: number) {
     return units.find((unit) => unit.unit_role === "base") ?? units[0];
 }
 
-function onProductChange(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
-    line.variant_id = null;
-    line.unit_id = baseUnitOf(line.product_id)?.unit_id ?? null;
-}
-
 // Live search pick (Phase B2): the lookup endpoint returns the base
 // unit; keep it only if it is one of this product's units.
 function onProductPicked(index: number, product: LookupProduct): void {
@@ -171,6 +242,8 @@ function onProductPicked(index: number, product: LookupProduct): void {
         return;
     }
     line.product_id = product.id;
+    line.product_name = product.name_ar;
+    line.available_qty = product.available_qty;
     line.variant_id = null;
     line.unit_id =
         product.unit_id !== null &&
@@ -189,7 +262,12 @@ function addLine(): void {
         variant_id: null,
         unit_id: null,
         unit_quantity: "1",
-        discount_percent: "0",
+        discount_type: "percent",
+        discount_value: "0",
+        unit_price_override: "",
+        price_edited: false,
+        product_name: "",
+        available_qty: null,
         is_tax_inclusive: null,
     });
 }
@@ -237,15 +315,10 @@ async function fetchPreview(): Promise<void> {
             },
             body: JSON.stringify({
                 customer_id: form.customer_id,
-                lines: form.lines.map((line) => ({
-                    product_id: line.product_id,
-                    variant_id: line.variant_id,
-                    unit_id: line.unit_id,
-                    unit_quantity: line.unit_quantity,
-                    discount_percent: line.discount_percent,
-                    is_tax_inclusive: line.is_tax_inclusive,
-                })),
-                invoice_discount_amount: form.invoice_discount_amount,
+                lines: form.lines.map(linePayload),
+                invoice_discount_type: form.invoice_discount_type,
+                invoice_discount_value:
+                    form.invoice_discount_value === "" ? "0" : form.invoice_discount_value,
                 is_tax_inclusive: form.is_tax_inclusive,
             }),
         });
@@ -287,7 +360,8 @@ watch(
     [
         () => form.lines,
         () => form.customer_id,
-        () => form.invoice_discount_amount,
+        () => form.invoice_discount_value,
+        () => form.invoice_discount_type,
         () => form.is_tax_inclusive,
     ],
     () => schedulePreview(),
@@ -338,24 +412,45 @@ void fetchPreview();
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
                 <SalesFormErrors :errors="form.errors" />
-                <label class="flex flex-col gap-1 text-sm">
+                <div class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}
-                    <select
+                    <SalesEntitySearch
                         v-model="form.customer_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option
-                            v-for="customer in orderCustomers"
-                            :key="customer.id"
-                            :value="customer.id"
-                        >
-                            {{ customer.name }} ({{ customer.code }})
-                        </option>
-                    </select>
+                        :placeholder="$t('sales.customer_search_placeholder')"
+                        :options="
+                            orderCustomers.map((customer) => ({
+                                id: customer.id,
+                                label: customer.name,
+                                sublabel: customer.phone ?? customer.code,
+                            }))
+                        "
+                    />
                     <span v-if="form.errors.customer_id" class="text-sm text-red-700">
                         {{ form.errors.customer_id }}
                     </span>
-                </label>
+                    <p v-if="selectedCustomer" class="text-sm text-slate-600">
+                        <template v-if="preview?.credit">
+                            {{ $t("sales.customer_balance") }}:
+                            {{ money(preview.credit.outstanding) }} ·
+                            {{ $t("sales.credit_position_limit") }}:
+                            {{ money(preview.credit.limit) }}
+                        </template>
+                        <template v-else-if="selectedCustomer.credit_limit">
+                            {{ $t("sales.credit_position_limit") }}:
+                            {{ money(selectedCustomer.credit_limit) }}
+                        </template>
+                        <template
+                            v-if="
+                                selectedCustomer.payment_terms_days !== null &&
+                                selectedCustomer.payment_terms_days !== undefined
+                            "
+                        >
+                            · {{ $t("sales.payment_terms") }}:
+                            {{ selectedCustomer.payment_terms_days }}
+                            {{ $t("sales.payment_terms_days") }}
+                        </template>
+                    </p>
+                </div>
 
                 <div class="flex flex-wrap gap-2">
                     <label class="flex flex-col gap-1 text-sm">
@@ -373,6 +468,9 @@ void fetchPreview();
                                 {{ branch.name_ar }}
                             </option>
                         </select>
+                        <span v-if="form.errors.branch_id" class="text-sm text-red-700">{{
+                            form.errors.branch_id
+                        }}</span>
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.salesperson") }}
@@ -389,6 +487,9 @@ void fetchPreview();
                                 {{ person.name }}
                             </option>
                         </select>
+                        <span v-if="form.errors.salesperson_id" class="text-sm text-red-700">{{
+                            form.errors.salesperson_id
+                        }}</span>
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.warehouse") }}
@@ -405,8 +506,23 @@ void fetchPreview();
                                 {{ warehouse.name }}
                             </option>
                         </select>
+                        <span v-if="form.errors.warehouse_id" class="text-sm text-red-700">{{
+                            form.errors.warehouse_id
+                        }}</span>
                     </label>
                 </div>
+
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.delivery_date") }}
+                    <input
+                        v-model="form.delivery_date"
+                        type="date"
+                        class="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <span v-if="form.errors.delivery_date" class="text-sm text-red-700">
+                        {{ form.errors.delivery_date }}
+                    </span>
+                </label>
 
                 <div
                     v-for="(line, index) in form.lines"
@@ -415,31 +531,21 @@ void fetchPreview();
                 >
                     <SalesProductSearch
                         :business-id="props.business.id"
+                        :warehouse-id="form.warehouse_id"
                         @select="onProductPicked(index, $event)"
                     />
-                    <label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
-                        {{ $t("sales.product") }}
-                        <select
-                            v-model="line.product_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            @change="onProductChange(index)"
-                        >
-                            <option :value="0">{{ $t("sales_pages.select_product") }}</option>
-                            <option
-                                v-for="product in props.products"
-                                :key="product.id"
-                                :value="product.id"
-                            >
-                                {{ product.name_ar }} ({{ product.sku }})
-                            </option>
-                        </select>
-                        <span
-                            v-if="fieldError(`lines.${index}.product_id`)"
-                            class="text-sm text-red-700"
-                        >
-                            {{ fieldError(`lines.${index}.product_id`) }}
+                    <span v-if="line.product_id > 0" class="text-sm font-medium">
+                        {{ line.product_name }}
+                        <span v-if="line.available_qty !== null" class="text-slate-600">
+                            · {{ $t("sales.available_in_warehouse") }}: {{ line.available_qty }}
                         </span>
-                    </label>
+                    </span>
+                    <span
+                        v-if="fieldError(`lines.${index}.product_id`)"
+                        class="text-sm text-red-700"
+                    >
+                        {{ fieldError(`lines.${index}.product_id`) }}
+                    </span>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.variant") }}
                         <select
@@ -499,14 +605,61 @@ void fetchPreview();
                             {{ fieldError(`lines.${index}.unit_quantity`) }}
                         </span>
                     </label>
-                    <label class="flex items-center gap-1 text-sm">
-                        {{ $t("sales.line_discount") }}
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.unit_price") }}
                         <input
-                            v-model="line.discount_percent"
+                            v-model="line.unit_price_override"
                             type="text"
                             inputmode="decimal"
-                            class="w-16 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            :disabled="!props.canEditPrice"
+                            :placeholder="
+                                preview?.lines[index] ? preview.lines[index].unit_price : ''
+                            "
+                            class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+                            @input="line.price_edited = line.unit_price_override !== ''"
                         />
+                        <span
+                            v-if="fieldError(`lines.${index}.unit_price_override`)"
+                            class="text-sm text-red-700"
+                        >
+                            {{ fieldError(`lines.${index}.unit_price_override`) }}
+                        </span>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.line_discount") }}
+                        <span class="flex items-center gap-1">
+                            <select
+                                v-model="line.discount_type"
+                                class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                            >
+                                <option value="percent">
+                                    {{ $t("sales.discount_type_percent") }}
+                                </option>
+                                <option value="amount">
+                                    {{ $t("sales.discount_type_amount") }}
+                                </option>
+                            </select>
+                            <input
+                                v-model="line.discount_value"
+                                type="text"
+                                inputmode="decimal"
+                                class="w-16 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </span>
+                        <span
+                            v-if="
+                                fieldError(`lines.${index}.discount_percent`) ||
+                                fieldError(`lines.${index}.discount_amount`) ||
+                                fieldError(`lines.${index}.discount_type`)
+                            "
+                            class="text-sm text-red-700"
+                        >
+                            {{
+                                fieldError(`lines.${index}.discount_percent`) ??
+                                fieldError(`lines.${index}.discount_amount`) ??
+                                fieldError(`lines.${index}.discount_type`)
+                            }}
+                        </span>
                     </label>
                     <label class="flex items-center gap-1 text-sm">
                         <input v-model="line.is_tax_inclusive" type="checkbox" />
@@ -534,14 +687,39 @@ void fetchPreview();
                     + {{ $t("app.actions.add_line") }}
                 </button>
 
-                <label class="flex items-center gap-2">
+                <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.invoice_discount") }}
-                    <input
-                        v-model="form.invoice_discount_amount"
-                        type="text"
-                        inputmode="decimal"
-                        class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <span class="flex items-center gap-1">
+                        <select
+                            v-model="form.invoice_discount_type"
+                            class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                        >
+                            <option value="percent">{{ $t("sales.discount_type_percent") }}</option>
+                            <option value="amount">{{ $t("sales.discount_type_amount") }}</option>
+                        </select>
+                        <input
+                            v-model="form.invoice_discount_value"
+                            type="text"
+                            inputmode="decimal"
+                            class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </span>
+                    <span
+                        v-if="
+                            form.errors.invoice_discount_type ||
+                            form.errors.invoice_discount_value ||
+                            fieldError('invoice_discount_amount') ||
+                            fieldError('invoice_discount_percent')
+                        "
+                        class="text-sm text-red-700"
+                    >
+                        {{
+                            form.errors.invoice_discount_type ??
+                            form.errors.invoice_discount_value ??
+                            fieldError("invoice_discount_amount") ??
+                            fieldError("invoice_discount_percent")
+                        }}
+                    </span>
                 </label>
                 <label class="flex items-center gap-2">
                     <input v-model="form.is_tax_inclusive" type="checkbox" />
@@ -554,6 +732,9 @@ void fetchPreview();
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="2"
                     />
+                    <span v-if="form.errors.notes" class="text-sm text-red-700">
+                        {{ form.errors.notes }}
+                    </span>
                 </label>
 
                 <SalesTotalsBlock

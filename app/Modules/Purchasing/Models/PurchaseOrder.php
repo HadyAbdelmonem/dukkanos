@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A purchase order (F7.2): the quantity +
@@ -47,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $created_by
  * @property int|null $approved_by
  * @property string|null $notes
- * @property string|null $expected_delivery_date
+ * @property Carbon|null $expected_delivery_date
  * @property string|null $payment_terms
  * @property string $currency
  */

@@ -59,4 +59,7 @@ return [
     'already_locked' => 'This day is already locked.',
     'backdated_locked' => 'This day is locked: backdated posting needs the owner permission.',
     'date_future' => 'A future day cannot be closed.',
+    'date_from' => 'From date',
+    'date_to' => 'To date',
+    'clear_filters' => 'Clear filters',
 ];

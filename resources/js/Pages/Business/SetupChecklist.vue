@@ -32,6 +32,22 @@ const props = defineProps<{
                         })
                     }}
                 </p>
+                <div
+                    class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"
+                    role="progressbar"
+                    :aria-valuenow="props.doneCount"
+                    :aria-valuemax="props.totalCount"
+                >
+                    <div
+                        class="h-full bg-emerald-500"
+                        :style="{
+                            width:
+                                props.totalCount === 0
+                                    ? '0%'
+                                    : `${(props.doneCount / props.totalCount) * 100}%`,
+                        }"
+                    ></div>
+                </div>
                 <p
                     v-if="props.doneCount === props.totalCount"
                     class="mt-1 text-sm font-semibold text-emerald-700"

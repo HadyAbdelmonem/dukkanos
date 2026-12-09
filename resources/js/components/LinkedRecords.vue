@@ -30,10 +30,13 @@ const props = defineProps<{
         <p class="mt-1 text-sm text-slate-500">
             {{ props.records.label }}
             <span v-if="props.records.number">({{ props.records.number }})</span>
-            — {{ props.records.status }}
+            — {{ $t(`linked_records.status_${props.records.status}`) }}
         </p>
 
-        <ul class="mt-3 flex flex-col gap-2">
+        <p v-if="props.records.links.length === 0" class="mt-3 text-sm text-slate-500">
+            {{ $t("linked_records.no_links") }}
+        </p>
+        <ul v-else class="mt-3 flex flex-col gap-2">
             <li
                 v-for="link in props.records.links"
                 :key="`${link.type}-${link.id}`"
@@ -43,6 +46,9 @@ const props = defineProps<{
                     {{ link.label }}
                     <span v-if="link.number">({{ link.number }})</span>
                 </a>
+                <span v-if="link.url" class="text-slate-500">
+                    — {{ $t(`linked_records.status_${link.status}`) }}
+                </span>
                 <span v-else class="font-semibold text-slate-500">
                     {{ link.label }}
                     <span v-if="link.number">({{ link.number }})</span>

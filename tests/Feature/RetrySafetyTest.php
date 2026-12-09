@@ -12,13 +12,13 @@ use function Pest\Laravel\post;
 // endpoint (Phase 2/3) and is recorded Not Run in the F1.7 plan.
 
 it('is safe to retry the locale switch: same result, one stored value', function () {
-    get('/');
+    get('/login');
 
-    post('/locale/en', ['_token' => session()->token()])->assertRedirect('/');
+    post('/locale/en', ['_token' => session()->token()])->assertRedirect('/login');
     // The retry: the exact same request again.
-    post('/locale/en', ['_token' => session()->token()])->assertRedirect('/');
+    post('/locale/en', ['_token' => session()->token()])->assertRedirect('/login');
 
-    get('/')
+    get('/login')
         ->assertOk()
         ->assertSee('lang="en"', false)
         ->assertSee('dir="ltr"', false);

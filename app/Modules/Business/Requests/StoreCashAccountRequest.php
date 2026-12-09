@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Business\Requests;
 
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Fx\Support\Currencies;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class StoreCashAccountRequest extends FormRequest
 {
@@ -22,7 +24,7 @@ final class StoreCashAccountRequest extends FormRequest
             'name_en' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', 'in:'.implode(',', CashAccount::TYPES)],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['required', 'string', Rule::in(array_keys(Currencies::LIST))],
             'status' => ['nullable', 'string', 'in:'.CashAccount::STATUS_ACTIVE.','.CashAccount::STATUS_FROZEN],
             'masked_identifier' => ['nullable', 'string', 'max:64'],
             'opening_balance' => ['nullable', 'numeric', 'min:0'],

@@ -7,6 +7,7 @@
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 interface MethodRow {
     code: string;
@@ -87,7 +88,7 @@ const visibleAccounts = props.delivery.payload.accounts.filter(
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <Link
                     :href="`/businesses/${business.id}/digests`"
-                    class="text-sm text-sky-700 underline"
+                    class="text-sm text-sky-700 underline print:hidden"
                 >
                     ‹ {{ $t("digest.title") }}
                 </Link>
@@ -102,6 +103,7 @@ const visibleAccounts = props.delivery.payload.accounts.filter(
                     {{ delivery.sent_at ?? "—" }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("digest.sales_basis") }}</p>
+                <PrintButton class="mt-3" />
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -193,7 +195,7 @@ const visibleAccounts = props.delivery.payload.accounts.filter(
                 </ul>
             </section>
 
-            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4 print:hidden">
                 <h2 class="text-base font-semibold">{{ $t("digest.whatsapp_text") }}</h2>
                 <pre
                     class="mt-2 max-w-2xl rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm whitespace-pre-wrap"

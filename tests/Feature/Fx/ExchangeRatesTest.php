@@ -243,5 +243,5 @@ it('isolates rates per business', function (): void {
 
     get("/businesses/{$other->getKey()}/exchange-rates")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('rates', []));
+        ->assertInertia(fn ($page) => $page->has('rates.data', 0));
 });

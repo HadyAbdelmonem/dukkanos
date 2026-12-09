@@ -25,8 +25,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $currency
  * @property string $base_debit
  * @property string $base_credit
+ * @property string|null $description
  */
-#[Fillable(['journal_entry_id', 'gl_account_id', 'party_id', 'party_type', 'debit', 'credit', 'currency', 'base_debit', 'base_credit'])]
+#[Fillable(['journal_entry_id', 'gl_account_id', 'party_id', 'party_type', 'debit', 'credit', 'currency', 'base_debit', 'base_credit', 'description'])]
 final class JournalEntryLine extends Model
 {
     protected $casts = [

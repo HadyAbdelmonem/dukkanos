@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useForm } from "@inertiajs/vue3";
+import { computed, watch } from "vue";
+import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
 // Record a payment / receipt (F5.6): type,
 // party, total, one split per method/account.
@@ -45,6 +47,7 @@ const props = defineProps<{
         total: string;
         outstanding: string;
     }[];
+    branches?: { id: number; name_ar: string }[];
     withholdingRules: {
         id: number;
         category: string;
@@ -73,6 +76,8 @@ const form = useForm({
     party_type: props.prefill.party_type ?? "",
     party_id: props.prefill.party_id !== null ? String(props.prefill.party_id) : "",
     total_amount: "",
+    payment_date: new Date().toISOString().slice(0, 10),
+    branch_id: "" as number | "",
     currency: props.baseCurrency,
     notes: "",
     idempotency_key: crypto.randomUUID(),
@@ -99,12 +104,58 @@ const form = useForm({
 // options follow the chosen party type (customers or
 // suppliers). Changing the type clears the picked party.
 const partyOptions = computed(() =>
-    form.party_type === "supplier" ? props.suppliers : props.customers,
+    (form.party_type === "supplier" ? props.suppliers : props.customers).map((party) => ({
+        id: String(party.id),
+        label: party.name,
+    })),
 );
 
 function onPartyTypeChange(): void {
     form.party_id = "";
+    form.allocations = [];
 }
+
+// Batch D: changing the party reloads that party's outstanding
+// documents server-side, so allocations always match the party.
+function onPartyChange(): void {
+    if (form.party_type === "" || form.party_id === "") {
+        form.allocations = [];
+        return;
+    }
+    router.get(
+        `/businesses/${props.business.id}/payments/create`,
+        { party_type: form.party_type, party_id: form.party_id, payment_type: form.payment_type },
+        { only: ["allocatableDocuments"], preserveState: true, preserveScroll: true },
+    );
+}
+
+watch(
+    () => props.allocatableDocuments,
+    (documents) => {
+        const entered = new Map(
+            form.allocations.map((row) => [
+                `${row.allocatable_type}-${row.allocatable_id}`,
+                row.allocated_amount,
+            ]),
+        );
+        form.allocations = documents.map((document) => ({
+            allocatable_type: document.type,
+            allocatable_id: document.id,
+            allocated_amount: entered.get(`${document.type}-${document.id}`) ?? "",
+        }));
+    },
+);
+
+// Explained live totals: splits vs total, allocated vs the
+// unallocated remainder that stays as party credit.
+const splitsTotal = computed(() =>
+    form.splits.reduce((sum, split) => sum + (Number(split.amount) || 0), 0),
+);
+const splitsDifference = computed(() => (Number(form.total_amount) || 0) - splitsTotal.value);
+const allocatedTotal = computed(() =>
+    form.allocations.reduce((sum, row) => sum + (Number(row.allocated_amount) || 0), 0),
+);
+const unallocatedTotal = computed(() => (Number(form.total_amount) || 0) - allocatedTotal.value);
 
 function addSplit(): void {
     form.splits.push({
@@ -124,6 +175,8 @@ function submit(): void {
         ...data,
         party_type: data.party_type === "" ? null : data.party_type,
         party_id: data.party_id === "" ? null : Number(data.party_id),
+        branch_id: data.branch_id === "" ? null : Number(data.branch_id),
+        payment_date: data.payment_date === "" ? null : data.payment_date,
         splits: data.splits.map((split) => ({
             payment_method_id: Number(split.payment_method_id),
             cash_account_id: Number(split.cash_account_id),
@@ -170,6 +223,7 @@ function submit(): void {
                             <option value="receipt">{{ $t("payments.receipt") }}</option>
                             <option value="payment">{{ $t("payments.payment") }}</option>
                         </select>
+                        <FieldError :message="form.errors.payment_type" />
                     </div>
 
                     <div>
@@ -186,6 +240,7 @@ function submit(): void {
                             <option value="customer">{{ $t("parties.customer") }}</option>
                             <option value="supplier">{{ $t("parties.supplier") }}</option>
                         </select>
+                        <FieldError :message="form.errors.party_type" />
                     </div>
 
                     <div>
@@ -196,21 +251,49 @@ function submit(): void {
                                     : $t("parties.customer")
                             }}
                         </label>
-                        <select
+                        <SearchSelect
                             id="party_id"
                             v-model="form.party_id"
+                            :options="partyOptions"
                             :disabled="form.party_type === ''"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+                            class="mt-1"
+                            @update:model-value="onPartyChange"
+                        />
+                        <FieldError :message="form.errors.party_id" />
+                    </div>
+
+                    <div>
+                        <label for="payment_date" class="block text-sm font-medium text-slate-700">
+                            {{ $t("payments.payment_date") }}
+                        </label>
+                        <input
+                            id="payment_date"
+                            v-model="form.payment_date"
+                            type="date"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <FieldError :message="form.errors.payment_date" />
+                    </div>
+
+                    <div v-if="(props.branches ?? []).length > 0">
+                        <label for="branch_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("payments.branch") }}
+                        </label>
+                        <select
+                            id="branch_id"
+                            v-model="form.branch_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
-                            <option value="" disabled>—</option>
+                            <option value="">—</option>
                             <option
-                                v-for="party in partyOptions"
-                                :key="party.id"
-                                :value="String(party.id)"
+                                v-for="branch in props.branches"
+                                :key="branch.id"
+                                :value="branch.id"
                             >
-                                {{ party.name }}
+                                {{ branch.name_ar }}
                             </option>
                         </select>
+                        <FieldError :message="form.errors.branch_id" />
                     </div>
 
                     <div>
@@ -281,6 +364,9 @@ function submit(): void {
                                         {{ method.name_ar }} / {{ method.name_en }}
                                     </option>
                                 </select>
+                                <FieldError
+                                    :message="form.errors[`splits.${index}.payment_method_id`]"
+                                />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700">
@@ -301,6 +387,9 @@ function submit(): void {
                                         }})
                                     </option>
                                 </select>
+                                <FieldError
+                                    :message="form.errors[`splits.${index}.cash_account_id`]"
+                                />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700">
@@ -314,6 +403,7 @@ function submit(): void {
                                     required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
+                                <FieldError :message="form.errors[`splits.${index}.amount`]" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700">
@@ -323,6 +413,9 @@ function submit(): void {
                                     v-model="split.external_reference"
                                     type="text"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                                <FieldError
+                                    :message="form.errors[`splits.${index}.external_reference`]"
                                 />
                             </div>
                         </div>
@@ -335,6 +428,14 @@ function submit(): void {
                             {{ $t("app.actions.remove") }}
                         </button>
                     </div>
+                    <p class="text-sm text-slate-600">
+                        {{ $t("payments.splits_total") }}: {{ splitsTotal.toFixed(2) }} ·
+                        {{ $t("payments.total_amount") }}: {{ form.total_amount || "0" }} ·
+                        {{ $t("payments.splits_difference") }}:
+                        <span :class="splitsDifference !== 0 ? 'font-semibold text-red-600' : ''">
+                            {{ splitsDifference.toFixed(2) }}
+                        </span>
+                    </p>
                     <button
                         type="button"
                         class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -368,7 +469,15 @@ function submit(): void {
                             :placeholder="$t('payments.allocated_amount')"
                             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
                         />
+                        <FieldError
+                            :message="form.errors[`allocations.${index}.allocated_amount`]"
+                        />
                     </div>
+                    <p class="text-sm text-slate-600">
+                        {{ $t("payments.allocated_total") }}: {{ allocatedTotal.toFixed(2) }} ·
+                        {{ $t("payments.unallocated_total") }}: {{ unallocatedTotal.toFixed(2) }}
+                    </p>
+                    <FieldError :message="form.errors.allocations" />
                 </fieldset>
                 <div v-if="form.errors.splits" class="text-sm text-red-600">
                     {{ form.errors.splits }}
@@ -404,6 +513,7 @@ function submit(): void {
                                     {{ rule.rate }}% ({{ rule.effective_from }})
                                 </option>
                             </select>
+                            <FieldError :message="form.errors['withholding.rule_id']" />
                         </div>
                         <div>
                             <label
@@ -421,6 +531,7 @@ function submit(): void {
                                 :placeholder="$t('withholding.base_amount')"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <FieldError :message="form.errors['withholding.base_amount']" />
                         </div>
                     </div>
                     <div v-if="form.errors.withholding" class="text-sm text-red-600">
@@ -438,6 +549,7 @@ function submit(): void {
                         type="text"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.notes" />
                 </div>
 
                 <button

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { dateOnly, dateTime, money } from "../../../Components/Sales/salesFormat";
 
@@ -42,11 +44,15 @@ const props = defineProps<{
         date_from: string | null;
         date_to: string | null;
     };
-    customers: { id: number; name: string; code: string }[];
+    customers: { id: number; name: string; code: string; phone?: string | null }[];
     branches: { id: number; name_ar: string }[];
     salespeople: { id: number; name: string }[];
     canManage: boolean;
 }>();
+
+const customerFilterId = ref<number | null>(
+    props.filters.customer_id ? Number(props.filters.customer_id) : null,
+);
 </script>
 
 <template>
@@ -84,20 +90,19 @@ const props = defineProps<{
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}
-                    <select
+                    <SalesEntitySearch
+                        v-model="customerFilterId"
                         name="customer_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="">{{ $t("sales_pages.all_customers") }}</option>
-                        <option
-                            v-for="customer in props.customers"
-                            :key="customer.id"
-                            :value="customer.id"
-                            :selected="String(customer.id) === props.filters.customer_id"
-                        >
-                            {{ customer.name }}
-                        </option>
-                    </select>
+                        allow-clear
+                        :placeholder="$t('sales.customer_search_placeholder')"
+                        :options="
+                            props.customers.map((customer) => ({
+                                id: customer.id,
+                                label: customer.name,
+                                sublabel: customer.phone ?? customer.code,
+                            }))
+                        "
+                    />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.salesperson") }}

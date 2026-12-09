@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { router, useForm } from "@inertiajs/vue3";
+import { computed, ref } from "vue";
+import { router, useForm, usePage } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Accounting periods (F4.3): the monthly periods
@@ -41,15 +42,45 @@ function askReopen(periodId: number): void {
     reopenForms.value = { ...reopenForms.value, [periodId]: true };
 }
 
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () =>
+        page.props.permissions === undefined ||
+        page.props.permissions.includes("accounting.manage"),
+);
+
+const yearFilter = ref("");
+const years = computed(() => [...new Set(props.periods.map((p) => p.fiscal_year))]);
+const filteredPeriods = computed(() =>
+    yearFilter.value === ""
+        ? props.periods
+        : props.periods.filter((p) => p.fiscal_year === yearFilter.value),
+);
+const reopenErrors = ref<Record<number, string>>({});
+
 function reopen(periodId: number): void {
+    if (!confirm(trans("accounting.period_reopen_confirm"))) {
+        return;
+    }
     router.patch(
         `/businesses/${props.business.id}/accounting/periods/${periodId}/reopen`,
         { reason: reopenReasons.value[periodId] ?? "" },
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            onError: (errors) => {
+                reopenErrors.value = {
+                    ...reopenErrors.value,
+                    [periodId]: errors.reason ?? Object.values(errors)[0] ?? "",
+                };
+            },
+        },
     );
 }
 
 function yearEndClose(periodId: number): void {
+    if (!confirm(trans("accounting.year_end_confirm"))) {
+        return;
+    }
     router.post(
         `/businesses/${props.business.id}/accounting/periods/${periodId}/year-end-close`,
         {},
@@ -64,6 +95,9 @@ function generate(): void {
 }
 
 function close(periodId: number): void {
+    if (!confirm(trans("accounting.period_close_confirm"))) {
+        return;
+    }
     router.patch(
         `/businesses/${props.business.id}/accounting/periods/${periodId}/close`,
         {},
@@ -99,6 +133,7 @@ function close(periodId: number): void {
                     </div>
                 </div>
                 <button
+                    v-if="canManage"
                     type="submit"
                     :disabled="form.processing"
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
@@ -107,9 +142,27 @@ function close(periodId: number): void {
                 </button>
             </form>
 
+            <label class="flex flex-col gap-1 text-sm">
+                {{ $t("accounting.period_fiscal_year") }}
+                <select
+                    v-model="yearFilter"
+                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                    <option value="">{{ $t("accounting.period_all_years") }}</option>
+                    <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
+                </select>
+            </label>
+
+            <p
+                v-if="filteredPeriods.length === 0"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
+            >
+                {{ $t("accounting.period_empty") }}
+            </p>
+
             <ul class="flex flex-col gap-2">
                 <li
-                    v-for="period in props.periods"
+                    v-for="period in filteredPeriods"
                     :key="period.id"
                     class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
@@ -124,15 +177,15 @@ function close(periodId: number): void {
                     </span>
                     <span class="flex flex-wrap items-center gap-2">
                         <button
-                            v-if="period.status === 'open'"
+                            v-if="period.status === 'open' && canManage"
                             type="button"
                             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="close(period.id)"
                         >
-                            {{ $t("accounting.period_closed") }}
+                            {{ $t("accounting.period_close_action") }}
                         </button>
                         <button
-                            v-if="period.status === 'open' && isLastOfYear(period)"
+                            v-if="period.status === 'open' && isLastOfYear(period) && canManage"
                             type="button"
                             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             @click="yearEndClose(period.id)"
@@ -141,12 +194,12 @@ function close(periodId: number): void {
                         </button>
                         <template v-if="period.status !== 'open'">
                             <button
-                                v-if="!reopenForms[period.id]"
+                                v-if="!reopenForms[period.id] && canManage"
                                 type="button"
                                 class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 @click="askReopen(period.id)"
                             >
-                                {{ $t("accounting.period_open") }}
+                                {{ $t("accounting.period_reopen_action") }}
                             </button>
                             <span v-else class="flex flex-wrap items-center gap-2">
                                 <label
@@ -165,8 +218,14 @@ function close(periodId: number): void {
                                     class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
                                     @click="reopen(period.id)"
                                 >
-                                    {{ $t("accounting.period_open") }}
+                                    {{ $t("accounting.period_reopen_action") }}
                                 </button>
+                                <span
+                                    v-if="reopenErrors[period.id]"
+                                    class="w-full text-sm text-red-600"
+                                >
+                                    {{ reopenErrors[period.id] }}
+                                </span>
                             </span>
                         </template>
                     </span>

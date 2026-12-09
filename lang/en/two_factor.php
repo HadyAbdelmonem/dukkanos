@@ -39,4 +39,7 @@ return [
     'enabled_success' => 'Two-factor authentication has been enabled.',
     'disabled_success' => 'Two-factor authentication has been disabled.',
     'regenerated_success' => 'New recovery codes have been generated.',
+    'copy_codes' => 'Copy codes',
+    'codes_copied' => 'Copied',
+    'download_codes' => 'Download codes',
 ];

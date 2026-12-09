@@ -41,6 +41,12 @@ final class CableRollController extends Controller
             ->where('business_id', $business->getKey())
             ->when($request->query('product_id'), fn ($query, $id) => $query->where('product_id', $id))
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('q'), function ($query, $q): void {
+                $term = '%'.trim((string) $q).'%';
+                $query->where(fn ($inner) => $inner
+                    ->where('roll_code', 'like', $term)
+                    ->orWhere('barcode', 'like', $term));
+            })
             ->with('product:id,name_ar,sku')
             ->orderByDesc('id')
             ->paginate(25)
@@ -73,6 +79,7 @@ final class CableRollController extends Controller
             'filters' => [
                 'product_id' => $request->query('product_id'),
                 'status' => $request->query('status'),
+                'q' => $request->query('q'),
             ],
         ]);
     }
@@ -98,6 +105,10 @@ final class CableRollController extends Controller
                 ->where('business_id', $business->getKey())
                 ->where('status', Supplier::STATUS_ACTIVE)
                 ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
+            'warehouses' => $business->warehouses()
+                ->orderBy('id')
                 ->get(['id', 'name'])
                 ->all(),
         ]);
@@ -146,6 +157,12 @@ final class CableRollController extends Controller
                 'total_cost' => $roll->total_cost,
                 'cost_per_meter' => $roll->cost_per_meter,
                 'supplier_id' => $roll->supplier_id,
+                'supplier_name' => $roll->supplier_id !== null
+                    ? Supplier::query()
+                        ->where('business_id', $business->getKey())
+                        ->whereKey($roll->supplier_id)
+                        ->value('name')
+                    : null,
                 'receipt_reference' => $roll->receipt_reference,
                 'warehouse_id' => $roll->warehouse_id,
                 'warehouse_name' => $roll->warehouse?->name,
@@ -160,6 +177,7 @@ final class CableRollController extends Controller
                 'created_at' => $event->created_at->toDateTimeString(),
             ])->all(),
             'allowedTransitions' => CableRoll::TRANSITIONS[$roll->status] ?? [],
+            'canChangeStatus' => Gate::allows('update', [$roll, $business]),
             'canManageStock' => $roll->warehouse_id !== null && Gate::allows('manageStock', [Warehouse::class, $business]),
             'warehouses' => $business->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
         ]);

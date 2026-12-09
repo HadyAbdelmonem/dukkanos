@@ -42,6 +42,8 @@ final class StoreQuotationRequest extends FormRequest
             'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],
             'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent,invoice_discount_type,invoice_discount_value'],
             'is_tax_inclusive' => ['nullable', 'boolean'],
+            'payment_terms' => ['nullable', 'string', 'max:1000'],
+            'delivery_terms' => ['nullable', 'string', 'max:1000'],
             'notes' => ['nullable', 'string', 'max:1000'],
             // F8.7 decision 10: the inline
             // manager approval (approver login

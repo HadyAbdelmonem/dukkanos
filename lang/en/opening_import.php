@@ -26,4 +26,7 @@ return [
     'bad_amount' => 'The amount must be a positive number with at most 4 decimal places.',
     'too_many_rows' => 'The file has more than :max rows — split it into smaller files.',
     'token_invalid' => 'The preview has expired — upload the file again.',
+    'download_template' => 'Download CSV template',
+    'back_to_manual' => 'Back to manual entry',
+    'cancel' => 'Cancel and go back',
 ];

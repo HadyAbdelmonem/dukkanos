@@ -39,4 +39,7 @@ return [
     'enabled_success' => 'تم تفعيل التحقق بخطوتين.',
     'disabled_success' => 'تم إيقاف التحقق بخطوتين.',
     'regenerated_success' => 'تم توليد أكواد استرداد جديدة.',
+    'copy_codes' => 'نسخ الأكواد',
+    'codes_copied' => 'تم النسخ',
+    'download_codes' => 'تنزيل الأكواد',
 ];

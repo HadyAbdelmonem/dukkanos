@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
-// Manual journal (F4.5): date, currency, rate,
-// branch, and dynamic lines. The document
-// number is assigned by the server (JV-…).
+// Manual journal (F4.5, Accounting Batch A): live debit/credit
+// totals with a balanced indicator (submit blocked while
+// unbalanced), account + party live-search pickers, journal and
+// line descriptions (بيان), currency select, per-line inline
+// errors. Entering one side clears the other. No draft state
+// exists in the backend (posted/reversed only) — none invented.
 const props = defineProps<{
     business: { id: number; name: string };
     accounts: {
@@ -15,23 +21,73 @@ const props = defineProps<{
         is_active: boolean;
     }[];
     branches: { id: number; name_ar: string }[];
+    parties: { id: number; name: string; party_type: string }[];
+    currencies: { code: string; name_ar: string; name_en: string }[];
+    baseCurrency: string;
 }>();
 
-type Line = { gl_account_id: string; debit: string; credit: string };
+type Line = {
+    gl_account_id: number | string;
+    debit: string;
+    credit: string;
+    description: string;
+    party: string;
+};
+
+const emptyLine = (): Line => ({
+    gl_account_id: "",
+    debit: "",
+    credit: "",
+    description: "",
+    party: "",
+});
 
 const form = useForm({
     posted_at: new Date().toISOString().slice(0, 10),
-    currency: "EGP",
+    currency: props.baseCurrency,
     exchange_rate: "1",
     branch_id: "",
-    lines: [
-        { gl_account_id: "", debit: "", credit: "" },
-        { gl_account_id: "", debit: "", credit: "" },
-    ] as Line[],
+    description: "",
+    lines: [emptyLine(), emptyLine()] as Line[],
 });
 
+const accountOptions = computed(() =>
+    props.accounts
+        .filter((a) => a.is_active)
+        .map((a) => ({ id: a.id, label: `${a.code} — ${a.name_ar}` })),
+);
+
+const partyOptions = computed(() =>
+    props.parties.map((p) => ({
+        id: `${p.party_type}:${p.id}`,
+        label: `${trans(`accounting.journal_party_${p.party_type}`)} — ${p.name}`,
+    })),
+);
+
+function num(value: string): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+const debitTotal = computed(() => form.lines.reduce((sum, l) => sum + num(l.debit), 0));
+const creditTotal = computed(() => form.lines.reduce((sum, l) => sum + num(l.credit), 0));
+const difference = computed(() => Math.abs(debitTotal.value - creditTotal.value));
+const balanced = computed(() => debitTotal.value > 0 && difference.value < 0.00005);
+
+function onDebit(line: Line): void {
+    if (num(line.debit) > 0) {
+        line.credit = "";
+    }
+}
+
+function onCredit(line: Line): void {
+    if (num(line.credit) > 0) {
+        line.debit = "";
+    }
+}
+
 function addLine(): void {
-    form.lines.push({ gl_account_id: "", debit: "", credit: "" });
+    form.lines.push(emptyLine());
 }
 
 function removeLine(index: number): void {
@@ -40,15 +96,29 @@ function removeLine(index: number): void {
     }
 }
 
+function lineError(index: number, field: string): string | undefined {
+    return (form.errors as Record<string, string>)[`lines.${index}.${field}`];
+}
+
 function submit(): void {
+    if (!balanced.value) {
+        return;
+    }
     form.transform((data) => ({
         ...data,
         branch_id: data.branch_id === "" ? null : Number(data.branch_id),
-        lines: data.lines.map((line) => ({
-            gl_account_id: Number(line.gl_account_id),
-            debit: line.debit === "" ? "0" : line.debit,
-            credit: line.credit === "" ? "0" : line.credit,
-        })),
+        description: data.description === "" ? null : data.description,
+        lines: data.lines.map((line) => {
+            const [partyType, partyId] = line.party === "" ? [null, null] : line.party.split(":");
+            return {
+                gl_account_id: Number(line.gl_account_id),
+                debit: line.debit === "" ? "0" : line.debit,
+                credit: line.credit === "" ? "0" : line.credit,
+                description: line.description === "" ? null : line.description,
+                party_id: partyId === null ? null : Number(partyId),
+                party_type: partyType,
+            };
+        }),
     })).post(`/businesses/${props.business.id}/accounting/journals`);
 }
 </script>
@@ -85,14 +155,20 @@ function submit(): void {
                         <label for="currency" class="block text-sm font-medium text-slate-700">
                             {{ $t("app.currency") }}
                         </label>
-                        <input
+                        <select
                             id="currency"
                             v-model="form.currency"
-                            type="text"
                             required
-                            maxlength="3"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        >
+                            <option
+                                v-for="currency in props.currencies"
+                                :key="currency.code"
+                                :value="currency.code"
+                            >
+                                {{ currency.code }} — {{ currency.name_ar }}
+                            </option>
+                        </select>
                         <div v-if="form.errors.currency" class="mt-1 text-sm text-red-600">
                             {{ form.errors.currency }}
                         </div>
@@ -134,6 +210,25 @@ function submit(): void {
                                 {{ branch.name_ar }}
                             </option>
                         </select>
+                        <div v-if="form.errors.branch_id" class="mt-1 text-sm text-red-600">
+                            {{ form.errors.branch_id }}
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="description" class="block text-sm font-medium text-slate-700">
+                        {{ $t("accounting.journal_description") }}
+                    </label>
+                    <input
+                        id="description"
+                        v-model="form.description"
+                        type="text"
+                        maxlength="512"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <div v-if="form.errors.description" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.description }}
                     </div>
                 </div>
 
@@ -141,26 +236,38 @@ function submit(): void {
                 <div
                     v-for="(line, index) in form.lines"
                     :key="index"
-                    class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end"
+                    class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:grid-cols-2"
                 >
                     <div>
                         <label class="block text-sm font-medium text-slate-700">
                             {{ $t("accounting.chart_account") }}
                         </label>
-                        <select
+                        <SearchSelect
                             v-model="line.gl_account_id"
-                            required
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            :options="accountOptions"
+                            class="mt-1"
+                        />
+                        <div
+                            v-if="lineError(index, 'gl_account_id')"
+                            class="mt-1 text-sm text-red-600"
                         >
-                            <option value="">{{ $t("accounting.chart_of_accounts") }}</option>
-                            <option
-                                v-for="account in props.accounts.filter((a) => a.is_active)"
-                                :key="account.id"
-                                :value="account.id"
-                            >
-                                {{ account.code }} — {{ account.name_ar }}
-                            </option>
-                        </select>
+                            {{ lineError(index, "gl_account_id") }}
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.journal_party") }}
+                        </label>
+                        <SearchSelect v-model="line.party" :options="partyOptions" class="mt-1" />
+                        <div v-if="lineError(index, 'party_id')" class="mt-1 text-sm text-red-600">
+                            {{ lineError(index, "party_id") }}
+                        </div>
+                        <div
+                            v-if="lineError(index, 'party_type')"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ lineError(index, "party_type") }}
+                        </div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">
@@ -172,7 +279,11 @@ function submit(): void {
                             step="any"
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @input="onDebit(line)"
                         />
+                        <div v-if="lineError(index, 'debit')" class="mt-1 text-sm text-red-600">
+                            {{ lineError(index, "debit") }}
+                        </div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">
@@ -184,12 +295,33 @@ function submit(): void {
                             step="any"
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @input="onCredit(line)"
                         />
+                        <div v-if="lineError(index, 'credit')" class="mt-1 text-sm text-red-600">
+                            {{ lineError(index, "credit") }}
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-sm font-medium text-slate-700">
+                            {{ $t("accounting.journal_line_description") }}
+                        </label>
+                        <input
+                            v-model="line.description"
+                            type="text"
+                            maxlength="512"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <div
+                            v-if="lineError(index, 'description')"
+                            class="mt-1 text-sm text-red-600"
+                        >
+                            {{ lineError(index, "description") }}
+                        </div>
                     </div>
                     <button
                         type="button"
                         :disabled="form.lines.length <= 2"
-                        class="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        class="w-fit rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                         @click="removeLine(index)"
                     >
                         {{ $t("app.actions.remove") }}
@@ -197,6 +329,34 @@ function submit(): void {
                 </div>
                 <div v-if="form.errors.lines" class="text-sm text-red-600">
                     {{ form.errors.lines }}
+                </div>
+
+                <div
+                    class="flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3 text-sm"
+                    :class="
+                        balanced
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                    "
+                >
+                    <span
+                        >{{ $t("accounting.journal_total_debit") }}:
+                        {{ debitTotal.toFixed(4) }}</span
+                    >
+                    <span>
+                        {{ $t("accounting.journal_total_credit") }}: {{ creditTotal.toFixed(4) }}
+                    </span>
+                    <span
+                        >{{ $t("accounting.journal_difference") }}:
+                        {{ difference.toFixed(4) }}</span
+                    >
+                    <span class="font-semibold">
+                        {{
+                            balanced
+                                ? $t("accounting.journal_balanced")
+                                : $t("accounting.journal_unbalanced_short")
+                        }}
+                    </span>
                 </div>
 
                 <div class="flex gap-2">
@@ -209,7 +369,7 @@ function submit(): void {
                     </button>
                     <button
                         type="submit"
-                        :disabled="form.processing"
+                        :disabled="form.processing || !balanced"
                         class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                         {{ $t("app.actions.save") }}

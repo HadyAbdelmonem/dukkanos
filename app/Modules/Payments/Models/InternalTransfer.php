@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Carbon;
 
 /**
  * An internal transfer between two cash
@@ -36,8 +37,12 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property string $currency
  * @property bool $in_transit
  * @property string $status
+ * @property Carbon|null $transfer_date
+ * @property string|null $reversal_reason
+ * @property string|null $notes
+ * @property int|null $branch_id
  */
-#[Fillable(['business_id', 'branch_id', 'from_account_id', 'to_account_id', 'transfer_number', 'amount', 'fee_amount', 'currency', 'in_transit', 'status', 'dispatched_at', 'received_at', 'created_by', 'approved_by', 'dispatched_by', 'received_by', 'reversed_by_id', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'from_account_id', 'to_account_id', 'transfer_number', 'amount', 'fee_amount', 'currency', 'in_transit', 'status', 'dispatched_at', 'received_at', 'created_by', 'approved_by', 'dispatched_by', 'received_by', 'reversed_by_id', 'notes', 'transfer_date', 'reversal_reason'])]
 final class InternalTransfer extends Model
 {
     use BelongsToBusiness;
@@ -63,6 +68,7 @@ final class InternalTransfer extends Model
         'fee_amount' => 'decimal:4',
         'in_transit' => 'boolean',
         'dispatched_at' => 'datetime',
+        'transfer_date' => 'date',
         'received_at' => 'datetime',
     ];
 

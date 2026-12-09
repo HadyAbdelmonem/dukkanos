@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Cheques (F9.5): one row per cheque, soonest due first. The
 // "due soon" filter is the due-date calendar the shop checks
@@ -25,8 +26,7 @@ interface Paginator {
     data: ChequeRow[];
     current_page: number;
     last_page: number;
-    prev_page_url: string | null;
-    next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
     total: number;
 }
 
@@ -34,6 +34,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     cheques: Paginator;
     filters: {
+        search?: string;
         direction?: string;
         status?: string;
         party_id?: string;
@@ -42,6 +43,8 @@ const props = defineProps<{
         due_to?: string;
     };
     branches: { id: number; name_ar: string }[];
+    customers?: { id: number; name: string }[];
+    suppliers?: { id: number; name: string }[];
     canManage: boolean;
 }>();
 </script>
@@ -67,6 +70,46 @@ const props = defineProps<{
                 :action="`/businesses/${props.business.id}/cheques`"
                 class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm md:grid-cols-3"
             >
+                <div class="col-span-2 md:col-span-3">
+                    <label class="block text-xs text-slate-500">
+                        {{ $t("app.actions.search") }}
+                    </label>
+                    <input
+                        type="search"
+                        name="search"
+                        :value="props.filters.search ?? ''"
+                        :placeholder="$t('cheques.search_document')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500">{{ $t("cheques.party") }}</label>
+                    <select
+                        name="party_id"
+                        :value="props.filters.party_id ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                    >
+                        <option value="">—</option>
+                        <optgroup :label="$t('cheques.customer')">
+                            <option
+                                v-for="customer in props.customers ?? []"
+                                :key="`c-${customer.id}`"
+                                :value="customer.id"
+                            >
+                                {{ customer.name }}
+                            </option>
+                        </optgroup>
+                        <optgroup :label="$t('cheques.supplier')">
+                            <option
+                                v-for="supplier in props.suppliers ?? []"
+                                :key="`s-${supplier.id}`"
+                                :value="supplier.id"
+                            >
+                                {{ supplier.name }}
+                            </option>
+                        </optgroup>
+                    </select>
+                </div>
                 <div>
                     <label class="block text-xs text-slate-500">{{
                         $t("cheques.direction")
@@ -194,28 +237,7 @@ const props = defineProps<{
                 </a>
             </div>
 
-            <div
-                v-if="props.cheques.last_page > 1"
-                class="flex items-center justify-between text-sm"
-            >
-                <a
-                    v-if="props.cheques.prev_page_url"
-                    :href="props.cheques.prev_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5"
-                >
-                    {{ $t("app.previous") }}
-                </a>
-                <span class="text-slate-500">
-                    {{ props.cheques.current_page }} / {{ props.cheques.last_page }}
-                </span>
-                <a
-                    v-if="props.cheques.next_page_url"
-                    :href="props.cheques.next_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5"
-                >
-                    {{ $t("app.next") }}
-                </a>
-            </div>
+            <Pagination :links="props.cheques.links" />
         </div>
     </AppLayout>
 </template>

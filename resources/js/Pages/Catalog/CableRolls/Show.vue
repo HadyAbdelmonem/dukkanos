@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // A cable roll's detail (F3.12): lengths, cost
@@ -18,6 +18,7 @@ const props = defineProps<{
         total_cost: string;
         cost_per_meter: string;
         supplier_id: number | null;
+        supplier_name: string | null;
         receipt_reference: string | null;
         warehouse_name: string;
         status: string;
@@ -31,6 +32,7 @@ const props = defineProps<{
         created_at: string;
     }[];
     allowedTransitions: string[];
+    canChangeStatus: boolean;
     canManageStock: boolean;
     warehouses: { id: number; name: string }[];
 }>();
@@ -87,12 +89,21 @@ function postAction(action: string, form: RollForm): void {
                     {{ props.roll.barcode }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">{{ props.roll.warehouse_name }}</p>
+                <p v-if="props.roll.supplier_name" class="mt-1 text-sm text-slate-500">
+                    {{ $t("catalog.supplier") }}: {{ props.roll.supplier_name }}
+                </p>
+                <Link
+                    :href="`/businesses/${props.business.id}/catalog/labels/print?roll_id=${props.roll.id}`"
+                    class="mt-2 inline-block rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("catalog.label_print") }}
+                </Link>
                 <p v-if="props.roll.receipt_reference" class="mt-1 text-sm text-slate-500">
                     {{ props.roll.receipt_reference }}
                 </p>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div v-if="props.canChangeStatus" class="flex flex-wrap gap-2">
                 <div v-for="status in props.allowedTransitions" :key="status">
                     <button
                         type="button"
@@ -261,8 +272,19 @@ function postAction(action: string, form: RollForm): void {
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     {{ $t(`catalog.roll_event_${event.type}`) }}
-                    <span v-if="event.from_status">
-                        — {{ event.from_status }} → {{ event.to_status }}
+                    <span v-if="event.from_status && event.to_status">
+                        —
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`catalog.roll_status_${event.from_status}`) }}
+                        </span>
+                        →
+                        <span
+                            class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+                        >
+                            {{ $t(`catalog.roll_status_${event.to_status}`) }}
+                        </span>
                     </span>
                     <span v-if="event.length_m"> — {{ event.length_m }} م </span>
                     — {{ event.created_at }}

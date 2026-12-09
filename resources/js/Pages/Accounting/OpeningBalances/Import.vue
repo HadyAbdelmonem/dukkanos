@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Opening balances CSV import (F12.8), step 1: upload the file.
@@ -66,6 +66,21 @@ function submit(): void {
                     <p v-if="form.errors.posted_at" class="mt-1 text-sm text-red-600">
                         {{ form.errors.posted_at }}
                     </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <a
+                        :href="`/businesses/${props.business.id}/accounting/opening-balances/import/template`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("opening_import.download_template") }}
+                    </a>
+                    <Link
+                        :href="`/businesses/${props.business.id}/accounting/opening-balances`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("opening_import.back_to_manual") }}
+                    </Link>
                 </div>
 
                 <div>

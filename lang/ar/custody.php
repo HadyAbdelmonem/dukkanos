@@ -104,4 +104,11 @@ return [
     'shortage_already_charged' => 'هذا البند حُمِّل على موظف من قبل.',
     'shortage_exceeds_loss' => 'المبلغ أكبر من قيمة العجز (:max).',
     'approval_required' => 'تحميل العجز يحتاج اعتماد عضو آخر.',
+    'search_employee' => 'ابحث باسم الموظف…',
+    'clear_filters' => 'مسح الفلاتر',
+    'print_statement' => 'طباعة الكشف',
+    'print_custody' => 'طباعة العهدة',
+    'no_settlements' => 'لا توجد تسويات بعد',
+    'date_from' => 'من تاريخ',
+    'date_to' => 'إلى تاريخ',
 ];

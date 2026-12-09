@@ -29,6 +29,8 @@ defineProps<{
         name: string;
         phone: string | null;
         tax_id: string | null;
+        bank_account: string | null;
+        group_name: string | null;
         payment_terms_days: number;
         status: string;
         notes: string | null;
@@ -59,6 +61,19 @@ defineProps<{
         product: { id: number; name_ar: string } | null;
     }[];
     linkedRecords: LinkedRecordNode | null;
+    balance: string;
+    overdue: string;
+    aging: {
+        buckets: {
+            current: string;
+            days_1_30: string;
+            days_31_60: string;
+            days_61_90: string;
+            days_90_plus: string;
+        };
+        total_outstanding: string;
+    };
+    canManage: boolean;
 }>();
 </script>
 
@@ -69,16 +84,59 @@ defineProps<{
                 class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
                 <h1 class="text-2xl font-bold">{{ supplier.code }} — {{ supplier.name }}</h1>
-                <Link
-                    :href="`/businesses/${business.id}/parties/suppliers/${supplier.id}/edit`"
-                    class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ $t("app.edit") }}
-                </Link>
+                <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    <Link
+                        :href="`/businesses/${business.id}/parties/supplier/${supplier.id}/statement`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("statements.statement") }}
+                    </Link>
+                    <Link
+                        v-if="canManage"
+                        :href="`/businesses/${business.id}/payments/create?party_type=supplier&party_id=${supplier.id}`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("parties.pay_supplier") }}
+                    </Link>
+                    <Link
+                        v-if="canManage"
+                        :href="`/businesses/${business.id}/parties/suppliers/${supplier.id}/edit`"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("app.edit") }}
+                    </Link>
+                </div>
             </div>
 
             <div class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <p class="text-sm text-slate-600">{{ supplier.status }} — {{ supplier.phone }}</p>
+                <p class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                    <span
+                        v-if="supplier.status === 'active'"
+                        class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+                    >
+                        {{ $t("parties.supplier_active") }}
+                    </span>
+                    <span
+                        v-else
+                        class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800"
+                    >
+                        {{ $t("parties.supplier_blocked") }}
+                    </span>
+                    <span>{{ supplier.phone }}</span>
+                </p>
+                <p class="text-sm font-semibold text-slate-900">
+                    {{ $t("parties.current_balance") }}: {{ balance }} ·
+                    {{ $t("parties.due_amount") }}: {{ overdue }}
+                </p>
+                <p v-if="supplier.tax_id" class="text-sm text-slate-600">
+                    {{ $t("parties.supplier_tax_id") }}: {{ supplier.tax_id }}
+                </p>
+                <p v-if="supplier.bank_account" class="text-sm text-slate-600">
+                    {{ $t("parties.supplier_bank_account") }}: {{ supplier.bank_account }}
+                </p>
+                <p v-if="supplier.group_name" class="text-sm text-slate-600">
+                    {{ $t("parties.supplier_group") }}: {{ supplier.group_name }}
+                </p>
                 <p class="text-sm text-slate-600">
                     {{ $t("parties.supplier_payment_terms") }}: {{ supplier.payment_terms_days }}
                 </p>
@@ -100,6 +158,28 @@ defineProps<{
             </div>
 
             <section
+                class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <h2 class="text-base font-semibold">{{ $t("statements.aging") }}</h2>
+                <p class="text-sm text-slate-600">
+                    {{ $t("statements.bucket_current") }}: {{ aging.buckets.current }} ·
+                    {{ $t("statements.bucket_days_1_30") }}: {{ aging.buckets.days_1_30 }} ·
+                    {{ $t("statements.bucket_days_31_60") }}: {{ aging.buckets.days_31_60 }} ·
+                    {{ $t("statements.bucket_days_61_90") }}: {{ aging.buckets.days_61_90 }} ·
+                    {{ $t("statements.bucket_days_90_plus") }}: {{ aging.buckets.days_90_plus }}
+                </p>
+                <p class="text-sm font-semibold">
+                    {{ $t("statements.total_outstanding") }}: {{ aging.total_outstanding }}
+                </p>
+                <Link
+                    :href="`/businesses/${business.id}/parties/supplier/aging`"
+                    class="text-sm font-medium text-slate-900 hover:underline"
+                >
+                    {{ $t("statements.aging") }}
+                </Link>
+            </section>
+
+            <section
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
             >
                 <h2 class="text-base font-semibold">{{ $t("parties.supplier_contacts") }}</h2>
@@ -114,6 +194,10 @@ defineProps<{
                         class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm"
                     >
                         {{ contact.name }} — {{ contact.phone }}
+                        <span v-if="contact.role" class="text-slate-500">— {{ contact.role }}</span>
+                        <span v-if="contact.email" class="text-slate-500">
+                            — {{ contact.email }}
+                        </span>
                         <span v-if="contact.is_primary" class="text-slate-500"
                             >({{ $t("parties.customer_contact_primary") }})</span
                         >

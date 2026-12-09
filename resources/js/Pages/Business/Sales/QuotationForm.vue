@@ -110,6 +110,8 @@ const props = defineProps<{
         invoice_discount_value: string | null;
         is_tax_inclusive: boolean;
         notes: string | null;
+        payment_terms?: string | null;
+        delivery_terms?: string | null;
         lines: StoredLine[];
     } | null;
     customers: {
@@ -205,6 +207,8 @@ const form = useForm({
     ),
     is_tax_inclusive: props.quotation?.is_tax_inclusive ?? false,
     notes: props.quotation?.notes ?? "",
+    payment_terms: props.quotation?.payment_terms ?? "",
+    delivery_terms: props.quotation?.delivery_terms ?? "",
     approval: null as { approver_email: string; approver_password: string; reason: string } | null,
     lines: (props.quotation !== null
         ? props.quotation.lines.map(storedLineToInput)
@@ -238,6 +242,8 @@ form.transform((data) => ({
     invoice_discount_value: data.invoice_discount_value === "" ? "0" : data.invoice_discount_value,
     is_tax_inclusive: data.is_tax_inclusive,
     notes: data.notes,
+    payment_terms: data.payment_terms === "" ? null : data.payment_terms,
+    delivery_terms: data.delivery_terms === "" ? null : data.delivery_terms,
     approval: data.approval,
     lines: data.lines.map(linePayload),
 }));
@@ -1294,6 +1300,26 @@ void fetchPreview();
                         {{ $t("sales.tax_inclusive") }}
                     </label>
 
+                    <label :class="labelClass">
+                        {{ $t("sales.payment_terms") }}
+                        <textarea v-model="form.payment_terms" :class="inputClass" rows="2" />
+                        <span
+                            v-if="fieldError('payment_terms')"
+                            class="text-sm font-normal text-red-700"
+                        >
+                            {{ fieldError("payment_terms") }}
+                        </span>
+                    </label>
+                    <label :class="labelClass">
+                        {{ $t("sales.delivery_terms") }}
+                        <textarea v-model="form.delivery_terms" :class="inputClass" rows="2" />
+                        <span
+                            v-if="fieldError('delivery_terms')"
+                            class="text-sm font-normal text-red-700"
+                        >
+                            {{ fieldError("delivery_terms") }}
+                        </span>
+                    </label>
                     <label :class="labelClass">
                         {{ $t("sales.notes") }}
                         <textarea v-model="form.notes" :class="inputClass" rows="3" />

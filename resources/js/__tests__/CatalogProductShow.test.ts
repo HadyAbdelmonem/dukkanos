@@ -52,6 +52,15 @@ function mountShow(productType = "variant", suppliers: { id: number; name: strin
             relationships: [],
             relationshipTypes: ["substitute", "complement", "accessory", "compatible", "upgrade"],
             suppliers,
+            stock_balances: [],
+            canUpdate: true,
+            canArchive: true,
+            canManagePrices: true,
+            canViewPriceHistory: true,
+            canUploadImages: true,
+            canDeleteImages: true,
+            canManageSupplierPrices: true,
+            canViewStock: true,
             supplier_prices: {
                 summary: {
                     last_from_supplier: null,
@@ -97,7 +106,7 @@ describe("Catalog/Products/Show", () => {
         // The status shows as a pill, not as a plain row.
         const badge = wrapper.find("span.rounded-full");
         expect(badge.exists()).toBe(true);
-        expect(badge.text()).toContain("active");
+        expect(badge.text()).toContain("catalog.active");
     });
 
     it("shows the variant form only for variant-type products", () => {
@@ -121,7 +130,7 @@ describe("Catalog/Products/Show", () => {
         expect(select?.text()).toContain("ABB");
     });
 
-    it("renders supplier codes with the supplier number and name (F3.5)", () => {
+    it("renders supplier codes with the supplier name (F3.5, Batch B)", () => {
         const wrapper = mount(Show, {
             props: {
                 business: { id: 1, name: "Shop" },
@@ -173,7 +182,16 @@ describe("Catalog/Products/Show", () => {
                     "compatible",
                     "upgrade",
                 ],
-                suppliers: [],
+                suppliers: [{ id: 5, name: "السويدي" }],
+                stock_balances: [],
+                canUpdate: true,
+                canArchive: true,
+                canManagePrices: true,
+                canViewPriceHistory: true,
+                canUploadImages: true,
+                canDeleteImages: true,
+                canManageSupplierPrices: true,
+                canViewStock: true,
                 supplier_prices: {
                     summary: {
                         last_from_supplier: null,
@@ -203,7 +221,7 @@ describe("Catalog/Products/Show", () => {
 
         expect(wrapper.text()).toContain("SUP-777");
         expect(wrapper.text()).toContain("كابل سويدي 16مم");
-        expect(wrapper.text()).toContain("catalog.supplier_number:5");
+        expect(wrapper.text()).toContain("السويدي");
         // Duplicate candidate (F3.6) renders with its match
         // reason and a merge button.
         expect(wrapper.text()).toContain("لمبه ليد 9 وات");

@@ -7,12 +7,14 @@ import { computed, reactive } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 interface EmployeeRow {
     employee: { id: number; name: string };
     custody_balance: string;
     advance_balance: string;
     shortage_balance: string;
+    total_balance: string;
 }
 
 interface OldCustody {
@@ -44,7 +46,11 @@ interface CategoryOption {
 
 const props = defineProps<{
     business: { id: number; name: string };
-    rows: EmployeeRow[];
+    rows: {
+        data: EmployeeRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters?: { search: string | null };
     oldCustodies: OldCustody[];
     alertDays: number;
     reconcile: {
@@ -56,12 +62,6 @@ const props = defineProps<{
     expenseCategories: CategoryOption[];
     canManage: boolean;
 }>();
-
-const totalBalance = (row: EmployeeRow): string => {
-    const sum =
-        Number(row.custody_balance) + Number(row.advance_balance) + Number(row.shortage_balance);
-    return sum.toFixed(4);
-};
 
 const reconciled = computed(
     () =>
@@ -175,6 +175,34 @@ const submitAdvance = (): void => {
             </div>
             <EmptyState v-else :title="$t('custody.no_old_custodies')" />
 
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex min-w-52 flex-1 flex-col gap-1 text-sm">
+                    {{ $t("app.actions.search") }}
+                    <input
+                        type="search"
+                        name="search"
+                        :value="props.filters?.search ?? ''"
+                        :placeholder="$t('custody.search_employee')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/custody`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("custody.clear_filters") }}
+                </a>
+            </form>
+
             <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table class="w-full text-sm">
                     <thead>
@@ -198,7 +226,7 @@ const submitAdvance = (): void => {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="row in props.rows"
+                            v-for="row in props.rows.data"
                             :key="row.employee.id"
                             class="border-b last:border-0"
                         >
@@ -216,13 +244,18 @@ const submitAdvance = (): void => {
                                 {{ row.shortage_balance }}
                             </td>
                             <td class="px-4 py-2 font-medium">
-                                {{ totalBalance(row) }}
+                                {{ row.total_balance }}
                             </td>
                         </tr>
                     </tbody>
                 </table>
-                <EmptyState v-if="props.rows.length === 0" :title="$t('custody.no_employees')" />
+                <EmptyState
+                    v-if="props.rows.data.length === 0"
+                    :title="$t('custody.no_employees')"
+                />
             </div>
+
+            <Pagination :links="props.rows.links" />
 
             <div v-if="props.canManage" class="grid gap-6 md:grid-cols-2">
                 <form

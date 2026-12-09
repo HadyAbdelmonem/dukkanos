@@ -8,7 +8,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/** Branch setting input (F2.3). */
+/**
+ * Branch setting input (F2.3). The value is validated against the
+ * type declared for its key in `config/branch_settings.php`
+ * (select options / number / boolean / text); an empty value clears
+ * the override and inherits the business setting.
+ */
 final class SetBranchSettingRequest extends FormRequest
 {
     /** @return array<string, mixed> */
@@ -19,24 +24,54 @@ final class SetBranchSettingRequest extends FormRequest
 
         return [
             'setting_key' => ['required', 'string', Rule::in($allowed)],
-            'setting_value' => ['nullable', 'string', 'max:255'],
+            'setting_value' => ['nullable'],
         ];
     }
 
-    /**
-     * A `timezone` value must be a valid IANA identifier; other keys
-     * take any string.
-     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator): void {
-            if ($this->input('setting_key') === 'timezone' && is_string($this->input('setting_value')) && $this->input('setting_value') !== '') {
-                $valid = in_array($this->input('setting_value'), timezone_identifiers_list(), true);
+            $key = $this->input('setting_key');
+            $value = $this->input('setting_value');
 
-                if (! $valid) {
-                    $validator->errors()->add('setting_value', trans('business.invalid_timezone'));
-                }
+            if (! is_string($key) || $value === null || $value === '') {
+                return;
+            }
+
+            /** @var array<string, mixed>|null $definition */
+            $definition = config("branch_settings.definitions.{$key}");
+            $type = is_array($definition) && is_string($definition['type'] ?? null)
+                ? $definition['type']
+                : 'text';
+
+            $valid = match ($type) {
+                'select' => is_string($value) && $this->isAllowedOption($definition ?? [], $value),
+                'number' => is_numeric($value),
+                'boolean' => in_array($value, [true, false, 0, 1, '0', '1'], true),
+                default => is_string($value) && mb_strlen($value) <= 255,
+            };
+
+            if (! $valid) {
+                $validator->errors()->add(
+                    'setting_value',
+                    $key === 'timezone'
+                        ? trans('business.invalid_timezone')
+                        : trans('business.branch_setting_invalid_value'),
+                );
             }
         });
+    }
+
+    /** @param array<string, mixed> $definition */
+    private function isAllowedOption(array $definition, string $value): bool
+    {
+        if (($definition['options_source'] ?? null) === 'timezones') {
+            return in_array($value, timezone_identifiers_list(), true);
+        }
+
+        /** @var array<int, mixed> $options */
+        $options = is_array($definition['options'] ?? null) ? $definition['options'] : [];
+
+        return in_array($value, $options, true);
     }
 }

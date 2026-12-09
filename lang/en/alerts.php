@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 return [
     'filter' => 'Show',
+    'save_failed' => 'Could not save. Please try again.',
+    'action_failed' => 'Could not complete the action. Please try again.',
     'center_title' => 'Alert center',
     'center_subtitle' => 'Conditions that need your attention — every alert opens its source document directly.',
     'rules_title' => 'Alert rules',

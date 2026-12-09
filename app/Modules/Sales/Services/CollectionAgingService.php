@@ -19,8 +19,9 @@ use Illuminate\Support\Facades\DB;
  * is derived from POSTED sales invoices and their allocations —
  * nothing in this service posts a journal or moves cash.
  *
- * A due date is the invoice's posted calendar date plus the
- * customer's `payment_terms_days`; age is today minus the due
+ * A due date is the invoice's stored `due_date` when present,
+ * otherwise its posted calendar date plus the customer's
+ * `payment_terms_days`; age is today minus the due
  * date, compared as Y-m-d strings (the F9.3 lesson: the business
  * timezone is Africa/Cairo, never a Carbon instant).
  */
@@ -58,6 +59,12 @@ final class CollectionAgingService
      */
     public static function dueDateFor(SalesInvoice $invoice, Customer $customer): ?string
     {
+        // Batch E: an explicit stored due date wins over the
+        // derived posted-date + payment-terms date.
+        if ($invoice->due_date !== null) {
+            return $invoice->due_date->toDateString();
+        }
+
         if ($invoice->posted_at === null) {
             return null;
         }

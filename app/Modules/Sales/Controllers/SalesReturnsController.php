@@ -27,6 +27,8 @@ use App\Modules\Sales\Requests\PostSalesReturnRequest;
 use App\Modules\Sales\Requests\StoreSalesReturnRequest;
 use App\Modules\Sales\Requests\UpdateSalesReturnRequest;
 use App\Modules\Sales\Services\SalesReturnLineBuilder;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -97,7 +99,7 @@ final class SalesReturnsController extends Controller
         return Inertia::render('Business/Sales/SalesReturns', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
             'returns' => $returns,
-            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code']),
+            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone']),
             'filters' => $request->only(['customer_id', 'status', 'return_type', 'disposition', 'q', 'date_from', 'date_to']),
             'statuses' => [SalesReturn::STATUS_DRAFT, SalesReturn::STATUS_POSTED],
             'returnTypes' => [SalesReturn::TYPE_LINKED, SalesReturn::TYPE_NO_INVOICE],
@@ -394,6 +396,58 @@ final class SalesReturnsController extends Controller
     }
 
     /**
+     * Server preview of a return's value/tax/total (Batch E):
+     * the same SalesReturnLineBuilder the create/update actions
+     * use, so the form shows exact amounts before saving.
+     * Writes nothing.
+     */
+    public function preview(StoreSalesReturnRequest $request, int $business): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [SalesReturn::class, $businessModel]);
+
+        $validated = $request->validated();
+
+        $invoice = ($validated['sales_invoice_id'] ?? null) !== null
+            ? SalesInvoice::query()->where('business_id', (int) $businessModel->getKey())->find((int) $validated['sales_invoice_id'])
+            : null;
+
+        if (($validated['sales_invoice_id'] ?? null) !== null && $invoice === null) {
+            throw ValidationException::withMessages([
+                'sales_invoice_id' => trans('sales.return_invoice_not_posted'),
+            ]);
+        }
+
+        $built = app(SalesReturnLineBuilder::class)->build(
+            $businessModel,
+            $invoice,
+            (int) $validated['warehouse_id'],
+            (string) $validated['disposition'],
+            $validated['lines'],
+        );
+
+        return response()->json([
+            'lines' => array_map(fn (array $line): array => [
+                'product_id' => $line['product_id'],
+                'sales_invoice_line_id' => $line['sales_invoice_line_id'],
+                'unit_quantity' => $line['unit_quantity'],
+                'unit_price' => BigDecimal::of((string) $line['unit_quantity'])->isPositive()
+                    ? BigDecimal::of((string) $line['line_total'])
+                        ->dividedBy(BigDecimal::of((string) $line['unit_quantity']), 4, RoundingMode::HalfUp)
+                        ->__toString()
+                    : '0.0000',
+                'value_amount' => $line['value_amount'],
+                'tax_amount' => $line['tax_amount'],
+                'line_total' => $line['line_total'],
+            ], $built['lines']),
+            'subtotal' => $built['subtotal'],
+            'tax' => $built['tax'],
+            'total' => $built['total'],
+        ]);
+    }
+
+    /**
      * The linked invoice's lines with
      * their returnable base quantities,
      * for the create form.
@@ -510,7 +564,7 @@ final class SalesReturnsController extends Controller
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'is_walk_in'])
+                ->get(['id', 'name', 'code', 'phone', 'is_walk_in'])
                 ->all(),
             'warehouses' => $businessModel->warehouses()->orderBy('name')->get(['id', 'name', 'warehouse_type'])->all(),
             'quarantineWarehouses' => $businessModel->warehouses()
@@ -521,9 +575,19 @@ final class SalesReturnsController extends Controller
             'postedInvoices' => SalesInvoice::query()
                 ->where('business_id', $businessId)
                 ->where('status', SalesInvoice::STATUS_POSTED)
+                ->with('customer:id,name')
                 ->orderByDesc('id')
                 ->limit(50)
                 ->get(['id', 'document_number', 'customer_id', 'warehouse_id', 'total_amount', 'posted_at'])
+                ->map(fn (SalesInvoice $invoice): array => [
+                    'id' => (int) $invoice->getKey(),
+                    'document_number' => $invoice->document_number,
+                    'customer_id' => (int) $invoice->customer_id,
+                    'customer_name' => $invoice->customer?->name,
+                    'warehouse_id' => $invoice->warehouse_id !== null ? (int) $invoice->warehouse_id : null,
+                    'total_amount' => (string) $invoice->total_amount,
+                    'posted_at' => $invoice->posted_at?->toDateString(),
+                ])
                 ->all(),
             'products' => Product::query()
                 ->where('business_id', $businessId)

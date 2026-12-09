@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 
 interface CustomerOption {
     id: number;
@@ -20,6 +23,15 @@ const form = useForm({
     expected_end_date: "",
     notes: "",
 });
+
+// Date sanity shown inline before submitting (the server
+// enforces the same rule and its error renders below too).
+const datesInvalid = computed(
+    () =>
+        form.start_date !== "" &&
+        form.expected_end_date !== "" &&
+        form.expected_end_date < form.start_date,
+);
 
 function submit(): void {
     form.post(`/businesses/${props.business.id}/projects`);
@@ -41,22 +53,11 @@ function submit(): void {
                     <label class="block text-sm font-medium text-slate-700">{{
                         $t("projects.customer")
                     }}</label>
-                    <select
+                    <SearchSelect
                         v-model="form.customer_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option value="" disabled>—</option>
-                        <option
-                            v-for="customer in props.customers"
-                            :key="customer.id"
-                            :value="customer.id"
-                        >
-                            {{ customer.name }}
-                        </option>
-                    </select>
-                    <p v-if="form.errors.customer_id" class="text-sm text-red-600">
-                        {{ form.errors.customer_id }}
-                    </p>
+                        :options="props.customers.map((c) => ({ id: c.id, label: c.name }))"
+                    />
+                    <FieldError :message="form.errors.customer_id" />
                 </div>
 
                 <div>
@@ -68,9 +69,7 @@ function submit(): void {
                         type="text"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <p v-if="form.errors.name" class="text-sm text-red-600">
-                        {{ form.errors.name }}
-                    </p>
+                    <FieldError :message="form.errors.name" />
                 </div>
 
                 <div>
@@ -82,6 +81,7 @@ function submit(): void {
                         type="text"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.site_address" />
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -94,6 +94,7 @@ function submit(): void {
                             type="date"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.start_date" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">{{
@@ -104,6 +105,10 @@ function submit(): void {
                             type="date"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.expected_end_date" />
+                        <p v-if="datesInvalid" class="mt-1 text-sm text-red-600">
+                            {{ $t("projects.dates_invalid") }}
+                        </p>
                     </div>
                 </div>
 
@@ -115,6 +120,7 @@ function submit(): void {
                         v-model="form.notes"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="form.errors.notes" />
                 </div>
 
                 <button

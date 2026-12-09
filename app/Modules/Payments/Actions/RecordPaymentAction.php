@@ -47,7 +47,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * payment; same key + different payload →
  * HTTP 409.
  *
- * @param  array{payment_type: string, party_type?: string|null, party_id?: int|null, branch_id?: int|null, total_amount: string, currency?: string, notes?: string|null, refunds_payment_id?: int|null}  $data
+ * @param  array{payment_type: string, party_type?: string|null, party_id?: int|null, branch_id?: int|null, payment_date?: string|null, total_amount: string, currency?: string, notes?: string|null, refunds_payment_id?: int|null}  $data
  * @param  array<int, array{payment_method_id: int, cash_account_id: int, amount: string, external_reference?: string|null}>  $splits
  * @param  array<int, array{allocatable_type: string, allocatable_id: string|int, allocated_amount: string}>  $allocations
  */
@@ -124,6 +124,7 @@ final class RecordPaymentAction extends Action
             'party_type' => $data['party_type'] ?? null,
             'party_id' => $data['party_id'] ?? null,
             'branch_id' => $data['branch_id'] ?? null,
+            'payment_date' => $data['payment_date'] ?? null,
             'total_amount' => (string) BigDecimal::of($data['total_amount'])->toScale(4),
             'currency' => $data['currency'] ?? 'EGP',
             'notes' => $data['notes'] ?? null,
@@ -165,6 +166,25 @@ final class RecordPaymentAction extends Action
             ]);
         }
 
+        // Batch D: the payment date (nullable = today). It
+        // dates the journal, the movements, the FX rate and
+        // the withholding period; a future date is refused.
+        $paymentDate = isset($data['payment_date']) && $data['payment_date'] !== ''
+            ? CarbonImmutable::parse((string) $data['payment_date'])->startOfDay()
+            : CarbonImmutable::today();
+
+        if ($paymentDate->toDateString() > CarbonImmutable::now($business->timezone ?: 'Africa/Cairo')->toDateString()) {
+            throw ValidationException::withMessages([
+                'payment_date' => trans('payments.payment_date_future'),
+            ]);
+        }
+
+        // Today keeps the live timestamp (unchanged behaviour);
+        // a backdated payment posts at the start of its day.
+        if ($paymentDate->isToday()) {
+            $paymentDate = CarbonImmutable::now();
+        }
+
         $currency = $data['currency'] ?? $business->base_currency;
         $partyType = $data['party_type'] ?? null;
         $partyId = $data['party_id'] ?? null;
@@ -174,7 +194,7 @@ final class RecordPaymentAction extends Action
         // payment's journal wrong in base. Base -> 1; a foreign
         // currency with no rate in force is refused.
         $exchangeRate = (string) app(CurrencyConverter::class)
-            ->rateFor($business, $currency, CarbonImmutable::today())
+            ->rateFor($business, $currency, $paymentDate)
             ->toScale(8, RoundingMode::HalfUp);
 
         // F13.2: the withholding plan is resolved BEFORE the
@@ -182,12 +202,12 @@ final class RecordPaymentAction extends Action
         // submitted splits still carry the FULL total — the
         // reduction to the net cash happens after the guards
         // pass, below.
-        $plan = $this->resolveWithholding($business, $data, $splits, $allocations, $total, $currency, $withholding);
+        $plan = $this->resolveWithholding($business, $data, $splits, $allocations, $total, $currency, $withholding, $paymentDate);
 
         $this->guardParty($businessId, $partyType, $partyId);
         $this->guardSplits($businessId, $data, $splits, $total);
         $splits = $this->applyWithholdingToSplits($splits, $plan);
-        $this->guardAllocations($business, $partyType, $partyId, $currency, $allocations, $total);
+        $this->guardAllocations($business, $partyType, $partyId, $currency, $allocations, $total, $paymentDate);
 
         $hasDuplicateReference = $this->findDuplicateReference($businessId, $splits);
 
@@ -203,6 +223,7 @@ final class RecordPaymentAction extends Action
             'business_id' => $businessId,
             'branch_id' => $data['branch_id'] ?? null,
             'document_number' => $documentNumber,
+            'payment_date' => $paymentDate->toDateString(),
             'payment_type' => $data['payment_type'],
             'party_id' => $partyId,
             'party_type' => $partyType,
@@ -252,18 +273,18 @@ final class RecordPaymentAction extends Action
                 'base_amount' => (string) $plan['base']->toScale(4),
                 'withheld_amount' => (string) $plan['withheld']->toScale(4),
                 'status' => WithholdingDeduction::STATUS_PENDING,
-                'period_start' => app(WithholdingCalculator::class)->quarterStart(CarbonImmutable::now())->format('Y-m-d'),
+                'period_start' => app(WithholdingCalculator::class)->quarterStart($paymentDate)->format('Y-m-d'),
             ]);
         }
 
-        app(PaymentPostingService::class)->postForPayment($business, $payment, $actor, CarbonImmutable::now(), $deduction);
+        app(PaymentPostingService::class)->postForPayment($business, $payment, $actor, $paymentDate, $deduction);
 
         // The ledger half (F5.7): one movement per split, in the same
         // transaction. A credit refund has no splits, so it writes no
         // movement (E5.7 — no fake cash outflow). The type reflects
         // the payment's purpose: a receipt with allocations is a
         // collection, one without is an advance.
-        $this->recordMovements($business, $payment, $actor);
+        $this->recordMovements($business, $payment, $actor, $paymentDate);
 
         $auditChanges = [
             'document_number' => $documentNumber,
@@ -281,7 +302,7 @@ final class RecordPaymentAction extends Action
         return $payment;
     }
 
-    private function recordMovements(Business $business, Payment $payment, User $actor): void
+    private function recordMovements(Business $business, Payment $payment, User $actor, CarbonImmutable $paymentDate): void
     {
         $hasAllocations = $payment->allocations()->where('status', PaymentAllocation::STATUS_ACTIVE)->exists();
 
@@ -323,6 +344,7 @@ final class RecordPaymentAction extends Action
                     'counterparty_type' => $payment->party_type,
                     'payment_method_id' => $split->payment_method_id,
                     'external_reference' => $split->external_reference,
+                    'transaction_at' => $paymentDate,
                 ],
                 $actor,
             );
@@ -460,7 +482,7 @@ final class RecordPaymentAction extends Action
     /**
      * @param  array<int, array<string, mixed>>  $allocations
      */
-    private function guardAllocations(Business $business, ?string $partyType, ?int $partyId, string $currency, array $allocations, BigDecimal $total): void
+    private function guardAllocations(Business $business, ?string $partyType, ?int $partyId, string $currency, array $allocations, BigDecimal $total, CarbonImmutable $paymentDate): void
     {
         $allocatedTotal = BigDecimal::zero();
 
@@ -491,7 +513,7 @@ final class RecordPaymentAction extends Action
             // the base currency (base <-> foreign). Foreign <->
             // foreign is refused — never converted silently.
             $allocatedTotal = $allocatedTotal->plus(
-                $this->allocationInPaymentCurrency($business, $document['currency'], $currency, $amount)
+                $this->allocationInPaymentCurrency($business, $document['currency'], $currency, $amount, $paymentDate)
             );
 
             if ($document['party_type'] !== $partyType || $document['party_id'] !== $partyId) {
@@ -521,7 +543,7 @@ final class RecordPaymentAction extends Action
      * payment converts at today's rate; anything else (a foreign
      * payment against a differently-foreign document) is refused.
      */
-    private function allocationInPaymentCurrency(Business $business, string $documentCurrency, string $paymentCurrency, BigDecimal $amount): BigDecimal
+    private function allocationInPaymentCurrency(Business $business, string $documentCurrency, string $paymentCurrency, BigDecimal $amount, CarbonImmutable $paymentDate): BigDecimal
     {
         if ($documentCurrency === $paymentCurrency) {
             return $amount;
@@ -537,7 +559,7 @@ final class RecordPaymentAction extends Action
             $business,
             $documentCurrency,
             (string) $amount->toScale(4),
-            CarbonImmutable::today(),
+            $paymentDate,
         ));
     }
 
@@ -585,7 +607,7 @@ final class RecordPaymentAction extends Action
      * @param  array{rule_id?: int, base_amount?: string|null}|null  $withholding
      * @return array{rule: WithholdingRule, direction: string, base: BigDecimal, withheld: BigDecimal}|null
      */
-    private function resolveWithholding(Business $business, array $data, array $splits, array $allocations, BigDecimal $total, string $currency, ?array $withholding): ?array
+    private function resolveWithholding(Business $business, array $data, array $splits, array $allocations, BigDecimal $total, string $currency, ?array $withholding, CarbonImmutable $paymentDate): ?array
     {
         if ($withholding === null || ($withholding['rule_id'] ?? null) === null) {
             return null;
@@ -639,8 +661,7 @@ final class RecordPaymentAction extends Action
             ]);
         }
 
-        $now = CarbonImmutable::now();
-        $inForce = app(WithholdingRuleResolver::class)->ruleFor($business, $rule->category, $now);
+        $inForce = app(WithholdingRuleResolver::class)->ruleFor($business, $rule->category, $paymentDate);
 
         if ($inForce === null || (int) $inForce->getKey() !== (int) $rule->getKey()) {
             throw ValidationException::withMessages([

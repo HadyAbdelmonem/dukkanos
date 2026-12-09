@@ -9,10 +9,12 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\AuditFilterRequest;
 use App\Modules\Business\Support\AuditDiff;
 use App\Modules\Identity\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Audit-log viewer (F2.6, E2.8). Read-only: list with filters +
@@ -27,6 +29,9 @@ final class AuditLogController
 {
     use ResolvesBusiness;
 
+    /** Hard cap on exported rows (Settings/rest Batch C). */
+    public const EXPORT_CAP = 5000;
+
     public function index(int $business, AuditFilterRequest $request): Response
     {
         $business = $this->accessibleBusiness($business);
@@ -34,6 +39,82 @@ final class AuditLogController
         Gate::authorize('viewAny', [AuditLog::class, $business]);
 
         $validated = $request->validated();
+        $tz = $business->timezone;
+
+        $logs = $this->filteredQuery($business, $validated)->paginate(15)->withQueryString();
+
+        $logs->getCollection()->transform(fn (AuditLog $log) => $this->rowData($log, $tz));
+
+        return Inertia::render('Business/Audit/Index', [
+            'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'logs' => $logs,
+            'filters' => [
+                'user_id' => $validated['user_id'] ?? null,
+                'action' => $validated['action'] ?? null,
+                'auditable_type' => $validated['auditable_type'] ?? null,
+                'date_from' => $validated['date_from'] ?? null,
+                'date_to' => $validated['date_to'] ?? null,
+            ],
+            'users' => $this->userOptions($business),
+            'actions' => $this->actionOptions($business),
+            'entityTypes' => $this->entityTypeOptions($business),
+            'timezone' => $tz,
+        ]);
+    }
+
+    /**
+     * CSV export of the filtered log (Settings/rest Batch C).
+     * Same permission as viewing (`audit.view` via viewAny), same
+     * filters, capped at EXPORT_CAP newest rows. Metadata only —
+     * the before/after `changes` payload is never bulk-exported.
+     */
+    public function export(int $business, AuditFilterRequest $request): StreamedResponse
+    {
+        $business = $this->accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [AuditLog::class, $business]);
+
+        $tz = $business->timezone;
+        $rows = $this->filteredQuery($business, $request->validated())
+            ->limit(self::EXPORT_CAP)
+            ->get();
+
+        return response()->streamDownload(function () use ($rows, $tz): void {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM so Excel renders the Arabic labels.
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['id', 'created_at', 'actor_name', 'actor_email', 'action', 'action_label', 'entity_type', 'entity_id', 'ip_address']);
+
+            foreach ($rows as $log) {
+                $row = $this->rowData($log, $tz);
+                fputcsv($out, array_map(
+                    fn (?string $cell): string => $this->csvCell($cell),
+                    [
+                        (string) $row['id'],
+                        $row['created_at'],
+                        $row['actor']['name'] ?? '',
+                        $row['actor']['email'] ?? '',
+                        $row['action'],
+                        $row['action_label'],
+                        $row['entity_type'] ?? '',
+                        $row['entity_id'] === null ? '' : (string) $row['entity_id'],
+                        $log->ip_address ?? '',
+                    ],
+                ));
+            }
+
+            fclose($out);
+        }, 'audit-log.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * The shared filtered query behind the list and the export.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return Builder<AuditLog>
+     */
+    private function filteredQuery(Business $business, array $validated): Builder
+    {
         $tz = $business->timezone;
 
         $query = AuditLog::query()
@@ -62,25 +143,15 @@ final class AuditLogController
             $query->where('created_at', '<=', Carbon::parse($validated['date_to'], $tz)->endOfDay()->utc());
         }
 
-        $logs = $query->paginate(15)->withQueryString();
+        return $query;
+    }
 
-        $logs->getCollection()->transform(fn (AuditLog $log) => $this->rowData($log, $tz));
+    /** Neutralise spreadsheet formula injection in exported cells. */
+    private function csvCell(?string $cell): string
+    {
+        $cell = $cell ?? '';
 
-        return Inertia::render('Business/Audit/Index', [
-            'business' => ['id' => $business->getKey(), 'name' => $business->name],
-            'logs' => $logs,
-            'filters' => [
-                'user_id' => $validated['user_id'] ?? null,
-                'action' => $validated['action'] ?? null,
-                'auditable_type' => $validated['auditable_type'] ?? null,
-                'date_from' => $validated['date_from'] ?? null,
-                'date_to' => $validated['date_to'] ?? null,
-            ],
-            'users' => $this->userOptions($business),
-            'actions' => $this->actionOptions($business),
-            'entityTypes' => $this->entityTypeOptions($business),
-            'timezone' => $tz,
-        ]);
+        return $cell !== '' && str_contains("=+-@\t\r", $cell[0]) ? "'".$cell : $cell;
     }
 
     public function show(int $business, int $auditLog): Response

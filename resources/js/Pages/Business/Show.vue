@@ -20,6 +20,7 @@ interface BusinessSettings {
 
 interface BranchSetting {
     setting_key: string;
+    label: string;
     setting_value: string | null;
 }
 
@@ -247,7 +248,7 @@ function seedDemo(): void {
                                 :key="setting.setting_key"
                                 class="me-3"
                             >
-                                {{ setting.setting_key }}: {{ setting.setting_value ?? "—" }}
+                                {{ setting.label }}: {{ setting.setting_value ?? "—" }}
                             </span>
                         </p>
                     </li>

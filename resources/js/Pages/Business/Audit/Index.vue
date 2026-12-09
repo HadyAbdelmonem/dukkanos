@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { computed } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Audit log viewer (F2.6). Read-only: filters + paginated list.
 // All values render with text interpolation only — never v-html —
@@ -22,6 +25,7 @@ interface Paginator {
     last_page: number;
     prev_page_url: string | null;
     next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
     total: number;
 }
 
@@ -66,6 +70,18 @@ function applyFilters(): void {
         replace: true,
     });
 }
+
+// CSV export of the currently filtered log (capped server-side).
+const exportUrl = computed(() => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filterForm.data())) {
+        if (value !== "" && value !== null) {
+            params.set(key, String(value));
+        }
+    }
+    const query = params.toString();
+    return `/businesses/${props.business.id}/audit/export${query === "" ? "" : `?${query}`}`;
+});
 
 function clearFilters(): void {
     filterForm.user_id = "";
@@ -115,6 +131,7 @@ function clearFilters(): void {
                                 {{ user.name }} ({{ user.email }})
                             </option>
                         </select>
+                        <FieldError :message="filterForm.errors.user_id" />
                     </div>
                     <div>
                         <label for="action" class="block text-sm font-medium text-slate-700">
@@ -134,6 +151,7 @@ function clearFilters(): void {
                                 {{ action.label }}
                             </option>
                         </select>
+                        <FieldError :message="filterForm.errors.action" />
                     </div>
                     <div>
                         <label
@@ -156,6 +174,7 @@ function clearFilters(): void {
                                 {{ type.label }}
                             </option>
                         </select>
+                        <FieldError :message="filterForm.errors.auditable_type" />
                     </div>
                     <div class="flex gap-4">
                         <div class="flex-1">
@@ -168,6 +187,7 @@ function clearFilters(): void {
                                 type="date"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <FieldError :message="filterForm.errors.date_from" />
                         </div>
                         <div class="flex-1">
                             <label for="date_to" class="block text-sm font-medium text-slate-700">
@@ -179,12 +199,10 @@ function clearFilters(): void {
                                 type="date"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <FieldError :message="filterForm.errors.date_to" />
                         </div>
                     </div>
                 </div>
-                <p v-if="filterForm.errors.date_to" class="text-sm text-red-600">
-                    {{ filterForm.errors.date_to }}
-                </p>
                 <div class="flex gap-2">
                     <button
                         type="submit"
@@ -199,7 +217,16 @@ function clearFilters(): void {
                     >
                         {{ $t("audit.clear") }}
                     </button>
+                    <a
+                        :href="exportUrl"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("audit.export_csv") }}
+                    </a>
                 </div>
+                <p class="text-xs text-slate-500">
+                    {{ $t("audit.export_cap", { count: "5000" }) }}
+                </p>
             </form>
 
             <p class="text-sm text-slate-500">
@@ -257,28 +284,7 @@ function clearFilters(): void {
                 </table>
             </div>
 
-            <div v-if="props.logs.last_page > 1" class="flex items-center justify-between text-sm">
-                <a
-                    v-if="props.logs.prev_page_url"
-                    :href="props.logs.prev_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ $t("audit.previous") }}
-                </a>
-                <span v-else class="px-3 py-1.5 text-slate-400">{{ $t("audit.previous") }}</span>
-                <span class="text-slate-500">
-                    {{ $t("audit.page") }} {{ props.logs.current_page }} {{ $t("audit.of") }}
-                    {{ props.logs.last_page }}
-                </span>
-                <a
-                    v-if="props.logs.next_page_url"
-                    :href="props.logs.next_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ $t("audit.next") }}
-                </a>
-                <span v-else class="px-3 py-1.5 text-slate-400">{{ $t("audit.next") }}</span>
-            </div>
+            <Pagination :links="props.logs.links" />
         </div>
     </AppLayout>
 </template>

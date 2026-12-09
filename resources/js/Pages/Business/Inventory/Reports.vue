@@ -63,6 +63,41 @@ function exportUrl(): string {
                 <h1 class="text-2xl font-bold">{{ $t("stock.reports") }}</h1>
             </div>
 
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("stock.warehouse") }}
+                    <select
+                        name="warehouse_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("stock.all_warehouses") }}</option>
+                        <option
+                            v-for="warehouse in props.warehouses"
+                            :key="warehouse.id"
+                            :value="warehouse.id"
+                            :selected="props.warehouseId === warehouse.id"
+                        >
+                            {{ warehouse.name }}
+                        </option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("sales.filters") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/inventory/reports`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("stock.clear_filters") }}
+                </a>
+            </form>
+
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
                 <p>
                     {{ $t("stock.valuation") }}:
@@ -104,6 +139,11 @@ function exportUrl(): string {
                             </tr>
                         </thead>
                         <tbody>
+                            <tr v-if="props.onHand.length === 0">
+                                <td colspan="6" class="px-4 py-6 text-center text-slate-500">
+                                    {{ $t("stock.no_results") }}
+                                </td>
+                            </tr>
                             <tr
                                 v-for="row in props.onHand"
                                 :key="`${row.warehouse_id}-${row.product_id}`"
@@ -130,26 +170,47 @@ function exportUrl(): string {
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("stock.low_stock") }}</h2>
-                <ul class="mt-3 flex flex-col gap-2 text-sm">
+                <p v-if="props.lowStock.length === 0" class="mt-3 text-sm text-slate-500">
+                    {{ $t("stock.no_results") }}
+                </p>
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="row in props.lowStock"
                         :key="`${row.warehouse_id}-${row.product_id}`"
                         class="rounded-lg bg-slate-50 px-3 py-2 font-medium"
                     >
-                        {{ row.product }} — {{ row.available }} ({{ row.status }})
+                        {{ row.product }} — {{ row.warehouse }} — {{ $t("stock.available") }}:
+                        {{ row.available }} — {{ $t("stock.minimum_stock") }}:
+                        {{ row.minimum_stock ?? "—" }}
+                        <span
+                            class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700"
+                        >
+                            {{ $t(`stock.report_statuses.${row.status}`) }}
+                        </span>
                     </li>
                 </ul>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("stock.count_variances") }}</h2>
-                <ul class="mt-3 flex flex-col gap-2 text-sm">
+                <p v-if="props.countVariances.length === 0" class="mt-3 text-sm text-slate-500">
+                    {{ $t("stock.no_results") }}
+                </p>
+                <ul v-else class="mt-3 flex flex-col gap-2 text-sm">
                     <li
                         v-for="row in props.countVariances"
                         :key="row.count_number"
                         class="rounded-lg bg-slate-50 px-3 py-2 font-medium"
                     >
-                        {{ row.count_number }} — {{ row.gain }} / {{ row.loss }}
+                        {{ row.count_number }} — {{ row.warehouse }} —
+                        {{ $t("stock.lines_count") }}: {{ row.variance_lines }} —
+                        {{ $t("stock.gain") }}: {{ row.gain }} — {{ $t("stock.loss") }}:
+                        {{ row.loss }}
+                        <span
+                            class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`stock.statuses.${row.status}`) }}
+                        </span>
                     </li>
                 </ul>
             </div>

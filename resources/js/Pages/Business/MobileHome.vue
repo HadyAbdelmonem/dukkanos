@@ -4,7 +4,10 @@
 // recent price-override trail. The only write on this page is the
 // transfer approve POST; everything else is a link to a read page.
 import { Link, useForm } from "@inertiajs/vue3";
+import { ref } from "vue";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 
 interface AlertItem {
     id: number;
@@ -48,8 +51,14 @@ const props = defineProps<{
     recentOverrides: RecentOverride[];
 }>();
 
-function approveTransfer(transfer: PendingTransfer): void {
-    useForm({}).post(transfer.approve_url);
+const pendingApproval = ref<PendingTransfer | null>(null);
+
+function confirmApprove(): void {
+    if (pendingApproval.value === null) {
+        return;
+    }
+    useForm({}).post(pendingApproval.value.approve_url);
+    pendingApproval.value = null;
 }
 </script>
 
@@ -147,7 +156,7 @@ function approveTransfer(transfer: PendingTransfer): void {
                         <button
                             type="button"
                             class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
-                            @click="approveTransfer(transfer)"
+                            @click="pendingApproval = transfer"
                         >
                             {{ $t("mobile.approve") }}
                         </button>
@@ -173,5 +182,22 @@ function approveTransfer(transfer: PendingTransfer): void {
                 </Link>
             </section>
         </div>
+
+        <ConfirmDialog
+            :open="pendingApproval !== null"
+            :title="$t('mobile.approve_confirm_title')"
+            :message="
+                pendingApproval
+                    ? trans('mobile.approve_confirm', {
+                          number: pendingApproval.transfer_number,
+                          amount: pendingApproval.amount,
+                          currency: pendingApproval.currency,
+                      })
+                    : ''
+            "
+            :confirm-label="$t('mobile.approve')"
+            @confirm="confirmApprove"
+            @cancel="pendingApproval = null"
+        />
     </AppLayout>
 </template>

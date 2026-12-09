@@ -5,6 +5,10 @@ import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
+import SalesProductSearch from "../../../Components/Sales/SalesProductSearch.vue";
+import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
+import type { LookupProduct } from "../../../Components/Sales/salesTypes";
 import { money, quantity } from "../../../Components/Sales/salesFormat";
 
 // Sales return form (F8.9): one form for
@@ -47,6 +51,7 @@ type StoredLine = {
 };
 
 type FreeRow = {
+    product_name: string;
     product_id: number;
     variant_id: number | null;
     unit_id: number | null;
@@ -66,13 +71,20 @@ const props = defineProps<{
         return_type: string;
         lines: StoredLine[];
     } | null;
-    customers: { id: number; name: string; code: string; is_walk_in: boolean }[];
+    customers: {
+        id: number;
+        name: string;
+        code: string;
+        phone?: string | null;
+        is_walk_in: boolean;
+    }[];
     warehouses: { id: number; name: string; warehouse_type: string }[];
     quarantineWarehouses: { id: number; name: string }[];
     postedInvoices: {
         id: number;
         document_number: string;
         customer_id: number;
+        customer_name?: string | null;
         warehouse_id: number | null;
         total_amount: string;
         posted_at: string | null;
@@ -114,7 +126,7 @@ const form = useForm({
 });
 
 const freeRows = ref<FreeRow[]>([
-    { product_id: 0, variant_id: null, unit_id: null, unit_quantity: "" },
+    { product_name: "", product_id: 0, variant_id: null, unit_id: null, unit_quantity: "" },
 ]);
 
 const realCustomers = computed(() => props.customers.filter((customer) => !customer.is_walk_in));
@@ -180,7 +192,13 @@ watch(selectedInvoiceId, (value) => {
 if (selectedInvoiceId.value !== null) void fetchReturnable(selectedInvoiceId.value);
 
 function addFreeRow(): void {
-    freeRows.value.push({ product_id: 0, variant_id: null, unit_id: null, unit_quantity: "" });
+    freeRows.value.push({
+        product_name: "",
+        product_id: 0,
+        variant_id: null,
+        unit_id: null,
+        unit_quantity: "",
+    });
 }
 
 function removeFreeRow(index: number): void {
@@ -198,30 +216,129 @@ function fieldError(key: string): string | undefined {
     return (form.errors as Record<string, string | undefined>)[key];
 }
 
-function submit(): void {
+function buildLines() {
     if (mode.value === "linked") {
-        form.lines = invoiceLines.value
+        return invoiceLines.value
             .filter((line) => parseFloat(quantities.value[line.id] ?? "0") > 0)
             .map((line) => ({
-                sales_invoice_line_id: line.id,
+                sales_invoice_line_id: line.id as number | null,
                 product_id: line.product_id,
                 variant_id: line.variant_id,
                 unit_id: line.unit_id,
                 unit_quantity: quantities.value[line.id],
             }));
-        form.sales_invoice_id = selectedInvoiceId.value;
-    } else {
-        form.lines = freeRows.value
-            .filter((row) => row.product_id > 0 && parseFloat(row.unit_quantity) > 0)
-            .map((row) => ({
-                sales_invoice_line_id: null,
-                product_id: row.product_id,
-                variant_id: row.variant_id,
-                unit_id: row.unit_id,
-                unit_quantity: row.unit_quantity,
-            }));
-        form.sales_invoice_id = null;
     }
+    return freeRows.value
+        .filter((row) => row.product_id > 0 && parseFloat(row.unit_quantity) > 0)
+        .map((row) => ({
+            sales_invoice_line_id: null as number | null,
+            product_id: row.product_id,
+            variant_id: row.variant_id,
+            unit_id: row.unit_id,
+            unit_quantity: row.unit_quantity,
+        }));
+}
+
+// Server preview (Batch E): exact value/tax/total + unit
+// price per line from SalesReturnLineBuilder before saving.
+type ReturnPreview = {
+    lines: {
+        product_id: number;
+        sales_invoice_line_id: number | null;
+        unit_price: string;
+        value_amount: string;
+        tax_amount: string;
+        line_total: string;
+    }[];
+    subtotal: string;
+    tax: string;
+    total: string;
+};
+const preview = ref<ReturnPreview | null>(null);
+const previewError = ref<string | null>(null);
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
+
+function csrfToken(): string {
+    const match = document.cookie.split("; ").find((part) => part.startsWith("XSRF-TOKEN="));
+    return match !== undefined ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : "";
+}
+
+async function fetchPreview(): Promise<void> {
+    const lines = buildLines();
+    if (lines.length === 0 || !form.customer_id || !form.warehouse_id) {
+        preview.value = null;
+        previewError.value = null;
+        return;
+    }
+    try {
+        const response = await fetch(`/businesses/${props.business.id}/sales/returns/preview`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-XSRF-TOKEN": csrfToken(),
+            },
+            body: JSON.stringify({
+                sales_invoice_id: mode.value === "linked" ? selectedInvoiceId.value : null,
+                customer_id: form.customer_id,
+                warehouse_id: form.warehouse_id,
+                quarantine_warehouse_id: form.quarantine_warehouse_id,
+                disposition: hasCableLine.value ? "damaged" : form.disposition,
+                reason: form.reason,
+                lines,
+            }),
+        });
+        if (response.ok) {
+            preview.value = (await response.json()) as ReturnPreview;
+            previewError.value = null;
+        } else {
+            preview.value = null;
+            const data = (await response.json().catch(() => null)) as {
+                errors?: Record<string, string[]>;
+            } | null;
+            previewError.value =
+                (data?.errors ? Object.values(data.errors).flat()[0] : undefined) ??
+                trans("sales.scan_error");
+        }
+    } catch {
+        preview.value = null;
+        previewError.value = trans("sales.scan_error");
+    }
+}
+
+function schedulePreview(): void {
+    if (previewTimer !== null) clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => void fetchPreview(), 400);
+}
+
+watch(
+    [
+        quantities,
+        freeRows,
+        mode,
+        selectedInvoiceId,
+        () => form.warehouse_id,
+        () => form.disposition,
+        () => form.customer_id,
+    ],
+    () => schedulePreview(),
+    { deep: true },
+);
+
+function previewLineFor(invoiceLineId: number) {
+    return preview.value?.lines.find((line) => line.sales_invoice_line_id === invoiceLineId);
+}
+
+function onFreeProductPicked(index: number, product: LookupProduct): void {
+    const row = freeRows.value[index];
+    row.product_id = product.id;
+    row.product_name = product.name_ar;
+    onFreeProductChange(index);
+}
+
+function submit(): void {
+    form.lines = buildLines();
+    form.sales_invoice_id = mode.value === "linked" ? selectedInvoiceId.value : null;
     if (hasCableLine.value) form.disposition = "damaged";
     if (isEdit && props.salesReturn !== null) {
         form.put(`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}`);
@@ -261,20 +378,19 @@ function submit(): void {
 
                 <div v-if="mode === 'linked'" class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.linked_invoice") }}
-                    <select
+                    <SalesEntitySearch
                         v-model="selectedInvoiceId"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        allow-clear
                         :disabled="isEdit"
-                    >
-                        <option :value="null">{{ $t("sales.select_invoice") }}</option>
-                        <option
-                            v-for="invoice in props.postedInvoices"
-                            :key="invoice.id"
-                            :value="invoice.id"
-                        >
-                            {{ invoice.document_number }} — {{ money(invoice.total_amount) }}
-                        </option>
-                    </select>
+                        :placeholder="$t('sales.invoice_search_placeholder')"
+                        :options="
+                            props.postedInvoices.map((invoice) => ({
+                                id: invoice.id,
+                                label: invoice.document_number,
+                                sublabel: invoice.customer_name ?? money(invoice.total_amount),
+                            }))
+                        "
+                    />
                     <p v-if="returnableError" class="text-sm text-red-700">{{ returnableError }}</p>
                     <p v-if="form.errors.sales_invoice_id" class="text-sm text-red-700">
                         {{ form.errors.sales_invoice_id }}
@@ -283,19 +399,20 @@ function submit(): void {
 
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}
-                    <select
+                    <SalesEntitySearch
                         v-model="form.customer_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         :disabled="mode === 'linked'"
-                    >
-                        <option
-                            v-for="customer in mode === 'linked' ? props.customers : realCustomers"
-                            :key="customer.id"
-                            :value="customer.id"
-                        >
-                            {{ customer.name }} ({{ customer.code }})
-                        </option>
-                    </select>
+                        :placeholder="$t('sales.customer_search_placeholder')"
+                        :options="
+                            (mode === 'linked' ? props.customers : realCustomers).map(
+                                (customer) => ({
+                                    id: customer.id,
+                                    label: customer.name,
+                                    sublabel: customer.phone ?? customer.code,
+                                }),
+                            )
+                        "
+                    />
                 </label>
 
                 <div class="flex flex-wrap gap-2">
@@ -345,6 +462,12 @@ function submit(): void {
                                 {{ warehouse.name }}
                             </option>
                         </select>
+                        <span
+                            v-if="form.errors.quarantine_warehouse_id"
+                            class="text-sm text-red-700"
+                        >
+                            {{ form.errors.quarantine_warehouse_id }}
+                        </span>
                     </label>
                 </div>
 
@@ -383,6 +506,12 @@ function submit(): void {
                         <span v-if="line.cable_roll_id !== null" class="text-amber-700">
                             {{ $t("sales.return_cable_damaged_only") }}
                         </span>
+                        <span v-if="previewLineFor(line.id)" class="text-slate-600">
+                            {{ $t("sales.unit_price") }}:
+                            {{ money(previewLineFor(line.id)?.unit_price ?? "0") }} ·
+                            {{ $t("sales.return_value") }}:
+                            {{ money(previewLineFor(line.id)?.line_total ?? "0") }}
+                        </span>
                         <label class="flex flex-col gap-1 text-sm">
                             {{ $t("sales_pages.quantity_returned") }}
                             <input
@@ -402,29 +531,28 @@ function submit(): void {
                         :key="index"
                         class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                     >
-                        <label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
-                            {{ $t("sales.product") }}
-                            <select
-                                v-model="row.product_id"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                @change="onFreeProductChange(index)"
-                            >
-                                <option :value="0">{{ $t("sales_pages.select_product") }}</option>
-                                <option
-                                    v-for="product in props.products"
-                                    :key="product.id"
-                                    :value="product.id"
-                                >
-                                    {{ product.name_ar }} ({{ product.sku }})
-                                </option>
-                            </select>
+                        <div class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
+                            <SalesProductSearch
+                                :business-id="props.business.id"
+                                :warehouse-id="form.warehouse_id || null"
+                                @select="onFreeProductPicked(index, $event)"
+                            />
+                            <span v-if="row.product_id > 0" class="font-medium">
+                                {{ row.product_name }}
+                            </span>
+                            <span v-if="preview?.lines[index]" class="text-slate-600">
+                                {{ $t("sales.unit_price") }}:
+                                {{ money(preview.lines[index].unit_price) }} ·
+                                {{ $t("sales.return_value") }}:
+                                {{ money(preview.lines[index].line_total) }}
+                            </span>
                             <span
                                 v-if="fieldError(`lines.${index}.product_id`)"
                                 class="text-sm text-red-700"
                             >
                                 {{ fieldError(`lines.${index}.product_id`) }}
                             </span>
-                        </label>
+                        </div>
                         <label class="flex flex-col gap-1 text-sm">
                             {{ $t("sales.variant") }}
                             <select
@@ -440,6 +568,12 @@ function submit(): void {
                                     {{ variant.name }}
                                 </option>
                             </select>
+                            <span
+                                v-if="fieldError(`lines.${index}.variant_id`)"
+                                class="text-sm text-red-700"
+                            >
+                                {{ fieldError(`lines.${index}.variant_id`) }}
+                            </span>
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
                             {{ $t("sales.unit") }}
@@ -495,6 +629,20 @@ function submit(): void {
                         + {{ $t("app.actions.add_line") }}
                     </button>
                 </div>
+
+                <p v-if="form.errors.lines" class="text-sm text-red-700">
+                    {{ form.errors.lines }}
+                </p>
+                <SalesTotalsBlock
+                    v-if="preview"
+                    :rows="[
+                        { label: $t('sales.return_value'), value: preview.subtotal },
+                        { label: $t('sales.tax'), value: preview.tax },
+                        { label: $t('sales.total'), value: preview.total, strong: true },
+                    ]"
+                    :note="$t('sales.return_preview')"
+                />
+                <p v-else-if="previewError" class="text-sm text-red-700">{{ previewError }}</p>
 
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.return_reason") }}

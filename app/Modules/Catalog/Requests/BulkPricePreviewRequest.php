@@ -32,6 +32,11 @@ class BulkPricePreviewRequest extends FormRequest
                 Rule::exists('brands', 'id')->where('business_id', $businessId),
             ],
             'supplier_id' => ['nullable', 'integer', 'min:1'],
+            'price_list_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('price_lists', 'id')->where('business_id', $businessId),
+            ],
             'product_ids' => ['nullable', 'array'],
             'product_ids.*' => [
                 'integer',

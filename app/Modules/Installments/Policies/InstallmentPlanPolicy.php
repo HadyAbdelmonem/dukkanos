@@ -56,6 +56,11 @@ final class InstallmentPlanPolicy
         return $this->manage($user, $business);
     }
 
+    public function collect(User $user, Business $business, InstallmentPlan $plan): bool
+    {
+        return $this->manage($user, $business);
+    }
+
     public function restructure(User $user, Business $business, InstallmentPlan $plan): bool
     {
         return $this->manage($user, $business);

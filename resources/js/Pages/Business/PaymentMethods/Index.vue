@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Payment methods list (F5.5). Wallet methods carry their
 // manual-entry note (E5.2) — never a provider-verified claim.
@@ -25,7 +26,12 @@ interface MethodRow {
 
 const props = defineProps<{
     business: { id: number; name: string };
-    methods: MethodRow[];
+    methods: {
+        data: MethodRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters?: { search: string | null };
+    canManage?: boolean;
 }>();
 
 function setActive(method: MethodRow, isActive: boolean): void {
@@ -45,6 +51,7 @@ function setActive(method: MethodRow, isActive: boolean): void {
                         <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
                     </div>
                     <a
+                        v-if="props.canManage"
                         :href="`/businesses/${props.business.id}/payment-methods/create`"
                         class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
                     >
@@ -53,15 +60,43 @@ function setActive(method: MethodRow, isActive: boolean): void {
                 </div>
             </div>
 
+            <form
+                method="get"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            >
+                <label class="flex min-w-52 flex-1 flex-col gap-1 text-sm">
+                    {{ $t("app.actions.search") }}
+                    <input
+                        type="search"
+                        name="search"
+                        :value="props.filters?.search ?? ''"
+                        :placeholder="$t('payment_methods.search_document')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.filter") }}
+                </button>
+                <a
+                    :href="`/businesses/${props.business.id}/payment-methods`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("payment_methods.clear_filters") }}
+                </a>
+            </form>
+
             <EmptyState
-                v-if="props.methods.length === 0"
+                v-if="props.methods.data.length === 0"
                 :title="$t('payment_methods.no_methods')"
                 message=""
             />
 
             <ul v-else class="flex flex-col gap-3">
                 <li
-                    v-for="method in props.methods"
+                    v-for="method in props.methods.data"
                     :key="method.id"
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
@@ -75,7 +110,7 @@ function setActive(method: MethodRow, isActive: boolean): void {
                                 ({{ $t("app.inactive") }})
                             </span>
                         </div>
-                        <div class="flex gap-2">
+                        <div v-if="props.canManage" class="flex gap-2">
                             <a
                                 :href="`/businesses/${props.business.id}/payment-methods/${method.id}/edit`"
                                 class="rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold"
@@ -105,6 +140,8 @@ function setActive(method: MethodRow, isActive: boolean): void {
                     </p>
                 </li>
             </ul>
+
+            <Pagination :links="props.methods.links" />
         </div>
     </AppLayout>
 </template>

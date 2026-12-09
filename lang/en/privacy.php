@@ -18,4 +18,5 @@ return [
     'retention_body' => 'We keep accounting records — and the personal data inside them — for :years years, then they are deleted or anonymized.',
     'contact' => 'Contact',
     'contact_body' => 'To ask about your data or submit a request, contact the shop management directly.',
+    'contact_via_support' => 'Or file a report from the support page',
 ];

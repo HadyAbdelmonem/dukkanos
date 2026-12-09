@@ -46,10 +46,12 @@ use Illuminate\Support\Carbon;
  * @property int|null $reviewed_by
  * @property Carbon|null $reviewed_at
  * @property string|null $review_reason
+ * @property string|null $opening_note
+ * @property string|null $variance_reason
  * @property int|null $adjustment_movement_id
  * @property int|null $adjustment_journal_entry_id
  */
-#[Fillable(['business_id', 'branch_id', 'cash_account_id', 'session_number', 'opened_by', 'current_holder_id', 'opened_at', 'float_amount', 'open_denominations', 'opening_balance', 'status', 'closed_by', 'closed_at', 'close_mode', 'counted_closing', 'close_denominations', 'expected_closing', 'variance', 'reviewed_by', 'reviewed_at', 'review_reason', 'adjustment_movement_id', 'adjustment_journal_entry_id'])]
+#[Fillable(['business_id', 'branch_id', 'cash_account_id', 'session_number', 'opened_by', 'current_holder_id', 'opened_at', 'float_amount', 'open_denominations', 'opening_balance', 'status', 'closed_by', 'closed_at', 'close_mode', 'counted_closing', 'close_denominations', 'expected_closing', 'variance', 'reviewed_by', 'reviewed_at', 'review_reason', 'opening_note', 'variance_reason', 'adjustment_movement_id', 'adjustment_journal_entry_id'])]
 final class CashSession extends Model
 {
     use BelongsToBusiness;

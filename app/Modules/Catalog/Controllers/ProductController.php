@@ -8,11 +8,14 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Services\AttachmentService;
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Actions\ArchiveProductAction;
 use App\Modules\Catalog\Actions\CreateProductAction;
 use App\Modules\Catalog\Actions\UpdateProductAction;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\PriceHistory;
 use App\Modules\Catalog\Models\PriceList;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductPrice;
@@ -24,11 +27,15 @@ use App\Modules\Catalog\Requests\UpdateProductRequest;
 use App\Modules\Catalog\Support\DuplicateDetector;
 use App\Modules\Catalog\Support\PriceResolver;
 use App\Modules\Catalog\Support\RelatedProductsService;
+use App\Modules\Inventory\Models\StockBalance;
+use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierPrice;
 use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,9 +55,54 @@ final class ProductController extends Controller
 
         Gate::authorize('viewAny', [Product::class, $business]);
 
+        $search = trim((string) $request->query('search', ''));
+
+        // Stock + Retail base-unit price as correlated
+        // subqueries (Batch B): one query for the page, no
+        // per-row lookups. Stock is the on-hand total across
+        // warehouses/variants; the price is the default
+        // (Retail) list price for the base unit at quantity 1,
+        // null when the product has no such price yet. The
+        // Retail list is only read here, never seeded on a GET.
         $rows = Product::query()
             ->where('business_id', $business->getKey())
             ->with(['category:id,name_ar', 'brand:id,name'])
+            ->select('products.*')
+            ->selectSub(
+                DB::table('stock_balances')
+                    ->selectRaw('COALESCE(SUM(on_hand), 0)')
+                    ->whereColumn('stock_balances.product_id', 'products.id')
+                    ->where('stock_balances.business_id', $business->getKey()),
+                'stock_on_hand',
+            )
+            ->selectSub(
+                DB::table('product_prices')
+                    ->join('price_lists', 'price_lists.id', '=', 'product_prices.price_list_id')
+                    ->join('product_units', function ($join): void {
+                        $join->on('product_units.product_id', '=', 'product_prices.product_id')
+                            ->on('product_units.unit_id', '=', 'product_prices.unit_id')
+                            ->where('product_units.unit_role', 'base');
+                    })
+                    ->select('product_prices.price')
+                    ->whereColumn('product_prices.product_id', 'products.id')
+                    ->where('product_prices.business_id', $business->getKey())
+                    ->whereNull('product_prices.variant_id')
+                    ->where('product_prices.min_quantity', 1)
+                    ->where('price_lists.business_id', $business->getKey())
+                    ->where('price_lists.name', 'Retail')
+                    ->where('price_lists.status', PriceList::STATUS_ACTIVE)
+                    ->limit(1),
+                'sale_price',
+            )
+            ->when($search !== '', function ($q) use ($search): void {
+                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+                $q->where(function ($inner) use ($like): void {
+                    $inner->where('name_ar', 'like', $like)
+                        ->orWhere('name_en', 'like', $like)
+                        ->orWhere('sku', 'like', $like)
+                        ->orWhere('barcode', 'like', $like);
+                });
+            })
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->when($request->query('category_id'), fn ($q, $id) => $q->where('category_id', $id))
             ->when($request->query('type'), fn ($q, $type) => $q->where('product_type', $type))
@@ -58,17 +110,44 @@ final class ProductController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $rows->getCollection()->transform(fn (Product $product): array => [
+            'id' => $product->getKey(),
+            'name_ar' => $product->name_ar,
+            'name_en' => $product->name_en,
+            'sku' => $product->sku,
+            'barcode' => $product->barcode,
+            'product_type' => $product->product_type,
+            'status' => $product->status,
+            'category' => $product->category !== null ? ['id' => $product->category->id, 'name_ar' => $product->category->name_ar] : null,
+            'brand' => $product->brand !== null ? ['id' => $product->brand->id, 'name' => $product->brand->name] : null,
+            'stock_on_hand' => number_format((float) $product->getAttribute('stock_on_hand'), 3, '.', ''),
+            'sale_price' => $product->getAttribute('sale_price') !== null
+                ? number_format((float) $product->getAttribute('sale_price'), 4, '.', '')
+                : null,
+        ]);
+
         $categories = Category::query()
             ->where('business_id', $business->getKey())
             ->active()
             ->orderBy('name_ar')
             ->get(['id', 'name_ar']);
 
+        $permissions = app(PermissionService::class);
+
         return Inertia::render('Catalog/Products/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'products' => $rows,
             'categories' => $categories,
-            'filters' => $request->only(['status', 'category_id', 'type']),
+            'filters' => array_merge(
+                $request->only(['status', 'category_id', 'type']),
+                ['search' => $search !== '' ? $search : null],
+            ),
+            'canCreate' => Gate::allows('create', [Product::class, $business]),
+            'canUpdate' => $permissions->userCan($this->user(), $business, 'product.update'),
+            'canArchive' => $permissions->userCan($this->user(), $business, 'product.archive'),
+            'canImport' => Gate::allows('import', [Product::class, $business]),
+            'canExport' => Gate::allows('export', [Product::class, $business]),
+            'canPrintLabels' => Gate::allows('printLabels', [Product::class, $business]),
         ]);
     }
 
@@ -82,6 +161,9 @@ final class ProductController extends Controller
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'categories' => $this->categoryOptions($business),
             'brands' => $this->brandOptions($business),
+            'units' => $this->unitOptions($business),
+            'suppliers' => $this->supplierOptions($business),
+            'canManagePrices' => Gate::allows('create', [ProductPrice::class, $business]),
         ]);
     }
 
@@ -93,6 +175,12 @@ final class ProductController extends Controller
         $business = $this->accessibleBusiness($business);
 
         Gate::authorize('create', [Product::class, $business]);
+
+        // Pricing the new product in the same submit is still
+        // price management (price.manage), not product creation.
+        if ($request->filled('sale_price')) {
+            Gate::authorize('create', [ProductPrice::class, $business]);
+        }
 
         $product = $action($business, $request->validated(), $this->user());
 
@@ -164,6 +252,33 @@ final class ProductController extends Controller
 
         $relatedService = app(RelatedProductsService::class);
         $relations = $relatedService->forProduct($product);
+
+        // Stock per warehouse (Batch B), limited to warehouses
+        // the user may view stock in (stock.view, the item-card
+        // rule) — a scoped grant never leaks other warehouses.
+        $viewableWarehouseIds = $business->warehouses()->orderBy('id')->get()
+            ->filter(fn (Warehouse $warehouse): bool => Gate::allows('viewStock', $warehouse))
+            ->map(fn (Warehouse $warehouse): int => (int) $warehouse->getKey())
+            ->all();
+
+        $stockBalances = StockBalance::query()
+            ->where('business_id', $business->getKey())
+            ->where('product_id', $product->getKey())
+            ->whereIn('warehouse_id', $viewableWarehouseIds)
+            ->with(['warehouse:id,name', 'variant:id,name'])
+            ->orderBy('warehouse_id')
+            ->orderBy('variant_key')
+            ->get()
+            ->map(fn (StockBalance $row): array => [
+                'warehouse_id' => (int) $row->warehouse_id,
+                'warehouse_name' => $row->warehouse !== null ? $row->warehouse->name : '',
+                'variant_id' => $row->variant_id !== null ? (int) $row->variant_id : null,
+                'variant_name' => $row->variant !== null ? $row->variant->name : null,
+                'on_hand' => (string) $row->on_hand,
+                'reserved' => (string) $row->reserved,
+                'available' => bcsub((string) $row->on_hand, (string) $row->reserved, 3),
+            ])
+            ->all();
 
         return Inertia::render('Catalog/Products/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
@@ -254,7 +369,20 @@ final class ProductController extends Controller
                 'mime_type' => $img->mime_type,
                 'size' => $img->size,
                 'created_at' => $img->created_at->format('Y-m-d H:i'),
+                // The existing signed attachment URL (30-min
+                // TTL, authorised on download) — the page
+                // renders it as an <img> for image mime types.
+                'url' => app(AttachmentService::class)->downloadUrl($img),
             ])->all(),
+            'stock_balances' => $stockBalances,
+            'canUpdate' => Gate::allows('update', $product),
+            'canArchive' => Gate::allows('archive', $product),
+            'canManagePrices' => Gate::allows('create', [ProductPrice::class, $business]),
+            'canViewPriceHistory' => Gate::allows('viewAny', [PriceHistory::class, $business]),
+            'canUploadImages' => Gate::allows('upload', [Attachment::class, $business]),
+            'canDeleteImages' => Gate::allows('deleteAny', [Attachment::class, $business]),
+            'canManageSupplierPrices' => Gate::allows('create', [PurchaseInvoice::class, $business]),
+            'canViewStock' => $viewableWarehouseIds !== [],
         ]);
     }
 
@@ -344,10 +472,13 @@ final class ProductController extends Controller
                 'product_type' => $product->product_type,
                 'minimum_stock' => $product->minimum_stock,
                 'reorder_quantity' => $product->reorder_quantity,
+                'weight_kg' => $product->weight_kg,
+                'volume_m3' => $product->volume_m3,
                 'default_supplier_id' => $product->default_supplier_id,
             ],
             'categories' => $this->categoryOptions($business),
             'brands' => $this->brandOptions($business),
+            'suppliers' => $this->supplierOptions($business),
         ]);
     }
 
@@ -422,6 +553,28 @@ final class ProductController extends Controller
                 'matched_on' => $detector->matchedOn($product, $candidate),
             ],
         )->all();
+    }
+
+    /** @return array<int, array{id: int, name_ar: string, symbol: string}> */
+    private function unitOptions(Business $business): array
+    {
+        return Unit::query()
+            ->where('business_id', $business->getKey())
+            ->ordered()
+            ->get(['id', 'name_ar', 'symbol'])
+            ->map(fn ($u) => ['id' => $u->id, 'name_ar' => $u->name_ar, 'symbol' => $u->symbol])
+            ->all();
+    }
+
+    /** @return array<int, array{id: int, name: string}> */
+    private function supplierOptions(Business $business): array
+    {
+        return Supplier::query()
+            ->where('business_id', $business->getKey())
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])
+            ->all();
     }
 
     /** @return array<int, array{id: int, name: string}> */

@@ -466,7 +466,7 @@ it('stores expected delivery date, payment terms and currency, defaulting curren
         'currency' => 'USD',
     ]));
 
-    expect($order->expected_delivery_date?->toDateString())->toBe('2026-12-20')
+    expect(substr((string) $order->expected_delivery_date, 0, 10))->toBe('2026-12-20')
         ->and($order->payment_terms)->toBe('30 يوم من تاريخ الفاتورة')
         ->and($order->currency)->toBe('USD');
 
@@ -528,7 +528,7 @@ it('updates the delivery terms on a draft order and carries currency into the co
         'lines' => [orderLine($product->getKey())],
     ])->assertRedirect()->assertSessionHasNoErrors();
 
-    expect($draft->fresh()->expected_delivery_date?->toDateString())->toBe('2026-12-25')
+    expect(substr((string) $draft->fresh()->expected_delivery_date, 0, 10))->toBe('2026-12-25')
         ->and($draft->fresh()->payment_terms)->toBe('عند الاستلام')
         ->and($draft->fresh()->currency)->toBe('USD');
 

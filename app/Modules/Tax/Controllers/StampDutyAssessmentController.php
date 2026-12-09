@@ -21,6 +21,7 @@ use App\Modules\Tax\Services\StampDutyService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,31 +41,52 @@ final class StampDutyAssessmentController extends Controller
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeTax($businessModel);
 
+        $search = trim((string) $request->query('search', ''));
+        $status = (string) $request->query('status', '');
+        $documentType = (string) $request->query('document_type', '');
+        $periodStart = (string) $request->query('period_start', '');
+        $statuses = [
+            StampDutyAssessment::STATUS_PENDING,
+            StampDutyAssessment::STATUS_REMITTED,
+            StampDutyAssessment::STATUS_REVERSED,
+        ];
+        $validPeriod = preg_match('/^\d{4}-\d{2}-\d{2}$/', $periodStart) === 1;
+
         $assessments = StampDutyAssessment::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($search !== '', fn ($query) => $query->where(function ($inner) use ($search): void {
+                $inner->where('reference', 'like', '%'.$search.'%');
+                if (ctype_digit($search)) {
+                    $inner->orWhere('document_id', (int) $search);
+                }
+            }))
+            ->when(in_array($status, $statuses, true), fn ($query) => $query->where('status', $status))
+            ->when(in_array($documentType, StampDutyRule::DOCUMENT_TYPES, true), fn ($query) => $query->where('document_type', $documentType))
+            ->when($validPeriod, fn ($query) => $query->whereDate('period_start', $periodStart))
             ->orderByDesc('id')
-            ->limit(50)
-            ->get()
-            ->map(fn (StampDutyAssessment $assessment): array => $this->assessmentPayload($assessment))
-            ->all();
+            ->paginate(25, ['*'], 'assessments_page')
+            ->withQueryString();
+
+        $assessments->through(fn (StampDutyAssessment $assessment): array => $this->assessmentPayload($businessModel, $assessment));
 
         $remittances = StampDutyRemittance::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($validPeriod, fn ($query) => $query->whereDate('period_start', $periodStart))
             ->orderByDesc('id')
-            ->limit(12)
-            ->get()
-            ->map(fn (StampDutyRemittance $remittance): array => [
-                'id' => $remittance->getKey(),
-                'period_start' => $remittance->period_start->format('Y-m-d'),
-                'total_amount' => (string) $remittance->total_amount,
-                'remitted_at' => $remittance->remitted_at->toIso8601String(),
-            ])
-            ->all();
+            ->paginate(25, ['*'], 'remittances_page')
+            ->withQueryString();
+
+        $remittances->through(fn (StampDutyRemittance $remittance): array => [
+            'id' => $remittance->getKey(),
+            'period_start' => $remittance->period_start->format('Y-m-d'),
+            'total_amount' => (string) $remittance->total_amount,
+            'remitted_at' => $remittance->remitted_at->toIso8601String(),
+        ]);
 
         $cashAccounts = $businessModel->cashAccounts()
             ->where('status', 'active')
@@ -86,6 +108,13 @@ final class StampDutyAssessmentController extends Controller
             'summary' => app(StampDutyService::class)->summary($businessModel),
             'assessments' => $assessments,
             'remittances' => $remittances,
+            'filters' => [
+                'search' => $search !== '' ? $search : null,
+                'status' => in_array($status, $statuses, true) ? $status : null,
+                'document_type' => in_array($documentType, StampDutyRule::DOCUMENT_TYPES, true) ? $documentType : null,
+                'period_start' => $validPeriod ? $periodStart : null,
+            ],
+            'statuses' => $statuses,
             'cashAccounts' => $cashAccounts,
             'currentMonth' => app(StampDutyCalculator::class)->monthStart(CarbonImmutable::now())->format('Y-m-d'),
             'documentTypes' => StampDutyRule::DOCUMENT_TYPES,
@@ -120,7 +149,7 @@ final class StampDutyAssessmentController extends Controller
                 'id' => $businessModel->id,
                 'name' => $businessModel->name,
             ],
-            'assessment' => $this->assessmentPayload($assessmentModel),
+            'assessment' => $this->assessmentPayload($businessModel, $assessmentModel, withRule: true),
         ]);
     }
 
@@ -196,14 +225,41 @@ final class StampDutyAssessmentController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function assessmentPayload(StampDutyAssessment $assessment): array
+    private function assessmentPayload(Business $businessModel, StampDutyAssessment $assessment, bool $withRule = false): array
     {
+        $rule = null;
+
+        if ($withRule && $assessment->rule_id !== null) {
+            $ruleModel = StampDutyRule::query()
+                ->where('business_id', $businessModel->getKey())
+                ->find($assessment->rule_id);
+
+            if ($ruleModel !== null) {
+                $rule = [
+                    'id' => $ruleModel->getKey(),
+                    'document_type' => $ruleModel->document_type,
+                    'calculation' => $ruleModel->calculation,
+                    'amount' => $ruleModel->amount !== null ? (string) $ruleModel->amount : null,
+                    'rate' => $ruleModel->rate !== null ? (string) $ruleModel->rate : null,
+                    'effective_from' => $ruleModel->effective_from->format('Y-m-d'),
+                    'effective_to' => $ruleModel->effective_to?->format('Y-m-d'),
+                    'is_active' => $ruleModel->is_active,
+                ];
+            }
+        }
+
         return [
             'id' => $assessment->getKey(),
             'document_type' => $assessment->document_type,
             'document_id' => $assessment->document_id,
+            // Only the sales invoice has a document page;
+            // receipts/contracts are manual references.
+            'document_url' => $assessment->document_type === StampDutyRule::DOCUMENT_SALES_INVOICE && $assessment->document_id !== null
+                ? '/businesses/'.$businessModel->getKey().'/sales/invoices/'.$assessment->document_id
+                : null,
             'reference' => $assessment->reference,
             'rule_id' => $assessment->rule_id,
+            'rule' => $rule,
             'base_amount' => (string) $assessment->base_amount,
             'duty_amount' => (string) $assessment->duty_amount,
             'status' => $assessment->status,

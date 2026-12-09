@@ -7,6 +7,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
 
 interface CategoryRow {
     category: string;
@@ -153,7 +154,8 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
                         line.cash_account.id
                     }}
                     <span class="text-sm font-normal text-slate-500"
-                        >({{ line.cash_account.currency }} — {{ line.cash_account.type }})</span
+                        >({{ line.cash_account.currency }} —
+                        {{ $t(`cash_accounts.types.${line.cash_account.type}`) }})</span
                     >
                 </h2>
 
@@ -221,13 +223,19 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
                     <label class="font-medium text-slate-700">{{
                         props.lines[index]?.cash_account.name_ar ?? row.cash_account_id
                     }}</label>
-                    <input
-                        v-model="actualsForm.actuals[index].actual_close"
-                        type="number"
-                        step="0.0001"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <div>
+                        <input
+                            v-model="actualsForm.actuals[index].actual_close"
+                            type="number"
+                            step="0.0001"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <FieldError
+                            :message="actualsForm.errors[`actuals.${index}.actual_close`]"
+                        />
+                    </div>
                 </div>
+                <FieldError :message="actualsForm.errors.actuals" />
                 <button
                     type="submit"
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
@@ -257,6 +265,7 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
                 >
                     {{ $t("day_close.lock") }}
                 </button>
+                <FieldError :message="lockForm.errors.note" class="w-full" />
             </form>
         </div>
     </AppLayout>

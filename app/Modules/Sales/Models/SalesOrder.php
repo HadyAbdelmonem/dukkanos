@@ -53,8 +53,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
  * @property int $awaiting_lines_count
+ * @property Carbon|null $delivery_date Promised delivery date (nullable).
+ * @property string|null $invoice_discount_type percent | amount — how the order discount was entered.
+ * @property string|null $invoice_discount_value The entered order discount.
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'delivery_date', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
 final class SalesOrder extends Model
 {
     use BelongsToBusiness;
@@ -89,6 +92,8 @@ final class SalesOrder extends Model
     {
         return [
             'discount_amount' => 'decimal:4',
+            'delivery_date' => 'date',
+            'invoice_discount_value' => 'decimal:4',
             'subtotal_amount' => 'decimal:4',
             'tax_amount' => 'decimal:4',
             'total_amount' => 'decimal:4',

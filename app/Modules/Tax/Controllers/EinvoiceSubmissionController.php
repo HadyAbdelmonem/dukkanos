@@ -18,6 +18,7 @@ use App\Modules\Tax\Actions\SubmitEinvoiceAction;
 use App\Modules\Tax\Models\EinvoiceConnection;
 use App\Modules\Tax\Models\EinvoiceSubmission;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -36,18 +37,29 @@ final class EinvoiceSubmissionController extends Controller
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeTax($businessModel);
 
+        $search = trim((string) $request->query('search', ''));
+        $status = (string) $request->query('status', '');
+
         $submissions = EinvoiceSubmission::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($search !== '', fn ($query) => $query->where(function ($inner) use ($search): void {
+                $inner->where('submission_uuid', 'like', '%'.$search.'%')
+                    ->orWhere('document_uuid', 'like', '%'.$search.'%');
+                if (ctype_digit($search)) {
+                    $inner->orWhere('document_id', (int) $search);
+                }
+            }))
+            ->when(in_array($status, EinvoiceSubmission::STATUSES, true), fn ($query) => $query->where('status', $status))
             ->orderByDesc('id')
-            ->limit(50)
-            ->get()
-            ->map(fn (EinvoiceSubmission $submission): array => $this->submissionPayload($submission))
-            ->all();
+            ->paginate(25)
+            ->withQueryString();
+
+        $submissions->through(fn (EinvoiceSubmission $submission): array => $this->submissionPayload($businessModel, $submission));
 
         $connection = EinvoiceConnection::query()
             ->where('business_id', $businessModel->getKey())
@@ -56,6 +68,11 @@ final class EinvoiceSubmissionController extends Controller
         return Inertia::render('Business/Tax/Einvoice/Index', [
             'business' => $businessModel->only(['id', 'name']),
             'submissions' => $submissions,
+            'filters' => [
+                'search' => $search !== '' ? $search : null,
+                'status' => in_array($status, EinvoiceSubmission::STATUSES, true) ? $status : null,
+            ],
+            'statuses' => EinvoiceSubmission::STATUSES,
             'connection' => $connection !== null ? [
                 'environment' => $connection->environment,
                 'seller_tin' => $connection->seller_tin,
@@ -82,7 +99,7 @@ final class EinvoiceSubmissionController extends Controller
 
         return Inertia::render('Business/Tax/Einvoice/Show', [
             'business' => $businessModel->only(['id', 'name']),
-            'submission' => $this->submissionPayload($model),
+            'submission' => $this->submissionPayload($businessModel, $model),
         ]);
     }
 
@@ -167,12 +184,17 @@ final class EinvoiceSubmissionController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function submissionPayload(EinvoiceSubmission $submission): array
+    private function submissionPayload(Business $businessModel, EinvoiceSubmission $submission): array
     {
         return [
             'id' => $submission->getKey(),
             'document_type' => $submission->document_type,
             'document_id' => $submission->document_id,
+            'document_url' => '/businesses/'.$businessModel->getKey()
+                .($submission->document_type === EinvoiceSubmission::DOCUMENT_SALES_RETURN
+                    ? '/sales/returns/'
+                    : '/sales/invoices/')
+                .$submission->document_id,
             'channel' => $submission->channel,
             'status' => $submission->status,
             'submission_uuid' => $submission->submission_uuid,

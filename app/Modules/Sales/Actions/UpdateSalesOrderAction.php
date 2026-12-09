@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  * are re-checked and need a fresh approval
  * when they appear.
  *
- * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, delivery_date?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class UpdateSalesOrderAction extends Action
 {
@@ -47,7 +47,7 @@ final class UpdateSalesOrderAction extends Action
     {
         /** @var Business $business */
         /** @var SalesOrder $order */
-        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, warehouse_id?: int|null, delivery_date?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $order, $data, $actor] = $args;
 
@@ -150,12 +150,37 @@ final class UpdateSalesOrderAction extends Action
             'cable_roll_id' => $line['cable_roll_id'],
         ], $resolved);
 
+        [$orderDiscountPercent, $orderDiscountAmount] = SalesPricingService::invoiceDiscountParts(
+            isset($data['invoice_discount_type']) ? (string) $data['invoice_discount_type'] : null,
+            isset($data['invoice_discount_value']) ? (string) $data['invoice_discount_value'] : null,
+            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
+            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+        );
+
+        if ($orderDiscountPercent === null && $orderDiscountAmount === null) {
+            // Nothing sent: keep the stored entered discount
+            // (pre-column orders keep their computed amount).
+            $orderDiscountType = $order->invoice_discount_type;
+            $orderDiscountValue = $order->invoice_discount_value !== null ? (string) $order->invoice_discount_value : null;
+
+            if ($orderDiscountType === null && (float) $order->discount_amount > 0) {
+                $orderDiscountType = 'amount';
+                $orderDiscountValue = (string) $order->discount_amount;
+            }
+
+            $orderDiscountPercent = $orderDiscountType === 'percent' ? $orderDiscountValue : null;
+            $orderDiscountAmount = $orderDiscountType === 'amount' ? $orderDiscountValue : null;
+        } else {
+            $orderDiscountType = $orderDiscountPercent !== null ? 'percent' : 'amount';
+            $orderDiscountValue = $orderDiscountPercent ?? $orderDiscountAmount;
+        }
+
         $computed = $this->pricing->compute(
             $business,
             $customer,
             $pricingLines,
-            isset($data['invoice_discount_percent']) ? (string) $data['invoice_discount_percent'] : null,
-            isset($data['invoice_discount_amount']) ? (string) $data['invoice_discount_amount'] : null,
+            $orderDiscountPercent,
+            $orderDiscountAmount,
             $data['is_tax_inclusive'] ?? null,
             CarbonImmutable::today(),
             $actor,
@@ -164,13 +189,18 @@ final class UpdateSalesOrderAction extends Action
 
         $approvalResult = $this->priceApprovals->verifyIfNeeded($business, $actor, $computed['violations'], $data['approval'] ?? null);
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $order, $customer, $branchId, $salespersonId, $warehouseId, $computed, $resolved, $approvalResult): SalesOrder {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $order, $customer, $branchId, $salespersonId, $warehouseId, $computed, $resolved, $orderDiscountType, $orderDiscountValue, $approvalResult): SalesOrder {
             $order->update([
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
                 'salesperson_id' => $salespersonId,
                 'warehouse_id' => $warehouseId,
                 'discount_amount' => $computed['invoice_discount_total'],
+                'delivery_date' => array_key_exists('delivery_date', $data)
+                    ? (($data['delivery_date'] ?? null) !== null && $data['delivery_date'] !== '' ? (string) $data['delivery_date'] : null)
+                    : $order->delivery_date?->toDateString(),
+                'invoice_discount_type' => $orderDiscountType,
+                'invoice_discount_value' => $orderDiscountValue,
                 'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? $order->is_tax_inclusive),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],

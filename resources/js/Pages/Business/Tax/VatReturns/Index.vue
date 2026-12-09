@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { Link } from "@inertiajs/vue3";
+import { Link, router } from "@inertiajs/vue3";
+import { reactive } from "vue";
+import Pagination from "../../../../Components/Pagination.vue";
+import PrintButton from "../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
 
 interface FiledReturn {
@@ -10,6 +13,7 @@ interface FiledReturn {
     input_vat: string;
     net_payable: string;
     filed_at: string | null;
+    status: string;
 }
 
 interface CurrentReturn {
@@ -27,16 +31,35 @@ const props = defineProps<{
     business: { id: number; name: string };
     vatEnabled: boolean;
     current: CurrentReturn;
-    filed: FiledReturn[];
+    filed: {
+        data: FiledReturn[];
+        links: { url: string | null; label: string; active: boolean }[];
+        total: number;
+    };
+    filters: { search: string | null };
 }>();
+
+const filters = reactive({ search: props.filters.search ?? "" });
+
+function applyFilters(): void {
+    router.get(`/businesses/${props.business.id}/vat-returns`, filters, {
+        preserveState: true,
+        replace: true,
+    });
+}
 </script>
 
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ $t("vat_returns.title") }}</h1>
-                <p class="mt-1 text-sm text-slate-500">{{ $t("vat_returns.subtitle") }}</p>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-bold">{{ $t("vat_returns.title") }}</h1>
+                        <p class="mt-1 text-sm text-slate-500">{{ $t("vat_returns.subtitle") }}</p>
+                    </div>
+                    <PrintButton />
+                </div>
             </div>
 
             <div
@@ -48,7 +71,22 @@ const props = defineProps<{
 
             <template v-else>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
-                    <h2 class="text-base font-semibold">{{ $t("vat_returns.current_period") }}</h2>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base font-semibold">
+                            {{ $t("vat_returns.current_period") }}
+                        </h2>
+                        <span
+                            class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                            :class="
+                                props.current.status === 'filed'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                            "
+                        >
+                            {{ $t("vat_returns.status_label") }}:
+                            {{ $t(`vat_returns.${props.current.status}`) }}
+                        </span>
+                    </div>
                     <div class="mt-3 grid grid-cols-2 gap-4 md:grid-cols-4">
                         <div>
                             <div class="text-sm text-slate-500">{{ $t("vat_returns.period") }}</div>
@@ -102,8 +140,34 @@ const props = defineProps<{
 
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <h2 class="text-base font-semibold">{{ $t("vat_returns.filed_returns") }}</h2>
+                    <form
+                        class="mt-3 flex flex-wrap items-end gap-3 print:hidden"
+                        @submit.prevent="applyFilters"
+                    >
+                        <label class="flex min-w-52 flex-1 flex-col gap-1 text-sm">
+                            {{ $t("app.actions.search") }}
+                            <input
+                                v-model="filters.search"
+                                type="search"
+                                :placeholder="$t('vat_returns.search_placeholder')"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </label>
+                        <button
+                            type="submit"
+                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        >
+                            {{ $t("vat_returns.filters") }}
+                        </button>
+                        <a
+                            :href="`/businesses/${props.business.id}/vat-returns`"
+                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            {{ $t("vat_returns.clear_filters") }}
+                        </a>
+                    </form>
                     <div
-                        v-if="props.filed.length > 0"
+                        v-if="props.filed.data.length > 0"
                         class="mt-3 overflow-x-auto rounded-xl border border-slate-200"
                     >
                         <table class="w-full text-sm">
@@ -111,6 +175,9 @@ const props = defineProps<{
                                 <tr class="bg-slate-50 text-start">
                                     <th class="px-4 py-2 text-start font-medium text-slate-500">
                                         {{ $t("vat_returns.period") }}
+                                    </th>
+                                    <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                        {{ $t("vat_returns.status_label") }}
                                     </th>
                                     <th class="px-4 py-2 text-start font-medium text-slate-500">
                                         {{ $t("vat_returns.output_vat") }}
@@ -131,12 +198,19 @@ const props = defineProps<{
                             </thead>
                             <tbody>
                                 <tr
-                                    v-for="row in props.filed"
+                                    v-for="row in props.filed.data"
                                     :key="row.id"
                                     class="border-t border-slate-200"
                                 >
                                     <td class="px-4 py-2">
                                         {{ row.period_start }} — {{ row.period_end }}
+                                    </td>
+                                    <td class="px-4 py-2">
+                                        <span
+                                            class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                                        >
+                                            {{ $t(`vat_returns.${row.status}`) }}
+                                        </span>
                                     </td>
                                     <td class="px-4 py-2">{{ row.output_vat }}</td>
                                     <td class="px-4 py-2">{{ row.input_vat }}</td>
@@ -154,7 +228,10 @@ const props = defineProps<{
                             </tbody>
                         </table>
                     </div>
-                    <p v-else class="mt-3 text-sm text-slate-500">—</p>
+                    <p v-else class="mt-3 text-sm text-slate-500">
+                        {{ $t("vat_returns.empty_filed") }}
+                    </p>
+                    <Pagination :links="props.filed.links" class="mt-3" />
                 </div>
             </template>
         </div>

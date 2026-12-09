@@ -34,7 +34,7 @@ use Illuminate\Validation\ValidationException;
  * a price or a total. A draft with no
  * customer uses the walk-in customer.
  *
- * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
+ * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, due_date?: string|null, due_date?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
  */
 final class CreateSalesInvoiceAction extends Action
 {
@@ -47,7 +47,7 @@ final class CreateSalesInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -286,6 +286,9 @@ final class CreateSalesInvoiceAction extends Action
                 'sales_order_id' => ($data['sales_order_id'] ?? null) !== null ? (int) $data['sales_order_id'] : null,
                 'posted_at' => null,
                 'notes' => $data['notes'] ?? null,
+                // Explicit due date only matters with an unpaid
+                // remainder; a cash invoice owes nothing.
+                'due_date' => $paymentType === SalesInvoice::PAYMENT_CASH ? null : (($data['due_date'] ?? null) !== null && $data['due_date'] !== '' ? (string) $data['due_date'] : null),
             ]);
 
             foreach ($computed['lines'] as $index => $line) {

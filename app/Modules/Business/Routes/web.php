@@ -149,6 +149,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.members.index');
     Route::post('/businesses/{business}/members', [BusinessMemberController::class, 'store'])
         ->name('businesses.members.store');
+    Route::patch('/businesses/{business}/members/{member}', [BusinessMemberController::class, 'update'])
+        ->name('businesses.members.update');
     Route::post('/businesses/{business}/members/{member}/suspend', [BusinessMemberController::class, 'suspend'])
         ->name('businesses.members.suspend');
     Route::post('/businesses/{business}/members/{member}/reactivate', [BusinessMemberController::class, 'reactivate'])
@@ -169,6 +171,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
 
     Route::get('/businesses/{business}/audit', [AuditLogController::class, 'index'])
         ->name('businesses.audit.index');
+    Route::get('/businesses/{business}/audit/export', [AuditLogController::class, 'export'])
+        ->name('businesses.audit.export');
     Route::get('/businesses/{business}/audit/{auditLog}', [AuditLogController::class, 'show'])
         ->name('businesses.audit.show');
 
@@ -405,6 +409,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.recurring-expenses.update');
     Route::post('/businesses/{business}/recurring-expenses/{recurring}/status', [RecurringExpensesController::class, 'setStatus'])
         ->name('businesses.recurring-expenses.status');
+    Route::post('/businesses/{business}/recurring-expenses/{recurring}/generate', [RecurringExpensesController::class, 'generate'])
+        ->name('businesses.recurring-expenses.generate');
     Route::get('/businesses/{business}/linked-records/{type}/{id}', [LinkedRecordsController::class, 'show'])
         ->name('businesses.linked-records.show');
     Route::get('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'index'])

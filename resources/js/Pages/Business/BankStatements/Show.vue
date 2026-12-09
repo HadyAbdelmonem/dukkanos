@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // One bank/wallet statement (F11.4): its
 // lines, their match state, the candidate
@@ -73,8 +74,12 @@ function matchLine(itemId: number, movementId: number): void {
     );
 }
 
+const unmatchForm = useForm({ item_id: 0 });
+const completeForm = useForm({});
+
 function unmatchLine(itemId: number): void {
-    useForm({ item_id: itemId }).post(
+    unmatchForm.item_id = itemId;
+    unmatchForm.post(
         `/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements/${props.statement.id}/unmatch`,
     );
 }
@@ -86,7 +91,7 @@ function addLine(): void {
 }
 
 function complete(): void {
-    useForm({}).post(
+    completeForm.post(
         `/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements/${props.statement.id}/complete`,
     );
 }
@@ -112,7 +117,12 @@ function complete(): void {
                 </p>
             </div>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState
+                v-if="props.items.length === 0"
+                :title="$t('bank_statements.no_lines')"
+                message=""
+            />
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50 text-start">
@@ -211,7 +221,18 @@ function complete(): void {
                         </button>
                     </li>
                 </ul>
+                <p
+                    v-for="(error, key) in matchForm.errors"
+                    :key="key"
+                    class="mt-2 text-sm text-red-600"
+                >
+                    {{ error }}
+                </p>
             </div>
+
+            <p v-for="(error, key) in unmatchForm.errors" :key="key" class="text-sm text-red-600">
+                {{ error }}
+            </p>
 
             <form
                 v-if="props.canManage && props.statement.status === 'draft'"
@@ -227,6 +248,12 @@ function complete(): void {
                             type="date"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <span
+                            v-if="addForm.errors.occurred_on"
+                            class="mt-1 block text-sm text-red-600"
+                        >
+                            {{ addForm.errors.occurred_on }}
+                        </span>
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.reference") }}
@@ -235,6 +262,12 @@ function complete(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <span
+                            v-if="addForm.errors.reference"
+                            class="mt-1 block text-sm text-red-600"
+                        >
+                            {{ addForm.errors.reference }}
+                        </span>
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.description") }}
@@ -243,6 +276,12 @@ function complete(): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <span
+                            v-if="addForm.errors.description"
+                            class="mt-1 block text-sm text-red-600"
+                        >
+                            {{ addForm.errors.description }}
+                        </span>
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.amount") }}
@@ -252,11 +291,11 @@ function complete(): void {
                             step="0.0001"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <span v-if="addForm.errors.amount" class="mt-1 block text-sm text-red-600">
+                            {{ addForm.errors.amount }}
+                        </span>
                     </label>
                 </div>
-                <span v-if="addForm.errors.amount" class="text-sm text-red-600">
-                    {{ addForm.errors.amount }}
-                </span>
                 <button
                     type="submit"
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
@@ -279,11 +318,19 @@ function complete(): void {
                 <button
                     v-else
                     type="button"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    :disabled="completeForm.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     @click="complete"
                 >
                     {{ $t("bank_statements.complete") }}
                 </button>
+                <p
+                    v-for="(error, key) in completeForm.errors"
+                    :key="key"
+                    class="mt-1 text-sm text-red-600"
+                >
+                    {{ error }}
+                </p>
             </div>
         </div>
     </AppLayout>

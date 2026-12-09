@@ -7,10 +7,12 @@ namespace App\Modules\Inventory\Services;
 use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Business;
+use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\StockReservation;
 use App\Modules\Inventory\Models\StockTransfer;
+use App\Modules\Inventory\Models\Warehouse;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
@@ -27,14 +29,14 @@ final class StockReconciliationService
 {
     /**
      * @return array{
-     *   keys: list<array{warehouse_id: int, product_id: int, variant_id: int|null, ledger_quantity: string, balance_quantity: string, difference: string, reserved_balance: string, reserved_calculated: string, reserved_difference: string, status: string}>,
+     *   keys: list<array{warehouse_id: int, warehouse: string|null, product_id: int, product: string|null, sku: string|null, variant_id: int|null, ledger_quantity: string, balance_quantity: string, difference: string, reserved_balance: string, reserved_calculated: string, reserved_difference: string, status: string}>,
      *   drifted_keys: int,
      *   valuation_total: string,
      *   gl_inventory_balance: string|null,
      *   valuation_difference: string|null,
-     *   in_transit: list<array{transfer_number: string, product_id: int, quantity: string}>,
-     *   short_quantities: list<array{transfer_number: string, product_id: int, quantity: string}>,
-     *   provisional: list<array{warehouse_id: int, product_id: int, variant_id: int|null, provisional_quantity: string, provisional_cost: string}>
+     *   in_transit: list<array{transfer_number: string, product_id: int, product: string|null, sku: string|null, quantity: string}>,
+     *   short_quantities: list<array{transfer_number: string, product_id: int, product: string|null, sku: string|null, quantity: string}>,
+     *   provisional: list<array{warehouse_id: int, warehouse: string|null, product_id: int, product: string|null, sku: string|null, variant_id: int|null, provisional_quantity: string, provisional_cost: string}>
      * }
      */
     public function reconcile(Business $business, ?int $warehouseId = null): array
@@ -52,15 +54,55 @@ final class StockReconciliationService
                 ->minus(BigDecimal::of($glBalance))
                 ->toScale(4, RoundingMode::HalfUp);
 
+        $inTransit = $this->inTransit($businessId, $warehouseId);
+        $shortQuantities = $this->shortQuantities($businessId, $warehouseId);
+        $provisional = $this->provisional($businessId, $warehouseId);
+
+        // Display names for every section, so the page never
+        // shows a bare product/warehouse id.
+        $productIds = collect($keys)->pluck('product_id')
+            ->merge(collect($inTransit)->pluck('product_id'))
+            ->merge(collect($shortQuantities)->pluck('product_id'))
+            ->merge(collect($provisional)->pluck('product_id'))
+            ->unique()->all();
+        $warehouseIds = collect($keys)->pluck('warehouse_id')
+            ->merge(collect($provisional)->pluck('warehouse_id'))
+            ->unique()->all();
+        $products = Product::query()->where('business_id', $businessId)
+            ->whereIn('id', $productIds)->get(['id', 'name_ar', 'sku'])->keyBy('id');
+        $warehouses = Warehouse::query()->where('business_id', $businessId)
+            ->whereIn('id', $warehouseIds)->pluck('name', 'id');
+        $withProduct = function (array $row) use ($products): array {
+            $product = $products->get($row['product_id']);
+            $row['product'] = $product !== null ? $product->name_ar : null;
+            $row['sku'] = $product !== null ? $product->sku : null;
+
+            return $row;
+        };
+        $keys = array_map(function (array $row) use ($withProduct, $warehouses): array {
+            $row = $withProduct($row);
+            $row['warehouse'] = $warehouses->get($row['warehouse_id']);
+
+            return $row;
+        }, $keys);
+        $provisional = array_map(function (array $row) use ($withProduct, $warehouses): array {
+            $row = $withProduct($row);
+            $row['warehouse'] = $warehouses->get($row['warehouse_id']);
+
+            return $row;
+        }, $provisional);
+        $inTransit = array_map($withProduct, $inTransit);
+        $shortQuantities = array_map($withProduct, $shortQuantities);
+
         return [
             'keys' => $keys,
             'drifted_keys' => count(array_filter($keys, fn (array $key): bool => $key['status'] === 'drift')),
             'valuation_total' => $valuation['total'],
             'gl_inventory_balance' => $glBalance,
             'valuation_difference' => $valuationDifference,
-            'in_transit' => $this->inTransit($businessId, $warehouseId),
-            'short_quantities' => $this->shortQuantities($businessId, $warehouseId),
-            'provisional' => $this->provisional($businessId, $warehouseId),
+            'in_transit' => $inTransit,
+            'short_quantities' => $shortQuantities,
+            'provisional' => $provisional,
         ];
     }
 

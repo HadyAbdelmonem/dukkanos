@@ -20,6 +20,7 @@ interface RoleRow {
     template: string;
     is_template: boolean;
     permissions: string[];
+    member_count: number;
 }
 
 const props = defineProps<{
@@ -53,6 +54,29 @@ function confirmDelete(): void {
 }
 
 const catalogCount = computed(() => Object.keys(props.catalog).length);
+
+const search = ref("");
+const typeFilter = ref("");
+
+const filteredRoles = computed<RoleRow[]>(() => {
+    const needle = search.value.trim().toLowerCase();
+
+    return props.roles.filter((role) => {
+        if (typeFilter.value === "template" && !role.is_template) {
+            return false;
+        }
+        if (typeFilter.value === "custom" && role.is_template) {
+            return false;
+        }
+        if (needle === "") {
+            return true;
+        }
+        return (
+            role.name.toLowerCase().includes(needle) ||
+            roleDisplayName(role, trans).toLowerCase().includes(needle)
+        );
+    });
+});
 
 // Per-role grouped summary: "المبيعات (14/14) · المخزون (4/4)".
 function groupedSummary(role: RoleRow): { label: string; count: number; total: number }[] {
@@ -93,11 +117,33 @@ function groupedSummary(role: RoleRow): { label: string; count: number; total: n
             <p class="text-sm text-slate-500">{{ $t("roles.roles_intro") }}</p>
             <p class="text-sm text-slate-500">{{ $t("roles.template_note") }}</p>
 
+            <div class="flex flex-wrap gap-3">
+                <input
+                    v-model="search"
+                    type="search"
+                    :placeholder="$t('roles.search_roles')"
+                    class="min-w-56 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <select
+                    v-model="typeFilter"
+                    class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                    <option value="">{{ $t("roles.all_roles") }}</option>
+                    <option value="template">{{ $t("roles.template") }}</option>
+                    <option value="custom">{{ $t("roles.custom") }}</option>
+                </select>
+            </div>
+
             <EmptyState v-if="props.roles.length === 0" :title="$t('roles.no_roles')" message="" />
+            <EmptyState
+                v-else-if="filteredRoles.length === 0"
+                :title="$t('roles.no_matching_roles')"
+                message=""
+            />
 
             <ul v-else class="flex flex-col gap-3">
                 <li
-                    v-for="role in props.roles"
+                    v-for="role in filteredRoles"
                     :key="role.id"
                     class="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
@@ -107,6 +153,9 @@ function groupedSummary(role: RoleRow): { label: string; count: number; total: n
                             <span class="text-sm font-normal text-slate-500">
                                 ({{ role.is_template ? $t("roles.template") : $t("roles.custom") }})
                             </span>
+                        </p>
+                        <p class="mt-1 text-sm text-slate-500">
+                            {{ $t("roles.member_count") }}: {{ role.member_count }}
                         </p>
                         <p class="mt-1 text-sm text-slate-500">
                             {{ $t("roles.permission_count") }}: {{ role.permissions.length }}/{{

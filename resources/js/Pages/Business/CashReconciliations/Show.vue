@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { reactive } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // A reconciliation (F5.9, E5.17): the
 // expected vs counted closing, the
@@ -46,22 +48,28 @@ const props = defineProps<{
     };
     movements: MovementRow[];
     matched: Record<number, string>;
+    canReconcile: boolean;
     linkedRecords: LinkedRecordNode | null;
 }>();
 
+// One statement reference PER movement (Batch C) — the backend
+// stores a reference per match, so the form state does too.
+const references = reactive<Record<number, string>>({});
 const matchForm = useForm({
     movement_id: 0,
     statement_reference: "",
 });
+const approveForm = useForm({});
 
 function approve(): void {
-    useForm({}).post(
+    approveForm.post(
         `/businesses/${props.business.id}/cash-accounts/${props.account.id}/reconciliations/${props.reconciliation.id}/approve`,
     );
 }
 
 function matchMovement(movementId: number): void {
     matchForm.movement_id = movementId;
+    matchForm.statement_reference = references[movementId] ?? "";
     matchForm.post(
         `/businesses/${props.business.id}/cash-accounts/${props.account.id}/reconciliations/${props.reconciliation.id}/match`,
     );
@@ -87,18 +95,37 @@ function matchMovement(movementId: number): void {
                 <p class="mt-1 text-sm font-semibold">
                     {{ $t("statements.variance") }}: {{ props.reconciliation.variance }}
                 </p>
-                <p class="mt-1 text-sm text-slate-500">{{ props.reconciliation.status }}</p>
+                <p class="mt-1">
+                    <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                        {{ $t(`statements.statuses.${props.reconciliation.status}`) }}
+                    </span>
+                </p>
                 <button
-                    v-if="props.reconciliation.status === 'draft'"
+                    v-if="props.reconciliation.status === 'draft' && props.canReconcile"
                     type="button"
-                    class="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    :disabled="approveForm.processing"
+                    class="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     @click="approve"
                 >
                     {{ $t("statements.approve") }}
                 </button>
+                <p
+                    v-for="(error, key) in approveForm.errors"
+                    :key="key"
+                    class="mt-1 text-sm text-red-600"
+                >
+                    {{ error }}
+                </p>
             </div>
 
-            <ul class="flex flex-col gap-3">
+            <EmptyState
+                v-if="props.movements.length === 0"
+                :title="$t('statements.no_movements')"
+                message=""
+            />
+            <ul v-else class="flex flex-col gap-3">
                 <li
                     v-for="movement in props.movements"
                     :key="movement.id"
@@ -115,14 +142,14 @@ function matchMovement(movementId: number): void {
                         {{ $t("statements.match") }}: {{ props.matched[movement.id] }}
                     </p>
                     <form
-                        v-else-if="props.reconciliation.status === 'draft'"
+                        v-else-if="props.reconciliation.status === 'draft' && props.canReconcile"
                         class="mt-2 flex flex-wrap items-end gap-2"
                         @submit.prevent="matchMovement(movement.id)"
                     >
                         <label class="block min-w-44 flex-1 text-sm font-medium text-slate-700">
                             {{ $t("statements.statement_reference") }}
                             <input
-                                v-model="matchForm.statement_reference"
+                                v-model="references[movement.id]"
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 :placeholder="$t('statements.statement_reference')"
@@ -130,10 +157,29 @@ function matchMovement(movementId: number): void {
                         </label>
                         <button
                             type="submit"
-                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                            :disabled="matchForm.processing"
+                            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                         >
                             {{ $t("statements.match") }}
                         </button>
+                        <span
+                            v-if="
+                                matchForm.movement_id === movement.id &&
+                                matchForm.errors.statement_reference
+                            "
+                            class="w-full text-sm text-red-600"
+                        >
+                            {{ matchForm.errors.statement_reference }}
+                        </span>
+                        <span
+                            v-if="
+                                matchForm.movement_id === movement.id &&
+                                matchForm.errors.movement_id
+                            "
+                            class="w-full text-sm text-red-600"
+                        >
+                            {{ matchForm.errors.movement_id }}
+                        </span>
                     </form>
                 </li>
             </ul>

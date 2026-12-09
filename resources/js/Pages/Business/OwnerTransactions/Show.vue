@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 // Owner transaction show (F9.4): the record, its cash movements,
 // the journal + the reversal journal, evidence attachments, and
@@ -86,11 +87,14 @@ function submitAttach() {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <div class="flex items-center justify-between gap-4">
                     <h1 class="text-2xl font-bold">{{ props.record.document_number }}</h1>
-                    <span
-                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                    >
-                        {{ $t(`owner_transactions.${props.record.status}`) }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`owner_transactions.${props.record.status}`) }}
+                        </span>
+                        <PrintButton label-key="owner_transactions.print_voucher" />
+                    </div>
                 </div>
             </div>
 

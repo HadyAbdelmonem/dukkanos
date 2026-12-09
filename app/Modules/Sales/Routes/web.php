@@ -152,6 +152,10 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.returns.index');
     Route::post('/businesses/{business}/sales/returns', [SalesReturnsController::class, 'store'])
         ->name('businesses.sales.returns.store');
+    // Server preview of return value/tax/total (Batch E):
+    // reuses SalesReturnLineBuilder, writes nothing.
+    Route::post('/businesses/{business}/sales/returns/preview', [SalesReturnsController::class, 'preview'])
+        ->name('businesses.sales.returns.preview');
     Route::get('/businesses/{business}/sales/returns/create', [SalesReturnsController::class, 'create'])
         ->name('businesses.sales.returns.create');
     Route::get('/businesses/{business}/sales/invoices/{invoice}/returnable', [SalesReturnsController::class, 'returnable'])
@@ -209,6 +213,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.collections.reports');
     Route::get('/businesses/{business}/collections/{customer}', [CollectionsController::class, 'show'])
         ->name('businesses.collections.show');
+    Route::post('/businesses/{business}/collections/payments', [CollectionsController::class, 'storePayment'])
+        ->name('businesses.collections.payments.store');
     Route::post('/businesses/{business}/collections/promises', [CollectionsController::class, 'storePromise'])
         ->name('businesses.collections.promises.store');
     Route::post('/businesses/{business}/collections/promises/{promise}/cancel', [CollectionsController::class, 'cancelPromise'])

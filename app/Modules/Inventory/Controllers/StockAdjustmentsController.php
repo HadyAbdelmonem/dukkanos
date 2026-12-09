@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Inventory\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
-use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Actions\ApproveStockAdjustmentAction;
 use App\Modules\Inventory\Actions\CreateStockAdjustmentAction;
 use App\Modules\Inventory\Models\StockAdjustment;
@@ -26,7 +25,7 @@ final class StockAdjustmentsController
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(Request $request, int $business): Response
     {
         $businessModel = self::accessibleBusiness($business);
 
@@ -34,12 +33,56 @@ final class StockAdjustmentsController
 
         $adjustments = StockAdjustment::query()
             ->where('business_id', $businessModel->getKey())
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('warehouse_id'), fn ($query, $warehouseId) => $query->where('warehouse_id', $warehouseId))
+            ->when($request->query('search'), fn ($query, $search) => $query->whereHas(
+                'product',
+                fn ($product) => $product
+                    ->where('name_ar', 'like', '%'.$search.'%')
+                    ->orWhere('sku', 'like', '%'.$search.'%'),
+            ))
+            ->when($request->query('date_from'), fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($request->query('date_to'), fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->with(['product:id,name_ar,sku', 'warehouse:id,name', 'variant:id,name,sku'])
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (StockAdjustment $adjustment): array => [
+                'id' => $adjustment->getKey(),
+                'product' => $adjustment->product !== null ? [
+                    'id' => $adjustment->product->getKey(),
+                    'name_ar' => $adjustment->product->name_ar,
+                    'sku' => $adjustment->product->sku,
+                ] : null,
+                'variant' => $adjustment->variant !== null ? [
+                    'id' => $adjustment->variant->getKey(),
+                    'name' => $adjustment->variant->name,
+                ] : null,
+                'warehouse' => $adjustment->warehouse !== null ? [
+                    'id' => $adjustment->warehouse->getKey(),
+                    'name' => $adjustment->warehouse->name,
+                ] : null,
+                'quantity' => (string) $adjustment->quantity,
+                'unit_cost' => (string) $adjustment->unit_cost,
+                'value' => (string) $adjustment->value,
+                'reason' => $adjustment->reason,
+                'status' => $adjustment->status,
+                'created_at' => $adjustment->created_at?->toDateString(),
+            ]);
 
         return Inertia::render('Business/Inventory/Adjustments', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'adjustments' => $adjustments,
+            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
+            'statuses' => StockAdjustment::STATUSES,
+            'filters' => [
+                'search' => $request->query('search'),
+                'status' => $request->query('status'),
+                'warehouse_id' => $request->query('warehouse_id'),
+                'date_from' => $request->query('date_from'),
+                'date_to' => $request->query('date_to'),
+            ],
+            'canManage' => Gate::allows('manageStock', [Warehouse::class, $businessModel]),
         ]);
     }
 
@@ -52,15 +95,6 @@ final class StockAdjustmentsController
         return Inertia::render('Business/Inventory/AdjustmentCreate', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            // Active products for the picker: the form used
-            // to take a raw product id typed by hand, which
-            // no one can know by heart.
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->where('status', Product::STATUS_ACTIVE)
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
             'reasons' => StockAdjustmentReason::REASONS,
         ]);
     }

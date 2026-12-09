@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Models\CableRoll;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
@@ -72,7 +74,7 @@ final class SalesPosController
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'is_walk_in'])
+                ->get(['id', 'name', 'code', 'phone', 'is_walk_in'])
                 ->all(),
             'walkInCustomer' => app(EnsureWalkInCustomerAction::class)($businessModel),
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
@@ -91,6 +93,19 @@ final class SalesPosController
                 ->all(),
             'heldCarts' => $drafts,
             'activeCart' => $activeCart,
+            'salespeople' => BusinessMember::query()
+                ->where('business_id', $businessId)
+                ->where('status', BusinessMember::STATUS_ACTIVE)
+                ->with('user:id,name')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (BusinessMember $member): array => [
+                    'id' => (int) $member->user_id,
+                    'name' => $member->user !== null ? $member->user->name : '',
+                ])
+                ->all(),
+            'canEditPrice' => request()->user() !== null
+                && app(PermissionService::class)->userCan(request()->user(), $businessModel, 'sales.edit_price'),
             'canManage' => Gate::allows('create', [SalesInvoice::class, $businessModel]),
         ]);
     }

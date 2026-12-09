@@ -29,7 +29,7 @@ final class CreateInternalTransferAction extends Action
     {
         /** @var Business $business */
         /** @var User $actor */
-        /** @var array{from_account_id: int, to_account_id: int, amount: string, fee_amount?: string|null, currency?: string|null, in_transit?: bool, branch_id?: int|null, notes?: string|null} $data */
+        /** @var array{from_account_id: int, to_account_id: int, amount: string, fee_amount?: string|null, currency?: string|null, in_transit?: bool, branch_id?: int|null, notes?: string|null, transfer_date?: string|null} $data */
         [$business, $data, $actor] = $args;
 
         $from = CashAccount::query()->where('id', $data['from_account_id'])->firstOrFail();
@@ -99,6 +99,7 @@ final class CreateInternalTransferAction extends Action
             'status' => $status,
             'created_by' => $actor->getKey(),
             'notes' => $data['notes'] ?? null,
+            'transfer_date' => $data['transfer_date'] ?? null,
         ]);
     }
 

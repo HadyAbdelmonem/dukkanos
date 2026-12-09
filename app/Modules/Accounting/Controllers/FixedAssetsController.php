@@ -21,6 +21,7 @@ use App\Modules\Parties\Models\Supplier;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,25 +38,99 @@ final class FixedAssetsController extends Controller
         private readonly PermissionService $permissions,
     ) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $businessModel = $this->accessibleBusiness($business);
         abort_unless($this->permissions->userCan($this->user(), $businessModel, 'fixed_assets.view'), 403);
 
+        $search = trim((string) $request->query('search', ''));
+        $status = (string) $request->query('status', '');
+        $category = (string) $request->query('category', '');
+        $statuses = [
+            FixedAsset::STATUS_ACTIVE,
+            FixedAsset::STATUS_DISPOSED,
+            FixedAsset::STATUS_FULLY_DEPRECIATED,
+        ];
+
         $assets = FixedAsset::query()
             ->where('business_id', (int) $businessModel->getKey())
             ->with(['account', 'depreciations'])
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when(in_array($status, $statuses, true), fn ($query) => $query->where('status', $status))
+            ->when(in_array($category, FixedAsset::CATEGORIES, true), fn ($query) => $query->where('category', $category))
             ->orderBy('id')
-            ->paginate(25);
+            ->paginate(25)
+            ->withQueryString();
 
         $assets->through(fn (FixedAsset $asset): array => $this->assetRow($businessModel, $asset));
 
         return Inertia::render('Accounting/FixedAssets/Index', [
             'business' => $businessModel,
             'assets' => $assets,
+            'filters' => [
+                'search' => $search !== '' ? $search : null,
+                'status' => in_array($status, $statuses, true) ? $status : null,
+                'category' => in_array($category, FixedAsset::CATEGORIES, true) ? $category : null,
+            ],
+            'statuses' => $statuses,
+            'categories' => FixedAsset::CATEGORIES,
+            'depreciationPreview' => $this->depreciationPreview(
+                $businessModel,
+                (string) $request->query('preview_period', ''),
+            ),
             'canManage' => $this->permissions->userCan($this->user(), $businessModel, 'fixed_assets.manage'),
             'currentMonth' => CarbonImmutable::now($businessModel->timezone)->format('Y-m'),
         ]);
+    }
+
+    /**
+     * What a depreciation run for the period WOULD post,
+     * computed with the same service rules the run uses —
+     * nothing is posted here. Null for an invalid or
+     * not-yet-completed period (the run itself refuses
+     * those with an Arabic error).
+     *
+     * @return array{period: string, assets_count: int, total: string, assets: list<array{id: int, name: string, amount: string}>}|null
+     */
+    private function depreciationPreview(Business $businessModel, string $period): ?array
+    {
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) {
+            return null;
+        }
+
+        if ($period >= CarbonImmutable::now($businessModel->timezone)->format('Y-m')) {
+            return null;
+        }
+
+        $rows = [];
+        $total = BigDecimal::zero();
+
+        $assets = FixedAsset::query()
+            ->where('business_id', (int) $businessModel->getKey())
+            ->where('status', FixedAsset::STATUS_ACTIVE)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($assets as $asset) {
+            if (! FixedAssetService::isDepreciable($asset, $period)) {
+                continue;
+            }
+
+            $amount = FixedAssetService::amountForPeriod($asset, $period);
+            $total = $total->plus($amount);
+            $rows[] = [
+                'id' => (int) $asset->getKey(),
+                'name' => $asset->name,
+                'amount' => (string) $amount->toScale(4),
+            ];
+        }
+
+        return [
+            'period' => $period,
+            'assets_count' => count($rows),
+            'total' => (string) $total->toScale(4),
+            'assets' => $rows,
+        ];
     }
 
     public function create(int $business): Response

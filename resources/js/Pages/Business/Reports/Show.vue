@@ -9,10 +9,13 @@
 // header) and 'total' (bold subtotal row). Rows may carry a
 // `url` — linked from the `name` column, or from the `entry`
 // column on general-ledger rows.
-import { onUnmounted, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
+import { trans } from "laravel-vue-i18n";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 interface EstimateData {
     total: number;
@@ -63,6 +66,34 @@ const applyFilter = (): void => {
 const cellText = (value: string | number | null | undefined): string =>
     value === null || value === undefined ? "—" : String(value);
 
+// Batch C: search within the returned rows + client pagination
+// for large results. Totals are always the server totals for
+// ALL rows (labelled as such), never recomputed from the page.
+const rowQuery = ref("");
+const page = ref(1);
+const pageSize = 25;
+
+const filteredRows = computed(() => {
+    const needle = rowQuery.value.trim().toLowerCase();
+    if (needle === "") {
+        return props.report.rows;
+    }
+    return props.report.rows.filter((row) =>
+        props.report.columns.some((column) =>
+            cellText(row[column.key]).toLowerCase().includes(needle),
+        ),
+    );
+});
+
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / pageSize)));
+
+watch(rowQuery, () => {
+    page.value = 1;
+});
+
+const isOnPage = (index: number): boolean =>
+    index >= (page.value - 1) * pageSize && index < page.value * pageSize;
+
 // Report export (F10.4): request a CSV/XLSX/PDF of the same
 // rows shown here. Small exports come back ready; large ones
 // return 202 and this card polls the status URL until ready.
@@ -99,7 +130,7 @@ async function pollExport(statusUrl: string): Promise<void> {
     try {
         const response = await fetch(statusUrl, { headers: { Accept: "application/json" } });
         if (!response.ok) {
-            exportError.value = response.statusText;
+            exportError.value = trans("reports.export_failed");
             exporting.value = false;
             return;
         }
@@ -111,7 +142,7 @@ async function pollExport(statusUrl: string): Promise<void> {
             exporting.value = false;
         }
     } catch {
-        exportError.value = "failed";
+        exportError.value = trans("reports.export_failed");
         exporting.value = false;
     }
 }
@@ -139,7 +170,15 @@ async function requestExport(): Promise<void> {
             },
         );
         if (!response.ok) {
-            exportError.value = response.statusText;
+            // Surface the server's (Arabic) validation message
+            // when there is one; never a raw English statusText.
+            const payload = (await response.json().catch(() => null)) as {
+                errors?: Record<string, string[]>;
+                message?: string;
+            } | null;
+            const firstError =
+                payload?.errors !== undefined ? Object.values(payload.errors).flat()[0] : undefined;
+            exportError.value = firstError ?? trans("reports.export_failed");
             exporting.value = false;
             return;
         }
@@ -151,7 +190,7 @@ async function requestExport(): Promise<void> {
             exporting.value = false;
         }
     } catch {
-        exportError.value = "failed";
+        exportError.value = trans("reports.export_failed");
         exporting.value = false;
     }
 }
@@ -180,10 +219,11 @@ async function requestExport(): Promise<void> {
                     {{ $t("reports.basis") }}: {{ $t(`reports.basis_${report.basis}`) }} ·
                     {{ report.currency }}
                 </span>
+                <PrintButton />
             </div>
 
             <form
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 print:hidden"
                 @submit.prevent="applyFilter"
             >
                 <label class="flex flex-col text-sm font-medium text-slate-700">
@@ -193,6 +233,7 @@ async function requestExport(): Promise<void> {
                         type="date"
                         class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="filterForm.errors.from" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.to") }}
@@ -201,6 +242,7 @@ async function requestExport(): Promise<void> {
                         type="date"
                         class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <FieldError :message="filterForm.errors.to" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.branch") }}
@@ -217,6 +259,7 @@ async function requestExport(): Promise<void> {
                             {{ branch.name_ar }}
                         </option>
                     </select>
+                    <FieldError :message="filterForm.errors.branch_id" />
                 </label>
                 <button
                     type="submit"
@@ -227,7 +270,7 @@ async function requestExport(): Promise<void> {
             </form>
 
             <form
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 print:hidden"
                 @submit.prevent="requestExport"
             >
                 <label class="flex flex-col text-sm font-medium text-slate-700">
@@ -276,7 +319,53 @@ async function requestExport(): Promise<void> {
             <p v-if="report.note" class="text-sm text-slate-500">{{ report.note }}</p>
 
             <div
-                v-if="report.rows.length === 0"
+                v-if="report.rows.length > 0"
+                class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 print:hidden"
+            >
+                <input
+                    v-model="rowQuery"
+                    type="search"
+                    :placeholder="$t('reports.search_rows')"
+                    class="min-w-52 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <span class="text-sm text-slate-500">
+                    {{
+                        $t("reports.rows_shown", {
+                            shown: String(Math.min(pageSize, filteredRows.length)),
+                            total: String(filteredRows.length),
+                        })
+                    }}
+                </span>
+                <template v-if="pageCount > 1">
+                    <button
+                        type="button"
+                        :disabled="page <= 1"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        @click="page -= 1"
+                    >
+                        {{ $t("reports.previous_page") }}
+                    </button>
+                    <span class="text-sm text-slate-500">{{ page }} / {{ pageCount }}</span>
+                    <button
+                        type="button"
+                        :disabled="page >= pageCount"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        @click="page += 1"
+                    >
+                        {{ $t("reports.next_page") }}
+                    </button>
+                </template>
+            </div>
+
+            <div
+                v-if="report.rows.length > 0 && filteredRows.length === 0"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
+            >
+                {{ $t("reports.no_matching_rows") }}
+            </div>
+
+            <div
+                v-else-if="report.rows.length === 0"
                 class="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
             >
                 {{ $t("reports.no_rows") }}
@@ -297,9 +386,11 @@ async function requestExport(): Promise<void> {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="(row, index) in report.rows"
+                            v-for="(row, index) in filteredRows"
                             :key="index"
                             :class="{
+                                hidden: !isOnPage(index),
+                                'print:table-row': true,
                                 'border-b': row.kind !== 'section',
                                 'bg-slate-100 font-bold': row.kind === 'section',
                                 'border-t-2 bg-slate-50 font-bold': row.kind === 'total',
@@ -333,7 +424,7 @@ async function requestExport(): Promise<void> {
                                 class="px-4 py-2"
                             >
                                 <template v-if="column.key === report.columns[0].key">{{
-                                    $t("reports.totals")
+                                    $t("reports.totals_all_rows")
                                 }}</template>
                                 <template v-else-if="column.key in report.totals">
                                     {{ cellText(report.totals[column.key]) }}

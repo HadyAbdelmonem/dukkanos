@@ -10,8 +10,10 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Services\AgingService;
 use App\Modules\Parties\Services\PartyStatementService;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -134,11 +136,56 @@ final class PartyStatementsController
 
         $asOf = CarbonImmutable::parse((string) $request->query('as_of', now()->toDateString()));
 
+        $parties = app(AgingService::class)->forBusiness($businessModel, $partyType, $asOf);
+
+        // Batch B: search by party name/code, bucket totals over
+        // the whole filtered set, then a 15-per-page cap.
+        $q = trim((string) $request->query('q', ''));
+
+        if ($q !== '') {
+            $parties = array_values(array_filter(
+                $parties,
+                fn (array $party): bool => mb_stripos($party['party']['name'], $q) !== false
+                    || mb_stripos($party['party']['code'], $q) !== false,
+            ));
+        }
+
+        $totals = [
+            'current' => BigDecimal::zero(),
+            'days_1_30' => BigDecimal::zero(),
+            'days_31_60' => BigDecimal::zero(),
+            'days_61_90' => BigDecimal::zero(),
+            'days_90_plus' => BigDecimal::zero(),
+            'total_outstanding' => BigDecimal::zero(),
+        ];
+
+        foreach ($parties as $party) {
+            foreach (['current', 'days_1_30', 'days_31_60', 'days_61_90', 'days_90_plus'] as $bucket) {
+                $totals[$bucket] = $totals[$bucket]->plus(BigDecimal::of($party['buckets'][$bucket]));
+            }
+            $totals['total_outstanding'] = $totals['total_outstanding']
+                ->plus(BigDecimal::of($party['total_outstanding']));
+        }
+
+        $page = max(1, (int) $request->query('page', '1'));
+        $paginator = new LengthAwarePaginator(
+            array_slice($parties, ($page - 1) * 15, 15),
+            count($parties),
+            15,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return Inertia::render('Business/Statements/Aging', [
             'business' => $businessModel,
             'partyType' => $partyType,
             'asOf' => $asOf->toDateString(),
-            'parties' => app(AgingService::class)->forBusiness($businessModel, $partyType, $asOf),
+            'parties' => $paginator,
+            'filters' => ['q' => $q !== '' ? $q : null, 'as_of' => $asOf->toDateString()],
+            'totals' => array_map(
+                fn (BigDecimal $amount): string => (string) $amount->toScale(4),
+                $totals,
+            ),
         ]);
     }
 }

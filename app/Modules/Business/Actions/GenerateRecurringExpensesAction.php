@@ -39,11 +39,15 @@ final class GenerateRecurringExpensesAction extends Action
         /** @var Business $business */
         /** @var CarbonImmutable $asOf */
         [$business, $asOf] = $args;
+        // Batch D: optional single-template scope for the
+        // manual "generate now" on one template's page.
+        $onlyTemplateId = isset($args[2]) ? (int) $args[2] : null;
 
         $generated = 0;
 
         $templates = RecurringExpense::query()
             ->where('business_id', $business->getKey())
+            ->when($onlyTemplateId !== null, fn ($query) => $query->where('id', $onlyTemplateId))
             ->where('status', RecurringExpense::STATUS_ACTIVE)
             ->orderBy('id')
             ->get();

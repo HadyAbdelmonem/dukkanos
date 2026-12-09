@@ -51,4 +51,11 @@ return [
     'filed_returns' => 'Filed returns',
     'current_period' => 'Current period',
     'view' => 'View',
+    'search_placeholder' => 'Search by period (2026 or 2026-01)…',
+    'filters' => 'Filter',
+    'clear_filters' => 'Clear filters',
+    'empty_filed' => 'No matching filed returns.',
+    'account' => 'Account',
+    'source_unknown' => 'Other source',
+    'status_label' => 'Status',
 ];

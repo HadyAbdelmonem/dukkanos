@@ -10,6 +10,8 @@ import EmptyState from "../../../components/ui/EmptyState.vue";
 interface CategoryRow {
     id: number;
     parent_id: number | null;
+    parent_name: string | null;
+    depth: number;
     name_ar: string;
     name_en: string | null;
     status: string;
@@ -30,6 +32,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     categories: Paginator;
     parents: { id: number; name_ar: string }[];
+    filters: { q: string | null };
 }>();
 
 const form = useForm({
@@ -127,6 +130,30 @@ function confirmArchive(): void {
                 </button>
             </form>
 
+            <form
+                method="get"
+                class="flex items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <div class="w-full">
+                    <label for="q" class="block text-sm font-medium text-slate-700">
+                        {{ $t("app.actions.search") }}
+                    </label>
+                    <input
+                        id="q"
+                        name="q"
+                        type="search"
+                        :value="props.filters.q ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <button
+                    type="submit"
+                    class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("app.actions.search") }}
+                </button>
+            </form>
+
             <EmptyState v-if="categories.data.length === 0" :title="$t('catalog.no_categories')" />
 
             <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -135,6 +162,12 @@ function confirmArchive(): void {
                         <tr class="bg-slate-50 text-start">
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("catalog.name_ar") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.parent_category") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("catalog.children_count") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("catalog.status") }}
@@ -151,7 +184,14 @@ function confirmArchive(): void {
                             :key="category.id"
                             class="border-t border-slate-200"
                         >
-                            <td class="px-4 py-2 font-medium">{{ category.name_ar }}</td>
+                            <td
+                                class="px-4 py-2 font-medium"
+                                :style="{ paddingInlineStart: `${1 + category.depth * 1.5}rem` }"
+                            >
+                                {{ category.name_ar }}
+                            </td>
+                            <td class="px-4 py-2">{{ category.parent_name ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ category.children_count }}</td>
                             <td class="px-4 py-2">
                                 <span
                                     :class="
@@ -160,7 +200,11 @@ function confirmArchive(): void {
                                             : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700'
                                     "
                                 >
-                                    {{ category.status }}
+                                    {{
+                                        category.status === "active"
+                                            ? $t("catalog.active")
+                                            : $t("catalog.archived")
+                                    }}
                                 </span>
                             </td>
                             <td class="px-4 py-2">{{ category.products_count }}</td>

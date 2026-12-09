@@ -109,7 +109,11 @@ final class ReportController extends Controller
                 ->where('id', $branchId)
                 ->exists();
 
-            abort_unless($exists, 422);
+            if (! $exists) {
+                throw ValidationException::withMessages([
+                    'branch_id' => trans('reports.branch_invalid'),
+                ]);
+            }
         }
 
         if ($accountId !== null) {
@@ -118,7 +122,11 @@ final class ReportController extends Controller
                 ->where('id', $accountId)
                 ->exists();
 
-            abort_unless($exists, 422);
+            if (! $exists) {
+                throw ValidationException::withMessages([
+                    'account_id' => trans('reports.account_invalid'),
+                ]);
+            }
         }
 
         $data = $this->reports->run($businessModel, $report, $from, $to, $branchId, $this->user(), $accountId);

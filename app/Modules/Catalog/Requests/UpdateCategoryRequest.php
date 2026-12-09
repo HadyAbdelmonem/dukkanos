@@ -23,6 +23,7 @@ final class UpdateCategoryRequest extends FormRequest
         return [
             'name_ar' => ['sometimes', 'required', 'string', 'max:255'],
             'name_en' => ['nullable', 'string', 'max:255'],
+            'status' => ['sometimes', 'string', Rule::in(['active', 'archived'])],
             'parent_id' => [
                 'nullable',
                 'integer',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Identity\Actions\RevokeOtherSessionsAction;
 use App\Modules\Identity\Actions\RevokeSessionAction;
 use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +51,13 @@ final class SessionController extends Controller
         $action($this->user(), $session, session()->getId());
 
         return back()->with('success', trans('auth.session_revoked'));
+    }
+
+    public function revokeOthers(RevokeOtherSessionsAction $action): RedirectResponse
+    {
+        $action($this->user(), session()->getId());
+
+        return back()->with('success', trans('auth.other_sessions_revoked'));
     }
 
     private function user(): User

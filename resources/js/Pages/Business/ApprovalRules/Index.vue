@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // Approval rules (F2.9, E2.7). One small form per action: the
 // threshold at or above which approval is required (empty =
@@ -51,6 +52,12 @@ function submit(action: string): void {
                 <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
             </div>
 
+            <EmptyState
+                v-if="props.rules.length === 0"
+                :title="$t('approval.no_rules')"
+                message=""
+            />
+
             <form
                 v-for="rule in props.rules"
                 :key="rule.action"
@@ -60,6 +67,9 @@ function submit(action: string): void {
                 <h2 class="text-base font-semibold">
                     {{ $t(`approval.actions.${rule.action}`) }}
                 </h2>
+                <p v-if="forms.get(rule.action)!.errors.action" class="text-sm text-red-600">
+                    {{ forms.get(rule.action)!.errors.action }}
+                </p>
                 <div>
                     <label
                         :for="`threshold-${rule.action}`"
@@ -90,6 +100,9 @@ function submit(action: string): void {
                     />
                     {{ $t("approval.maker_checker") }}
                 </label>
+                <p v-if="forms.get(rule.action)!.errors.maker_checker" class="text-sm text-red-600">
+                    {{ forms.get(rule.action)!.errors.maker_checker }}
+                </p>
                 <label class="flex items-center gap-2 text-sm">
                     <input
                         v-model="forms.get(rule.action)!.enabled"
@@ -98,6 +111,9 @@ function submit(action: string): void {
                     />
                     {{ $t("approval.enabled") }}
                 </label>
+                <p v-if="forms.get(rule.action)!.errors.enabled" class="text-sm text-red-600">
+                    {{ forms.get(rule.action)!.errors.enabled }}
+                </p>
                 <div>
                     <button
                         type="submit"

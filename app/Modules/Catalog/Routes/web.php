@@ -143,6 +143,9 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     // Catalogue search (F3.4).
     Route::get('/businesses/{business}/search', [CatalogSearchController::class, 'index'])
         ->name('businesses.search.index');
+    // Live picker lookup (Batch B).
+    Route::get('/businesses/{business}/catalog/product-lookup', [CatalogSearchController::class, 'lookup'])
+        ->name('businesses.catalog.product-lookup');
 
     // Supplier product codes (F3.4).
     Route::post('/businesses/{business}/products/{product}/supplier-codes', [SupplierProductCodeController::class, 'store'])

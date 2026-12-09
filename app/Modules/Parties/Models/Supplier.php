@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string|null $phone
  * @property string|null $tax_id
+ * @property string|null $bank_account
+ * @property string|null $group_name
  * @property int $payment_terms_days
  * @property string $status
  * @property string|null $notes
@@ -32,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<int, string>|null $tags
  * @property bool $is_walk_in
  */
-#[Fillable(['business_id', 'code', 'name', 'phone', 'tax_id', 'payment_terms_days', 'status', 'notes', 'opening_balance', 'tags', 'is_walk_in'])]
+#[Fillable(['business_id', 'code', 'name', 'phone', 'tax_id', 'bank_account', 'group_name', 'payment_terms_days', 'status', 'notes', 'opening_balance', 'tags', 'is_walk_in'])]
 final class Supplier extends Model
 {
     use BelongsToBusiness;

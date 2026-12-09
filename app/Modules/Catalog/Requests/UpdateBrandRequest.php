@@ -30,6 +30,7 @@ final class UpdateBrandRequest extends FormRequest
                 Rule::unique('brands', 'name')->where('business_id', $businessId)->ignore($brandId),
             ],
             'is_active' => ['sometimes', 'boolean'],
+            'logo' => ['sometimes', 'nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
         ];
     }
 }

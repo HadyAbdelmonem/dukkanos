@@ -30,7 +30,14 @@ final class BranchSettingController extends Controller
 
         $validated = $request->validated();
 
-        $action($branch, $validated['setting_key'], $validated['setting_value'] ?? null, $this->user());
+        $value = $validated['setting_value'] ?? null;
+
+        $action(
+            $branch,
+            $validated['setting_key'],
+            $value === null || $value === '' ? null : (is_bool($value) ? ($value ? '1' : '0') : (string) $value),
+            $this->user(),
+        );
 
         return back()->with('success', trans('business.branch_setting_saved'));
     }

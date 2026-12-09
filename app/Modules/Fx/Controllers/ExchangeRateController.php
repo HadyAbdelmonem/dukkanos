@@ -38,21 +38,20 @@ final class ExchangeRateController extends Controller
         $settings = $businessModel->settings;
         $baseCurrency = $settings !== null && $settings->currency !== '' ? strtoupper($settings->currency) : 'EGP';
 
-        $rates = ExchangeRate::query()
-            ->where('business_id', $businessModel->getKey())
+        // Batch D: currency filter + pagination.
+        $currency = request()->query('currency');
+        $query = ExchangeRate::query()->where('business_id', $businessModel->getKey());
+
+        if (is_string($currency) && $currency !== '') {
+            $query->where('currency', strtoupper($currency));
+        }
+
+        $rates = $query
             ->orderBy('currency')
             ->orderByDesc('effective_from')
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (ExchangeRate $rate): array => [
-                'id' => $rate->getKey(),
-                'currency' => $rate->currency,
-                'rate' => (string) $rate->rate,
-                'effective_from' => $rate->effective_from->format('Y-m-d'),
-                'effective_to' => $rate->effective_to?->format('Y-m-d'),
-                'is_active' => $rate->is_active,
-            ])
-            ->all();
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('Business/Fx/ExchangeRates/Index', [
             'business' => [
@@ -61,7 +60,16 @@ final class ExchangeRateController extends Controller
             ],
             'baseCurrency' => $baseCurrency,
             'currencies' => Currencies::LIST,
-            'rates' => $rates,
+            'rates' => $rates->through(fn (ExchangeRate $rate): array => [
+                'id' => $rate->getKey(),
+                'currency' => $rate->currency,
+                'rate' => (string) $rate->rate,
+                'effective_from' => $rate->effective_from->format('Y-m-d'),
+                'effective_to' => $rate->effective_to?->format('Y-m-d'),
+                'is_active' => $rate->is_active,
+            ]),
+            'filters' => ['currency' => is_string($currency) ? $currency : null],
+            'canManage' => Gate::allows('manage', [ExchangeRate::class, $businessModel]),
         ]);
     }
 

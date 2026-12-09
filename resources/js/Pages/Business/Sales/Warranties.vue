@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { dateOnly } from "../../../Components/Sales/salesFormat";
 
@@ -35,10 +37,23 @@ const props = defineProps<{
         q: string | null;
         status: string | null;
         expired: string | null;
+        customer_id?: string | null;
+        product_id?: string | null;
+        expiry_from?: string | null;
+        expiry_to?: string | null;
     };
+    customers?: { id: number; name: string; code: string; phone: string | null }[];
+    products?: { id: number; name_ar: string; sku: string | null }[];
     statuses: string[];
     canManage: boolean;
 }>();
+
+const customerFilterId = ref<number | null>(
+    props.filters.customer_id ? Number(props.filters.customer_id) : null,
+);
+const productFilterId = ref<number | null>(
+    props.filters.product_id ? Number(props.filters.product_id) : null,
+);
 </script>
 
 <template>
@@ -106,6 +121,56 @@ const props = defineProps<{
                             {{ $t("warranty.active") }}
                         </option>
                     </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.customer") }}
+                    <SalesEntitySearch
+                        v-model="customerFilterId"
+                        name="customer_id"
+                        allow-clear
+                        :placeholder="$t('sales.customer_search_placeholder')"
+                        :options="
+                            (props.customers ?? []).map((customer) => ({
+                                id: customer.id,
+                                label: customer.name,
+                                sublabel: customer.phone ?? customer.code,
+                            }))
+                        "
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("warranty.product") }}
+                    <SalesEntitySearch
+                        v-model="productFilterId"
+                        name="product_id"
+                        allow-clear
+                        :placeholder="$t('sales.entity_search_placeholder')"
+                        :options="
+                            (props.products ?? []).map((product) => ({
+                                id: product.id,
+                                label: product.name_ar,
+                                sublabel: product.sku,
+                            }))
+                        "
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.expiry_from") }}
+                    <input
+                        type="date"
+                        name="expiry_from"
+                        :value="props.filters.expiry_from ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.expiry_to") }}
+                    <input
+                        type="date"
+                        name="expiry_to"
+                        :value="props.filters.expiry_to ?? ''"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
                 </label>
             </SalesFilterBar>
 

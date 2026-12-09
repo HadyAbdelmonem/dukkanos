@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { computed } from "vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Register a fixed asset (F11.5): the acquisition journal
@@ -23,6 +26,22 @@ const form = useForm({
     cash_account_id: null as number | null,
     supplier_id: null as number | null,
     notes: "",
+});
+
+// Display-only straight-line preview, mirroring the server
+// service: (cost - salvage) / life, 4dp. The server
+// recomputes on save; the last month takes the remainder.
+const monthlyPreview = computed<string | null>(() => {
+    const cost = Number(form.cost);
+    const salvage = Number(form.salvage_value || 0);
+    const life = Number(form.useful_life_months);
+    if (!Number.isFinite(cost) || !Number.isFinite(salvage) || !Number.isFinite(life)) {
+        return null;
+    }
+    if (cost <= 0 || salvage < 0 || salvage >= cost || life < 1) {
+        return null;
+    }
+    return ((cost - salvage) / life).toFixed(4);
 });
 </script>
 
@@ -71,6 +90,7 @@ const form = useForm({
                             {{ $t(`fixed_assets.category_${category}`) }}
                         </option>
                     </select>
+                    <FieldError :message="form.errors.category" />
                 </div>
 
                 <div>
@@ -117,6 +137,7 @@ const form = useForm({
                             min="0"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.salvage_value" />
                     </div>
                     <div>
                         <label
@@ -132,7 +153,21 @@ const form = useForm({
                             min="1"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <FieldError :message="form.errors.useful_life_months" />
                     </div>
+                </div>
+
+                <div
+                    v-if="monthlyPreview !== null"
+                    class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                >
+                    <span class="font-medium">
+                        {{ $t("fixed_assets.monthly_depreciation_preview") }}:
+                        {{ monthlyPreview }}
+                    </span>
+                    <p class="mt-1 text-slate-500">
+                        {{ $t("fixed_assets.monthly_depreciation_hint") }}
+                    </p>
                 </div>
 
                 <div>
@@ -147,44 +182,41 @@ const form = useForm({
                         <option value="cash">{{ $t("fixed_assets.payment_cash") }}</option>
                         <option value="credit">{{ $t("fixed_assets.payment_credit") }}</option>
                     </select>
+                    <FieldError :message="form.errors.payment" />
                 </div>
 
                 <div v-if="form.payment === 'cash'">
                     <label for="cash_account_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("fixed_assets.cash_account") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="cash_account_id"
                         v-model="form.cash_account_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option
-                            v-for="account in props.cashAccounts"
-                            :key="account.id"
-                            :value="account.id"
-                        >
-                            {{ account.name_ar }}
-                        </option>
-                    </select>
+                        :options="
+                            props.cashAccounts.map((account) => ({
+                                id: account.id,
+                                label: account.name_ar,
+                            }))
+                        "
+                    />
+                    <FieldError :message="form.errors.cash_account_id" />
                 </div>
 
                 <div v-if="form.payment === 'credit'">
                     <label for="supplier_id" class="block text-sm font-medium text-slate-700">
                         {{ $t("fixed_assets.supplier") }}
                     </label>
-                    <select
+                    <SearchSelect
                         id="supplier_id"
                         v-model="form.supplier_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option
-                            v-for="supplier in props.suppliers"
-                            :key="supplier.id"
-                            :value="supplier.id"
-                        >
-                            {{ supplier.name }}
-                        </option>
-                    </select>
+                        :options="
+                            props.suppliers.map((supplier) => ({
+                                id: supplier.id,
+                                label: supplier.name,
+                            }))
+                        "
+                    />
+                    <FieldError :message="form.errors.supplier_id" />
                 </div>
 
                 <div>
@@ -196,6 +228,7 @@ const form = useForm({
                         v-model="form.notes"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     ></textarea>
+                    <FieldError :message="form.errors.notes" />
                 </div>
 
                 <button

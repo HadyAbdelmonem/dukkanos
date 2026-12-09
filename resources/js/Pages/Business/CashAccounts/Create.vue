@@ -10,6 +10,9 @@ const props = defineProps<{
     members: { id: number; name: string }[];
     types: string[];
     reconciliationPolicies: string[];
+    paymentMethods: { code: string; name_ar: string; name_en: string; is_active: boolean }[];
+    currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
+    baseCurrency: string;
 }>();
 
 const form = useForm({
@@ -17,15 +20,25 @@ const form = useForm({
     name_en: "",
     type: "cashbox",
     branch_id: "",
-    currency: "EGP",
+    currency: props.baseCurrency,
     masked_identifier: "",
     opening_balance: "",
     opening_date: "",
     reconciliation_policy: "none",
     overdraft_allowed: false,
-    allowed_methods: "",
+    allowed_methods: [] as string[],
     assigned_user_ids: [] as number[],
 });
+
+function toggleMethod(code: string): void {
+    const index = form.allowed_methods.indexOf(code);
+
+    if (index === -1) {
+        form.allowed_methods.push(code);
+    } else {
+        form.allowed_methods.splice(index, 1);
+    }
+}
 
 function toggleMember(id: number): void {
     const index = form.assigned_user_ids.indexOf(id);
@@ -44,13 +57,7 @@ function submit(): void {
         masked_identifier: data.masked_identifier === "" ? null : data.masked_identifier,
         opening_balance: data.opening_balance === "" ? null : data.opening_balance,
         opening_date: data.opening_date === "" ? null : data.opening_date,
-        allowed_methods:
-            data.allowed_methods === ""
-                ? null
-                : data.allowed_methods
-                      .split(",")
-                      .map((method) => method.trim())
-                      .filter(Boolean),
+        allowed_methods: data.allowed_methods.length === 0 ? null : data.allowed_methods,
     })).post(`/businesses/${props.business.id}/cash-accounts`);
 }
 </script>
@@ -143,14 +150,20 @@ function submit(): void {
                         <label for="currency" class="block text-sm font-medium text-slate-700">
                             {{ $t("cash_accounts.currency") }}
                         </label>
-                        <input
+                        <select
                             id="currency"
                             v-model="form.currency"
-                            type="text"
                             required
-                            maxlength="3"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        >
+                            <option
+                                v-for="currency in props.currencies"
+                                :key="currency.code"
+                                :value="currency.code"
+                            >
+                                {{ currency.code }} — {{ currency.name_ar }}
+                            </option>
+                        </select>
                         <div v-if="form.errors.currency" class="mt-1 text-sm text-red-600">
                             {{ form.errors.currency }}
                         </div>
@@ -237,23 +250,38 @@ function submit(): void {
                         </div>
                     </div>
 
-                    <div>
-                        <label
-                            for="allowed_methods"
-                            class="block text-sm font-medium text-slate-700"
-                        >
+                    <fieldset class="rounded-xl border border-slate-200 px-4 py-3">
+                        <legend class="text-sm font-medium text-slate-700">
                             {{ $t("cash_accounts.allowed_methods") }}
-                        </label>
-                        <input
-                            id="allowed_methods"
-                            v-model="form.allowed_methods"
-                            type="text"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        </legend>
+                        <p class="text-xs text-slate-500">
+                            {{ $t("cash_accounts.allowed_methods_hint") }}
+                        </p>
+                        <p
+                            v-if="props.paymentMethods.length === 0"
+                            class="mt-2 text-sm text-slate-500"
+                        >
+                            {{ $t("cash_accounts.no_payment_methods") }}
+                        </p>
+                        <div v-else class="mt-2 flex flex-col gap-2">
+                            <label
+                                v-for="method in props.paymentMethods"
+                                :key="method.code"
+                                class="flex items-center gap-2 text-sm text-slate-700"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :checked="form.allowed_methods.includes(method.code)"
+                                    class="h-4 w-4 rounded border-slate-300"
+                                    @change="toggleMethod(method.code)"
+                                />
+                                {{ method.name_ar }} ({{ method.code }})
+                            </label>
+                        </div>
                         <div v-if="form.errors.allowed_methods" class="mt-1 text-sm text-red-600">
                             {{ form.errors.allowed_methods }}
                         </div>
-                    </div>
+                    </fieldset>
                 </div>
 
                 <label class="flex items-center gap-2 text-sm font-medium text-slate-700">

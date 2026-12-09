@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import PrintButton from "../../../Components/PrintButton.vue";
 
 // Expense show (F9.3): the accrual journal, what is paid and
 // what remains, the payment form (one explicit account), the
@@ -106,11 +107,14 @@ function submitAttach() {
                             {{ props.expense.category?.name_ar ?? "—" }}
                         </p>
                     </div>
-                    <span
-                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                    >
-                        {{ $t(`expenses.${props.expense.status}`) }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <span
+                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                            {{ $t(`expenses.${props.expense.status}`) }}
+                        </span>
+                        <PrintButton label-key="expenses.print_voucher" />
+                    </div>
                 </div>
             </div>
 

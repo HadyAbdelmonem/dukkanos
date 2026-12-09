@@ -37,16 +37,25 @@ final class PaymentMethodsController extends Controller
         $business = $this->accessibleBusiness($business);
         Gate::authorize('viewAny', [PaymentMethod::class, $business]);
 
-        $methods = PaymentMethod::query()
-            ->where('business_id', $business->getKey())
-            ->orderBy('id')
-            ->get()
-            ->map(fn (PaymentMethod $method) => $this->methodData($method))
-            ->all();
+        // Batch D: search + pagination (was a full get()).
+        $query = PaymentMethod::query()->where('business_id', $business->getKey());
+
+        $search = trim((string) request()->query('search', ''));
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search): void {
+                $sub->where('code', 'like', '%'.$search.'%')
+                    ->orWhere('name_ar', 'like', '%'.$search.'%')
+                    ->orWhere('name_en', 'like', '%'.$search.'%');
+            });
+        }
+
+        $methods = $query->orderBy('id')->paginate(15)->withQueryString();
 
         return Inertia::render('Business/PaymentMethods/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
-            'methods' => $methods,
+            'methods' => $methods->through(fn (PaymentMethod $method) => $this->methodData($method)),
+            'filters' => ['search' => $search !== '' ? $search : null],
+            'canManage' => Gate::allows('create', [PaymentMethod::class, $business]),
         ]);
     }
 

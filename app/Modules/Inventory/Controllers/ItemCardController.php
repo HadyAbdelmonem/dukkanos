@@ -6,6 +6,7 @@ namespace App\Modules\Inventory\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Services\ItemCardService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -51,6 +52,7 @@ final class ItemCardController
             'from' => $request->query('from'),
             'to' => $request->query('to'),
             'movementType' => $request->query('movement_type'),
+            'movementTypes' => StockMovement::TYPES,
             'card' => $card,
         ]);
     }

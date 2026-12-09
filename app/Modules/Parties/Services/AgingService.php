@@ -28,7 +28,7 @@ final class AgingService
 {
     /**
      * @param  string  $partyType  'customer' or 'supplier'.
-     * @return array{party: array{name: string, code: string}, as_of: string, rows: list<array{type: string, number: string|null, due_at: string, total: string, outstanding: string, bucket: string}>, buckets: array{current: string, days_1_30: string, days_31_60: string, days_61_90: string, days_90_plus: string}, total_outstanding: string}
+     * @return array{party: array{id: int, name: string, code: string}, as_of: string, rows: list<array{type: string, number: string|null, due_at: string, total: string, outstanding: string, bucket: string}>, buckets: array{current: string, days_1_30: string, days_31_60: string, days_61_90: string, days_90_plus: string}, total_outstanding: string}
      */
     public function forParty(Business $business, string $partyType, int $partyId, CarbonImmutable $asOf): array
     {
@@ -107,7 +107,7 @@ final class AgingService
         }
 
         return [
-            'party' => ['name' => $party->name, 'code' => $party->code],
+            'party' => ['id' => (int) $party->getKey(), 'name' => $party->name, 'code' => $party->code],
             'as_of' => $asOf->toDateString(),
             'rows' => $rows,
             'buckets' => array_map(fn (BigDecimal $amount): string => (string) $amount->toScale(4), $buckets),
@@ -118,7 +118,7 @@ final class AgingService
     /**
      * Lists every party of a type with a non-zero outstanding and its buckets.
      *
-     * @return list<array{party: array{name: string, code: string}, as_of: string, rows: list<array{type: string, number: string|null, due_at: string, total: string, outstanding: string, bucket: string}>, buckets: array{current: string, days_1_30: string, days_31_60: string, days_61_90: string, days_90_plus: string}, total_outstanding: string}>
+     * @return list<array{party: array{id: int, name: string, code: string}, as_of: string, rows: list<array{type: string, number: string|null, due_at: string, total: string, outstanding: string, bucket: string}>, buckets: array{current: string, days_1_30: string, days_31_60: string, days_61_90: string, days_90_plus: string}, total_outstanding: string}>
      */
     public function forBusiness(Business $business, string $partyType, CarbonImmutable $asOf): array
     {

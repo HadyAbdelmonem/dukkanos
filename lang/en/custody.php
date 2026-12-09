@@ -104,4 +104,11 @@ return [
     'shortage_already_charged' => 'This line was already charged to an employee.',
     'shortage_exceeds_loss' => 'The amount exceeds the loss value (:max).',
     'approval_required' => 'Charging a shortage needs approval from another member.',
+    'search_employee' => 'Search by employee name…',
+    'clear_filters' => 'Clear filters',
+    'print_statement' => 'Print statement',
+    'print_custody' => 'Print custody',
+    'no_settlements' => 'No settlements yet',
+    'date_from' => 'From date',
+    'date_to' => 'To date',
 ];

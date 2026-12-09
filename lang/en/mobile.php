@@ -22,4 +22,6 @@ return [
     'view_alerts' => 'View all alerts',
     'view_reports' => 'View reports',
     'install_hint' => 'You can install the app from the browser menu to open it from the home screen.',
+    'approve_confirm_title' => 'Confirm transfer approval',
+    'approve_confirm' => 'Transfer :number for :amount :currency will be approved. Are you sure?',
 ];

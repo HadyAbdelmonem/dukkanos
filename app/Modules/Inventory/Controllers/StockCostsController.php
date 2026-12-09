@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Inventory\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
-use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Actions\SetStockCostAction;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Requests\SetStockCostRequest;
@@ -32,11 +31,6 @@ final class StockCostsController
         return Inertia::render('Business/Inventory/CostAdjust', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('id')
-                ->get(['id', 'name_ar'])
-                ->all(),
         ]);
     }
 

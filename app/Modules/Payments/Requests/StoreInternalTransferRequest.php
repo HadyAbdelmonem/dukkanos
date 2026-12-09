@@ -32,6 +32,7 @@ final class StoreInternalTransferRequest extends FormRequest
             'in_transit' => ['nullable', 'boolean'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'transfer_date' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 }

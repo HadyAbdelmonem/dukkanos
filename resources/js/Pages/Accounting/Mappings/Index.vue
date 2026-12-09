@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link, router } from "@inertiajs/vue3";
+import { computed, ref } from "vue";
+import { Link, router, usePage } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import RoleRow from "./RoleRow.vue";
 
@@ -26,8 +27,36 @@ const props = defineProps<{
     }[];
 }>();
 
-const controlRoles = props.roles.filter((role) => role.group === "control");
-const cashAccountRoles = props.roles.filter((role) => role.group === "cash_account");
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () =>
+        page.props.permissions === undefined ||
+        page.props.permissions.includes("accounting.manage"),
+);
+
+const search = ref("");
+
+function matches(role: (typeof props.roles)[number]): boolean {
+    const needle = search.value.trim().toLowerCase();
+    if (needle === "") {
+        return true;
+    }
+    return (
+        role.name_ar.toLowerCase().includes(needle) ||
+        (role.name_en ?? "").toLowerCase().includes(needle) ||
+        role.key.toLowerCase().includes(needle)
+    );
+}
+
+const controlRoles = computed(() =>
+    props.roles.filter((role) => role.group === "control" && matches(role)),
+);
+const cashAccountRoles = computed(() =>
+    props.roles.filter((role) => role.group === "cash_account" && matches(role)),
+);
+const unmappedCount = computed(
+    () => props.roles.filter((role) => role.gl_account_id === null).length,
+);
 
 function seed(): void {
     router.post(
@@ -47,6 +76,7 @@ function seed(): void {
                 <h1 class="text-2xl font-bold">{{ $t("accounting.account_mappings") }}</h1>
                 <div class="flex gap-2">
                     <button
+                        v-if="canManage && unmappedCount > 0"
                         type="button"
                         class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         @click="seed"
@@ -61,6 +91,30 @@ function seed(): void {
                     </Link>
                 </div>
             </div>
+
+            <p
+                class="rounded-xl border px-4 py-3 text-sm"
+                :class="
+                    unmappedCount > 0
+                        ? 'border-amber-200 bg-amber-50 text-amber-800'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                "
+            >
+                {{
+                    unmappedCount > 0
+                        ? $t("accounting.mapping_unmapped_count", { count: String(unmappedCount) })
+                        : $t("accounting.mapping_all_mapped")
+                }}
+            </p>
+
+            <label class="flex flex-col gap-1 text-sm">
+                {{ $t("accounting.mapping_search") }}
+                <input
+                    v-model="search"
+                    type="search"
+                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+            </label>
 
             <section
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"

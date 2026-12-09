@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
+use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
@@ -48,15 +49,71 @@ final class PaymentsController extends Controller
         $business = $this->accessibleBusiness($business);
         Gate::authorize('viewAny', [Payment::class, $business]);
 
-        $payments = Payment::query()
+        // Batch D: search + type/party/status/period/account
+        // filters (the list had none). Period filters on the
+        // payment date, falling back to the recording date for
+        // rows that predate the column.
+        $query = Payment::query()
             ->where('business_id', $business->getKey())
-            ->with(['splits.method', 'splits.account'])
-            ->orderByDesc('id')
-            ->paginate(15);
+            ->with(['splits.method', 'splits.account', 'allocations']);
+
+        $search = trim((string) request()->query('search', ''));
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search): void {
+                $sub->where('document_number', 'like', '%'.$search.'%')
+                    ->orWhereHas('splits', fn ($split) => $split->where('external_reference', 'like', '%'.$search.'%'));
+            });
+        }
+
+        $type = request()->query('payment_type');
+        if (in_array($type, [Payment::TYPE_RECEIPT, Payment::TYPE_PAYMENT], true)) {
+            $query->where('payment_type', $type);
+        }
+
+        $status = request()->query('status');
+        if (in_array($status, [Payment::STATUS_POSTED, Payment::STATUS_REVERSED], true)) {
+            $query->where('status', $status);
+        }
+
+        $partyType = request()->query('party_type');
+        if (in_array($partyType, ['customer', 'supplier'], true)) {
+            $query->where('party_type', $partyType);
+            if (is_numeric(request()->query('party_id'))) {
+                $query->where('party_id', (int) request()->query('party_id'));
+            }
+        }
+
+        if (is_numeric(request()->query('cash_account_id'))) {
+            $accountId = (int) request()->query('cash_account_id');
+            $query->whereHas('splits', fn ($split) => $split->where('cash_account_id', $accountId));
+        }
+
+        foreach (['date_from' => '>=', 'date_to' => '<='] as $key => $operator) {
+            $value = request()->query($key);
+            if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
+                $query->whereRaw('COALESCE(payment_date, DATE(created_at)) '.$operator.' ?', [$value]);
+            }
+        }
+
+        $payments = $query->orderByDesc('id')->paginate(15)->withQueryString();
 
         return Inertia::render('Business/Payments/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'payments' => $payments->through(fn (Payment $payment) => $this->paymentData($payment)),
+            'filters' => [
+                'search' => $search !== '' ? $search : null,
+                'payment_type' => is_string($type) ? $type : null,
+                'status' => is_string($status) ? $status : null,
+                'party_type' => is_string($partyType) ? $partyType : null,
+                'party_id' => is_numeric(request()->query('party_id')) ? (int) request()->query('party_id') : null,
+                'cash_account_id' => is_numeric(request()->query('cash_account_id')) ? (int) request()->query('cash_account_id') : null,
+                'date_from' => request()->query('date_from'),
+                'date_to' => request()->query('date_to'),
+            ],
+            'customers' => Customer::query()->where('business_id', $business->getKey())->orderBy('name')->get(['id', 'name']),
+            'suppliers' => Supplier::query()->where('business_id', $business->getKey())->orderBy('name')->get(['id', 'name']),
+            'accounts' => CashAccount::query()->where('business_id', $business->getKey())->orderBy('name_ar')->get(['id', 'name_ar', 'name_en']),
+            'canCreate' => Gate::allows('create', [Payment::class, $business]),
         ]);
     }
 
@@ -77,8 +134,8 @@ final class PaymentsController extends Controller
 
         $documents = [];
 
-        if ($partyType === 'supplier' && is_numeric($partyId)) {
-            foreach (AllocatableDocumentRegistry::listForParty($business, 'supplier', (int) $partyId) as $document) {
+        if (in_array($partyType, ['customer', 'supplier'], true) && is_numeric($partyId)) {
+            foreach (AllocatableDocumentRegistry::listForParty($business, $partyType, (int) $partyId) as $document) {
                 $resolved = AllocatableDocumentRegistry::resolve($business, $document['type'], $document['id']);
 
                 if ($resolved === null || ! BigDecimal::of($resolved['outstanding'])->isPositive()) {
@@ -121,9 +178,13 @@ final class PaymentsController extends Controller
                 ->where('status', Supplier::STATUS_ACTIVE)
                 ->orderBy('name')
                 ->get(['id', 'name']),
+            'branches' => Branch::query()
+                ->where('business_id', $business->getKey())
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar']),
             'prefill' => [
-                'payment_type' => 'payment',
-                'party_type' => $partyType === 'supplier' ? 'supplier' : null,
+                'payment_type' => request()->query('payment_type') === 'receipt' ? 'receipt' : 'payment',
+                'party_type' => in_array($partyType, ['customer', 'supplier'], true) ? $partyType : null,
                 'party_id' => is_numeric($partyId) ? (int) $partyId : null,
                 'allocatable_type' => $prefillType === 'purchase_invoice' ? 'purchase_invoice' : null,
                 'allocatable_id' => is_numeric($prefillId) ? (int) $prefillId : null,
@@ -164,6 +225,7 @@ final class PaymentsController extends Controller
                 'party_type' => $data['party_type'] ?? null,
                 'party_id' => $data['party_id'] ?? null,
                 'branch_id' => $data['branch_id'] ?? null,
+                'payment_date' => $data['payment_date'] ?? null,
                 'total_amount' => (string) $data['total_amount'],
                 'currency' => $data['currency'] ?? null,
                 'notes' => $data['notes'] ?? null,
@@ -311,6 +373,8 @@ final class PaymentsController extends Controller
         return [
             'id' => $payment->getKey(),
             'document_number' => $payment->document_number,
+            'payment_date' => $payment->payment_date?->format('Y-m-d'),
+            'branch_id' => $payment->branch_id,
             'payment_type' => $payment->payment_type,
             'party_type' => $payment->party_type,
             'party_id' => $payment->party_id,

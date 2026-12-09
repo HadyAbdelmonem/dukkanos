@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Edit a price list (F3.3).
@@ -13,6 +13,14 @@ const form = useForm({ name: props.priceList.name });
 function submit(): void {
     form.put(`/businesses/${props.business.id}/price-lists/${props.priceList.id}`);
 }
+
+function reactivate(): void {
+    router.put(
+        `/businesses/${props.business.id}/price-lists/${props.priceList.id}`,
+        { status: "active" },
+        { preserveScroll: true },
+    );
+}
 </script>
 
 <template>
@@ -20,6 +28,29 @@ function submit(): void {
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("pricing.edit") }}</h1>
+                <p class="mt-2 flex items-center gap-3 text-sm">
+                    <span
+                        :class="
+                            props.priceList.status === 'active'
+                                ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800'
+                                : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700'
+                        "
+                    >
+                        {{
+                            props.priceList.status === "active"
+                                ? $t("catalog.active")
+                                : $t("catalog.archived")
+                        }}
+                    </span>
+                    <button
+                        v-if="props.priceList.status !== 'active'"
+                        type="button"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="reactivate"
+                    >
+                        {{ $t("pricing.reactivate") }}
+                    </button>
+                </p>
             </div>
 
             <form

@@ -14,6 +14,7 @@ use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Requests\CreateCategoryRequest;
 use App\Modules\Catalog\Requests\UpdateCategoryRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +29,7 @@ final class CategoryController extends Controller
 {
     use ResolvesBusiness;
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
@@ -36,12 +37,35 @@ final class CategoryController extends Controller
 
         $rows = Category::query()
             ->where('business_id', $business->getKey())
+            ->when($request->query('q'), function ($query, $q): void {
+                $term = '%'.trim((string) $q).'%';
+                $query->where(fn ($inner) => $inner
+                    ->where('name_ar', 'like', $term)
+                    ->orWhere('name_en', 'like', $term));
+            })
             ->withCount('children')
             ->withCount('products')
+            ->with('parent:id,name_ar')
             ->orderBy('parent_id')
             ->orderBy('name_ar')
             ->paginate(15)
             ->withQueryString();
+
+        // Tree depth from one id→parent map (Batch D indentation).
+        $parentById = Category::query()
+            ->where('business_id', $business->getKey())
+            ->pluck('parent_id', 'id')
+            ->all();
+        $depthOf = function (Category $category) use ($parentById): int {
+            $depth = 0;
+            $parentId = $category->parent_id;
+            while ($parentId !== null && array_key_exists($parentId, $parentById) && $depth < 10) {
+                $depth++;
+                $parentId = $parentById[$parentId];
+            }
+
+            return $depth;
+        };
 
         $parents = Category::query()
             ->where('business_id', $business->getKey())
@@ -51,8 +75,19 @@ final class CategoryController extends Controller
 
         return Inertia::render('Catalog/Categories/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
-            'categories' => $rows,
+            'categories' => $rows->through(fn (Category $category) => [
+                'id' => $category->getKey(),
+                'parent_id' => $category->parent_id,
+                'parent_name' => $category->parent?->name_ar,
+                'depth' => $depthOf($category),
+                'name_ar' => $category->name_ar,
+                'name_en' => $category->name_en,
+                'status' => $category->status,
+                'children_count' => $category->children_count,
+                'products_count' => $category->products_count,
+            ]),
             'parents' => $parents,
+            'filters' => ['q' => $request->query('q')],
         ]);
     }
 

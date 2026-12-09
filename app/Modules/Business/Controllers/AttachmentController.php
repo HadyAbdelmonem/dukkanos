@@ -8,7 +8,10 @@ use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
+use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -29,23 +32,49 @@ final class AttachmentController
 
     public function __construct(private readonly AttachmentService $attachments) {}
 
-    public function index(int $business): Response
+    public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
 
         Gate::authorize('viewAny', [Attachment::class, $business]);
 
+        // Search by filename + uploader/date filters
+        // (Settings/rest Batch C); invalid values 422 inline
+        // rather than silently widening the list.
+        $validated = $request->validate([
+            'q' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'uploader_id' => ['sometimes', 'nullable', 'integer'],
+            'date_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'date_to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+        ]);
+
         $tz = $business->timezone;
 
-        $rows = Attachment::query()
+        $query = Attachment::query()
             ->where('business_id', $business->getKey())
             ->where('attachable_type', Business::class)
             ->where('attachable_id', $business->getKey())
             ->with('uploader:id,name')
             ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
+            ->orderByDesc('id');
+
+        if (! empty($validated['q'])) {
+            $query->where('original_name', 'like', '%'.$validated['q'].'%');
+        }
+
+        if (! empty($validated['uploader_id'])) {
+            $query->where('uploaded_by', $validated['uploader_id']);
+        }
+
+        if (! empty($validated['date_from'])) {
+            $query->where('created_at', '>=', Carbon::parse($validated['date_from'], $tz)->startOfDay()->utc());
+        }
+
+        if (! empty($validated['date_to'])) {
+            $query->where('created_at', '<=', Carbon::parse($validated['date_to'], $tz)->endOfDay()->utc());
+        }
+
+        $rows = $query->paginate(15)->withQueryString();
 
         $rows->getCollection()->transform(fn (Attachment $row) => [
             'id' => $row->getKey(),
@@ -57,9 +86,31 @@ final class AttachmentController
             'download_url' => $this->attachments->downloadUrl($row),
         ]);
 
+        // Uploader filter options: only users who actually
+        // uploaded a document to THIS business.
+        $uploaderIds = Attachment::query()
+            ->where('business_id', $business->getKey())
+            ->where('attachable_type', Business::class)
+            ->where('attachable_id', $business->getKey())
+            ->whereNotNull('uploaded_by')
+            ->distinct()
+            ->pluck('uploaded_by');
+
         return Inertia::render('Business/Attachments/Index', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'attachments' => $rows,
+            'filters' => [
+                'q' => $validated['q'] ?? null,
+                'uploader_id' => isset($validated['uploader_id']) ? (int) $validated['uploader_id'] : null,
+                'date_from' => $validated['date_from'] ?? null,
+                'date_to' => $validated['date_to'] ?? null,
+            ],
+            'uploaders' => User::query()
+                ->whereIn('id', $uploaderIds)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (User $user) => ['id' => $user->getKey(), 'name' => $user->name])
+                ->all(),
         ]);
     }
 

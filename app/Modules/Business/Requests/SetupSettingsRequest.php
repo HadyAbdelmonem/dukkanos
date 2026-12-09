@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Business\Requests;
 
+use App\Modules\Fx\Support\Currencies;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ final class SetupSettingsRequest extends FormRequest
         return [
             // Pilot is EGP-only per the Phase 0 gate; other codes are
             // accepted as data, FX workflows stay Phase 14.
-            'currency' => ['required', 'string', 'size:3', Rule::in(['EGP', 'USD', 'EUR', 'SAR'])],
+            'currency' => ['required', 'string', 'size:3', Rule::in(Currencies::codes())],
             'timezone' => ['required', 'string', 'timezone'],
             'fiscal_year_start' => ['required', 'string', 'regex:/^\d{2}-\d{2}$/', function (string $attribute, mixed $value, Closure $fail): void {
                 if (! is_string($value)) {

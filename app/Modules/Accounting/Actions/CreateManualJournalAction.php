@@ -27,6 +27,7 @@ final class CreateManualJournalAction extends Action
         /** @var Business $business */
         /** @var User $actor */
         [$business, $at, $currency, $exchangeRate, $branchId, $lines, $actor] = $args;
+        $description = $args[7] ?? null;
 
         [$number] = app(DocumentNumberService::class)->nextRaw(
             (int) $business->getKey(), null, 'manual_journal', 'JV-', 4,
@@ -45,6 +46,7 @@ final class CreateManualJournalAction extends Action
             $lines,
             $branchId,
             $actor,
+            is_string($description) ? $description : null,
         );
     }
 }

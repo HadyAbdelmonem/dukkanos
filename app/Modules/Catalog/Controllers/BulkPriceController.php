@@ -12,9 +12,11 @@ use App\Modules\Catalog\Actions\UndoBulkPriceUpdateAction;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\PriceHistory;
+use App\Modules\Catalog\Models\PriceList;
 use App\Modules\Catalog\Requests\BulkPriceApplyRequest;
 use App\Modules\Catalog\Requests\BulkPricePreviewRequest;
 use App\Modules\Catalog\Support\BulkPriceUpdateService;
+use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -111,19 +113,35 @@ final class BulkPriceController extends Controller
     /** @return array<string, mixed> */
     private function pageProps(Business $business): array
     {
-        $batches = PriceHistory::query()
+        $batchRows = PriceHistory::query()
             ->where('business_id', $business->getKey())
             ->whereNotNull('batch_id')
-            ->selectRaw('batch_id, min(created_at) as created_at, count(*) as changes')
+            ->selectRaw('batch_id, min(created_at) as created_at, count(*) as changes, min(changed_by) as changed_by, min(reason) as reason')
             ->groupBy('batch_id')
             ->orderByDesc('created_at')
             ->get();
+
+        $executorNames = User::query()
+            ->whereIn('id', $batchRows->pluck('changed_by')->filter()->all())
+            ->pluck('name', 'id');
+
+        $batches = $batchRows->map(fn (PriceHistory $row) => [
+            'batch_id' => $row->batch_id,
+            'created_at' => (string) $row->created_at,
+            'changes' => (int) $row->getAttribute('changes'),
+            'executor_name' => $row->changed_by !== null ? ($executorNames[$row->changed_by] ?? null) : null,
+            'reason' => $row->reason,
+        ])->all();
 
         $categories = Category::query()
             ->where('business_id', $business->getKey())
             ->orderBy('name_ar')
             ->get(['id', 'name_ar']);
         $brands = Brand::query()
+            ->where('business_id', $business->getKey())
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $priceLists = PriceList::query()
             ->where('business_id', $business->getKey())
             ->orderBy('name')
             ->get(['id', 'name']);
@@ -138,6 +156,7 @@ final class BulkPriceController extends Controller
             'categories' => $categories,
             'brands' => $brands,
             'suppliers' => $suppliers,
+            'priceLists' => $priceLists,
             'batches' => $batches,
         ];
     }
@@ -152,6 +171,7 @@ final class BulkPriceController extends Controller
             'category_id' => $data['category_id'] ?? null,
             'brand_id' => $data['brand_id'] ?? null,
             'supplier_id' => $data['supplier_id'] ?? null,
+            'price_list_id' => $data['price_list_id'] ?? null,
             'product_ids' => $data['product_ids'] ?? [],
         ];
     }

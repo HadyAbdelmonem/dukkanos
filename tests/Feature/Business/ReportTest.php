@@ -6,6 +6,7 @@ use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
@@ -864,4 +865,47 @@ it('renders the library and a runner page as Inertia', function (): void {
         ->assertInertia(fn ($page) => $page
             ->component('Business/Reports/Show')
             ->where('report.totals.net_sales', '424.2000'));
+});
+
+it('batch C: profit by product honours period and branch filters with returns deducted', function (): void {
+    [$business, $owner] = rptBusiness();
+
+    // Full period (existing fixture): returns already deducted.
+    $full = rptJson($business, $owner, 'profit_by_product');
+    expect($full['totals']['net_revenue'])->toBe('424.2000')
+        ->and($full['totals']['cost'])->toBe('264.0000')
+        ->and($full['totals']['profit'])->toBe('160.2000')
+        ->and(array_column($full['columns'], 'key'))
+        ->toBe(['name', 'net_revenue', 'cost', 'profit', 'margin_percent']);
+
+    // 2026-12-01 only: inv3 (10 x P1 @ 10.00, cost 6.00).
+    $day = getJson("/businesses/{$business->getKey()}/reports/profit_by_product?from=2026-12-01&to=2026-12-01")
+        ->assertOk()->json('report');
+    expect($day['totals']['net_revenue'])->toBe('100.0000')
+        ->and($day['totals']['cost'])->toBe('60.0000')
+        ->and($day['totals']['profit'])->toBe('40.0000')
+        ->and($day['rows'][0]['margin_percent'])->toBe('40.00');
+
+    // The fixture branch carries every invoice; a foreign branch
+    // id is a validation error on branch_id, an empty branch
+    // yields no rows.
+    $branch = Branch::query()
+        ->where('business_id', $business->getKey())->firstOrFail();
+    $byBranch = getJson("/businesses/{$business->getKey()}/reports/profit_by_product?from=2026-12-01&to=2026-12-03&branch_id={$branch->getKey()}")
+        ->assertOk()->json('report');
+    expect($byBranch['totals']['profit'])->toBe('160.2000');
+
+    $emptyBranch = createBranch(['business_id' => $business->getKey()]);
+    $empty = getJson("/businesses/{$business->getKey()}/reports/profit_by_product?from=2026-12-01&to=2026-12-03&branch_id={$emptyBranch->getKey()}")
+        ->assertOk()->json('report');
+    expect($empty['rows'])->toBe([]);
+
+    $foreignBranch = createBranch(['business_id' => rptBusiness()[0]->getKey()]);
+    actingAs($owner);
+    getJson("/businesses/{$business->getKey()}/reports/profit_by_product?from=2026-12-01&to=2026-12-03&branch_id={$foreignBranch->getKey()}")
+        ->assertStatus(422)->assertJsonValidationErrors('branch_id');
+
+    // Invalid period is a validation error on `to`.
+    getJson("/businesses/{$business->getKey()}/reports/profit_by_product?from=2026-12-03&to=2026-12-01")
+        ->assertStatus(422)->assertJsonValidationErrors('to');
 });

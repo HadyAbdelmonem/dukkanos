@@ -42,7 +42,7 @@ final class BulkPriceUpdateService
      * `unit_name`, `price_list_name`, `old_price`,
      * `new_price`, `clamped`.
      *
-     * @param  array{category_id?: int|null, brand_id?: int|null, supplier_id?: int|null, product_ids?: array<int>}  $filters
+     * @param  array{category_id?: int|null, brand_id?: int|null, supplier_id?: int|null, price_list_id?: int|null, product_ids?: array<int>}  $filters
      * @return array<int, array<string, mixed>>
      */
     public function preview(
@@ -79,7 +79,7 @@ final class BulkPriceUpdateService
      * function, so the applied values are exactly the
      * previewed ones for the same data (E3.5).
      *
-     * @param  array{category_id?: int|null, brand_id?: int|null, supplier_id?: int|null, product_ids?: array<int>}  $filters
+     * @param  array{category_id?: int|null, brand_id?: int|null, supplier_id?: int|null, price_list_id?: int|null, product_ids?: array<int>}  $filters
      */
     public function apply(
         Business $business,
@@ -184,7 +184,7 @@ final class BulkPriceUpdateService
     }
 
     /**
-     * @param  array{category_id?: int|null, brand_id?: int|null, supplier_id?: int|null, product_ids?: array<int>}  $filters
+     * @param  array{category_id?: int|null, brand_id?: int|null, supplier_id?: int|null, price_list_id?: int|null, product_ids?: array<int>}  $filters
      * @return Collection<int, ProductPrice>
      */
     private function targetRows(Business $business, array $filters)
@@ -203,6 +203,9 @@ final class BulkPriceUpdateService
         }
         if (! empty($filters['supplier_id'])) {
             $query->where('products.default_supplier_id', $filters['supplier_id']);
+        }
+        if (! empty($filters['price_list_id'])) {
+            $query->where('product_prices.price_list_id', $filters['price_list_id']);
         }
         if (! empty($filters['product_ids'])) {
             $query->whereIn('products.id', $filters['product_ids']);

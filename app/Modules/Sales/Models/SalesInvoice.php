@@ -71,8 +71,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $reversal_journal_entry_id
  * @property int|null $copied_from_invoice_id
  * @property string|null $notes
+ * @property Carbon|null $due_date Explicit due date for credit/partial; null derives from customer terms in aging.
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'payment_type', 'paid_amount', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'payment_type', 'paid_amount', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes', 'due_date'])]
 final class SalesInvoice extends Model
 {
     use BelongsToBusiness;
@@ -122,6 +123,7 @@ final class SalesInvoice extends Model
             'change_due' => 'decimal:4',
             'exchange_rate' => 'decimal:8',
             'is_tax_inclusive' => 'boolean',
+            'due_date' => 'date',
             'posted_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

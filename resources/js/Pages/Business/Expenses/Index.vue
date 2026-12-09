@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // Expenses (F9.3): one row per expense, newest incurred first.
 // The status is derived from the movement ledger — paid is the
@@ -24,8 +25,7 @@ interface Paginator {
     data: ExpenseRow[];
     current_page: number;
     last_page: number;
-    prev_page_url: string | null;
-    next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
     total: number;
 }
 
@@ -33,6 +33,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     expenses: Paginator;
     filters: {
+        search?: string;
         status?: string;
         gl_account_id?: string;
         branch_id?: string;
@@ -76,6 +77,18 @@ const props = defineProps<{
                 :action="`/businesses/${props.business.id}/expenses`"
                 class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm md:grid-cols-3"
             >
+                <div class="col-span-2 md:col-span-3">
+                    <label class="block text-xs text-slate-500">
+                        {{ $t("app.actions.search") }}
+                    </label>
+                    <input
+                        type="search"
+                        name="search"
+                        :value="props.filters.search ?? ''"
+                        :placeholder="$t('expenses.search_document')"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                    />
+                </div>
                 <div>
                     <label class="block text-xs text-slate-500">{{ $t("expenses.status") }}</label>
                     <select
@@ -220,28 +233,7 @@ const props = defineProps<{
                 </a>
             </div>
 
-            <div
-                v-if="props.expenses.last_page > 1"
-                class="flex items-center justify-between text-sm"
-            >
-                <a
-                    v-if="props.expenses.prev_page_url"
-                    :href="props.expenses.prev_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5"
-                >
-                    {{ $t("app.previous") }}
-                </a>
-                <span class="text-slate-500">
-                    {{ props.expenses.current_page }} / {{ props.expenses.last_page }}
-                </span>
-                <a
-                    v-if="props.expenses.next_page_url"
-                    :href="props.expenses.next_page_url"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5"
-                >
-                    {{ $t("app.next") }}
-                </a>
-            </div>
+            <Pagination :links="props.expenses.links" />
         </div>
     </AppLayout>
 </template>

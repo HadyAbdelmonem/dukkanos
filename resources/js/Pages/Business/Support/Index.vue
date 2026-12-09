@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { router, useForm } from "@inertiajs/vue3";
+import { ref } from "vue";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import Pagination from "../../../Components/Pagination.vue";
 
 // The support center (F12.14): the in-app bug report, the
 // reports queue, the pilot checklist and the runbook.
@@ -32,7 +34,12 @@ const props = defineProps<{
     business: { id: number; name: string };
     canManage: boolean;
     isOwner: boolean;
-    reports: SupportReport[];
+    reports: {
+        data: SupportReport[];
+        links: { url: string | null; label: string; active: boolean }[];
+    };
+    filters: { search: string; status: string };
+    statuses: string[];
     checklist: {
         items: ChecklistItem[];
         done: number;
@@ -77,6 +84,17 @@ function saveContacts(): void {
     contactsForm.post(`/businesses/${props.business.id}/support/contacts`);
 }
 
+const queueSearch = ref(props.filters.search);
+const queueStatus = ref(props.filters.status);
+
+function applyQueueFilter(): void {
+    router.get(
+        `/businesses/${props.business.id}/support`,
+        { search: queueSearch.value || undefined, status: queueStatus.value || undefined },
+        { preserveState: true, preserveScroll: true },
+    );
+}
+
 function attest(item: ChecklistItem): void {
     attestForm.item = item.id;
     attestForm.post(`/businesses/${props.business.id}/support/checklist/attest`);
@@ -96,6 +114,21 @@ function attest(item: ChecklistItem): void {
                 @submit.prevent="submitReport"
             >
                 <h2 class="text-base font-semibold">{{ $t("support.report_form_title") }}</h2>
+                <div
+                    v-if="reportForm.hasErrors"
+                    role="alert"
+                    class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                    <p class="font-semibold">{{ $t("support.errors_title") }}</p>
+                    <ul class="mt-1 list-inside list-disc">
+                        <li
+                            v-for="(message, index) in Object.values(reportForm.errors)"
+                            :key="index"
+                        >
+                            {{ message }}
+                        </li>
+                    </ul>
+                </div>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label for="report_title" class="block text-sm font-medium text-slate-700">
@@ -108,6 +141,9 @@ function attest(item: ChecklistItem): void {
                             required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="reportForm.errors.title" class="mt-1 text-sm text-red-600">
+                            {{ reportForm.errors.title }}
+                        </p>
                     </div>
                     <div>
                         <label for="report_page" class="block text-sm font-medium text-slate-700">
@@ -119,6 +155,9 @@ function attest(item: ChecklistItem): void {
                             type="text"
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
+                        <p v-if="reportForm.errors.page" class="mt-1 text-sm text-red-600">
+                            {{ reportForm.errors.page }}
+                        </p>
                         <p class="mt-1 text-sm text-slate-500">
                             {{ $t("support.report_page_hint") }}
                         </p>
@@ -140,6 +179,9 @@ function attest(item: ChecklistItem): void {
                             <option value="high">{{ $t("support.severity_high") }}</option>
                             <option value="critical">{{ $t("support.severity_critical") }}</option>
                         </select>
+                        <p v-if="reportForm.errors.severity" class="mt-1 text-sm text-red-600">
+                            {{ reportForm.errors.severity }}
+                        </p>
                     </div>
                 </div>
                 <div>
@@ -155,6 +197,9 @@ function attest(item: ChecklistItem): void {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     ></textarea>
+                    <p v-if="reportForm.errors.description" class="mt-1 text-sm text-red-600">
+                        {{ reportForm.errors.description }}
+                    </p>
                 </div>
                 <button
                     type="submit"
@@ -166,14 +211,65 @@ function attest(item: ChecklistItem): void {
 
             <section v-if="canManage" class="flex flex-col gap-3">
                 <h2 class="text-base font-semibold">{{ $t("support.queue_title") }}</h2>
+                <form
+                    class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                    @submit.prevent="applyQueueFilter"
+                >
+                    <div class="min-w-48 flex-1">
+                        <label for="queue_search" class="block text-sm font-medium text-slate-700">
+                            {{ $t("support.queue_search") }}
+                        </label>
+                        <input
+                            id="queue_search"
+                            v-model="queueSearch"
+                            type="search"
+                            :placeholder="$t('support.queue_search_placeholder')"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label for="queue_status" class="block text-sm font-medium text-slate-700">
+                            {{ $t("support.queue_status_filter") }}
+                        </label>
+                        <select
+                            id="queue_status"
+                            v-model="queueStatus"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("support.queue_all_statuses") }}</option>
+                            <option v-for="status in props.statuses" :key="status" :value="status">
+                                {{ $t(`support.status_${status}`) }}
+                            </option>
+                        </select>
+                    </div>
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("support.queue_filter") }}
+                    </button>
+                    <a
+                        :href="`/businesses/${props.business.id}/support`"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("support.queue_clear") }}
+                    </a>
+                </form>
+                <p v-if="statusForm.errors.status" class="text-sm text-red-600">
+                    {{ statusForm.errors.status }}
+                </p>
                 <EmptyState
-                    v-if="reports.length === 0"
-                    :title="$t('support.queue_empty')"
+                    v-if="reports.data.length === 0"
+                    :title="
+                        props.filters.search || props.filters.status
+                            ? $t('support.queue_no_results')
+                            : $t('support.queue_empty')
+                    "
                     message=""
                 />
                 <ul v-else class="flex flex-col gap-3">
                     <li
-                        v-for="report in reports"
+                        v-for="report in reports.data"
                         :key="report.id"
                         class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"
                     >
@@ -227,12 +323,16 @@ function attest(item: ChecklistItem): void {
                         </div>
                     </li>
                 </ul>
+                <Pagination :links="reports.links" />
             </section>
 
             <section
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
                 <h2 class="text-base font-semibold">{{ $t("support.checklist_title") }}</h2>
+                <p v-if="attestForm.errors.item" class="text-sm text-red-600">
+                    {{ attestForm.errors.item }}
+                </p>
                 <p class="text-sm text-slate-600">
                     {{
                         trans("support.checklist_progress", {
@@ -297,6 +397,21 @@ function attest(item: ChecklistItem): void {
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
                 <h2 class="text-base font-semibold">{{ $t("support.contacts_title") }}</h2>
+                <div
+                    v-if="contactsForm.hasErrors"
+                    role="alert"
+                    class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                    <p class="font-semibold">{{ $t("support.errors_title") }}</p>
+                    <ul class="mt-1 list-inside list-disc">
+                        <li
+                            v-for="(message, index) in Object.values(contactsForm.errors)"
+                            :key="index"
+                        >
+                            {{ message }}
+                        </li>
+                    </ul>
+                </div>
                 <form class="flex flex-col gap-4" @submit.prevent="saveContacts">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
@@ -312,6 +427,12 @@ function attest(item: ChecklistItem): void {
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <p
+                                v-if="contactsForm.errors.support_contact_name"
+                                class="mt-1 text-sm text-red-600"
+                            >
+                                {{ contactsForm.errors.support_contact_name }}
+                            </p>
                         </div>
                         <div>
                             <label
@@ -326,6 +447,12 @@ function attest(item: ChecklistItem): void {
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <p
+                                v-if="contactsForm.errors.support_contact_phone"
+                                class="mt-1 text-sm text-red-600"
+                            >
+                                {{ contactsForm.errors.support_contact_phone }}
+                            </p>
                         </div>
                         <div>
                             <label
@@ -340,6 +467,12 @@ function attest(item: ChecklistItem): void {
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
+                            <p
+                                v-if="contactsForm.errors.accountant_reviewer"
+                                class="mt-1 text-sm text-red-600"
+                            >
+                                {{ contactsForm.errors.accountant_reviewer }}
+                            </p>
                         </div>
                     </div>
                     <button

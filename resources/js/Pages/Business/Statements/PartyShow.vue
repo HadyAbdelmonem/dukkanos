@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -43,24 +45,18 @@ const props = defineProps<{
 function printStatement(): void {
     window.print();
 }
-</script>
 
-<style>
-/* F12.2: printing the statement prints the statement only — the
-   app header/footer and the print button are hidden, A4 page. */
-@media print {
-    header,
-    footer,
-    .no-print {
-        display: none !important;
-    }
+// Period picker (Batch B): the backend already supports from/to.
+const period = reactive({ from: props.from, to: props.to });
 
-    @page {
-        size: A4;
-        margin: 12mm;
-    }
+function applyPeriod(): void {
+    router.get(
+        `/businesses/${props.business.id}/parties/${props.partyType}/${props.partyId}/statement`,
+        period,
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
 }
-</style>
+</script>
 
 <template>
     <AppLayout>
@@ -71,6 +67,39 @@ function printStatement(): void {
                     {{ props.statement.party.name }} ({{ props.statement.party.code }})
                 </p>
                 <p class="mt-1 text-sm text-slate-500">{{ props.from }} — {{ props.to }}</p>
+                <form
+                    class="no-print mt-3 flex flex-wrap items-end gap-3"
+                    @submit.prevent="applyPeriod"
+                >
+                    <div>
+                        <label for="from" class="block text-sm font-medium text-slate-700">
+                            {{ $t("statements.from") }}
+                        </label>
+                        <input
+                            id="from"
+                            v-model="period.from"
+                            type="date"
+                            class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <label for="to" class="block text-sm font-medium text-slate-700">
+                            {{ $t("statements.to") }}
+                        </label>
+                        <input
+                            id="to"
+                            v-model="period.to"
+                            type="date"
+                            class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("app.actions.apply") }}
+                    </button>
+                </form>
                 <button
                     type="button"
                     class="no-print mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
@@ -97,7 +126,7 @@ function printStatement(): void {
 
             <EmptyState
                 v-if="props.statement.lines.length === 0"
-                :title="$t('statements.statement')"
+                :title="$t('statements.no_statement_lines')"
                 message=""
             />
 
@@ -190,3 +219,20 @@ function printStatement(): void {
         </div>
     </AppLayout>
 </template>
+
+<style>
+/* F12.2: printing the statement prints the statement only — the
+   app header/footer and the print button are hidden, A4 page. */
+@media print {
+    header,
+    footer,
+    .no-print {
+        display: none !important;
+    }
+
+    @page {
+        size: A4;
+        margin: 12mm;
+    }
+}
+</style>

@@ -216,12 +216,12 @@ it('detects duplicate customers by phone and by name', function () {
     get("/businesses/{$business->getKey()}/data-quality")
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('pairs', 3)
-            ->where('pairs.0.reason', 'phone')
-            ->where('pairs.0.a.id', $a->getKey())
-            ->where('pairs.0.b.id', $b->getKey())
-            ->where('pairs.1.reason', 'name')
-            ->where('pairs.2.reason', 'name')
+            ->has('pairs.data', 3)
+            ->where('pairs.data.0.reason', 'phone')
+            ->where('pairs.data.0.a.id', $a->getKey())
+            ->where('pairs.data.0.b.id', $b->getKey())
+            ->where('pairs.data.1.reason', 'name')
+            ->where('pairs.data.2.reason', 'name')
         );
 
     // The fourth customer shares nothing with anyone; the other
