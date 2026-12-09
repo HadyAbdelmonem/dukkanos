@@ -31,6 +31,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * directly. The order has no stored total
  * (computed on the fly) and no freight /
  * discount / tax: those live on the invoice.
+ * Batch B adds the ERP header fields
+ * (expected delivery date, payment terms
+ * as free text, currency default EGP);
+ * the currency carries into the converted
+ * invoice, which already supports it.
  *
  * @property int $id
  * @property int $business_id
@@ -42,8 +47,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $created_by
  * @property int|null $approved_by
  * @property string|null $notes
+ * @property string|null $expected_delivery_date
+ * @property string|null $payment_terms
+ * @property string $currency
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'document_number', 'status', 'created_by', 'approved_by', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'document_number', 'status', 'created_by', 'approved_by', 'notes', 'expected_delivery_date', 'payment_terms', 'currency'])]
 final class PurchaseOrder extends Model
 {
     use BelongsToBusiness;
@@ -74,6 +82,14 @@ final class PurchaseOrder extends Model
         self::STATUS_CLOSED,
         self::STATUS_CANCELLED,
     ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'expected_delivery_date' => 'date:Y-m-d',
+        ];
+    }
 
     protected static function newFactory(): PurchaseOrderFactory
     {

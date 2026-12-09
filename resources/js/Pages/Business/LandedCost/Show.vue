@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Link, useForm } from "@inertiajs/vue3";
+import { computed, ref } from "vue";
+import { Link, useForm, usePage } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 
 interface Allocation {
     receipt_number: string;
@@ -37,6 +39,7 @@ const props = defineProps<{
         total_amount: string;
         status: string;
         posted_at: string | null;
+        created_at: string;
         notes: string | null;
         components: Component[];
         allocations: Allocation[];
@@ -46,6 +49,46 @@ const props = defineProps<{
 
 const postForm = useForm({});
 const cancelForm = useForm({});
+
+// UI permission gate (shared `permissions` prop): hide the
+// post/cancel buttons the role cannot use instead of a 403.
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () =>
+        page.props.permissions === undefined ||
+        page.props.permissions.includes("landed_cost.manage"),
+);
+
+function statusClass(status: string): string {
+    return (
+        {
+            draft: "bg-amber-100 text-amber-800",
+            posted: "bg-emerald-100 text-emerald-800",
+            cancelled: "bg-red-100 text-red-800",
+        }[status] ?? "bg-slate-100 text-slate-700"
+    );
+}
+
+const knownSourceTypes = [
+    "landed_cost_accrual",
+    "landed_cost_allocation",
+    "landed_cost_accrual_reversal",
+    "landed_cost_allocation_reversal",
+];
+
+const pendingConfirm = ref<"post" | "cancel" | null>(null);
+
+function confirmPending(): void {
+    const action = pendingConfirm.value;
+    pendingConfirm.value = null;
+    if (action === "post") {
+        postForm.post(`/businesses/${props.business.id}/landed-cost/${props.document.id}/post`);
+    } else if (action === "cancel") {
+        cancelForm.patch(
+            `/businesses/${props.business.id}/landed-cost/${props.document.id}/cancel`,
+        );
+    }
+}
 </script>
 
 <template>
@@ -58,8 +101,18 @@ const cancelForm = useForm({});
                     <h1 class="text-2xl font-bold">{{ props.document.document_number }}</h1>
                     <p class="mt-1 text-sm text-slate-500">
                         {{ props.document.supplier_name }} —
-                        {{ $t(`landed_cost.${props.document.allocation_method}`) }} —
-                        {{ $t(`landed_cost.${props.document.status}`) }}
+                        {{ $t(`landed_cost.${props.document.allocation_method}`) }}
+                        <span
+                            :class="`rounded-full px-2 py-0.5 text-xs font-medium ${statusClass(props.document.status)}`"
+                        >
+                            {{ $t(`landed_cost.${props.document.status}`) }}
+                        </span>
+                    </p>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ $t("landed_cost.date") }}: {{ props.document.created_at }}
+                        <template v-if="props.document.posted_at">
+                            — {{ $t("landed_cost.posted_at") }}: {{ props.document.posted_at }}
+                        </template>
                     </p>
                     <p class="mt-1 text-sm">
                         {{ $t("landed_cost.total") }}:
@@ -71,28 +124,20 @@ const cancelForm = useForm({});
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button
-                        v-if="props.document.status === 'draft'"
+                        v-if="canManage && props.document.status === 'draft'"
                         type="button"
                         :disabled="postForm.processing"
                         class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                        @click="
-                            postForm.post(
-                                `/businesses/${props.business.id}/landed-cost/${props.document.id}/post`,
-                            )
-                        "
+                        @click="pendingConfirm = 'post'"
                     >
                         {{ $t("landed_cost.post") }}
                     </button>
                     <button
-                        v-if="props.document.status === 'posted'"
+                        v-if="canManage && props.document.status === 'posted'"
                         type="button"
                         :disabled="cancelForm.processing"
                         class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                        @click="
-                            cancelForm.patch(
-                                `/businesses/${props.business.id}/landed-cost/${props.document.id}/cancel`,
-                            )
-                        "
+                        @click="pendingConfirm = 'cancel'"
                     >
                         {{ $t("landed_cost.cancel") }}
                     </button>
@@ -217,10 +262,34 @@ const cancelForm = useForm({});
                         >
                             {{ journal.document_number }}
                         </Link>
-                        <span class="text-slate-500"> ({{ journal.source_type }})</span>
+                        <span class="text-slate-500">
+                            ({{
+                                knownSourceTypes.includes(journal.source_type)
+                                    ? $t(`landed_cost.source_${journal.source_type}`)
+                                    : journal.source_type
+                            }})
+                        </span>
                     </li>
                 </ul>
             </div>
+            <ConfirmDialog
+                :open="pendingConfirm !== null"
+                :title="
+                    pendingConfirm === 'cancel'
+                        ? $t('landed_cost.confirm_cancel_title')
+                        : $t('landed_cost.confirm_post_title')
+                "
+                :message="
+                    pendingConfirm === 'cancel'
+                        ? $t('landed_cost.confirm_cancel_message')
+                        : $t('landed_cost.confirm_post_message')
+                "
+                :confirm-label="
+                    pendingConfirm === 'cancel' ? $t('landed_cost.cancel') : $t('landed_cost.post')
+                "
+                @confirm="confirmPending"
+                @cancel="pendingConfirm = null"
+            />
         </div>
     </AppLayout>
 </template>

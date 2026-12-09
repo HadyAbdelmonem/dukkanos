@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Purchasing\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
-use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Actions\CreatePurchaseReceiptAction;
@@ -97,8 +96,10 @@ final class PurchaseReceiptsController
         Gate::authorize('create', [PurchaseReceipt::class, $businessModel]);
 
         $orderModel->load([
+            'supplier:id,name',
+            'warehouse:id,name',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
         ]);
 
@@ -109,11 +110,6 @@ final class PurchaseReceiptsController
             'receipt' => null,
             'order' => $orderModel,
             'remaining' => array_map(fn ($value): string => (string) $value, $remaining),
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
             'productUnits' => $this->productUnits($businessModel->getKey()),
         ]);
     }
@@ -149,11 +145,12 @@ final class PurchaseReceiptsController
         Gate::authorize('view', $receiptModel);
 
         $receiptModel->load([
-            'order:id,document_number',
+            'order:id,document_number,supplier_id',
+            'order.supplier:id,name',
             'invoice:id,document_number',
             'warehouse:id,name',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
         ]);
 
@@ -177,21 +174,30 @@ final class PurchaseReceiptsController
         }
 
         $receiptModel->load([
+            'warehouse:id,name',
+            'order.supplier:id,name',
+            'order.warehouse:id,name',
+            'order.lines.product:id,name_ar,sku',
+            'order.lines.variant:id,name',
+            'order.lines.unit:id,name_ar',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
         ]);
+
+        // A draft receipt does not consume the
+        // remaining-to-receive pool (only posted
+        // receipts do), so the cap shown while
+        // editing is the remaining as it stands.
+        $remaining = $receiptModel->order !== null
+            ? app(PurchaseOrderStatusService::class)->remainingToReceiveByKey($receiptModel->order)
+            : [];
 
         return Inertia::render('Business/Purchasing/ReceiptForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'receipt' => $receiptModel,
             'order' => $receiptModel->order,
-            'remaining' => [],
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
+            'remaining' => array_map(fn ($value): string => (string) $value, $remaining),
             'productUnits' => $this->productUnits($businessModel->getKey()),
         ]);
     }

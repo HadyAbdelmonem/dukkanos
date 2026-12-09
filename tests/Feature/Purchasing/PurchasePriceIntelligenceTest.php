@@ -330,3 +330,55 @@ it('refuses a stale selling-price suggestion and hides a foreign business prices
     get("/businesses/{$otherBusiness->getKey()}/purchasing/price-intelligence?product_id={$product->getKey()}")
         ->assertNotFound();
 });
+
+it('batch D: price comparison filters by supplier and search and carries last-from-supplier with its date', function () {
+    [$business, $owner, $warehouse] = priceIntelBusiness();
+    $supplierA = Supplier::factory()->create(['business_id' => $business->getKey()]);
+    $supplierB = Supplier::factory()->create(['business_id' => $business->getKey()]);
+    $product = createProduct(['business_id' => $business->getKey()]);
+    $other = createProduct(['business_id' => $business->getKey()]);
+
+    priceIntelInvoice($business, $warehouse, $owner, $supplierA, (int) $product->getKey(), '10', '20');
+    priceIntelInvoice($business, $warehouse, $owner, $supplierB, (int) $product->getKey(), '10', '30');
+
+    SupplierPrice::factory()->create([
+        'business_id' => $business->getKey(),
+        'supplier_id' => $supplierA->getKey(),
+        'product_id' => $product->getKey(),
+        'price' => '22.0000',
+        'currency' => 'EGP',
+        'verified' => true,
+    ]);
+    SupplierPrice::factory()->create([
+        'business_id' => $business->getKey(),
+        'supplier_id' => $supplierB->getKey(),
+        'product_id' => $product->getKey(),
+        'price' => '18.0000',
+        'currency' => 'EGP',
+        'verified' => true,
+    ]);
+
+    actingAs($owner);
+
+    // Supplier filter: last_from_supplier is supplier A's 20, the
+    // verified quote is scoped to A (22, not B's cheaper 18).
+    get("/businesses/{$business->getKey()}/purchasing/price-comparison?supplier_id={$supplierA->getKey()}&search={$product->sku}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/PriceComparison')
+            ->has('rows', 1)
+            ->where('rows.0.product_id', (int) $product->getKey())
+            ->where('rows.0.last_from_supplier.cost', '20.0000')
+            ->where('rows.0.last_from_supplier.date', CarbonImmutable::now()->toDateString())
+            ->where('rows.0.last_from_any.cost', '30.0000')
+            ->where('rows.0.lowest_verified_quote', '22.0000')
+            ->where('filters.supplier_id', (string) $supplierA->getKey())
+            ->has('suppliers', 2));
+
+    // Search by the other product's SKU narrows to that product.
+    get("/businesses/{$business->getKey()}/purchasing/price-comparison?search={$other->sku}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/PriceComparison')
+            ->has('rows', 1)
+            ->where('rows.0.product_id', (int) $other->getKey())
+            ->where('rows.0.last_from_supplier', null));
+});

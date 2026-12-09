@@ -618,3 +618,38 @@ it('gates the pages on landed_cost.manage and isolates tenants', function (): vo
 
     patch("/businesses/{$otherBusiness->getKey()}/landed-cost/{$document->getKey()}/cancel")->assertNotFound();
 });
+
+it('batch D: create page receipts carry supplier, rate and weight/volume for filter and preview', function (): void {
+    [$business, $owner, $warehouse, $customer, $product, $piece] = ldcSalesBusiness();
+    $product->update(['weight_kg' => '2.500', 'volume_m3' => '0.010000']);
+
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+    $invoice = ldcBuy($business, $supplier, $warehouse, [
+        [$product->getKey(), $piece->getKey(), '10', '25'],
+    ]);
+
+    get("/businesses/{$business->getKey()}/landed-cost/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/LandedCost/Create')
+            ->where('receipts.0.supplier_id', (int) $supplier->getKey())
+            ->where('receipts.0.supplier_name', $supplier->name)
+            ->where('receipts.0.lines.0.sku', $product->sku)
+            ->where('receipts.0.lines.0.weight_kg', '2.500')
+            ->where('receipts.0.lines.0.volume_m3', '0.010000')
+            ->has('receipts.0.exchange_rate'));
+
+    $document = ldcDocument($business, $supplier, 'by_value', [
+        ['component_type' => 'freight', 'amount' => '100'],
+    ], [ldcReceiptFor($invoice)->getKey()]);
+
+    get("/businesses/{$business->getKey()}/landed-cost/{$document->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/LandedCost/Show')
+            ->where('document.created_at', '2026-12-05')
+            ->where('document.posted_at', '2026-12-05')
+            ->where('journals.0.source_type', 'landed_cost_accrual'));
+
+    // The status label is not the flash sentence (duplicate lang keys).
+    expect(trans('landed_cost.posted', [], 'ar'))->toBe('مرحَّل')
+        ->and(trans('landed_cost.posted_message', [], 'ar'))->toContain('تم ترحيل');
+});

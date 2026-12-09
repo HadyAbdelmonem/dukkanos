@@ -14,6 +14,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
@@ -452,4 +453,70 @@ it('forbids a cashier from creating a return and shows the return form from a po
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Business/Purchasing/ReturnForm')
             ->where('invoice.document_number', $invoice->document_number));
+});
+
+it('shows the returnable limit and invoice supplier on create and edit forms', function () {
+    [$business, $owner, $warehouse] = purchaseReturnBusiness();
+    [$supplier, $invoice, $product] = purchaseReturnInvoice($business, $warehouse, $owner);
+    $line = $invoice->lines()->firstOrFail();
+
+    get("/businesses/{$business->getKey()}/purchasing/returns/create?purchase_invoice_id={$invoice->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/ReturnForm')
+            ->where('invoice.supplier.name', $supplier->name)
+            ->where('invoice.lines.0.product.sku', $product->sku)
+            ->where('returnable.'.$product->getKey().':0', '10.000'));
+
+    post("/businesses/{$business->getKey()}/purchasing/returns?purchase_invoice_id={$invoice->getKey()}", [
+        'supplier_id' => $supplier->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'disposition' => 'restock',
+        'lines' => [[
+            'purchase_invoice_line_id' => $line->getKey(),
+            'product_id' => $product->getKey(),
+            'variant_id' => null,
+            'unit_id' => null,
+            'unit_quantity' => '4',
+        ]],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $return = PurchaseReturn::query()->latest('id')->firstOrFail();
+
+    // A draft does not consume the returnable pool, so the edit
+    // form still shows the full limit and the invoice lines.
+    get("/businesses/{$business->getKey()}/purchasing/returns/{$return->getKey()}/edit")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/ReturnForm')
+            ->where('invoice.document_number', $invoice->document_number)
+            ->where('returnable.'.$product->getKey().':0', '10.000'));
+});
+
+it('shows the variant name on the return form (variant column is name, not name_ar)', function () {
+    [$business, $owner, $warehouse] = purchaseReturnBusiness();
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+    $product = createProduct(['business_id' => $business->getKey()]);
+    $variant = ProductVariant::factory()->create([
+        'product_id' => $product->getKey(),
+        'name' => 'أزرق',
+        'sku' => 'V-BLUE',
+    ]);
+
+    $invoice = app(CreatePurchaseInvoiceAction::class)($business, [
+        'supplier_id' => $supplier->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'branch_id' => null,
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'variant_id' => $variant->getKey(),
+            'unit_id' => null,
+            'unit_quantity' => '10',
+            'unit_cost' => '25',
+        ]],
+    ], $owner);
+    $invoice = app(PostPurchaseInvoiceAction::class)($business, $invoice->fresh(), 'purchase-return-variant-'.$invoice->getKey(), $owner);
+
+    get("/businesses/{$business->getKey()}/purchasing/returns/create?purchase_invoice_id={$invoice->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/ReturnForm')
+            ->where('invoice.lines.0.variant.name', 'أزرق'));
 });

@@ -98,23 +98,44 @@ final class LandedCostDocumentController extends Controller
             ])
             ->all();
 
+        // Each receipt carries its goods supplier (the linked
+        // invoice's, else the order's) so the form can filter
+        // by the chosen supplier, plus the line weight/volume
+        // and invoice rate the allocation preview needs to
+        // mirror LandedCostAllocator's bases.
         $receipts = PurchaseReceipt::query()
             ->where('business_id', $businessModel->getKey())
             ->where('status', PurchaseReceipt::STATUS_POSTED)
-            ->with(['lines.product', 'invoice'])
+            ->with([
+                'lines.product:id,name_ar,sku,weight_kg,volume_m3',
+                'invoice:id,document_number,currency,supplier_id,exchange_rate',
+                'invoice.supplier:id,name',
+                'order:id,supplier_id',
+                'order.supplier:id,name',
+            ])
             ->orderByDesc('id')
             ->get()
             ->map(fn (PurchaseReceipt $receipt): array => [
                 'id' => $receipt->getKey(),
                 'document_number' => $receipt->document_number,
                 'invoice_number' => $receipt->invoice?->document_number,
+                'supplier_id' => $receipt->invoice !== null
+                    ? (int) $receipt->invoice->supplier_id
+                    : ($receipt->order !== null ? (int) $receipt->order->supplier_id : null),
+                'supplier_name' => $receipt->invoice !== null
+                    ? $receipt->invoice->supplier->name
+                    : $receipt->order?->supplier->name,
                 'currency' => $receipt->invoice !== null ? $receipt->invoice->currency : $businessModel->base_currency,
+                'exchange_rate' => $receipt->invoice !== null ? (string) $receipt->invoice->exchange_rate : '1',
                 'received_at' => $receipt->received_at->format('Y-m-d'),
                 'lines' => $receipt->lines->map(fn ($line): array => [
                     'id' => $line->getKey(),
                     'product_name' => $line->product->name_ar,
+                    'sku' => $line->product->sku,
                     'base_quantity' => (string) $line->base_quantity,
                     'unit_cost' => (string) $line->unit_cost,
+                    'weight_kg' => (string) $line->product->weight_kg,
+                    'volume_m3' => (string) $line->product->volume_m3,
                 ])->all(),
             ])
             ->all();
@@ -145,7 +166,7 @@ final class LandedCostDocumentController extends Controller
 
         return redirect()
             ->route('businesses.landed-cost.show', ['business' => $businessModel->getKey(), 'document' => $document->getKey()])
-            ->with('success', trans('landed_cost.created'));
+            ->with('success', trans('landed_cost.created_message'));
     }
 
     public function show(int $business, LandedCostDocument $document): Response
@@ -186,6 +207,7 @@ final class LandedCostDocumentController extends Controller
                 'total_amount' => (string) $document->total_amount,
                 'status' => $document->status,
                 'posted_at' => $document->posted_at?->format('Y-m-d'),
+                'created_at' => $document->created_at->toDateString(),
                 'notes' => $document->notes,
                 'components' => $document->components->map(fn ($component): array => [
                     'component_type' => $component->component_type,
@@ -221,7 +243,7 @@ final class LandedCostDocumentController extends Controller
 
         return redirect()
             ->route('businesses.landed-cost.show', ['business' => $businessModel->getKey(), 'document' => $document->getKey()])
-            ->with('success', trans('landed_cost.posted'));
+            ->with('success', trans('landed_cost.posted_message'));
     }
 
     public function cancel(int $business, LandedCostDocument $document): RedirectResponse
@@ -237,6 +259,6 @@ final class LandedCostDocumentController extends Controller
 
         return redirect()
             ->route('businesses.landed-cost.show', ['business' => $businessModel->getKey(), 'document' => $document->getKey()])
-            ->with('success', trans('landed_cost.cancelled'));
+            ->with('success', trans('landed_cost.cancelled_message'));
     }
 }

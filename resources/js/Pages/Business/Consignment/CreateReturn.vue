@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 interface Supplier {
@@ -17,6 +17,8 @@ interface Warehouse {
 interface Lot {
     id: number;
     product_name: string;
+    sku: string;
+    agreed_unit_cost: string;
     receipt_number: string;
     supplier_id: number;
     warehouse_id: number;
@@ -48,13 +50,41 @@ const warehouses = computed(() =>
         : props.warehouses.filter((w) => w.supplier_id === form.supplier_id),
 );
 
-const lots = computed(() =>
-    props.lots.filter(
+const lotSearch = ref("");
+
+const lots = computed(() => {
+    const query = lotSearch.value.trim().toLowerCase();
+    return props.lots.filter(
         (lot) =>
             (form.supplier_id === null || lot.supplier_id === form.supplier_id) &&
-            (form.warehouse_id === null || lot.warehouse_id === form.warehouse_id),
-    ),
-);
+            (form.warehouse_id === null || lot.warehouse_id === form.warehouse_id) &&
+            (query === "" ||
+                lot.product_name.toLowerCase().includes(query) ||
+                lot.sku.toLowerCase().includes(query) ||
+                lot.receipt_number.toLowerCase().includes(query)),
+    );
+});
+
+function fieldError(key: string): string | undefined {
+    return (form.errors as Record<string, string | undefined>)[key];
+}
+
+function lineError(index: number, field: string): string | undefined {
+    return fieldError(`lines.${index}.${field}`);
+}
+
+function lineTotal(line: Line): number {
+    const lot = props.lots.find((row) => row.id === line.consignment_receipt_line_id);
+    return Number(line.quantity || 0) * Number(lot?.agreed_unit_cost || 0);
+}
+
+const totalValue = computed(() => form.lines.reduce((sum, line) => sum + lineTotal(line), 0));
+
+function removeLine(index: number): void {
+    if (form.lines.length > 1) {
+        form.lines.splice(index, 1);
+    }
+}
 
 function addLine(): void {
     form.lines.push({ consignment_receipt_line_id: null, quantity: "" });
@@ -125,6 +155,10 @@ function submit(): void {
                     />
                 </label>
 
+                <p v-if="form.errors.reason" class="text-sm text-red-600">
+                    {{ form.errors.reason }}
+                </p>
+
                 <div class="rounded-lg border border-slate-200 p-3">
                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-base font-semibold">{{ $t("consignment.lines") }}</h2>
@@ -136,6 +170,15 @@ function submit(): void {
                             {{ $t("consignment.add_line") }}
                         </button>
                     </div>
+                    <label class="mb-3 block text-sm font-medium text-slate-700">
+                        {{ $t("consignment.lot") }}
+                        <input
+                            v-model="lotSearch"
+                            type="search"
+                            :placeholder="$t('consignment.lot_search')"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
                     <div
                         v-for="(line, index) in form.lines"
                         :key="index"
@@ -149,9 +192,9 @@ function submit(): void {
                             >
                                 <option :value="null">—</option>
                                 <option v-for="lot in lots" :key="lot.id" :value="lot.id">
-                                    {{ lot.product_name }} — {{ lot.receipt_number }} ({{
-                                        lot.quantity_remaining
-                                    }})
+                                    {{ lot.product_name }} ({{ lot.sku }}) —
+                                    {{ lot.receipt_number }} ({{ lot.quantity_remaining }} ×
+                                    {{ lot.agreed_unit_cost }})
                                 </option>
                             </select>
                         </label>
@@ -165,7 +208,34 @@ function submit(): void {
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </label>
+                        <p
+                            v-if="lineError(index, 'consignment_receipt_line_id')"
+                            class="text-sm text-red-600"
+                        >
+                            {{ lineError(index, "consignment_receipt_line_id") }}
+                        </p>
+                        <p v-if="lineError(index, 'quantity')" class="text-sm text-red-600">
+                            {{ lineError(index, "quantity") }}
+                        </p>
+                        <div class="flex items-center justify-between gap-2 text-sm sm:col-span-2">
+                            <span>
+                                {{ $t("consignment.line_total") }}:
+                                <strong>{{ lineTotal(line).toFixed(4) }}</strong>
+                            </span>
+                            <button
+                                v-if="form.lines.length > 1"
+                                type="button"
+                                class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                @click="removeLine(index)"
+                            >
+                                {{ $t("consignment.remove_line") }}
+                            </button>
+                        </div>
                     </div>
+                    <p class="text-sm">
+                        {{ $t("consignment.total_value") }}:
+                        <strong>{{ totalValue.toFixed(4) }}</strong>
+                    </p>
                     <p v-if="form.errors.lines" class="text-sm text-red-600">
                         {{ form.errors.lines }}
                     </p>

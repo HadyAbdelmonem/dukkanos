@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Actions\CreatePurchaseReturnAction;
@@ -98,7 +99,7 @@ final class PurchaseReturnsController
         if (is_numeric($request->query('purchase_invoice_id'))) {
             $invoice = PurchaseInvoice::query()
                 ->where('business_id', $businessModel->getKey())
-                ->with(['lines.product:id,name_ar,sku', 'lines.variant:id,name_ar', 'lines.unit:id,name_ar'])
+                ->with(['supplier:id,name', 'lines.product:id,name_ar,sku', 'lines.variant:id,name', 'lines.unit:id,name_ar'])
                 ->findOrFail((int) $request->query('purchase_invoice_id'));
         }
 
@@ -109,6 +110,7 @@ final class PurchaseReturnsController
             'returnable' => $invoice !== null
                 ? array_map(fn ($value): string => (string) $value, app(PurchaseReturnLineBuilder::class)->returnableByKey($invoice))
                 : [],
+            'stock' => [],
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name')
@@ -168,7 +170,7 @@ final class PurchaseReturnsController
             'warehouse:id,name',
             'quarantineWarehouse:id,name',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
         ]);
 
@@ -192,16 +194,40 @@ final class PurchaseReturnsController
         }
 
         $returnModel->load([
+            'supplier:id,name',
+            'invoice.supplier:id,name',
+            'invoice.lines.product:id,name_ar,sku',
+            'invoice.lines.variant:id,name',
+            'invoice.lines.unit:id,name_ar',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
         ]);
+
+        // A draft return does not consume the
+        // returnable pool (only posted returns
+        // do), so the cap shown while editing is
+        // the returnable as it stands. For a
+        // no-invoice return the cap is the
+        // on-hand balance per stored line.
+        $stock = [];
+
+        foreach ($returnModel->lines as $line) {
+            $key = $line->product_id.':'.($line->variant_id ?? 0);
+            $stock[$key] = (string) StockBalance::balanceFor(
+                $businessModel->getKey(), (int) $returnModel->warehouse_id,
+                (int) $line->product_id, $line->variant_id !== null ? (int) $line->variant_id : null,
+            )->on_hand;
+        }
 
         return Inertia::render('Business/Purchasing/ReturnForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'purchaseReturn' => $returnModel,
             'invoice' => $returnModel->invoice,
-            'returnable' => [],
+            'returnable' => $returnModel->invoice !== null
+                ? array_map(fn ($value): string => (string) $value, app(PurchaseReturnLineBuilder::class)->returnableByKey($returnModel->invoice))
+                : [],
+            'stock' => $stock,
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name')

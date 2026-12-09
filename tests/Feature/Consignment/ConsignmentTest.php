@@ -441,3 +441,60 @@ test('the consignment reports show the stock and the amounts due', function (): 
         ->and($due['rows'][0]['outstanding'])->toBe('60.0000')
         ->and($due['totals']['outstanding'])->toBe('60.0000');
 });
+
+test('batch D: index and show pages carry total value, sku and dates, lookup finds by sku, print renders', function (): void {
+    [$business, $owner, $product, $piece, $branch, $supplier, $warehouse, $customer] = cnsBusiness();
+
+    $receipt = cnsReceipt($business, $supplier, $warehouse, $product, $piece);
+    $lot = $receipt->lines()->firstOrFail();
+
+    postJson("/businesses/{$business->getKey()}/consignment/returns", [
+        'supplier_id' => (int) $supplier->getKey(),
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'reason' => 'Unsold',
+        'lines' => [[
+            'consignment_receipt_line_id' => (int) $lot->getKey(),
+            'quantity' => '4',
+        ]],
+    ])->assertRedirect();
+    $returnId = (int) ConsignmentReturn::query()->where('business_id', $business->getKey())->latest('id')->firstOrFail()->getKey();
+
+    // 10 pieces at 6.0000 = 60.0000; the return is 4 at 6.0000.
+    get("/businesses/{$business->getKey()}/consignment")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Consignment/Index')
+            ->where('receipts.data.0.total_value', '60.0000')
+            ->where('receipts.data.0.created_at', '2026-12-05')
+            ->where('returns.data.0.total_value', '24.0000')
+            ->where('stock.0.sku', $product->sku));
+
+    get("/businesses/{$business->getKey()}/consignment/receipts/{$receipt->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Consignment/ShowReceipt')
+            ->where('receipt.total_value', '60.0000')
+            ->where('receipt.created_at', '2026-12-05')
+            ->where('receipt.lines.0.sku', $product->sku)
+            ->where('receipt.lines.0.line_total', '60.0000'));
+
+    get("/businesses/{$business->getKey()}/consignment/returns/{$returnId}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Consignment/ShowReturn')
+            ->where('return.total_value', '24.0000')
+            ->where('return.lines.0.sku', $product->sku)
+            ->where('return.lines.0.agreed_unit_cost', '6.0000')
+            ->where('return.lines.0.line_total', '24.0000'));
+
+    get("/businesses/{$business->getKey()}/consignment/product-lookup?q={$product->sku}")
+        ->assertOk()
+        ->assertJsonPath('products.0.id', (int) $product->getKey())
+        ->assertJsonPath('products.0.sku', $product->sku);
+
+    get("/businesses/{$business->getKey()}/consignment/receipts/{$receipt->getKey()}/print")
+        ->assertOk()
+        ->assertSee($receipt->document_number)
+        ->assertSee('60.0000');
+
+    get("/businesses/{$business->getKey()}/consignment/returns/{$returnId}/print")
+        ->assertOk()
+        ->assertSee('24.0000');
+});

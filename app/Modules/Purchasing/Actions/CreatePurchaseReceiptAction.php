@@ -31,7 +31,7 @@ use Illuminate\Validation\ValidationException;
  * that exceeds the remaining-to-receive
  * quantity refuses.
  *
- * @param  array{notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>}  $data
+ * @param  array{notes?: string|null, receipt_date?: string|null, supplier_delivery_note_number?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>}  $data
  */
 final class CreatePurchaseReceiptAction extends Action
 {
@@ -43,7 +43,7 @@ final class CreatePurchaseReceiptAction extends Action
     {
         /** @var Business $business */
         /** @var PurchaseOrder $order */
-        /** @var array{notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>} $data */
+        /** @var array{notes?: string|null, receipt_date?: string|null, supplier_delivery_note_number?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>} $data */
         /** @var User $actor */
         [$business, $order, $data, $actor] = $args;
 
@@ -138,6 +138,8 @@ final class CreatePurchaseReceiptAction extends Action
                 'document_number' => $documentNumber,
                 'status' => PurchaseReceipt::STATUS_DRAFT,
                 'received_at' => now(),
+                'receipt_date' => $data['receipt_date'] ?? null,
+                'supplier_delivery_note_number' => $data['supplier_delivery_note_number'] ?? null,
                 'created_by' => $actor->getKey(),
                 'notes' => $data['notes'] ?? null,
             ]);

@@ -110,6 +110,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.orders.store');
     Route::get('/businesses/{business}/purchasing/orders/{order}', [PurchaseOrdersController::class, 'show'])
         ->name('businesses.purchasing.orders.show');
+    Route::get('/businesses/{business}/purchasing/orders/{order}/print', [PurchaseOrdersController::class, 'print'])
+        ->name('businesses.purchasing.orders.print');
     Route::get('/businesses/{business}/purchasing/orders/{order}/edit', [PurchaseOrdersController::class, 'edit'])
         ->name('businesses.purchasing.orders.edit');
     Route::put('/businesses/{business}/purchasing/orders/{order}', [PurchaseOrdersController::class, 'update'])

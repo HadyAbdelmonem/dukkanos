@@ -36,7 +36,13 @@ use Inertia\Response;
  * resolve / close). The invoice id comes
  * from the query string on create; the
  * invoice's lines are the only lines an
- * RMA may claim.
+ * RMA may claim. Creating directly from
+ * the list (no invoice in the URL) shows
+ * an invoice picker first: posted
+ * invoices, filterable by supplier and
+ * searchable by document number, and
+ * picking one reloads the form with that
+ * invoice's lines.
  */
 final class SupplierRmasController
 {
@@ -116,6 +122,11 @@ final class SupplierRmasController
         return Inertia::render('Business/Purchasing/RmaForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => $invoice !== null ? $this->invoiceShape($invoice) : null,
+            'pickerInvoices' => $invoice === null ? $this->pickerInvoices($businessModel, $request) : [],
+            'pickerFilters' => [
+                'supplier_id' => $request->query('picker_supplier_id'),
+                'search' => $request->query('picker_search'),
+            ],
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name')
@@ -264,6 +275,7 @@ final class SupplierRmasController
                 'reason' => $rmaModel->reason,
                 'customer_return_reference' => $rmaModel->customer_return_reference,
                 'warranty_until' => $rmaModel->warranty_until !== null ? $rmaModel->warranty_until->toDateString() : null,
+                'supplier_id' => $rmaModel->supplier_id,
                 'warehouse_id' => $rmaModel->warehouse_id,
                 'lines' => $rmaModel->lines->map(fn ($line): array => [
                     'purchase_invoice_line_id' => $line->purchase_invoice_line_id,
@@ -274,6 +286,8 @@ final class SupplierRmasController
                 ])->all(),
             ],
             'invoice' => $invoice !== null ? $this->invoiceShape($invoice) : null,
+            'pickerInvoices' => [],
+            'pickerFilters' => ['supplier_id' => null, 'search' => null],
             'suppliers' => Supplier::query()
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name')
@@ -426,20 +440,57 @@ final class SupplierRmasController
             ->findOrFail((int) $request->query('purchase_invoice_id'));
     }
 
-    /** @return array{id: int, document_number: string, supplier_id: int, lines: list<array{id: int, product_id: int, product_name: string, unit_id: int|null, unit_quantity: string, cost_snapshot: string, base_quantity: string}>} */
+    /**
+     * The invoice picker behind a direct RMA
+     * create: the latest posted purchase
+     * invoices (an RMA may only claim a
+     * posted invoice's lines), narrowed by
+     * the chosen supplier and/or a document
+     * number search.
+     *
+     * @return list<array{id: int, document_number: string, supplier_id: int, supplier_name: string, total_amount: string, posted_at: string|null}>
+     */
+    private function pickerInvoices(Business $business, Request $request): array
+    {
+        return PurchaseInvoice::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', PurchaseInvoice::STATUS_POSTED)
+            ->when(is_numeric($request->query('picker_supplier_id')), fn ($query) => $query->where('supplier_id', (int) $request->query('picker_supplier_id')))
+            ->when($request->query('picker_search'), fn ($query, $search) => $query->where(fn ($inner) => $inner
+                ->where('document_number', 'like', '%'.$search.'%')
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', '%'.$search.'%'))))
+            ->with('supplier:id,name')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (PurchaseInvoice $invoice): array => [
+                'id' => (int) $invoice->getKey(),
+                'document_number' => $invoice->document_number,
+                'supplier_id' => (int) $invoice->supplier_id,
+                'supplier_name' => $invoice->supplier !== null ? $invoice->supplier->name : '',
+                'total_amount' => (string) $invoice->total_amount,
+                'posted_at' => $invoice->posted_at !== null ? $invoice->posted_at->toDateString() : null,
+            ])
+            ->all();
+    }
+
+    /** @return array{id: int, document_number: string, supplier_id: int, supplier_name: string, lines: list<array{id: int, product_id: int, product_name: string, sku: string, unit_id: int|null, unit_name: string|null, unit_quantity: string, cost_snapshot: string, base_quantity: string}>} */
     private function invoiceShape(PurchaseInvoice $invoice): array
     {
-        $invoice->load(['lines.product:id,name_ar,sku', 'lines.unit:id,name_ar']);
+        $invoice->load(['supplier:id,name', 'lines.product:id,name_ar,sku', 'lines.unit:id,name_ar']);
 
         return [
             'id' => (int) $invoice->getKey(),
             'document_number' => $invoice->document_number,
             'supplier_id' => (int) $invoice->supplier_id,
+            'supplier_name' => $invoice->supplier !== null ? $invoice->supplier->name : '',
             'lines' => $invoice->lines->map(fn ($line): array => [
                 'id' => (int) $line->getKey(),
                 'product_id' => (int) $line->product_id,
                 'product_name' => $line->product !== null ? $line->product->name_ar : '',
+                'sku' => $line->product !== null ? (string) $line->product->sku : '',
                 'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
+                'unit_name' => $line->unit !== null ? $line->unit->name_ar : null,
                 'unit_quantity' => (string) $line->unit_quantity,
                 'cost_snapshot' => (string) $line->cost_snapshot,
                 'base_quantity' => (string) $line->base_quantity,

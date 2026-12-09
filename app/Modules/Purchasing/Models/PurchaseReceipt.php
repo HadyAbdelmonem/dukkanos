@@ -34,10 +34,12 @@ use Illuminate\Support\Carbon;
  * @property string $document_number
  * @property string $status
  * @property Carbon $received_at
+ * @property Carbon|null $receipt_date
+ * @property string|null $supplier_delivery_note_number
  * @property int|null $created_by
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'purchase_invoice_id', 'purchase_order_id', 'warehouse_id', 'document_number', 'status', 'received_at', 'created_by', 'notes'])]
+#[Fillable(['business_id', 'purchase_invoice_id', 'purchase_order_id', 'warehouse_id', 'document_number', 'status', 'received_at', 'receipt_date', 'supplier_delivery_note_number', 'created_by', 'notes'])]
 final class PurchaseReceipt extends Model
 {
     use BelongsToBusiness;
@@ -58,6 +60,7 @@ final class PurchaseReceipt extends Model
     {
         return [
             'received_at' => 'datetime',
+            'receipt_date' => 'date:Y-m-d',
         ];
     }
 

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import { dateOnly } from "../../../Components/Sales/salesFormat";
 
 // Supplier RMA show page (F7.7): the
 // lines, the lifecycle buttons (log /
@@ -43,22 +46,36 @@ const props = defineProps<{
 }>();
 
 const resolveForm = useForm({ outcome: "replaced", disposition: "write_off" });
+const actionForm = useForm({});
+const pendingConfirm = ref<"log" | "send" | "resolve" | "close" | "delete" | number | null>(null);
 
-function log(): void {
-    useForm({}).post(`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/log`);
+function confirmPending(): void {
+    const action = pendingConfirm.value;
+    pendingConfirm.value = null;
+    if (action === "resolve") {
+        resolveForm.post(
+            `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/resolve`,
+        );
+    } else if (action === "delete") {
+        actionForm.delete(`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}`);
+    } else if (typeof action === "number") {
+        actionForm.delete(
+            `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/attachments/${action}`,
+        );
+    } else if (action !== null) {
+        actionForm.post(
+            `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/${action}`,
+        );
+    }
 }
 
-function send(): void {
-    useForm({}).post(`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/send`);
-}
-
-function resolve(): void {
-    resolveForm.post(`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/resolve`);
-}
-
-function close(): void {
-    useForm({}).post(`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/close`);
-}
+const confirmCopy = {
+    log: ["confirm_log_rma_title", "confirm_log_rma_message", "log"],
+    send: ["confirm_send_rma_title", "confirm_send_rma_message", "send"],
+    resolve: ["confirm_resolve_rma_title", "confirm_resolve_rma_message", "resolve"],
+    close: ["confirm_close_rma_title", "confirm_close_rma_message", "close"],
+    delete: ["confirm_delete_rma_title", "confirm_delete_rma_message", null],
+} as const;
 
 const uploadForm = useForm({
     file: null as File | null,
@@ -68,12 +85,6 @@ function upload(): void {
     uploadForm.post(
         `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/attachments`,
         { forceFormData: true },
-    );
-}
-
-function deleteAttachment(attachmentId: number): void {
-    useForm({}).delete(
-        `/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/attachments/${attachmentId}`,
     );
 }
 </script>
@@ -145,6 +156,30 @@ function deleteAttachment(attachmentId: number): void {
                     <dd v-if="props.rma.rejected_disposition" class="font-medium text-slate-900">
                         {{ $t(`purchasing.${props.rma.rejected_disposition}`) }}
                     </dd>
+                    <dt v-if="props.rma.logged_at" class="text-slate-500">
+                        {{ $t("purchasing.logged") }}
+                    </dt>
+                    <dd v-if="props.rma.logged_at" class="font-medium text-slate-900">
+                        {{ dateOnly(props.rma.logged_at) }}
+                    </dd>
+                    <dt v-if="props.rma.sent_at" class="text-slate-500">
+                        {{ $t("purchasing.sent") }}
+                    </dt>
+                    <dd v-if="props.rma.sent_at" class="font-medium text-slate-900">
+                        {{ dateOnly(props.rma.sent_at) }}
+                    </dd>
+                    <dt v-if="props.rma.resolved_at" class="text-slate-500">
+                        {{ $t("purchasing.resolve") }}
+                    </dt>
+                    <dd v-if="props.rma.resolved_at" class="font-medium text-slate-900">
+                        {{ dateOnly(props.rma.resolved_at) }}
+                    </dd>
+                    <dt v-if="props.rma.closed_at" class="text-slate-500">
+                        {{ $t("purchasing.closed") }}
+                    </dt>
+                    <dd v-if="props.rma.closed_at" class="font-medium text-slate-900">
+                        {{ dateOnly(props.rma.closed_at) }}
+                    </dd>
                 </dl>
             </div>
 
@@ -177,7 +212,12 @@ function deleteAttachment(attachmentId: number): void {
                                 :key="line.id"
                                 class="border-t border-slate-200"
                             >
-                                <td class="px-4 py-2">{{ line.product?.name_ar ?? "—" }}</td>
+                                <td class="px-4 py-2">
+                                    {{ line.product?.name_ar ?? "—" }}
+                                    <span v-if="line.product?.sku" class="text-xs text-slate-500">
+                                        ({{ line.product.sku }})
+                                    </span>
+                                </td>
                                 <td class="px-4 py-2">{{ line.unit_quantity }}</td>
                                 <td class="px-4 py-2">{{ line.cost_snapshot }}</td>
                                 <td class="px-4 py-2">{{ line.defect_description ?? "—" }}</td>
@@ -204,7 +244,7 @@ function deleteAttachment(attachmentId: number): void {
                             v-if="props.canDelete"
                             type="button"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
-                            @click="deleteAttachment(attachment.id)"
+                            @click="pendingConfirm = attachment.id"
                         >
                             {{ $t("app.delete") }}
                         </button>
@@ -236,11 +276,26 @@ function deleteAttachment(attachmentId: number): void {
             </form>
 
             <div v-if="props.canManage" class="flex flex-wrap gap-2">
+                <a
+                    v-if="props.rma.status === 'draft'"
+                    :href="`/businesses/${props.business.id}/purchasing/rmas/${props.rma.id}/edit`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("app.edit") }}
+                </a>
+                <button
+                    v-if="props.rma.status === 'draft'"
+                    type="button"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                    @click="pendingConfirm = 'delete'"
+                >
+                    {{ $t("app.delete") }}
+                </button>
                 <button
                     v-if="props.rma.status === 'draft'"
                     type="button"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    @click="log"
+                    @click="pendingConfirm = 'log'"
                 >
                     {{ $t("purchasing.log") }}
                 </button>
@@ -248,14 +303,14 @@ function deleteAttachment(attachmentId: number): void {
                     v-if="props.rma.status === 'logged'"
                     type="button"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    @click="send"
+                    @click="pendingConfirm = 'send'"
                 >
                     {{ $t("purchasing.send") }}
                 </button>
                 <form
                     v-if="props.rma.status === 'sent'"
                     class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
-                    @submit.prevent="resolve"
+                    @submit.prevent="pendingConfirm = 'resolve'"
                 >
                     <div>
                         <label class="block text-sm font-medium text-slate-700">
@@ -299,11 +354,38 @@ function deleteAttachment(attachmentId: number): void {
                     "
                     type="button"
                     class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    @click="close"
+                    @click="pendingConfirm = 'close'"
                 >
                     {{ $t("purchasing.close") }}
                 </button>
             </div>
+
+            <ConfirmDialog
+                :open="pendingConfirm !== null"
+                :title="
+                    typeof pendingConfirm === 'number'
+                        ? $t('purchasing.confirm_delete_attachment_title')
+                        : pendingConfirm !== null
+                          ? $t(`purchasing.${confirmCopy[pendingConfirm][0]}`)
+                          : ''
+                "
+                :message="
+                    typeof pendingConfirm === 'number'
+                        ? $t('purchasing.confirm_delete_attachment_message')
+                        : pendingConfirm !== null
+                          ? $t(`purchasing.${confirmCopy[pendingConfirm][1]}`)
+                          : ''
+                "
+                :confirm-label="
+                    typeof pendingConfirm === 'number' ||
+                    pendingConfirm === 'delete' ||
+                    pendingConfirm === null
+                        ? $t('app.delete')
+                        : $t(`purchasing.${confirmCopy[pendingConfirm][2]}`)
+                "
+                @confirm="confirmPending"
+                @cancel="pendingConfirm = null"
+            />
         </div>
     </AppLayout>
 </template>

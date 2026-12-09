@@ -128,6 +128,7 @@ final class ConvertPurchaseOrderAction extends Action
             'warehouse_id' => (int) $order->warehouse_id,
             'branch_id' => $order->branch_id !== null ? (int) $order->branch_id : null,
             'purchase_order_id' => (int) $order->getKey(),
+            'currency' => $order->currency,
             'notes' => $order->notes,
             'lines' => $lines,
         ], $actor);

@@ -10,12 +10,16 @@ use Illuminate\Support\Facades\Route;
 // invoice (D3/D6).
 Route::get('/businesses/{business}/consignment', [ConsignmentController::class, 'index'])
     ->name('businesses.consignment.index');
+Route::get('/businesses/{business}/consignment/product-lookup', [ConsignmentController::class, 'productLookup'])
+    ->name('businesses.consignment.product-lookup');
 Route::get('/businesses/{business}/consignment/receipts/create', [ConsignmentController::class, 'createReceipt'])
     ->name('businesses.consignment.receipts.create');
 Route::post('/businesses/{business}/consignment/receipts', [ConsignmentController::class, 'storeReceipt'])
     ->name('businesses.consignment.receipts.store');
 Route::get('/businesses/{business}/consignment/receipts/{receipt}', [ConsignmentController::class, 'showReceipt'])
     ->name('businesses.consignment.receipts.show');
+Route::get('/businesses/{business}/consignment/receipts/{receipt}/print', [ConsignmentController::class, 'printReceipt'])
+    ->name('businesses.consignment.receipts.print');
 Route::post('/businesses/{business}/consignment/receipts/{receipt}/receive', [ConsignmentController::class, 'receiveReceipt'])
     ->name('businesses.consignment.receipts.receive');
 Route::get('/businesses/{business}/consignment/returns/create', [ConsignmentController::class, 'createReturn'])
@@ -24,5 +28,7 @@ Route::post('/businesses/{business}/consignment/returns', [ConsignmentController
     ->name('businesses.consignment.returns.store');
 Route::get('/businesses/{business}/consignment/returns/{return}', [ConsignmentController::class, 'showReturn'])
     ->name('businesses.consignment.returns.show');
+Route::get('/businesses/{business}/consignment/returns/{return}/print', [ConsignmentController::class, 'printReturn'])
+    ->name('businesses.consignment.returns.print');
 Route::post('/businesses/{business}/consignment/returns/{return}/post', [ConsignmentController::class, 'postReturn'])
     ->name('businesses.consignment.returns.post');

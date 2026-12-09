@@ -13,6 +13,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Catalog\Models\Unit;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockBalance;
@@ -408,4 +409,68 @@ it('prints labels from a posted receipt', function (): void {
 
     get("/businesses/{$business->getKey()}/catalog/labels/print?items[0][product_id]={$product->getKey()}&items[0][copies]=4")
         ->assertOk();
+});
+
+it('stores the receipt date and supplier delivery note, and edits them on the draft', function (): void {
+    [$business, $owner, $warehouse] = receiptBusiness();
+    $supplier = receiptSupplier($business);
+    $product = receiptProduct($business);
+
+    $order = receiptCreateOrder($business, $owner, $supplier->getKey(), $warehouse->getKey(), [
+        receiptOrderLine($product->getKey()),
+    ]);
+
+    // The create form carries the order's supplier/warehouse and
+    // the remaining quantity beside the entered one.
+    get("/businesses/{$business->getKey()}/purchasing/orders/{$order->getKey()}/receipts/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/ReceiptForm')
+            ->where('order.supplier.name', $supplier->name)
+            ->where('order.warehouse.name', $warehouse->name)
+            ->where('remaining.'.$product->getKey().':0', '10.000'));
+
+    $receipt = receiptCreate($business, $order, receiptPayload([
+        receiptLine($product->getKey(), ['unit_quantity' => '4']),
+    ], [
+        'receipt_date' => '2026-12-08',
+        'supplier_delivery_note_number' => 'DN-778',
+    ]));
+
+    expect($receipt->receipt_date?->toDateString())->toBe('2026-12-08')
+        ->and($receipt->supplier_delivery_note_number)->toBe('DN-778');
+
+    put("/businesses/{$business->getKey()}/purchasing/receipts/{$receipt->getKey()}", [
+        'receipt_date' => '2026-12-09',
+        'supplier_delivery_note_number' => null,
+        'lines' => [receiptLine($product->getKey(), ['unit_quantity' => '4'])],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($receipt->fresh()->receipt_date?->toDateString())->toBe('2026-12-09')
+        ->and($receipt->fresh()->supplier_delivery_note_number)->toBeNull();
+
+    // An invalid receipt date is refused with a field error.
+    post("/businesses/{$business->getKey()}/purchasing/orders/{$order->getKey()}/receipts", receiptPayload([
+        receiptLine($product->getKey(), ['unit_quantity' => '1']),
+    ], ['receipt_date' => 'not-a-date']))
+        ->assertSessionHasErrors('receipt_date');
+});
+
+it('shows the variant name on the receipt form (variant column is name, not name_ar)', function (): void {
+    [$business, $owner, $warehouse] = receiptBusiness();
+    $supplier = receiptSupplier($business);
+    $product = receiptProduct($business);
+    $variant = ProductVariant::factory()->create([
+        'product_id' => $product->getKey(),
+        'name' => 'أحمر',
+        'sku' => 'V-RED',
+    ]);
+
+    $order = receiptCreateOrder($business, $owner, $supplier->getKey(), $warehouse->getKey(), [
+        receiptOrderLine($product->getKey(), ['variant_id' => $variant->getKey()]),
+    ]);
+
+    get("/businesses/{$business->getKey()}/purchasing/orders/{$order->getKey()}/receipts/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/ReceiptForm')
+            ->where('order.lines.0.variant.name', 'أحمر'));
 });

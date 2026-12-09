@@ -15,6 +15,7 @@ use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\Unit;
+use App\Modules\Fx\Models\ExchangeRate;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
@@ -450,4 +451,122 @@ it('forbids approve and convert without purchase.manage', function (): void {
 
     orderPost($business, $order->getKey(), 'approve')->assertForbidden();
     orderPost($business, $order->getKey(), 'convert')->assertForbidden();
+});
+
+it('stores expected delivery date, payment terms and currency, defaulting currency to EGP', function (): void {
+    [$business, $owner, $warehouse] = orderBusiness();
+    $supplier = orderSupplier($business);
+    $product = orderProduct($business);
+
+    $order = createOrder($business, orderPayload($supplier->getKey(), $warehouse->getKey(), [
+        orderLine($product->getKey()),
+    ], [
+        'expected_delivery_date' => '2026-12-20',
+        'payment_terms' => '30 يوم من تاريخ الفاتورة',
+        'currency' => 'USD',
+    ]));
+
+    expect($order->expected_delivery_date?->toDateString())->toBe('2026-12-20')
+        ->and($order->payment_terms)->toBe('30 يوم من تاريخ الفاتورة')
+        ->and($order->currency)->toBe('USD');
+
+    $defaulted = createOrder($business, orderPayload($supplier->getKey(), $warehouse->getKey(), [
+        orderLine($product->getKey()),
+    ]));
+
+    expect($defaulted->currency)->toBe('EGP')
+        ->and($defaulted->expected_delivery_date)->toBeNull()
+        ->and($defaulted->payment_terms)->toBeNull();
+});
+
+it('refuses an unsupported currency and an invalid expected delivery date', function (): void {
+    [$business, $owner, $warehouse] = orderBusiness();
+    $supplier = orderSupplier($business);
+    $product = orderProduct($business);
+
+    post("/businesses/{$business->getKey()}/purchasing/orders", orderPayload(
+        $supplier->getKey(),
+        $warehouse->getKey(),
+        [orderLine($product->getKey())],
+        ['currency' => 'XXX', 'expected_delivery_date' => 'not-a-date'],
+    ))->assertSessionHasErrors(['currency', 'expected_delivery_date']);
+});
+
+it('updates the delivery terms on a draft order and carries currency into the converted invoice', function (): void {
+    [$business, $owner, $warehouse] = orderBusiness();
+    $supplier = orderSupplier($business);
+    $product = orderProduct($business);
+
+    ExchangeRate::create([
+        'business_id' => $business->getKey(),
+        'currency' => 'USD',
+        'rate' => '50',
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+        'is_active' => true,
+    ]);
+
+    $draft = PurchaseOrder::factory()->create([
+        'business_id' => $business->getKey(),
+        'supplier_id' => $supplier->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'document_number' => 'PO-BATCH-B-1',
+        'status' => PurchaseOrder::STATUS_DRAFT,
+        'created_by' => $owner->getKey(),
+    ]);
+    PurchaseOrderLine::factory()->create([
+        'purchase_order_id' => $draft->getKey(),
+        'product_id' => $product->getKey(),
+    ]);
+
+    put("/businesses/{$business->getKey()}/purchasing/orders/{$draft->getKey()}", [
+        'supplier_id' => $supplier->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'expected_delivery_date' => '2026-12-25',
+        'payment_terms' => 'عند الاستلام',
+        'currency' => 'USD',
+        'lines' => [orderLine($product->getKey())],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($draft->fresh()->expected_delivery_date?->toDateString())->toBe('2026-12-25')
+        ->and($draft->fresh()->payment_terms)->toBe('عند الاستلام')
+        ->and($draft->fresh()->currency)->toBe('USD');
+
+    $order = createOrder($business, orderPayload($supplier->getKey(), $warehouse->getKey(), [
+        orderLine($product->getKey()),
+    ], ['currency' => 'USD']));
+
+    orderPost($business, $order->getKey(), 'convert')->assertRedirect()->assertSessionHasNoErrors();
+
+    $invoice = PurchaseInvoice::query()->latest('id')->firstOrFail();
+
+    expect($invoice->currency)->toBe('USD');
+});
+
+it('shows received and remaining per line and renders the print view', function (): void {
+    [$business, $owner, $warehouse] = orderBusiness();
+    $supplier = orderSupplier($business);
+    $product = orderProduct($business);
+
+    $order = createOrder($business, orderPayload($supplier->getKey(), $warehouse->getKey(), [
+        orderLine($product->getKey(), ['unit_quantity' => '10']),
+    ], [
+        'expected_delivery_date' => '2026-12-20',
+        'payment_terms' => '30 يوم',
+    ]));
+    $lineId = $order->lines->firstOrFail()->getKey();
+
+    \Pest\Laravel\get("/businesses/{$business->getKey()}/purchasing/orders/{$order->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('order.expected_delivery_date', '2026-12-20')
+            ->where('order.payment_terms', '30 يوم')
+            ->where('order.currency', 'EGP')
+            ->where("lineProgress.{$lineId}.received_quantity", '0.000')
+            ->where("lineProgress.{$lineId}.remaining_quantity", '10.000'));
+
+    \Pest\Laravel\get("/businesses/{$business->getKey()}/purchasing/orders/{$order->getKey()}/print")
+        ->assertOk()
+        ->assertSee($order->document_number)
+        ->assertSee('30 يوم');
 });

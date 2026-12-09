@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 
 // Purchase return show page (F7.5): the
 // lines with their quantities and the
@@ -24,7 +26,7 @@ const props = defineProps<{
         lines: {
             id: number;
             product: { id: number; name_ar: string; sku: string } | null;
-            variant: { id: number; name_ar: string } | null;
+            variant: { id: number; name: string } | null;
             unit: { id: number; name_ar: string } | null;
             unit_quantity: string;
             base_quantity: string;
@@ -36,19 +38,21 @@ const props = defineProps<{
     canManage: boolean;
 }>();
 
-const postForm = useForm({});
-const deleteForm = useForm({});
+const actionForm = useForm({});
+const pendingConfirm = ref<"post" | "delete" | null>(null);
 
-function post(): void {
-    postForm.post(
-        `/businesses/${props.business.id}/purchasing/returns/${props.purchaseReturn.id}/post`,
-    );
-}
-
-function destroy(): void {
-    deleteForm.delete(
-        `/businesses/${props.business.id}/purchasing/returns/${props.purchaseReturn.id}`,
-    );
+function confirmPending(): void {
+    const action = pendingConfirm.value;
+    pendingConfirm.value = null;
+    if (action === "post") {
+        actionForm.post(
+            `/businesses/${props.business.id}/purchasing/returns/${props.purchaseReturn.id}/post`,
+        );
+    } else if (action === "delete") {
+        actionForm.delete(
+            `/businesses/${props.business.id}/purchasing/returns/${props.purchaseReturn.id}`,
+        );
+    }
 }
 </script>
 
@@ -122,8 +126,8 @@ function destroy(): void {
                         v-if="props.purchaseReturn.status === 'draft'"
                         type="button"
                         class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                        :disabled="postForm.processing"
-                        @click="post"
+                        :disabled="actionForm.processing"
+                        @click="pendingConfirm = 'post'"
                     >
                         {{ $t("purchasing.post_return") }}
                     </button>
@@ -131,8 +135,8 @@ function destroy(): void {
                         v-if="props.purchaseReturn.status === 'draft'"
                         type="button"
                         class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                        :disabled="deleteForm.processing"
-                        @click="destroy"
+                        :disabled="actionForm.processing"
+                        @click="pendingConfirm = 'delete'"
                     >
                         {{ $t("app.delete") }}
                     </button>
@@ -171,7 +175,13 @@ function destroy(): void {
                                 :key="line.id"
                                 class="border-t border-slate-200"
                             >
-                                <td class="px-4 py-2">{{ line.product?.name_ar }}</td>
+                                <td class="px-4 py-2">
+                                    {{ line.product?.name_ar }}
+                                    <span v-if="line.variant">— {{ line.variant.name }}</span>
+                                    <span v-if="line.product?.sku" class="text-xs text-slate-500">
+                                        ({{ line.product.sku }})
+                                    </span>
+                                </td>
                                 <td class="px-4 py-2">{{ line.unit?.name_ar }}</td>
                                 <td class="px-4 py-2">{{ line.unit_quantity }}</td>
                                 <td class="px-4 py-2">{{ line.cost_snapshot }}</td>
@@ -182,6 +192,25 @@ function destroy(): void {
                     </table>
                 </div>
             </section>
+
+            <ConfirmDialog
+                :open="pendingConfirm !== null"
+                :title="
+                    pendingConfirm === 'delete'
+                        ? $t('purchasing.confirm_delete_return_title')
+                        : $t('purchasing.confirm_post_return_title')
+                "
+                :message="
+                    pendingConfirm === 'delete'
+                        ? $t('purchasing.confirm_delete_return_message')
+                        : $t('purchasing.confirm_post_return_message')
+                "
+                :confirm-label="
+                    pendingConfirm === 'delete' ? $t('app.delete') : $t('purchasing.post_return')
+                "
+                @confirm="confirmPending"
+                @cancel="pendingConfirm = null"
+            />
         </div>
     </AppLayout>
 </template>

@@ -377,3 +377,66 @@ it('forbids a cashier from creating an RMA and shows the RMA form from a posted 
         ->assertInertia(fn ($page) => $page->component('Business/Purchasing/RmaForm')
             ->where('invoice.document_number', $invoice->document_number));
 });
+
+it('offers an invoice picker on direct create and builds the RMA from the picked invoice', function () {
+    [$business, $owner, $warehouse, $quarantine] = supplierRmaBusiness();
+    [$supplier, $invoice, $product] = supplierRmaInvoice($business, $warehouse, $owner);
+    [$otherSupplier, $otherInvoice] = supplierRmaInvoice($business, $warehouse, $owner);
+
+    // A draft invoice is never offered: an RMA claims posted lines only.
+    $draft = app(CreatePurchaseInvoiceAction::class)($business, [
+        'supplier_id' => $supplier->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'branch_id' => null,
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'variant_id' => null,
+            'unit_id' => null,
+            'unit_quantity' => '2',
+            'unit_cost' => '25',
+        ]],
+    ], $owner);
+
+    get("/businesses/{$business->getKey()}/purchasing/rmas/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/RmaForm')
+            ->where('invoice', null)
+            ->has('pickerInvoices', 2)
+            ->where('pickerInvoices.0.document_number', $otherInvoice->document_number)
+            ->where('pickerInvoices.1.document_number', $invoice->document_number));
+
+    // Filtering by supplier narrows the picker.
+    get("/businesses/{$business->getKey()}/purchasing/rmas/create?picker_supplier_id={$supplier->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/RmaForm')
+            ->has('pickerInvoices', 1)
+            ->where('pickerInvoices.0.id', $invoice->getKey()));
+
+    // Searching by document number narrows it too.
+    get("/businesses/{$business->getKey()}/purchasing/rmas/create?picker_search={$invoice->document_number}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/RmaForm')
+            ->has('pickerInvoices', 1)
+            ->where('pickerInvoices.0.id', $invoice->getKey()));
+
+    // Picking the invoice loads its lines with SKU, then the
+    // store creates the RMA against that invoice.
+    get("/businesses/{$business->getKey()}/purchasing/rmas/create?purchase_invoice_id={$invoice->getKey()}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Purchasing/RmaForm')
+            ->where('invoice.supplier_name', $supplier->name)
+            ->where('invoice.lines.0.sku', $product->sku)
+            ->has('pickerInvoices', 0));
+
+    post("/businesses/{$business->getKey()}/purchasing/rmas?purchase_invoice_id={$invoice->getKey()}",
+        supplierRmaData($supplier, $warehouse, (int) $invoice->lines->first()->getKey()))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $rma = SupplierRma::query()->latest('id')->firstOrFail();
+
+    expect($rma->supplier_id)->toBe($supplier->getKey())
+        ->and($rma->lines()->firstOrFail()->purchase_invoice_line_id)
+        ->toBe($invoice->lines->first()->getKey())
+        ->and($draft->status)->toBe(PurchaseInvoice::STATUS_DRAFT);
+});

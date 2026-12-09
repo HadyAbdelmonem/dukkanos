@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Purchasing\Requests;
 
+use App\Modules\Fx\Support\Currencies;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class UpdatePurchaseOrderRequest extends FormRequest
@@ -16,6 +17,9 @@ final class UpdatePurchaseOrderRequest extends FormRequest
             'warehouse_id' => ['sometimes', 'nullable', 'integer', 'exists:warehouses,id'],
             'branch_id' => ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'expected_delivery_date' => ['sometimes', 'nullable', 'date'],
+            'payment_terms' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'currency' => ['sometimes', 'nullable', 'string', 'size:3', 'in:'.implode(',', Currencies::codes())],
             'lines' => ['sometimes', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],

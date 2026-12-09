@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Purchasing\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\Business;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
+use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Fx\Support\Currencies;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Actions\ApprovePurchaseOrderAction;
 use App\Modules\Purchasing\Actions\CancelPurchaseOrderAction;
@@ -18,7 +21,11 @@ use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseOrder;
 use App\Modules\Purchasing\Requests\StorePurchaseOrderRequest;
 use App\Modules\Purchasing\Requests\UpdatePurchaseOrderRequest;
+use App\Modules\Purchasing\Services\PurchaseOrderStatusService;
 use App\Shared\Audit\AuditLogger;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -94,20 +101,7 @@ final class PurchaseOrdersController
         return Inertia::render('Business/Purchasing/OrderForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'order' => null,
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->where('status', Supplier::STATUS_ACTIVE)
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
-            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
-            'productUnits' => $this->productUnits($businessModel->getKey()),
+            ...$this->formOptions($businessModel),
         ]);
     }
 
@@ -140,8 +134,9 @@ final class PurchaseOrdersController
         $orderModel->load([
             'supplier:id,name,code',
             'warehouse:id,name',
+            'branch:id,name_ar',
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
             'invoices:id,purchase_order_id,document_number,status,total_amount',
         ]);
@@ -150,6 +145,7 @@ final class PurchaseOrdersController
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'order' => $orderModel,
             'totalAmount' => (string) $orderModel->totalAmount(),
+            'lineProgress' => $this->lineProgress($orderModel),
             'canManage' => Gate::allows('update', $orderModel),
         ]);
     }
@@ -168,27 +164,14 @@ final class PurchaseOrdersController
 
         $orderModel->load([
             'lines.product:id,name_ar,sku',
-            'lines.variant:id,name_ar',
+            'lines.variant:id,name',
             'lines.unit:id,name_ar',
         ]);
 
         return Inertia::render('Business/Purchasing/OrderForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'order' => $orderModel,
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->where('status', Supplier::STATUS_ACTIVE)
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
-            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
-            'products' => Product::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name_ar')
-                ->get(['id', 'name_ar', 'sku'])
-                ->all(),
-            'productUnits' => $this->productUnits($businessModel->getKey()),
+            ...$this->formOptions($businessModel),
         ]);
     }
 
@@ -311,6 +294,96 @@ final class PurchaseOrdersController
                 'order' => $orderModel->getKey(),
             ])
             ->with('success', __('purchasing.order_cancelled'));
+    }
+
+    /**
+     * Printable purchase order for the
+     * supplier (the sales-order print
+     * pattern: a standalone Blade view).
+     */
+    public function print(int $business, int $order): View
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $orderModel = $this->orderInBusiness($businessModel->getKey(), $order);
+
+        Gate::authorize('view', $orderModel);
+
+        $orderModel->load([
+            'supplier:id,name,code,phone',
+            'warehouse:id,name',
+            'branch:id,name_ar',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+        ]);
+
+        return view('purchasing.orders.print', [
+            'business' => $businessModel,
+            'order' => $orderModel,
+            'totalAmount' => (string) $orderModel->totalAmount(),
+            'lineProgress' => $this->lineProgress($orderModel),
+        ]);
+    }
+
+    /**
+     * Received / remaining per order line,
+     * in the line's entered unit (the status
+     * service tracks base quantities from
+     * posted receipts; divide back by the
+     * line's factor snapshot).
+     *
+     * @return array<int, array{received_quantity: string, remaining_quantity: string}>
+     */
+    private function lineProgress(PurchaseOrder $order): array
+    {
+        $receivedByKey = app(PurchaseOrderStatusService::class)->receivedByKey($order);
+
+        $progress = [];
+
+        foreach ($order->lines as $line) {
+            $key = $line->product_id.':'.($line->variant_id ?? 0);
+            $factor = BigDecimal::of($line->conversion_factor_snapshot);
+            $receivedBase = $receivedByKey[$key] ?? BigDecimal::zero();
+            $remainingBase = BigDecimal::of($line->base_quantity)->minus($receivedBase);
+            $remainingBase = $remainingBase->isNegative() ? BigDecimal::zero() : $remainingBase;
+
+            $progress[(int) $line->getKey()] = [
+                'received_quantity' => (string) $receivedBase->dividedBy($factor, 3, RoundingMode::HalfUp),
+                'remaining_quantity' => (string) $remainingBase->dividedBy($factor, 3, RoundingMode::HalfUp),
+            ];
+        }
+
+        return $progress;
+    }
+
+    /** @return array<string, mixed> */
+    private function formOptions(Business $businessModel): array
+    {
+        return [
+            'currencies' => Currencies::all(),
+            'baseCurrency' => $businessModel->base_currency ?: 'EGP',
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('status', Supplier::STATUS_ACTIVE)
+                ->orderBy('name')
+                ->get(['id', 'name', 'code', 'phone', 'payment_terms_days'])
+                ->all(),
+            'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
+            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
+            'products' => Product::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar', 'sku'])
+                ->all(),
+            'productUnits' => $this->productUnits($businessModel->getKey()),
+            'productVariants' => ProductVariant::query()
+                ->whereHas('product', fn ($query) => $query->where('business_id', $businessModel->getKey()))
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->get(['id', 'product_id', 'name', 'sku'])
+                ->all(),
+        ];
     }
 
     private function orderInBusiness(int $businessId, int $orderId): PurchaseOrder

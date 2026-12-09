@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  * awaiting a decision, a received order
  * has goods behind it.
  *
- * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>}  $data
+ * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, expected_delivery_date?: string|null, payment_terms?: string|null, currency?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>}  $data
  */
 final class UpdatePurchaseOrderAction extends Action
 {
@@ -38,7 +38,7 @@ final class UpdatePurchaseOrderAction extends Action
     {
         /** @var Business $business */
         /** @var PurchaseOrder $order */
-        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>} $data */
+        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, expected_delivery_date?: string|null, payment_terms?: string|null, currency?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>} $data */
         /** @var User $actor */
         [$business, $order, $data, $actor] = $args;
 
@@ -112,6 +112,11 @@ final class UpdatePurchaseOrderAction extends Action
                 'warehouse_id' => $warehouseId,
                 'branch_id' => $branchId,
                 'notes' => array_key_exists('notes', $data) ? $data['notes'] : $order->notes,
+                'expected_delivery_date' => array_key_exists('expected_delivery_date', $data) ? $data['expected_delivery_date'] : $order->expected_delivery_date,
+                'payment_terms' => array_key_exists('payment_terms', $data) ? $data['payment_terms'] : $order->payment_terms,
+                'currency' => array_key_exists('currency', $data) && ($data['currency'] ?? null) !== null
+                    ? strtoupper((string) $data['currency'])
+                    : $order->currency,
             ]);
 
             if ($resolved !== null) {

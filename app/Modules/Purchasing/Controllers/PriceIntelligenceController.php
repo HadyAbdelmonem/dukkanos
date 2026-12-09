@@ -10,6 +10,7 @@ use App\Modules\Catalog\Actions\SetProductPriceAction;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductPrice;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierPrice;
 use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
@@ -87,9 +88,16 @@ final class PriceIntelligenceController
                 ->orderBy('name_ar')
                 ->get(['id', 'name_ar'])
                 ->all(),
+            'suppliers' => Supplier::query()
+                ->where('business_id', $businessModel->getKey())
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->all(),
             'filters' => [
                 'product_id' => $request->query('product_id'),
                 'category_id' => $request->query('category_id'),
+                'supplier_id' => $request->query('supplier_id'),
+                'search' => $request->query('search'),
             ],
         ]);
     }
@@ -110,7 +118,7 @@ final class PriceIntelligenceController
                 return;
             }
 
-            fputcsv($handle, ['product', 'sku', 'last_from_supplier', 'last_from_any', 'lowest_12m', 'average_cost', 'lowest_verified_quote']);
+            fputcsv($handle, ['product', 'sku', 'last_from_supplier', 'last_from_any', 'lowest_12m', 'average_cost', 'lowest_verified_quote', 'last_from_supplier_date', 'last_from_any_date']);
 
             foreach ($rows as $row) {
                 fputcsv($handle, [
@@ -121,6 +129,8 @@ final class PriceIntelligenceController
                     $row['lowest_12m'] ?? '',
                     $row['average_cost'] ?? '',
                     $row['lowest_verified_quote'] ?? '',
+                    $row['last_from_supplier']['date'] ?? '',
+                    $row['last_from_any']['date'] ?? '',
                 ]);
             }
 
@@ -177,21 +187,33 @@ final class PriceIntelligenceController
      */
     private function comparisonRows(Business $business, Request $request): array
     {
+        $supplierId = is_numeric($request->query('supplier_id')) ? (int) $request->query('supplier_id') : null;
+        $search = trim((string) $request->query('search', ''));
+
         $query = Product::query()
             ->where('business_id', $business->getKey())
             ->when(is_numeric($request->query('product_id')), fn ($q) => $q->where('id', (int) $request->query('product_id')))
             ->when(is_numeric($request->query('category_id')), fn ($q) => $q->where('category_id', (int) $request->query('category_id')))
+            ->when($search !== '', fn ($q) => $q->where(fn ($inner) => $inner
+                ->where('name_ar', 'like', '%'.$search.'%')
+                ->orWhere('sku', 'like', '%'.$search.'%')
+                ->orWhere('barcode', 'like', '%'.$search.'%')))
             ->orderBy('name_ar');
 
         $rows = [];
 
         foreach ($query->get(['id', 'name_ar', 'sku']) as $product) {
-            $summary = $this->intelligence->summary($business, (int) $product->getKey(), null, null);
+            // With a supplier chosen, last_from_supplier is
+            // that supplier's last price (and the verified
+            // quote is scoped to them too); without one it
+            // stays null and the column shows a dash.
+            $summary = $this->intelligence->summary($business, (int) $product->getKey(), null, $supplierId);
 
             $lowestQuote = SupplierPrice::query()
                 ->where('business_id', $business->getKey())
                 ->where('product_id', $product->getKey())
                 ->where('verified', true)
+                ->when($supplierId !== null, fn ($q) => $q->where('supplier_id', $supplierId))
                 ->where('currency', $business->base_currency)
                 ->orderBy('price')
                 ->first();

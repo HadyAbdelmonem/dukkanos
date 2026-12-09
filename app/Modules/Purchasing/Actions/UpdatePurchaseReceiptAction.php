@@ -29,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * remaining (only posted ones do), so the
  * cap is the remaining as it stands.
  *
- * @param  array{notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>}  $data
+ * @param  array{notes?: string|null, receipt_date?: string|null, supplier_delivery_note_number?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>}  $data
  */
 final class UpdatePurchaseReceiptAction extends Action
 {
@@ -41,7 +41,7 @@ final class UpdatePurchaseReceiptAction extends Action
     {
         /** @var Business $business */
         /** @var PurchaseReceipt $receipt */
-        /** @var array{notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>} $data */
+        /** @var array{notes?: string|null, receipt_date?: string|null, supplier_delivery_note_number?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string}>} $data */
         /** @var User $actor */
         [$business, $receipt, $data, $actor] = $args;
 
@@ -127,6 +127,8 @@ final class UpdatePurchaseReceiptAction extends Action
         return DB::transaction(function () use ($receipt, $data, $actor, $businessId, $receiptLines): PurchaseReceipt {
             $receipt->update([
                 'notes' => array_key_exists('notes', $data) ? $data['notes'] : $receipt->notes,
+                'receipt_date' => array_key_exists('receipt_date', $data) ? $data['receipt_date'] : $receipt->receipt_date,
+                'supplier_delivery_note_number' => array_key_exists('supplier_delivery_note_number', $data) ? $data['supplier_delivery_note_number'] : $receipt->supplier_delivery_note_number,
             ]);
 
             if ($receiptLines !== null) {

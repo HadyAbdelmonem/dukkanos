@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  * F6.5 pattern). The threshold applies to
  * the order total (Σ line qty × unit cost).
  *
- * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>}  $data
+ * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, expected_delivery_date?: string|null, payment_terms?: string|null, currency?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>}  $data
  */
 final class CreatePurchaseOrderAction extends Action
 {
@@ -43,7 +43,7 @@ final class CreatePurchaseOrderAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>} $data */
+        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, notes?: string|null, expected_delivery_date?: string|null, payment_terms?: string|null, currency?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -107,7 +107,10 @@ final class CreatePurchaseOrderAction extends Action
             $businessId, $branchId, 'purchase_order', 'PO-', 4,
         );
 
-        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $warehouseId, $branchId, $resolved, $documentNumber, $needsApproval, $total): PurchaseOrder {
+        $currency = strtoupper((string) ($data['currency'] ?? ''));
+        $currency = $currency !== '' ? $currency : strtoupper((string) ($business->base_currency ?: 'EGP'));
+
+        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $warehouseId, $branchId, $resolved, $documentNumber, $needsApproval, $total, $currency): PurchaseOrder {
             $order = PurchaseOrder::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -118,6 +121,9 @@ final class CreatePurchaseOrderAction extends Action
                 'created_by' => $actor->getKey(),
                 'approved_by' => $needsApproval ? null : $actor->getKey(),
                 'notes' => $data['notes'] ?? null,
+                'expected_delivery_date' => $data['expected_delivery_date'] ?? null,
+                'payment_terms' => $data['payment_terms'] ?? null,
+                'currency' => $currency,
             ]);
 
             foreach ($resolved as $line) {

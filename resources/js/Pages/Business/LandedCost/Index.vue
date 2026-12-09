@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from "@inertiajs/vue3";
+import { computed } from "vue";
+import { Link, usePage } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ListFilters from "../../../Components/ListFilters.vue";
 import Pagination from "../../../Components/Pagination.vue";
@@ -31,6 +32,25 @@ const props = defineProps<{
     };
     suppliers: { id: number; name: string }[];
 }>();
+
+// UI permission gate (shared `permissions` prop): hide the
+// create button the role cannot use instead of a 403.
+const page = usePage<{ permissions?: string[] }>();
+const canManage = computed(
+    () =>
+        page.props.permissions === undefined ||
+        page.props.permissions.includes("landed_cost.manage"),
+);
+
+function statusClass(status: string): string {
+    return (
+        {
+            draft: "bg-amber-100 text-amber-800",
+            posted: "bg-emerald-100 text-emerald-800",
+            cancelled: "bg-red-100 text-red-800",
+        }[status] ?? "bg-slate-100 text-slate-700"
+    );
+}
 </script>
 
 <template>
@@ -47,6 +67,7 @@ const props = defineProps<{
                     </p>
                 </div>
                 <Link
+                    v-if="canManage"
                     :href="`/businesses/${props.business.id}/landed-cost/create`"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                 >
@@ -89,6 +110,9 @@ const props = defineProps<{
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("landed_cost.date") }}
                                 </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("landed_cost.posted_at") }}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -114,12 +138,13 @@ const props = defineProps<{
                                 </td>
                                 <td class="px-4 py-2">
                                     <span
-                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                        :class="`rounded-full px-2 py-0.5 text-xs font-medium ${statusClass(document.status)}`"
                                     >
                                         {{ $t(`landed_cost.${document.status}`) }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-2">{{ document.created_at }}</td>
+                                <td class="px-4 py-2">{{ document.posted_at ?? "—" }}</td>
                             </tr>
                         </tbody>
                     </table>
