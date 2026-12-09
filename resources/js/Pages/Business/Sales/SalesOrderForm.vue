@@ -3,6 +3,12 @@ import { computed, ref, watch } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
+import SalesProductSearch from "../../../Components/Sales/SalesProductSearch.vue";
+import type { LookupProduct } from "../../../Components/Sales/salesTypes";
+import { money } from "../../../Components/Sales/salesFormat";
 
 // Sales order form (F8.8): one form for
 // a create and a draft edit. Lines are
@@ -157,6 +163,26 @@ function onProductChange(index: number): void {
     line.unit_id = baseUnitOf(line.product_id)?.unit_id ?? null;
 }
 
+// Live search pick (Phase B2): the lookup endpoint returns the base
+// unit; keep it only if it is one of this product's units.
+function onProductPicked(index: number, product: LookupProduct): void {
+    const line = form.lines[index];
+    if (line === undefined) {
+        return;
+    }
+    line.product_id = product.id;
+    line.variant_id = null;
+    line.unit_id =
+        product.unit_id !== null &&
+        unitsFor(product.id).some((unit) => unit.unit_id === product.unit_id)
+            ? product.unit_id
+            : (baseUnitOf(product.id)?.unit_id ?? null);
+}
+
+function fieldError(key: string): string | undefined {
+    return (form.errors as Record<string, string | undefined>)[key];
+}
+
 function addLine(): void {
     form.lines.push({
         product_id: 0,
@@ -300,14 +326,18 @@ void fetchPreview();
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">
-                    {{ props.order !== null ? $t("sales.edit") : $t("sales.order") }}
-                </h1>
-            </div>
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <SalesPageHeader
+                :title="
+                    props.order !== null
+                        ? $t('sales_pages.edit_order')
+                        : $t('sales_pages.create_order')
+                "
+                :subtitle="$t('sales_pages.order_confirm_note')"
+            />
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
+                <SalesFormErrors :errors="form.errors" />
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}
                     <select
@@ -322,6 +352,9 @@ void fetchPreview();
                             {{ customer.name }} ({{ customer.code }})
                         </option>
                     </select>
+                    <span v-if="form.errors.customer_id" class="text-sm text-red-700">
+                        {{ form.errors.customer_id }}
+                    </span>
                 </label>
 
                 <div class="flex flex-wrap gap-2">
@@ -380,53 +413,92 @@ void fetchPreview();
                     :key="index"
                     class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 >
-                    <select
-                        v-model="line.product_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        @change="onProductChange(index)"
-                    >
-                        <option :value="0">—</option>
-                        <option
-                            v-for="product in props.products"
-                            :key="product.id"
-                            :value="product.id"
-                        >
-                            {{ product.name_ar }} ({{ product.sku }})
-                        </option>
-                    </select>
-                    <select
-                        v-model="line.variant_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option :value="null">—</option>
-                        <option
-                            v-for="variant in variantsFor(line.product_id)"
-                            :key="variant.id"
-                            :value="variant.id"
-                        >
-                            {{ variant.name }}
-                        </option>
-                    </select>
-                    <select
-                        v-model="line.unit_id"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                        <option :value="null">—</option>
-                        <option
-                            v-for="unit in unitsFor(line.product_id)"
-                            :key="unit.unit_id"
-                            :value="unit.unit_id"
-                        >
-                            {{ unit.unit_name }}
-                        </option>
-                    </select>
-                    <input
-                        v-model="line.unit_quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('sales.quantity')"
-                        class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    <SalesProductSearch
+                        :business-id="props.business.id"
+                        @select="onProductPicked(index, $event)"
                     />
+                    <label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
+                        {{ $t("sales.product") }}
+                        <select
+                            v-model="line.product_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            @change="onProductChange(index)"
+                        >
+                            <option :value="0">{{ $t("sales_pages.select_product") }}</option>
+                            <option
+                                v-for="product in props.products"
+                                :key="product.id"
+                                :value="product.id"
+                            >
+                                {{ product.name_ar }} ({{ product.sku }})
+                            </option>
+                        </select>
+                        <span
+                            v-if="fieldError(`lines.${index}.product_id`)"
+                            class="text-sm text-red-700"
+                        >
+                            {{ fieldError(`lines.${index}.product_id`) }}
+                        </span>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.variant") }}
+                        <select
+                            v-model="line.variant_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option :value="null">{{ $t("sales_pages.no_variant") }}</option>
+                            <option
+                                v-for="variant in variantsFor(line.product_id)"
+                                :key="variant.id"
+                                :value="variant.id"
+                            >
+                                {{ variant.name }}
+                            </option>
+                        </select>
+                        <span
+                            v-if="fieldError(`lines.${index}.variant_id`)"
+                            class="text-sm text-red-700"
+                        >
+                            {{ fieldError(`lines.${index}.variant_id`) }}
+                        </span>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.unit") }}
+                        <select
+                            v-model="line.unit_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option :value="null">{{ $t("sales_pages.select_unit") }}</option>
+                            <option
+                                v-for="unit in unitsFor(line.product_id)"
+                                :key="unit.unit_id"
+                                :value="unit.unit_id"
+                            >
+                                {{ unit.unit_name }}
+                            </option>
+                        </select>
+                        <span
+                            v-if="fieldError(`lines.${index}.unit_id`)"
+                            class="text-sm text-red-700"
+                        >
+                            {{ fieldError(`lines.${index}.unit_id`) }}
+                        </span>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales.quantity") }}
+                        <input
+                            v-model="line.unit_quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <span
+                            v-if="fieldError(`lines.${index}.unit_quantity`)"
+                            class="text-sm text-red-700"
+                        >
+                            {{ fieldError(`lines.${index}.unit_quantity`) }}
+                        </span>
+                    </label>
                     <label class="flex items-center gap-1 text-sm">
                         {{ $t("sales.line_discount") }}
                         <input
@@ -441,10 +513,18 @@ void fetchPreview();
                         {{ $t("sales.tax_inclusive") }}
                     </label>
                     <span v-if="preview?.lines[index]" class="text-sm text-slate-600">
-                        {{ preview.lines[index].unit_price }} ·
-                        {{ preview.lines[index].line_total }}
+                        {{ $t("sales.unit_price") }}: {{ money(preview.lines[index].unit_price) }} ·
+                        {{ $t("sales_pages.line_total") }}:
+                        {{ money(preview.lines[index].line_total) }}
                     </span>
-                    <button type="button" @click="removeLine(index)">✕</button>
+                    <button
+                        type="button"
+                        :aria-label="$t('sales_pages.remove_line')"
+                        :title="$t('sales_pages.remove_line')"
+                        @click="removeLine(index)"
+                    >
+                        ✕
+                    </button>
                 </div>
                 <button
                     type="button"
@@ -476,12 +556,27 @@ void fetchPreview();
                     />
                 </label>
 
-                <p v-if="preview" class="text-sm">
-                    {{ $t("sales.pricing_preview") }}: {{ $t("sales.subtotal") }}
-                    {{ preview?.net_total ?? "—" }} · {{ $t("sales.tax") }}
-                    {{ preview?.tax_total ?? "—" }} ·
-                    <strong>{{ $t("sales.total") }}: {{ estimatedTotal }}</strong>
-                </p>
+                <SalesTotalsBlock
+                    v-if="preview"
+                    :rows="[
+                        { label: $t('sales_pages.before_discount'), value: preview.gross_total },
+                        {
+                            label: $t('sales.discount'),
+                            value: -(
+                                Number(preview.line_discount_total) +
+                                Number(preview.invoice_discount_total)
+                            ),
+                        },
+                        { label: $t('sales_pages.net'), value: preview.net_total },
+                        { label: $t('sales.tax'), value: preview.tax_total },
+                        { label: $t('sales.total'), value: estimatedTotal, strong: true },
+                    ]"
+                    :note="
+                        form.is_tax_inclusive
+                            ? $t('sales.tax_inclusive')
+                            : $t('sales_pages.tax_exclusive_note')
+                    "
+                />
                 <p v-if="previewErrorText" class="text-sm text-red-700">{{ previewErrorText }}</p>
                 <p v-else-if="previewError" class="text-sm text-red-700">{{ $t(previewError) }}</p>
                 <p
@@ -500,9 +595,10 @@ void fetchPreview();
 
                 <button
                     type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    :disabled="form.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                    {{ $t("app.save") }}
+                    {{ $t("sales_pages.save_order") }}
                 </button>
 
                 <div

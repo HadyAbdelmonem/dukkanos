@@ -16,6 +16,7 @@ use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Catalog\Support\CatalogSearchService;
 use App\Modules\Fx\Support\Currencies;
+use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Parties\Models\Customer;
@@ -230,31 +231,7 @@ final class SalesInvoicesController
         // the amount due now (the total, or
         // the stored partial amount).
         if (($validated['submit_action'] ?? 'draft') === 'post') {
-            $fresh = $invoice->fresh();
-
-            if ($fresh->payment_type === SalesInvoice::PAYMENT_CREDIT) {
-                app(PostSalesInvoiceAction::class)(
-                    $businessModel, $fresh, (string) Str::uuid(), $request->user(), $validated['approval'] ?? null, $fresh->payingNow(),
-                );
-            } else {
-                $amount = $fresh->payment_type === SalesInvoice::PAYMENT_PARTIAL
-                    ? (string) $fresh->paid_amount
-                    : (string) $fresh->total_amount;
-
-                app(CheckoutSaleAction::class)(
-                    $businessModel, $fresh, [
-                        'idempotency_key' => (string) Str::uuid(),
-                        'splits' => [[
-                            'payment_method_id' => (int) $validated['payment_method_id'],
-                            'cash_account_id' => (int) $validated['cash_account_id'],
-                            'amount' => $amount,
-                        ]],
-                        'approval' => $validated['approval'] ?? null,
-                    ], $request->user(),
-                );
-            }
-
-            $invoice = $invoice->fresh();
+            $invoice = $this->postSubmittedInvoice($businessModel, $invoice, $validated, $request->user());
         }
 
         // The POS saves the cart with a plain
@@ -592,9 +569,20 @@ final class SalesInvoicesController
 
         Gate::authorize('update', [SalesInvoice::class, $businessModel, $invoiceModel]);
 
+        $validated = $request->validated();
+
         $updated = app(UpdateSalesInvoiceAction::class)(
-            $businessModel, $invoiceModel, $request->validated(), $request->user(),
+            $businessModel, $invoiceModel, $validated, $request->user(),
         );
+
+        // Edit mode `submit_action=post` (حفظ وترحيل)
+        // posts the just-updated draft in the same
+        // submit, exactly like the store path —
+        // before this it was silently dropped and
+        // the invoice stayed a draft.
+        if (($validated['submit_action'] ?? 'draft') === 'post') {
+            $updated = $this->postSubmittedInvoice($businessModel, $updated, $validated, $request->user());
+        }
 
         if ($request->wantsJson()) {
             return response()->json(['invoice' => $updated]);
@@ -703,6 +691,44 @@ final class SalesInvoicesController
     }
 
     /**
+     * Post a form-submitted draft (create or
+     * edit): a credit invoice posts with no
+     * payment, a cash / partial one checks out
+     * with one split for the amount due now
+     * (the total, or the stored partial amount).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function postSubmittedInvoice(Business $businessModel, SalesInvoice $invoice, array $validated, ?User $actor): SalesInvoice
+    {
+        $fresh = $invoice->fresh();
+
+        if ($fresh->payment_type === SalesInvoice::PAYMENT_CREDIT) {
+            app(PostSalesInvoiceAction::class)(
+                $businessModel, $fresh, (string) Str::uuid(), $actor, $validated['approval'] ?? null, $fresh->payingNow(),
+            );
+        } else {
+            $amount = $fresh->payment_type === SalesInvoice::PAYMENT_PARTIAL
+                ? (string) $fresh->paid_amount
+                : (string) $fresh->total_amount;
+
+            app(CheckoutSaleAction::class)(
+                $businessModel, $fresh, [
+                    'idempotency_key' => (string) Str::uuid(),
+                    'splits' => [[
+                        'payment_method_id' => (int) $validated['payment_method_id'],
+                        'cash_account_id' => (int) $validated['cash_account_id'],
+                        'amount' => $amount,
+                    ]],
+                    'approval' => $validated['approval'] ?? null,
+                ], $actor,
+            );
+        }
+
+        return $invoice->fresh();
+    }
+
+    /**
      * The selects the standalone form needs
      * (F8.3): active customers, warehouses,
      * branches, salespeople, active products
@@ -763,6 +789,11 @@ final class SalesInvoicesController
                     'name' => $variant->name,
                 ])
                 ->all(),
+            // The quick-add customer modal pre-fills
+            // its credit limit with the business
+            // default (same source as the customer
+            // form / CreateCustomerAction).
+            'default_customer_credit_limit' => (string) ($businessModel->settings?->default_customer_credit_limit ?? '50000'),
             // F14.6: the currency selector (the 17
             // supported codes) + the base currency.
             'currencies' => Currencies::LIST,

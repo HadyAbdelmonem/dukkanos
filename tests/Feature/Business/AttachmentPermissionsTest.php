@@ -20,7 +20,7 @@ it('grants the attachment permissions to the right templates', function () {
 
     $expected = [
         RoleTemplates::TEMPLATE_OWNER => ['attachments.view', 'attachments.upload', 'attachments.delete'],
-        RoleTemplates::TEMPLATE_MANAGER => ['attachments.view', 'attachments.upload'],
+        RoleTemplates::TEMPLATE_MANAGER => ['attachments.view', 'attachments.upload', 'attachments.delete'],
         RoleTemplates::TEMPLATE_ACCOUNTANT => ['attachments.view'],
         RoleTemplates::TEMPLATE_CASHIER => [],
         RoleTemplates::TEMPLATE_WAREHOUSE => [],
@@ -61,7 +61,7 @@ it('backfills the attachment permissions via migration 000017', function () {
         ->and($managerRole->fresh()->permissions()->where('name', 'attachments.upload')->exists())->toBeTrue();
 });
 
-it('lets the manager upload but not delete', function () {
+it('lets the manager upload and delete (manager has every permission)', function () {
     $owner = createUser();
     $business = createBusinessFor($owner);
     $manager = createUser();
@@ -76,8 +76,8 @@ it('lets the manager upload but not delete', function () {
 
     $row = Attachment::query()->firstOrFail();
 
-    delete("/businesses/{$business->getKey()}/attachments/{$row->getKey()}")->assertForbidden();
-    expect($row->fresh()->trashed())->toBeFalse();
+    delete("/businesses/{$business->getKey()}/attachments/{$row->getKey()}")->assertRedirect();
+    expect($row->fresh()->trashed())->toBeTrue();
 });
 
 it('lets the accountant view but not upload', function () {

@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { dateTime, money } from "../../../Components/Sales/salesFormat";
 
 // Sales invoices index (F8.3): filters
 // (document number, salesperson, branch,
@@ -55,32 +60,24 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ $t("sales.invoices") }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/invoices/create`"
-                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                        {{ $t("sales.create") }}
-                    </a>
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/pos`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.pos") }}
-                    </a>
-                </div>
-            </div>
+            <SalesPageHeader :title="$t('sales.invoices')">
+                <a
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/invoices/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("sales.create") }}
+                </a>
+                <a
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/pos`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.pos") }}
+                </a>
+            </SalesPageHeader>
 
-            <form
-                method="get"
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-            >
+            <SalesFilterBar :clear-href="`/businesses/${props.business.id}/sales/invoices`">
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.document_number") }}
                     <input
@@ -91,6 +88,12 @@ const props = defineProps<{
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
+                <input
+                    v-if="props.filters.customer_id"
+                    type="hidden"
+                    name="customer_id"
+                    :value="props.filters.customer_id"
+                />
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.salesperson") }}
                     <select
@@ -170,15 +173,15 @@ const props = defineProps<{
                     />
                     {{ $t("sales.outstanding_only") }}
                 </label>
-                <button
-                    type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("sales.filters") }}
-                </button>
-            </form>
+            </SalesFilterBar>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState
+                v-if="props.invoices.data.length === 0"
+                :title="$t('sales_pages.empty_title')"
+                :message="$t('sales_pages.empty_message')"
+            />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50">
@@ -241,16 +244,27 @@ const props = defineProps<{
                             <td class="px-4 py-2">{{ invoice.customer?.name }}</td>
                             <td class="px-4 py-2">{{ invoice.salesperson?.name ?? "—" }}</td>
                             <td class="px-4 py-2">{{ invoice.branch?.name_ar ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ $t(`sales.${invoice.status}`) }}</td>
-                            <td class="px-4 py-2">{{ invoice.total_amount }}</td>
-                            <td class="px-4 py-2">{{ invoice.outstanding_amount }}</td>
+                            <td class="px-4 py-2">
+                                <SalesStatusBadge
+                                    :status="invoice.status"
+                                    :label="$t(`sales.${invoice.status}`)"
+                                />
+                            </td>
+                            <td class="px-4 py-2">{{ money(invoice.total_amount) }}</td>
+                            <td class="px-4 py-2">
+                                {{
+                                    invoice.status === "posted"
+                                        ? money(invoice.outstanding_amount)
+                                        : "—"
+                                }}
+                            </td>
                             <td v-if="props.canViewProfit" class="px-4 py-2">
-                                {{ invoice.profit ? invoice.profit.profit : "—" }}
+                                {{ invoice.profit ? money(invoice.profit.profit) : "—" }}
                             </td>
                             <td class="max-w-40 truncate px-4 py-2" :title="invoice.notes ?? ''">
                                 {{ invoice.notes ?? "—" }}
                             </td>
-                            <td class="px-4 py-2">{{ invoice.created_at }}</td>
+                            <td class="px-4 py-2">{{ dateTime(invoice.created_at) }}</td>
                         </tr>
                     </tbody>
                 </table>

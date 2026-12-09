@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { ref } from "vue";
+import { trans } from "laravel-vue-i18n";
+import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import PermissionGroups, {
+    type CatalogPermission,
+} from "../../../Components/Roles/PermissionGroups.vue";
+import { roleDisplayName } from "../../../Components/Roles/roleName";
 
-// Role list + custom-role creation (F2.4). Templates show their
-// permissions and link to edit; custom roles can be deleted behind
-// a confirmation dialog.
+// Role list + custom-role creation. Template roles show their Arabic
+// name (المالك / المدير / الكاشير / المحاسب / أمين المخزن) and every
+// role summarises its permissions by sidebar group instead of raw
+// English permission keys (2026-12-09).
 interface RoleRow {
     id: number;
     name: string;
@@ -19,7 +25,7 @@ interface RoleRow {
 const props = defineProps<{
     business: { id: number; name: string };
     roles: RoleRow[];
-    catalog: Record<string, { scope: string; description: string }>;
+    catalog: Record<string, CatalogPermission>;
 }>();
 
 const createForm = useForm({
@@ -45,11 +51,33 @@ function confirmDelete(): void {
     });
     deleteId.value = null;
 }
+
+const catalogCount = computed(() => Object.keys(props.catalog).length);
+
+// Per-role grouped summary: "المبيعات (14/14) · المخزون (4/4)".
+function groupedSummary(role: RoleRow): { label: string; count: number; total: number }[] {
+    const held = new Set(role.permissions);
+    const byGroup = new Map<string, { label: string; count: number; total: number }>();
+
+    for (const [name, definition] of Object.entries(props.catalog)) {
+        let entry = byGroup.get(definition.group);
+        if (!entry) {
+            entry = { label: definition.group_label, count: 0, total: 0 };
+            byGroup.set(definition.group, entry);
+        }
+        entry.total += 1;
+        if (held.has(name)) {
+            entry.count += 1;
+        }
+    }
+
+    return [...byGroup.values()].filter((entry) => entry.count > 0);
+}
 </script>
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
             <div
                 class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
@@ -62,6 +90,7 @@ function confirmDelete(): void {
                 </a>
             </div>
 
+            <p class="text-sm text-slate-500">{{ $t("roles.roles_intro") }}</p>
             <p class="text-sm text-slate-500">{{ $t("roles.template_note") }}</p>
 
             <EmptyState v-if="props.roles.length === 0" :title="$t('roles.no_roles')" message="" />
@@ -72,16 +101,35 @@ function confirmDelete(): void {
                     :key="role.id"
                     class="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-base font-semibold text-slate-900">
-                            {{ role.name }}
+                            {{ roleDisplayName(role, trans) }}
                             <span class="text-sm font-normal text-slate-500">
                                 ({{ role.is_template ? $t("roles.template") : $t("roles.custom") }})
                             </span>
                         </p>
                         <p class="mt-1 text-sm text-slate-500">
-                            {{ role.permissions.join(" · ") }}
+                            {{ $t("roles.permission_count") }}:
+                            {{ role.permissions.length }}/{{ catalogCount }}
+                            <span v-if="role.permissions.length === catalogCount">
+                                — {{ $t("roles.all_permissions") }}
+                            </span>
+                            <span v-else-if="role.permissions.length === 0">
+                                — {{ $t("roles.no_permissions") }}
+                            </span>
                         </p>
+                        <div
+                            v-if="role.permissions.length > 0 && role.permissions.length < catalogCount"
+                            class="mt-2 flex flex-wrap gap-1.5"
+                        >
+                            <span
+                                v-for="entry in groupedSummary(role)"
+                                :key="entry.label"
+                                class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                            >
+                                {{ entry.label }} ({{ entry.count }}/{{ entry.total }})
+                            </span>
+                        </div>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">
                         <a
@@ -126,23 +174,13 @@ function confirmDelete(): void {
 
                 <fieldset>
                     <legend class="text-sm font-medium text-slate-700">
-                        {{ $t("roles.permissions") }}
+                        {{ $t("roles.permissions_title") }}
                     </legend>
-                    <div class="mt-2 flex flex-col gap-2">
-                        <label
-                            v-for="(_definition, permission) in props.catalog"
-                            :key="permission"
-                            class="flex items-center gap-2 text-sm text-slate-700"
-                        >
-                            <input
-                                v-model="createForm.permissions"
-                                type="checkbox"
-                                :value="permission"
-                                class="rounded border-slate-300"
-                            />
-                            {{ permission }}
-                        </label>
-                    </div>
+                    <PermissionGroups
+                        v-model="createForm.permissions"
+                        :catalog="props.catalog"
+                        class="mt-2"
+                    />
                     <p v-if="createForm.errors.permissions" class="mt-1 text-sm text-red-600">
                         {{ createForm.errors.permissions }}
                     </p>

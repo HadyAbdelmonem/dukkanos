@@ -25,6 +25,7 @@ const page = usePage<{
     auth: { user: AuthUser | null };
     flash: { success?: string | null; error?: string | null };
     sandboxBusiness: boolean;
+    permissions?: string[];
     business?: { id: number; name: string } | null;
 }>();
 
@@ -84,6 +85,7 @@ const businessName = computed(() => page.props.business?.name ?? null);
 interface NavItem {
     href: string;
     label: string;
+    permission?: string;
 }
 
 interface NavGroup {
@@ -91,55 +93,196 @@ interface NavGroup {
     items: NavItem[];
 }
 
-const businessGroups = computed<NavGroup[]>(() => {
+// ERP-ordered sidebar (Phase A): every href below is a verified static
+// GET route under /businesses/{id}. Pages that only exist per parent
+// record (warehouse balances/movements, cash sessions/reconciliations,
+// bank statements) have no static route and are intentionally omitted.
+// Each link carries the permission its page requires on the backend;
+// links the current role does not allow are hidden (and empty groups
+// with them), so every user sees only what their role allows. The
+// owner/manager hold every permission and see all links.
+const allBusinessGroups = computed<NavGroup[]>(() => {
     const id = businessId.value;
     if (id === null) {
         return [];
     }
+    const item = (path: string, label: string, permission: string): NavItem => ({
+        href: `/businesses/${id}/${path}`,
+        label,
+        permission,
+    });
 
     return [
         {
-            title: "business.settings",
+            title: "dashboard.title",
             items: [
-                { href: `/businesses/${id}/setup`, label: "onboarding.setup_title" },
-                { href: `/businesses/${id}/settings/edit`, label: "business.edit_settings" },
-                { href: `/businesses/${id}/members`, label: "members.members" },
-                { href: `/businesses/${id}/roles`, label: "roles.roles" },
-                { href: `/businesses/${id}/audit`, label: "audit.title" },
-                { href: `/businesses/${id}/privacy`, label: "privacy.title" },
-                { href: `/businesses/${id}/attachments`, label: "attachments.title" },
+                item("dashboard", "dashboard.title", "dashboard.view"),
+                item("alerts", "alerts.center_title", "alerts.view"),
+                item("digests", "digest.title", "digest.view"),
             ],
         },
         {
-            title: "catalog.catalog",
+            title: "sales.title",
             items: [
-                { href: `/businesses/${id}/products`, label: "catalog.products" },
-                { href: `/businesses/${id}/categories`, label: "catalog.categories" },
-                { href: `/businesses/${id}/brands`, label: "catalog.brands" },
-                { href: `/businesses/${id}/units`, label: "units.title" },
-                { href: `/businesses/${id}/price-lists`, label: "pricing.title" },
-                { href: `/businesses/${id}/bulk-prices`, label: "pricing.bulk_title" },
-                { href: `/businesses/${id}/search`, label: "search.title" },
+                item("sales/pos", "sales.pos", "sales.manage"),
+                item("sales/invoices/create", "sales.create", "sales.manage"),
+                item("sales/invoices", "sales.invoices", "sales.view"),
+                item("sales/quotations", "sales.quotations", "sales.view"),
+                item("sales/orders", "sales.orders", "sales.view"),
+                item("sales/returns", "business.nav_sales_returns", "sales.view"),
+                item("sales/warranties", "warranty.warranties", "sales.view_warranty"),
+                item("collections", "collections.title", "collections.view"),
+                item("installments", "installments.title", "installments.manage"),
+            ],
+        },
+        {
+            title: "business.nav_purchasing",
+            items: [
+                item("purchasing/invoices/create", "purchasing.create", "purchase.manage"),
+                item("purchasing/invoices", "purchasing.invoices", "purchase.view"),
+                item("purchasing/orders", "purchasing.orders", "purchase.view"),
+                item("purchasing/receipts", "purchasing.receipts", "purchase.view"),
+                item("purchasing/returns", "purchasing.returns", "purchase.view"),
+                item("purchasing/rmas", "purchasing.rma", "purchase.view"),
+                item("purchasing/price-comparison", "purchasing.price_comparison", "purchase.view"),
+                item("purchasing/suggested", "purchasing.suggested_purchases", "purchase.view"),
+                item("landed-cost", "landed_cost.title", "landed_cost.manage"),
+                item("consignment", "consignment.title", "consignment.manage"),
             ],
         },
         {
             title: "business.nav_inventory",
             items: [
-                { href: `/businesses/${id}/warehouses`, label: "warehouses.title" },
-                {
-                    href: `/businesses/${id}/inventory/opening-stock/create`,
-                    label: "stock.opening_stock",
-                },
+                item("warehouses", "warehouses.title", "warehouse.view"),
+                item("inventory/transfers", "stock.transfers", "stock.view"),
+                item("inventory/adjustments", "stock.adjustments", "stock.view"),
+                item("inventory/counts", "stock.counts", "stock.view"),
+                item("inventory/reservations", "stock.reservations", "stock.view"),
+                item("inventory/opening-stock/create", "stock.opening_stock", "stock.manage"),
+                item("inventory/reconciliation", "stock.reconciliation", "stock.view"),
+                item("inventory/reports", "stock.reports", "stock.view"),
             ],
         },
         {
-            title: "business.nav_finance",
+            title: "catalog.catalog",
             items: [
-                { href: `/businesses/${id}/cash-accounts`, label: "cash_accounts.title" },
-                { href: `/businesses/${id}/approval-rules`, label: "approval.title" },
+                item("products", "catalog.products", "catalog.view"),
+                item("categories", "catalog.categories", "catalog.view"),
+                item("brands", "catalog.brands", "catalog.view"),
+                item("units", "units.title", "catalog.view"),
+                item("price-lists", "pricing.title", "price_list.manage"),
+                item("bulk-prices", "pricing.bulk_title", "price.bulk_update"),
+                item("catalog/imports", "catalog.import", "catalog.import"),
+                item("catalog/cable-rolls", "catalog.cable_rolls", "catalog.cable_manage"),
+                item("catalog/labels", "catalog.label_templates", "catalog.print_labels"),
+                item("catalog/scale-barcodes", "catalog.scale_barcodes", "catalog.scale_manage"),
+                item("catalog/tax", "catalog.tax_rates", "tax.manage"),
+                item("search", "search.title", "catalog.view"),
+            ],
+        },
+        {
+            title: "business.nav_parties",
+            items: [
+                item("parties/customers", "parties.customers", "parties.manage"),
+                item("parties/suppliers", "parties.suppliers", "parties.manage"),
+                item("parties/customer/aging", "business.nav_customer_aging", "parties.manage"),
+                item("parties/supplier/aging", "business.nav_supplier_aging", "parties.manage"),
+            ],
+        },
+        {
+            title: "business.nav_finance_treasury",
+            items: [
+                item("cash-accounts", "cash_accounts.title", "cash_account.view"),
+                item("cash/search", "cash_account_movements.title", "cash_account.view_ledger"),
+                item("expenses", "expenses.title", "expenses.view"),
+                item("recurring-expenses", "expenses.recurring", "expenses.view"),
+                item("cheques", "cheques.title", "cheques.view"),
+                item("internal-transfers", "internal_transfers.title", "cash_account.view"),
+                item("custody", "custody.title", "custody.view"),
+                item("owner-transactions", "owner_transactions.title", "owner_transactions.view"),
+                item("payment-methods", "payment_methods.title", "payment_method.edit_settings"),
+                item("payments", "payments.title", "cash_account.view"),
+                item("day-closes", "day_close.title", "day_close.view"),
+                item("exchange-rates", "fx.title", "fx.manage"),
+                item("fx-revaluations", "fx.revaluations_title", "fx.manage"),
+            ],
+        },
+        {
+            title: "business.nav_accounting",
+            items: [
+                item("accounting/chart", "accounting.chart_of_accounts", "accounting.manage"),
+                item("accounting/journals", "accounting.journal_list", "accounting.manage"),
+                item("accounting/journals/create", "accounting.journal_create", "accounting.manage"),
+                item("accounting/opening-balances", "accounting.opening_balances", "accounting.manage"),
+                item("accounting/fixed-assets", "fixed_assets.title", "fixed_assets.view"),
+                item("accounting/periods", "accounting.accounting_periods", "accounting.manage"),
+                item("accounting/reconciliation", "reconciliation.page_title", "accounting.manage"),
+                item("accounting/mappings", "accounting.account_mappings", "accounting.manage"),
+                item("accounting/posting-matrix", "accounting.posting_matrix", "accounting.manage"),
+            ],
+        },
+        {
+            title: "business.nav_tax",
+            items: [
+                item("vat-returns", "vat_returns.title", "tax.manage"),
+                item("withholding-deductions", "business.nav_withholding_deductions", "tax.manage"),
+                item("withholding-rules", "business.nav_withholding_rules", "tax.manage"),
+                item("stamp-duty-assessments", "business.nav_stamp_duty_assessments", "tax.manage"),
+                item("stamp-duty-rules", "business.nav_stamp_duty_rules", "tax.manage"),
+                item("einvoice-submissions", "einvoice.title", "tax.manage"),
+                item("einvoice-connection", "einvoice.connection", "tax.manage"),
+                item("tax-reports", "tax_reports.title", "tax.manage"),
+            ],
+        },
+        {
+            title: "business.nav_reports",
+            items: [
+                item("reports", "reports.library_title", "reports.view"),
+                item("collections/reports", "collections.reports", "collections.view"),
+            ],
+        },
+        {
+            title: "projects.title",
+            items: [item("projects", "projects.title", "projects.manage")],
+        },
+        {
+            title: "business.settings",
+            items: [
+                item("setup", "onboarding.setup_title", "business.settings.view"),
+                item("settings/edit", "business.edit_settings", "business.settings.view"),
+                item("branches/create", "business.branches", "branch.create"),
+                item("members", "members.members", "members.view"),
+                item("roles", "roles.roles", "roles.view"),
+                item("approval-rules", "approval.title", "business.settings.view"),
+                item("audit", "audit.title", "audit.view"),
+                item("privacy", "privacy.title", "business.view"),
+                item("attachments", "attachments.title", "attachments.view"),
+                item("support", "support.title", "support.report"),
+                item("data-quality", "data_quality.title", "parties.manage"),
+                item("backups", "backups.title", "backup.view"),
+                item("alerts/rules", "alerts.rules_title", "alerts.manage"),
             ],
         },
     ];
+});
+
+// Permission gating: shared props carry the user's permission names
+// for the current business. Undefined (non-business pages / unit
+// tests) keeps every link; an array filters strictly.
+const businessGroups = computed<NavGroup[]>(() => {
+    const permissions = page.props.permissions;
+    if (permissions === undefined) {
+        return allBusinessGroups.value;
+    }
+    const allowed = new Set(permissions);
+    return allBusinessGroups.value
+        .map((group) => ({
+            ...group,
+            items: group.items.filter(
+                (item) => item.permission === undefined || allowed.has(item.permission),
+            ),
+        }))
+        .filter((group) => group.items.length > 0);
 });
 
 const generalItems: NavItem[] = [
@@ -154,11 +297,56 @@ const accountItems: NavItem[] = [
     { href: "/two-factor", label: "two_factor.manage_title" },
 ];
 
-// Collapsible groups: open by default, click the group title to fold it.
+// Active link: longest matching href wins, so e.g. /sales/invoices/create
+// highlights "new invoice" (not the invoices list), /collections/reports
+// highlights collection reports (not collections), and /alerts/rules
+// highlights alert rules (not the alert center).
+const activeBusinessHref = computed<string | null>(() => {
+    const url = currentUrl.value.split("?")[0];
+    let best: string | null = null;
+    for (const group of businessGroups.value) {
+        for (const item of group.items) {
+            if (url === item.href || url.startsWith(`${item.href}/`)) {
+                if (best === null || item.href.length > best.length) {
+                    best = item.href;
+                }
+            }
+        }
+    }
+    return best;
+});
+
+const activeGroupTitle = computed<string | null>(() => {
+    if (activeBusinessHref.value === null) {
+        return null;
+    }
+    return (
+        businessGroups.value.find((group) =>
+            group.items.some((item) => item.href === activeBusinessHref.value),
+        )?.title ?? null
+    );
+});
+
+// Collapsible groups. Open state is in-memory only (E1.9: no browser
+// storage APIs anywhere in the frontend); by default the dashboard and
+// sales groups are open, plus whichever group contains the current page
+// (forced open on navigation, still foldable afterwards).
+const DEFAULT_OPEN_GROUPS = ["dashboard.title", "sales.title"];
+
 const openGroups = ref<Record<string, boolean>>({});
 
+watch(
+    activeGroupTitle,
+    (title) => {
+        if (title !== null) {
+            openGroups.value[title] = true;
+        }
+    },
+    { immediate: true },
+);
+
 function isGroupOpen(key: string): boolean {
-    return openGroups.value[key] ?? true;
+    return openGroups.value[key] ?? DEFAULT_OPEN_GROUPS.includes(key);
 }
 
 function toggleGroup(key: string): void {
@@ -170,7 +358,14 @@ function isActive(href: string, exact = false): boolean {
     if (href === "/") {
         return url === "/";
     }
-    return exact ? url === href : url === href || url.startsWith(`${href}/`);
+    if (exact) {
+        return url === href;
+    }
+    // Business links use longest-match; other links keep prefix matching.
+    if (businessId.value !== null && href.startsWith(`/businesses/${businessId.value}/`)) {
+        return href === activeBusinessHref.value;
+    }
+    return url === href || url.startsWith(`${href}/`);
 }
 </script>
 
@@ -178,10 +373,10 @@ function isActive(href: string, exact = false): boolean {
     <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900 md:flex-row">
         <aside
             :class="sidebarOpen ? 'flex' : 'hidden'"
-            class="w-full shrink-0 flex-col border-b border-slate-200 bg-white md:flex md:w-64 md:border-e md:border-b-0"
+            class="max-h-[85vh] w-full shrink-0 flex-col overflow-y-auto border-b border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen md:max-h-none md:w-64 md:self-start md:border-e md:border-b-0"
         >
             <div class="flex items-center justify-between px-4 py-3">
-                <a href="/" class="text-lg font-bold tracking-tight">
+                <a href="/" class="text-lg font-bold tracking-tight" @click="sidebarOpen = false">
                     {{ $t("app.name") }}
                 </a>
                 <button
@@ -199,6 +394,12 @@ function isActive(href: string, exact = false): boolean {
                     <a
                         :href="`/businesses/${businessId}`"
                         class="block rounded-lg px-3 py-2 text-base font-bold text-slate-900 hover:bg-slate-50"
+                        :class="
+                            isActive(`/businesses/${businessId}`, true)
+                                ? 'bg-slate-100'
+                                : ''
+                        "
+                        @click="sidebarOpen = false"
                     >
                         {{ businessName ?? $t("business.businesses") }}
                     </a>
@@ -222,6 +423,8 @@ function isActive(href: string, exact = false): boolean {
                                 :href="item.href"
                                 class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
                                 :class="isActive(item.href) ? 'bg-slate-100 font-semibold' : ''"
+                                :aria-current="isActive(item.href) ? 'page' : undefined"
+                                @click="sidebarOpen = false"
                             >
                                 {{ $t(item.label) }}
                             </a>
@@ -242,6 +445,7 @@ function isActive(href: string, exact = false): boolean {
                                 :class="
                                     isActive(item.href, true) ? 'bg-slate-100 font-semibold' : ''
                                 "
+                                @click="sidebarOpen = false"
                             >
                                 {{ $t(item.label) }}
                             </a>
@@ -258,6 +462,7 @@ function isActive(href: string, exact = false): boolean {
                             href="/profile"
                             class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
                             :class="isActive('/profile', true) ? 'bg-slate-100 font-semibold' : ''"
+                            @click="sidebarOpen = false"
                         >
                             {{ user.name }}
                         </a>
@@ -267,6 +472,7 @@ function isActive(href: string, exact = false): boolean {
                             :href="item.href"
                             class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
                             :class="isActive(item.href, true) ? 'bg-slate-100 font-semibold' : ''"
+                            @click="sidebarOpen = false"
                         >
                             {{ $t(item.label) }}
                         </a>
@@ -285,6 +491,7 @@ function isActive(href: string, exact = false): boolean {
                     v-else
                     href="/login"
                     class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    @click="sidebarOpen = false"
                 >
                     {{ $t("auth.login") }}
                 </a>

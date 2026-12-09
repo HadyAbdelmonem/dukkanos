@@ -3,6 +3,9 @@ import { computed, ref, watch } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import { money, quantity } from "../../../Components/Sales/salesFormat";
 
 // Sales return form (F8.9): one form for
 // a create and a draft edit. Two modes:
@@ -191,6 +194,10 @@ function onFreeProductChange(index: number): void {
     row.unit_id = base !== undefined ? base.unit_id : null;
 }
 
+function fieldError(key: string): string | undefined {
+    return (form.errors as Record<string, string | undefined>)[key];
+}
+
 function submit(): void {
     if (mode.value === "linked") {
         form.lines = invoiceLines.value
@@ -226,14 +233,13 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">
-                    {{ isEdit ? $t("sales.edit") : $t("sales.sales_return") }}
-                </h1>
-            </div>
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <SalesPageHeader
+                :title="isEdit ? $t('sales_pages.edit_return') : $t('sales_pages.create_return')"
+            />
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
+                <SalesFormErrors :errors="form.errors" />
                 <div class="flex gap-4">
                     <label class="flex items-center gap-1 text-sm">
                         <input v-model="mode" type="radio" value="linked" :disabled="isEdit" />
@@ -266,10 +272,13 @@ function submit(): void {
                             :key="invoice.id"
                             :value="invoice.id"
                         >
-                            {{ invoice.document_number }} — {{ invoice.total_amount }}
+                            {{ invoice.document_number }} — {{ money(invoice.total_amount) }}
                         </option>
                     </select>
                     <p v-if="returnableError" class="text-sm text-red-700">{{ returnableError }}</p>
+                    <p v-if="form.errors.sales_invoice_id" class="text-sm text-red-700">
+                        {{ form.errors.sales_invoice_id }}
+                    </p>
                 </div>
 
                 <label class="flex flex-col gap-1 text-sm">
@@ -339,6 +348,19 @@ function submit(): void {
                     </label>
                 </div>
 
+                <p class="text-sm text-slate-600">
+                    {{ $t(`sales_pages.disposition_${form.disposition}_note`) }}
+                </p>
+                <p v-if="form.errors.customer_id" class="text-sm text-red-700">
+                    {{ form.errors.customer_id }}
+                </p>
+                <p v-if="form.errors.warehouse_id" class="text-sm text-red-700">
+                    {{ form.errors.warehouse_id }}
+                </p>
+                <p v-if="form.errors.disposition" class="text-sm text-red-700">
+                    {{ form.errors.disposition }}
+                </p>
+
                 <div
                     v-if="mode === 'linked' && invoiceLines.length > 0"
                     class="flex flex-col gap-2"
@@ -354,19 +376,22 @@ function submit(): void {
                             <span v-if="line.variant !== null">— {{ line.variant.name }}</span>
                         </span>
                         <span class="text-slate-600">
-                            {{ $t("sales.returnable_quantity") }}: {{ maxUnitQuantity(line) }}
+                            {{ $t("sales.returnable_quantity") }}:
+                            {{ quantity(maxUnitQuantity(line)) }}
                             {{ line.unit?.name_ar ?? "" }}
                         </span>
                         <span v-if="line.cable_roll_id !== null" class="text-amber-700">
                             {{ $t("sales.return_cable_damaged_only") }}
                         </span>
-                        <input
-                            v-model="quantities[line.id]"
-                            type="text"
-                            inputmode="decimal"
-                            :placeholder="$t('sales.quantity')"
-                            class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales_pages.quantity_returned") }}
+                            <input
+                                v-model="quantities[line.id]"
+                                type="text"
+                                inputmode="decimal"
+                                class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </label>
                     </div>
                 </div>
 
@@ -377,54 +402,90 @@ function submit(): void {
                         :key="index"
                         class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                     >
-                        <select
-                            v-model="row.product_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            @change="onFreeProductChange(index)"
-                        >
-                            <option :value="0">—</option>
-                            <option
-                                v-for="product in props.products"
-                                :key="product.id"
-                                :value="product.id"
+                        <label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
+                            {{ $t("sales.product") }}
+                            <select
+                                v-model="row.product_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                @change="onFreeProductChange(index)"
                             >
-                                {{ product.name_ar }} ({{ product.sku }})
-                            </option>
-                        </select>
-                        <select
-                            v-model="row.variant_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        >
-                            <option :value="null">—</option>
-                            <option
-                                v-for="variant in variantsFor(row.product_id)"
-                                :key="variant.id"
-                                :value="variant.id"
+                                <option :value="0">{{ $t("sales_pages.select_product") }}</option>
+                                <option
+                                    v-for="product in props.products"
+                                    :key="product.id"
+                                    :value="product.id"
+                                >
+                                    {{ product.name_ar }} ({{ product.sku }})
+                                </option>
+                            </select>
+                            <span
+                                v-if="fieldError(`lines.${index}.product_id`)"
+                                class="text-sm text-red-700"
                             >
-                                {{ variant.name }}
-                            </option>
-                        </select>
-                        <select
-                            v-model="row.unit_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        >
-                            <option :value="null">—</option>
-                            <option
-                                v-for="unit in unitsFor(row.product_id)"
-                                :key="unit.unit_id"
-                                :value="unit.unit_id"
+                                {{ fieldError(`lines.${index}.product_id`) }}
+                            </span>
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.variant") }}
+                            <select
+                                v-model="row.variant_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
-                                {{ unit.unit_name }}
-                            </option>
-                        </select>
-                        <input
-                            v-model="row.unit_quantity"
-                            type="text"
-                            inputmode="decimal"
-                            :placeholder="$t('sales.quantity')"
-                            class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <button type="button" @click="removeFreeRow(index)">✕</button>
+                                <option :value="null">{{ $t("sales_pages.no_variant") }}</option>
+                                <option
+                                    v-for="variant in variantsFor(row.product_id)"
+                                    :key="variant.id"
+                                    :value="variant.id"
+                                >
+                                    {{ variant.name }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.unit") }}
+                            <select
+                                v-model="row.unit_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            >
+                                <option :value="null">{{ $t("sales_pages.select_unit") }}</option>
+                                <option
+                                    v-for="unit in unitsFor(row.product_id)"
+                                    :key="unit.unit_id"
+                                    :value="unit.unit_id"
+                                >
+                                    {{ unit.unit_name }}
+                                </option>
+                            </select>
+                            <span
+                                v-if="fieldError(`lines.${index}.unit_id`)"
+                                class="text-sm text-red-700"
+                            >
+                                {{ fieldError(`lines.${index}.unit_id`) }}
+                            </span>
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales_pages.quantity_returned") }}
+                            <input
+                                v-model="row.unit_quantity"
+                                type="text"
+                                inputmode="decimal"
+                                class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                            <span
+                                v-if="fieldError(`lines.${index}.unit_quantity`)"
+                                class="text-sm text-red-700"
+                            >
+                                {{ fieldError(`lines.${index}.unit_quantity`) }}
+                            </span>
+                        </label>
+                        <button
+                            type="button"
+                            :aria-label="$t('sales_pages.remove_line')"
+                            :title="$t('sales_pages.remove_line')"
+                            @click="removeFreeRow(index)"
+                        >
+                            ✕
+                        </button>
                     </div>
                     <button
                         type="button"
@@ -442,13 +503,17 @@ function submit(): void {
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="2"
                     />
+                    <span v-if="form.errors.reason" class="text-sm text-red-700">
+                        {{ form.errors.reason }}
+                    </span>
                 </label>
 
                 <button
                     type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    :disabled="form.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                    {{ $t("app.actions.save") }}
+                    {{ $t("sales_pages.save_return") }}
                 </button>
             </form>
         </div>

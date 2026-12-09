@@ -1,6 +1,12 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import { dateOnly, dateTime } from "../../../Components/Sales/salesFormat";
 
 // Warranty card (F8.15): the card itself,
 // its claims, the file-claim form, the
@@ -74,8 +80,15 @@ function fileClaim(): void {
     );
 }
 
+// Resolution notes per claim (the backend accepts them on a status
+// change); kept locally until a status button sends them.
+const resolutionNotes = ref<Record<number, string>>({});
+const pendingVoid = ref(false);
+const editOpen = ref(false);
+const voidOpen = ref(false);
+
 function changeClaimStatus(claimId: number, status: string): void {
-    const form = useForm({ status, resolution_notes: "" });
+    const form = useForm({ status, resolution_notes: resolutionNotes.value[claimId] ?? "" });
     form.post(
         `/businesses/${props.business.id}/sales/warranties/${props.warranty.id}/claims/${claimId}/status`,
     );
@@ -101,27 +114,40 @@ const nextStatuses: Record<string, string[]> = {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ props.warranty.warranty_number }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/warranties/${props.warranty.id}/print`"
-                        target="_blank"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("warranty.print_card") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/warranties`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("warranty.warranties") }}
-                    </a>
-                </div>
-            </div>
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <SalesPageHeader :title="props.warranty.warranty_number">
+                <template #badge>
+                    <SalesStatusBadge
+                        :status="
+                            props.warranty.status === 'voided'
+                                ? 'voided'
+                                : props.warranty.is_expired
+                                  ? 'expired'
+                                  : 'active'
+                        "
+                        :label="
+                            props.warranty.status === 'voided'
+                                ? $t('warranty.voided_label')
+                                : props.warranty.is_expired
+                                  ? $t('warranty.expired_label')
+                                  : $t('warranty.active')
+                        "
+                    />
+                </template>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/warranties/${props.warranty.id}/print`"
+                    target="_blank"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("warranty.print_card") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/warranties`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("warranty.warranties") }}
+                </a>
+            </SalesPageHeader>
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <p>
@@ -165,8 +191,8 @@ const nextStatuses: Record<string, string[]> = {
                 </p>
                 <p>
                     <span class="font-bold">{{ $t("warranty.coverage") }}: </span>
-                    {{ props.warranty.coverage_start_date }} —
-                    {{ props.warranty.coverage_end_date }}
+                    {{ dateOnly(props.warranty.coverage_start_date) }} —
+                    {{ dateOnly(props.warranty.coverage_end_date) }}
                 </p>
                 <p v-if="props.warranty.terms !== null">
                     <span class="font-bold">{{ $t("warranty.terms") }}: </span>
@@ -189,22 +215,47 @@ const nextStatuses: Record<string, string[]> = {
                     class="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <p>
-                        <span class="font-bold">{{ $t(`warranty.${claim.status}`) }}</span>
+                        <SalesStatusBadge
+                            :status="claim.status"
+                            :label="$t(`warranty.${claim.status}`)"
+                        />
                         — {{ claim.description }}
                     </p>
-                    <p v-if="claim.resolution_notes !== null" class="text-sm">
-                        {{ claim.resolution_notes }}
+                    <p class="mt-1 text-xs text-slate-500">
+                        {{ dateTime(claim.created_at) }}
+                        <span v-if="claim.created_by">
+                            · {{ $t("warranty.created_by") }}: {{ claim.created_by.name }}
+                        </span>
+                        <span v-if="claim.decided_by">
+                            · {{ $t("warranty.decided_by") }}: {{ claim.decided_by.name }}
+                        </span>
                     </p>
-                    <div v-if="props.canManage" class="mt-2 flex flex-wrap gap-2">
-                        <button
-                            v-for="next in nextStatuses[claim.status] ?? []"
-                            :key="next"
-                            type="button"
-                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                            @click="changeClaimStatus(claim.id, next)"
+                    <p v-if="claim.resolution_notes !== null" class="text-sm">
+                        {{ $t("warranty.resolution_notes") }}: {{ claim.resolution_notes }}
+                    </p>
+                    <div v-if="props.canManage" class="mt-2 flex flex-col gap-2">
+                        <label
+                            v-if="(nextStatuses[claim.status] ?? []).length > 0"
+                            class="flex flex-col gap-1 text-sm"
                         >
-                            {{ $t(`warranty.${next}`) }}
-                        </button>
+                            {{ $t("warranty.resolution_notes") }}
+                            <textarea
+                                v-model="resolutionNotes[claim.id]"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                rows="2"
+                            ></textarea>
+                        </label>
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                v-for="next in nextStatuses[claim.status] ?? []"
+                                :key="next"
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="changeClaimStatus(claim.id, next)"
+                            >
+                                {{ $t(`sales_pages.claim_verb_${next}`) }}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -234,12 +285,21 @@ const nextStatuses: Record<string, string[]> = {
                 </form>
             </div>
 
-            <form
+            <button
                 v-if="props.canManage && props.warranty.status === 'active'"
+                type="button"
+                class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                @click="editOpen = !editOpen"
+            >
+                {{ $t("sales_pages.edit_warranty") }}
+            </button>
+            <form
+                v-if="props.canManage && props.warranty.status === 'active' && editOpen"
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="saveEdit"
             >
-                <h2 class="text-base font-semibold">{{ $t("sales.edit") }}</h2>
+                <h2 class="text-base font-semibold">{{ $t("sales_pages.edit_warranty") }}</h2>
+                <SalesFormErrors :errors="editForm.errors" />
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.serial_number") }}
                     <input
@@ -295,12 +355,21 @@ const nextStatuses: Record<string, string[]> = {
                 </button>
             </form>
 
-            <form
+            <button
                 v-if="props.canManage && props.warranty.status === 'active'"
+                type="button"
+                class="self-start rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                @click="voidOpen = !voidOpen"
+            >
+                {{ $t("warranty.void_warranty") }}
+            </button>
+            <form
+                v-if="props.canManage && props.warranty.status === 'active' && voidOpen"
                 class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
-                @submit.prevent="voidCard"
+                @submit.prevent="pendingVoid = true"
             >
                 <h2 class="text-base font-semibold">{{ $t("warranty.void_warranty") }}</h2>
+                <SalesFormErrors :errors="voidForm.errors" />
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.void_reason") }}
                     <input
@@ -320,6 +389,18 @@ const nextStatuses: Record<string, string[]> = {
                     {{ $t("warranty.void_warranty") }}
                 </button>
             </form>
+
+            <ConfirmDialog
+                :open="pendingVoid"
+                :title="$t('sales_pages.confirm_void_title')"
+                :message="$t('sales_pages.confirm_void_message')"
+                :confirm-label="$t('warranty.void_warranty')"
+                @confirm="
+                    pendingVoid = false;
+                    voidCard();
+                "
+                @cancel="pendingVoid = false"
+            />
         </div>
     </AppLayout>
 </template>

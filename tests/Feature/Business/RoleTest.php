@@ -72,7 +72,7 @@ it('rejects a custom role with an unknown permission or a duplicate name', funct
     assertDatabaseMissing('roles', ['name' => 'Bad Role']);
 });
 
-it('lets a manager view roles but not manage them', function () {
+it('lets a manager view and manage roles (manager has every permission)', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
     $manager = createUser();
@@ -83,9 +83,11 @@ it('lets a manager view roles but not manage them', function () {
     get("/businesses/{$business->getKey()}/roles")->assertOk();
 
     post("/businesses/{$business->getKey()}/roles", [
-        'name' => 'Nope',
+        'name' => 'Manager Role',
         'permissions' => ['business.view'],
-    ])->assertForbidden();
+    ])->assertRedirect();
+
+    assertDatabaseHas('roles', ['name' => 'Manager Role']);
 });
 
 it('edits a template role’s permissions but refuses to rename it', function () {
@@ -147,4 +149,75 @@ it('lists roles with their permissions', function () {
             ->has('roles', 5)
             ->where('roles.0.template', 'owner')
             ->has('catalog'));
+});
+
+it('gives the manager template every catalog permission like the owner', function () {
+    $catalog = array_keys(RoleTemplates::catalog());
+
+    expect(RoleTemplates::templates()[RoleTemplates::TEMPLATE_MANAGER])->toBe($catalog)
+        ->and(RoleTemplates::templates()[RoleTemplates::TEMPLATE_OWNER])->toBe($catalog);
+
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+
+    expect($business->roles()->where('template', RoleTemplates::TEMPLATE_MANAGER)->firstOrFail()
+        ->permissions()->count())->toBe(count($catalog));
+});
+
+it('labels every catalog permission in Arabic and English under one sidebar group', function () {
+    $catalog = array_keys(RoleTemplates::catalog());
+    sort($catalog);
+
+    $flatten = function (array $node, string $prefix = '') use (&$flatten): array {
+        $keys = [];
+        foreach ($node as $key => $value) {
+            $name = $prefix === '' ? (string) $key : $prefix.'.'.$key;
+            if (is_array($value)) {
+                $keys = [...$keys, ...$flatten($value, $name)];
+            } else {
+                $keys[] = $name;
+            }
+        }
+
+        return $keys;
+    };
+
+    foreach (['ar', 'en'] as $locale) {
+        $file = require lang_path("{$locale}/roles.php");
+        $labels = $flatten($file['permissions']);
+        sort($labels);
+
+        expect($labels)->toBe($catalog)
+            ->and(array_keys($file['groups']))->toBe(array_keys(RoleTemplates::permissionGroups()))
+            ->and($file['templates']['owner'])->not->toBeEmpty()
+            ->and($file['templates']['manager'])->not->toBeEmpty();
+    }
+
+    $grouped = array_merge(...array_values(RoleTemplates::permissionGroups()));
+    sort($grouped);
+
+    expect($grouped)->toBe($catalog)
+        ->and((require lang_path('ar/roles.php'))['templates'])->toMatchArray([
+            'owner' => 'المالك',
+            'manager' => 'المدير',
+            'cashier' => 'الكاشير',
+            'accountant' => 'المحاسب',
+            'warehouse' => 'أمين المخزن',
+        ]);
+});
+
+it('shares the current user permission names for sidebar gating', function () {
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+
+    get("/businesses/{$business->getKey()}/roles")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('permissions', function ($permissions) {
+                $names = collect($permissions)->all();
+
+                return in_array('roles.view', $names, true)
+                    && in_array('sales.view', $names, true)
+                    && count($names) === count(RoleTemplates::catalog());
+            }));
 });

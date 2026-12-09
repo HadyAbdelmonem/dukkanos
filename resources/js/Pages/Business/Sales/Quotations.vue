@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { dateOnly, dateTime, money } from "../../../Components/Sales/salesFormat";
 
 // Quotations index (F8.7): filters
 // (document number, salesperson, branch,
@@ -36,6 +41,7 @@ const props = defineProps<{
         date_from: string | null;
         date_to: string | null;
     };
+    customers: { id: number; name: string; code: string }[];
     branches: { id: number; name_ar: string }[];
     salespeople: { id: number; name: string }[];
     canManage: boolean;
@@ -45,40 +51,52 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+            <SalesPageHeader
+                :title="$t('sales.quotations')"
+                :subtitle="$t('sales_pages.quotation_no_stock_note')"
             >
-                <h1 class="text-2xl font-bold">{{ $t("sales.quotations") }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/quotations/create`"
-                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                        {{ $t("sales.create") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/invoices`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.invoices") }}
-                    </a>
-                </div>
-            </div>
+                <a
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/quotations/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("sales_pages.create_quotation") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/invoices`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.invoices") }}
+                </a>
+            </SalesPageHeader>
 
-            <form
-                method="get"
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-            >
+            <SalesFilterBar :clear-href="`/businesses/${props.business.id}/sales/quotations`">
                 <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("sales.document_number") }}
+                    {{ $t("sales_pages.quotation_number") }}
                     <input
                         type="text"
                         name="q"
                         :value="props.filters.q ?? ''"
-                        :placeholder="$t('sales.search_document')"
+                        :placeholder="$t('sales_pages.search_quotation')"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.customer") }}
+                    <select
+                        name="customer_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("sales_pages.all_customers") }}</option>
+                        <option
+                            v-for="customer in props.customers"
+                            :key="customer.id"
+                            :value="customer.id"
+                            :selected="String(customer.id) === props.filters.customer_id"
+                        >
+                            {{ customer.name }}
+                        </option>
+                    </select>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.salesperson") }}
@@ -156,20 +174,20 @@ const props = defineProps<{
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
-                <button
-                    type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("sales.filters") }}
-                </button>
-            </form>
+            </SalesFilterBar>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState
+                v-if="props.quotations.data.length === 0"
+                :title="$t('sales_pages.empty_title')"
+                :message="$t('sales_pages.empty_message')"
+            />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50">
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
-                                {{ $t("sales.document_number") }}
+                                {{ $t("sales_pages.quotation_number") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("sales.customer") }}
@@ -228,14 +246,19 @@ const props = defineProps<{
                             <td class="px-4 py-2">{{ quotation.customer?.name }}</td>
                             <td class="px-4 py-2">{{ quotation.salesperson?.name ?? "—" }}</td>
                             <td class="px-4 py-2">{{ quotation.branch?.name_ar ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ $t(`sales.${quotation.status}`) }}</td>
+                            <td class="px-4 py-2">
+                                <SalesStatusBadge
+                                    :status="quotation.status"
+                                    :label="$t(`sales.${quotation.status}`)"
+                                />
+                            </td>
                             <td class="px-4 py-2">{{ quotation.version }}</td>
-                            <td class="px-4 py-2">{{ quotation.valid_until ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ quotation.total_amount }}</td>
+                            <td class="px-4 py-2">{{ dateOnly(quotation.valid_until) }}</td>
+                            <td class="px-4 py-2">{{ money(quotation.total_amount) }}</td>
                             <td class="max-w-40 truncate px-4 py-2" :title="quotation.notes ?? ''">
                                 {{ quotation.notes ?? "—" }}
                             </td>
-                            <td class="px-4 py-2">{{ quotation.created_at }}</td>
+                            <td class="px-4 py-2">{{ dateTime(quotation.created_at) }}</td>
                         </tr>
                     </tbody>
                 </table>

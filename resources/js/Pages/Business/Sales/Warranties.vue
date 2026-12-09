@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { dateOnly } from "../../../Components/Sales/salesFormat";
 
 // Warranties index (F8.15): search by card
 // number, serial, customer name or invoice
@@ -38,31 +43,23 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ $t("warranty.warranties") }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/warranties/create`"
-                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                        {{ $t("warranty.register") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/invoices`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.invoices") }}
-                    </a>
-                </div>
-            </div>
+            <SalesPageHeader :title="$t('warranty.warranties')">
+                <a
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/warranties/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("warranty.register") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/invoices`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.invoices") }}
+                </a>
+            </SalesPageHeader>
 
-            <form
-                method="get"
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-            >
+            <SalesFilterBar :clear-href="`/businesses/${props.business.id}/sales/warranties`">
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.search_placeholder") }}
                     <input
@@ -86,7 +83,11 @@ const props = defineProps<{
                             :value="status"
                             :selected="props.filters.status === status"
                         >
-                            {{ $t(`warranty.${status}`) }}
+                            {{
+                                status === "voided"
+                                    ? $t("warranty.voided_label")
+                                    : $t(`warranty.${status}`)
+                            }}
                         </option>
                     </select>
                 </label>
@@ -105,15 +106,15 @@ const props = defineProps<{
                         </option>
                     </select>
                 </label>
-                <button
-                    type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("sales.filters") }}
-                </button>
-            </form>
+            </SalesFilterBar>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState
+                v-if="props.warranties.data.length === 0"
+                :title="$t('sales_pages.empty_title')"
+                :message="$t('sales_pages.empty_message')"
+            />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50">
@@ -168,17 +169,26 @@ const props = defineProps<{
                             </td>
                             <td class="px-4 py-2">{{ warranty.serial_number ?? "—" }}</td>
                             <td class="px-4 py-2">
-                                {{ warranty.coverage_start_date }} —
-                                {{ warranty.coverage_end_date }}
+                                {{ dateOnly(warranty.coverage_start_date) }} —
+                                {{ dateOnly(warranty.coverage_end_date) }}
                             </td>
                             <td class="px-4 py-2">
-                                <span v-if="warranty.status === 'voided'">{{
-                                    $t("warranty.voided_label")
-                                }}</span>
-                                <span v-else-if="warranty.is_expired">{{
-                                    $t("warranty.expired_label")
-                                }}</span>
-                                <span v-else>{{ $t("warranty.active") }}</span>
+                                <SalesStatusBadge
+                                    :status="
+                                        warranty.status === 'voided'
+                                            ? 'voided'
+                                            : warranty.is_expired
+                                              ? 'expired'
+                                              : 'active'
+                                    "
+                                    :label="
+                                        warranty.status === 'voided'
+                                            ? $t('warranty.voided_label')
+                                            : warranty.is_expired
+                                              ? $t('warranty.expired_label')
+                                              : $t('warranty.active')
+                                    "
+                                />
                             </td>
                         </tr>
                     </tbody>

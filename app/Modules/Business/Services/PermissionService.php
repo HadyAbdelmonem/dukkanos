@@ -68,6 +68,38 @@ final class PermissionService
         return false;
     }
 
+    /**
+     * Every permission name the user's roles grant in this business,
+     * regardless of assignment scope (branch/warehouse/cash-account).
+     * For UI visibility only (sidebar links): backend checks through
+     * userCan() still enforce scope on every request.
+     *
+     * @return array<int, string>
+     */
+    public function permissionsFor(User $user, Business $business): array
+    {
+        $member = BusinessMember::query()
+            ->where('business_id', $business->getKey())
+            ->where('user_id', $user->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->first();
+
+        if ($member === null) {
+            return [];
+        }
+
+        return DB::table('member_roles')
+            ->join('role_permissions', 'role_permissions.role_id', '=', 'member_roles.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->where('member_roles.business_member_id', $member->getKey())
+            ->distinct()
+            ->orderBy('permissions.name')
+            ->pluck('permissions.name')
+            ->map(fn ($name): string => (string) $name)
+            ->values()
+            ->all();
+    }
+
     /** Does the user hold the Owner template role in this business? */
     public function isOwnerOf(User $user, Business $business): bool
     {

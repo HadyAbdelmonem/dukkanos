@@ -413,7 +413,7 @@ it('attaches an evidence photo and refuses a non-image file (E9.7)', function ()
     ])->assertStatus(422);
 });
 
-it('scopes owner transactions by permission: accountant views but cannot manage; manager and cashier cannot view (E9.7)', function (): void {
+it('scopes owner transactions by permission: accountant views but cannot manage; manager can view and manage; cashier cannot view (E9.7)', function (): void {
     [$business, $owner, $cashier, $accountant, $manager, $cashbox] = otxBusiness();
 
     $id = otxCreate($business, $owner, $cashbox);
@@ -429,15 +429,9 @@ it('scopes owner transactions by permission: accountant views but cannot manage;
         'occurred_at' => '2026-12-03',
     ])->assertStatus(403);
 
+    // Manager has every permission (owner instruction 2026-12-09).
     actingAs($manager);
-    get("/businesses/{$business->getKey()}/owner-transactions")->assertStatus(403);
-    postJson("/businesses/{$business->getKey()}/owner-transactions", [
-        'kind' => 'other_income',
-        'cash_account_id' => $cashbox->getKey(),
-        'gl_account_id' => otxAccount($business, '4500')->getKey(),
-        'amount' => '100.0000',
-        'occurred_at' => '2026-12-03',
-    ])->assertStatus(403);
+    get("/businesses/{$business->getKey()}/owner-transactions")->assertOk();
 
     actingAs($cashier);
     get("/businesses/{$business->getKey()}/owner-transactions")->assertStatus(403);

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import { roleDisplayName } from "../../../Components/Roles/roleName";
 
 // Member list + invite form (F2.4). Suspend/reactivate/remove go
 // through confirmation dialogs; the last active Owner is refused
@@ -151,7 +153,7 @@ function reactivate(id: number): void {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option v-for="role in props.roles" :key="role.id" :value="role.id">
-                                {{ role.name }}
+                                {{ roleDisplayName({ name: role.name, template: role.template, is_template: role.template !== "custom" }, trans) }}
                             </option>
                         </select>
                         <p v-if="inviteForm.errors.role_id" class="mt-1 text-sm text-red-600">
@@ -236,7 +238,7 @@ function reactivate(id: number): void {
                         </p>
                         <p class="mt-0.5 text-sm text-slate-500">{{ member.user.email }}</p>
                         <p class="mt-1 text-sm text-slate-500">
-                            {{ member.roles.map((r) => r.role_name).join(" · ") }}
+                            {{ member.roles.map((r) => roleDisplayName({ name: r.role_name, template: r.template, is_template: r.template !== "custom" }, trans)).join(" · ") }}
                             <span v-if="member.status !== 'active'"> · {{ member.status }} </span>
                         </p>
                         <p
@@ -251,7 +253,7 @@ function reactivate(id: number): void {
                             <span v-if="role.cash_account_name">
                                 {{ role.cash_account_name }} ·
                             </span>
-                            {{ role.template }}
+                            {{ roleDisplayName({ name: role.role_name, template: role.template, is_template: role.template !== "custom" }, trans) }}
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">

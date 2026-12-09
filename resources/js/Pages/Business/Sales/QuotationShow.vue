@@ -2,6 +2,11 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import { dateOnly, dateTime, money, quantity } from "../../../Components/Sales/salesFormat";
 
 // Quotation show page (F8.7): the lines
 // with their computed amounts, the
@@ -141,23 +146,34 @@ function convert(): void {
 function destroy(): void {
     deleteForm.delete(`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}`);
 }
+
+const pendingAction = ref<"delete" | "reject" | null>(null);
+
+function confirmPending(): void {
+    const action = pendingAction.value;
+    pendingAction.value = null;
+    if (action === "delete") {
+        destroy();
+    } else if (action === "reject") {
+        reject();
+    }
+}
 </script>
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <SalesPageHeader
+                :title="props.quotation.document_number"
+                :subtitle="$t('sales_pages.quotation_no_stock_note')"
             >
-                <h1 class="text-2xl font-bold">
-                    {{ props.quotation.document_number }}
-                </h1>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                >
-                    {{ $t(`sales.${props.quotation.status}`) }}
-                </span>
-            </div>
+                <template #badge>
+                    <SalesStatusBadge
+                        :status="props.quotation.status"
+                        :label="$t(`sales.${props.quotation.status}`)"
+                    />
+                </template>
+            </SalesPageHeader>
 
             <div
                 class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
@@ -171,23 +187,12 @@ function destroy(): void {
                 </p>
                 <p>
                     {{ $t("sales.quotation_valid_until") }}:
-                    {{ props.quotation.valid_until ?? "—" }}
+                    {{ dateOnly(props.quotation.valid_until) }}
                 </p>
                 <p>{{ $t("sales.quotation_version") }}: {{ props.quotation.version }}</p>
-                <p>
-                    {{ $t("sales.subtotal") }}: {{ props.quotation.subtotal_amount }}
-                    {{ props.quotation.currency }}
-                </p>
-                <p>
-                    {{ $t("sales.tax") }}: {{ props.quotation.tax_amount }}
-                    {{ props.quotation.currency }}
-                </p>
-                <p>
-                    {{ $t("sales.total") }}: {{ props.quotation.total_amount }}
-                    {{ props.quotation.currency }}
-                </p>
                 <p v-if="props.quotation.accepted_at">
-                    {{ $t("sales.quotation_accepted") }}: {{ props.quotation.accepted_at }}
+                    {{ $t("sales.quotation_accepted") }}:
+                    {{ dateTime(props.quotation.accepted_at) }}
                 </p>
                 <p v-if="props.quotation.convertedInvoice">
                     {{ $t("sales.invoices") }}:
@@ -217,6 +222,28 @@ function destroy(): void {
                     {{ $t("sales.quotation_expired_note") }}
                 </p>
             </div>
+
+            <SalesTotalsBlock
+                :currency="props.quotation.currency"
+                :rows="[
+                    { label: $t('sales_pages.net'), value: props.quotation.subtotal_amount },
+                    {
+                        label: $t('sales.invoice_discount'),
+                        value: -Number(props.quotation.discount_amount),
+                    },
+                    { label: $t('sales.tax'), value: props.quotation.tax_amount },
+                    {
+                        label: $t('sales.total'),
+                        value: props.quotation.total_amount,
+                        strong: true,
+                    },
+                ]"
+                :note="
+                    props.quotation.is_tax_inclusive
+                        ? $t('sales.tax_inclusive')
+                        : $t('sales_pages.tax_exclusive_note')
+                "
+            />
 
             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
@@ -250,10 +277,16 @@ function destroy(): void {
                                 <span v-if="line.variant">— {{ line.variant.name }}</span>
                                 <span v-if="line.unit">({{ line.unit.name_ar }})</span>
                             </td>
-                            <td class="px-4 py-2">{{ line.unit_quantity }}</td>
-                            <td class="px-4 py-2">{{ line.unit_price }}</td>
-                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
-                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                            <td class="px-4 py-2">{{ quantity(line.unit_quantity) }}</td>
+                            <td class="px-4 py-2">
+                                {{ money(line.unit_price, props.quotation.currency) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ money(line.tax_amount, props.quotation.currency) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ money(line.line_total, props.quotation.currency) }}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -305,7 +338,7 @@ function destroy(): void {
                     v-if="props.canReject && props.quotation.status === 'sent'"
                     type="button"
                     class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    @click="reject"
+                    @click="pendingAction = 'reject'"
                 >
                     {{ $t("sales.quotation_reject") }}
                 </button>
@@ -323,7 +356,7 @@ function destroy(): void {
                     v-if="props.canDelete && props.quotation.status === 'draft'"
                     type="button"
                     class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-                    @click="destroy"
+                    @click="pendingAction = 'delete'"
                 >
                     {{ $t("app.actions.delete") }}
                 </button>
@@ -340,6 +373,9 @@ function destroy(): void {
                 @submit.prevent="convert"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.quotation_convert") }}</h2>
+                <p class="text-sm text-slate-600">
+                    {{ $t("sales_pages.quotation_convert_note") }}
+                </p>
                 <label class="flex items-center gap-2 text-sm">
                     {{ $t("sales.warehouse") }}
                     <select
@@ -411,6 +447,9 @@ function destroy(): void {
                 @submit.prevent="convertToOrder"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_convert_to_order") }}</h2>
+                <p class="text-sm text-slate-600">
+                    {{ $t("sales_pages.quotation_convert_note") }}
+                </p>
                 <label class="flex items-center gap-2 text-sm">
                     {{ $t("sales.warehouse") }}
                     <select
@@ -480,8 +519,8 @@ function destroy(): void {
                 >
                     <p class="text-sm font-bold">
                         {{ $t("sales.quotation_version") }} {{ revision.version }} ·
-                        {{ revision.snapshot.total_amount }} ·
-                        {{ revision.created_at }}
+                        {{ money(revision.snapshot.total_amount, props.quotation.currency) }} ·
+                        {{ dateTime(revision.created_at) }}
                         <span v-if="revision.creator">· {{ revision.creator.name }}</span>
                     </p>
                     <p
@@ -491,11 +530,33 @@ function destroy(): void {
                     >
                         {{ line.product_name }}
                         <span v-if="line.variant_name">— {{ line.variant_name }}</span>
-                        · {{ line.unit_quantity }} · {{ line.unit_price }} ·
-                        {{ line.line_total }}
+                        · {{ quantity(line.unit_quantity) }} ·
+                        {{ money(line.unit_price, props.quotation.currency) }} ·
+                        {{ money(line.line_total, props.quotation.currency) }}
                     </p>
                 </div>
             </div>
+
+            <ConfirmDialog
+                :open="pendingAction !== null"
+                :title="
+                    pendingAction === 'reject'
+                        ? $t('sales_pages.confirm_reject_title')
+                        : $t('sales_pages.confirm_delete_title')
+                "
+                :message="
+                    pendingAction === 'reject'
+                        ? $t('sales_pages.confirm_reject_message')
+                        : $t('sales_pages.confirm_delete_message')
+                "
+                :confirm-label="
+                    pendingAction === 'reject'
+                        ? $t('sales.quotation_reject')
+                        : $t('app.actions.delete')
+                "
+                @confirm="confirmPending"
+                @cancel="pendingAction = null"
+            />
         </div>
     </AppLayout>
 </template>

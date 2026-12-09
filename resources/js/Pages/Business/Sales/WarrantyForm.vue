@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 
 // Warranty form (F8.15): register a card
 // from a posted invoice line. Pick the
@@ -58,7 +61,7 @@ async function fetchLines(invoiceId: number): Promise<void> {
         const data = (await response.json()) as { lines: InvoiceLineRow[] };
         invoiceLines.value = data.lines;
     } catch {
-        linesError.value = "error";
+        linesError.value = trans("sales_pages.warranty_lines_error");
     }
 }
 
@@ -84,15 +87,14 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-3xl flex-col gap-6">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ $t("warranty.register") }}</h1>
-            </div>
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <SalesPageHeader :title="$t('warranty.register')" />
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="submit"
             >
+                <SalesFormErrors :errors="form.errors" />
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.invoice") }}
                     <select

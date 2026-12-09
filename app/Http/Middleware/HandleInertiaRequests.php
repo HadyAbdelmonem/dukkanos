@@ -71,7 +71,32 @@ class HandleInertiaRequests extends Middleware
             // a non-member (the business is only loaded, never
             // listed, and the route itself 404s for outsiders).
             'sandboxBusiness' => fn () => $this->isSandboxBusiness($request),
+            // Permission names the user holds in the current business
+            // (2026-12-09): the sidebar hides links the role does not
+            // allow. Names only, lazily resolved, empty outside a
+            // business route or for non-members; backend policies
+            // still enforce every request.
+            'permissions' => fn () => $this->permissions($request),
         ];
+    }
+
+    /** @return array<int, string> */
+    private function permissions(Request $request): array
+    {
+        $user = $request->user();
+        $businessId = $request->route('business');
+
+        if ($user === null || ! is_numeric($businessId)) {
+            return [];
+        }
+
+        $business = Business::query()->find((int) $businessId);
+
+        if ($business === null) {
+            return [];
+        }
+
+        return app(PermissionService::class)->permissionsFor($user, $business);
     }
 
     private function isSandboxBusiness(Request $request): bool

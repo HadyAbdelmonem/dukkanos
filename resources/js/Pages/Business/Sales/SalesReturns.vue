@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { dateTime, money } from "../../../Components/Sales/salesFormat";
 
 // Sales returns index (F8.9): filters
 // (document number, customer, status,
@@ -47,38 +52,30 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ $t("sales.returns") }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/returns/create`"
-                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                        {{ $t("sales.create") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/invoices`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.invoices") }}
-                    </a>
-                </div>
-            </div>
+            <SalesPageHeader :title="$t('sales.returns')">
+                <a
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/returns/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("sales_pages.create_return") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/invoices`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.invoices") }}
+                </a>
+            </SalesPageHeader>
 
-            <form
-                method="get"
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-            >
+            <SalesFilterBar :clear-href="`/businesses/${props.business.id}/sales/returns`">
                 <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("sales.document_number") }}
+                    {{ $t("sales_pages.return_number") }}
                     <input
                         type="text"
                         name="q"
                         :value="props.filters.q ?? ''"
-                        :placeholder="$t('sales.search_document')"
+                        :placeholder="$t('sales_pages.search_return')"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
@@ -88,7 +85,7 @@ const props = defineProps<{
                         name="customer_id"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
-                        <option value="">{{ $t("sales.all") }}</option>
+                        <option value="">{{ $t("sales_pages.all_customers") }}</option>
                         <option
                             v-for="customer in props.customers"
                             :key="customer.id"
@@ -168,20 +165,20 @@ const props = defineProps<{
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
-                <button
-                    type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("sales.filters") }}
-                </button>
-            </form>
+            </SalesFilterBar>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState
+                v-if="props.returns.data.length === 0"
+                :title="$t('sales_pages.empty_title')"
+                :message="$t('sales_pages.empty_message')"
+            />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50">
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
-                                {{ $t("sales.document_number") }}
+                                {{ $t("sales_pages.return_number") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("sales.customer") }}
@@ -247,12 +244,21 @@ const props = defineProps<{
                             <td class="px-4 py-2">
                                 {{ $t(`sales.disposition_${salesReturn.disposition}`) }}
                             </td>
-                            <td class="px-4 py-2">{{ $t(`sales.${salesReturn.status}`) }}</td>
                             <td class="px-4 py-2">
-                                {{ $t(`sales.settlement_${salesReturn.settlement}`) }}
+                                <SalesStatusBadge
+                                    :status="salesReturn.status"
+                                    :label="$t(`sales.${salesReturn.status}`)"
+                                />
                             </td>
-                            <td class="px-4 py-2">{{ salesReturn.total_amount }}</td>
-                            <td class="px-4 py-2">{{ salesReturn.created_at }}</td>
+                            <td class="px-4 py-2">
+                                {{
+                                    salesReturn.status === "draft"
+                                        ? "—"
+                                        : $t(`sales.settlement_${salesReturn.settlement}`)
+                                }}
+                            </td>
+                            <td class="px-4 py-2">{{ money(salesReturn.total_amount) }}</td>
+                            <td class="px-4 py-2">{{ dateTime(salesReturn.created_at) }}</td>
                         </tr>
                     </tbody>
                 </table>

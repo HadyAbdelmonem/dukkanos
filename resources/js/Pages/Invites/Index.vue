@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../Layouts/AppLayout.vue";
 import EmptyState from "../../components/ui/EmptyState.vue";
+import { roleDisplayName } from "../../Components/Roles/roleName";
 
 // My pending invites (F2.4). Accept takes the user into the
 // business; decline records the refusal.
 interface InviteRow {
     id: number;
     business: { id: number; name: string };
-    roles: { role_name: string; branch_id: number | null }[];
+    roles: { role_name: string; template: string; branch_id: number | null }[];
     invited_at: string | null;
 }
 
@@ -49,7 +51,7 @@ function decline(id: number): void {
                             {{ invite.business.name }}
                         </p>
                         <p class="mt-0.5 text-sm text-slate-500">
-                            {{ invite.roles.map((r) => r.role_name).join(" · ") }}
+                            {{ invite.roles.map((r) => roleDisplayName({ name: r.role_name, template: r.template, is_template: r.template !== "custom" }, trans)).join(" · ") }}
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">

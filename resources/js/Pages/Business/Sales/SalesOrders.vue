@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { dateTime, money } from "../../../Components/Sales/salesFormat";
 
 // Sales orders index (F8.8): filters
 // (document number, salesperson, branch,
@@ -36,6 +41,7 @@ const props = defineProps<{
         date_to: string | null;
         awaiting: string | null;
     };
+    customers: { id: number; name: string; code: string }[];
     branches: { id: number; name_ar: string }[];
     salespeople: { id: number; name: string }[];
     canManage: boolean;
@@ -45,46 +51,55 @@ const props = defineProps<{
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ $t("sales.orders") }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        v-if="props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/orders/create`"
-                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                        {{ $t("sales.create") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/quotations`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.quotations") }}
-                    </a>
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/invoices`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.invoices") }}
-                    </a>
-                </div>
-            </div>
+            <SalesPageHeader :title="$t('sales.orders')">
+                <a
+                    v-if="props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/orders/create`"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("sales_pages.create_order") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/quotations`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.quotations") }}
+                </a>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/invoices`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.invoices") }}
+                </a>
+            </SalesPageHeader>
 
-            <form
-                method="get"
-                class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-            >
+            <SalesFilterBar :clear-href="`/businesses/${props.business.id}/sales/orders`">
                 <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("sales.document_number") }}
+                    {{ $t("sales_pages.order_number") }}
                     <input
                         type="text"
                         name="q"
                         :value="props.filters.q ?? ''"
-                        :placeholder="$t('sales.search_document')"
+                        :placeholder="$t('sales_pages.search_order')"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    {{ $t("sales.customer") }}
+                    <select
+                        name="customer_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("sales_pages.all_customers") }}</option>
+                        <option
+                            v-for="customer in props.customers"
+                            :key="customer.id"
+                            :value="customer.id"
+                            :selected="String(customer.id) === props.filters.customer_id"
+                        >
+                            {{ customer.name }}
+                        </option>
+                    </select>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.salesperson") }}
@@ -174,20 +189,20 @@ const props = defineProps<{
                     />
                     {{ $t("sales.awaiting_arrival_only") }}
                 </label>
-                <button
-                    type="submit"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("sales.filters") }}
-                </button>
-            </form>
+            </SalesFilterBar>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState
+                v-if="props.orders.data.length === 0"
+                :title="$t('sales_pages.empty_title')"
+                :message="$t('sales_pages.empty_message')"
+            />
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50">
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
-                                {{ $t("sales.document_number") }}
+                                {{ $t("sales_pages.order_number") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("sales.customer") }}
@@ -239,7 +254,12 @@ const props = defineProps<{
                             <td class="px-4 py-2">{{ order.customer?.name }}</td>
                             <td class="px-4 py-2">{{ order.salesperson?.name ?? "—" }}</td>
                             <td class="px-4 py-2">{{ order.branch?.name_ar ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ $t(`sales.${order.status}`) }}</td>
+                            <td class="px-4 py-2">
+                                <SalesStatusBadge
+                                    :status="order.status"
+                                    :label="$t(`sales.${order.status}`)"
+                                />
+                            </td>
                             <td class="px-4 py-2">
                                 {{
                                     order.awaiting_lines_count > 0
@@ -247,11 +267,11 @@ const props = defineProps<{
                                         : "—"
                                 }}
                             </td>
-                            <td class="px-4 py-2">{{ order.total_amount }}</td>
+                            <td class="px-4 py-2">{{ money(order.total_amount) }}</td>
                             <td class="max-w-40 truncate px-4 py-2" :title="order.notes ?? ''">
                                 {{ order.notes ?? "—" }}
                             </td>
-                            <td class="px-4 py-2">{{ order.created_at }}</td>
+                            <td class="px-4 py-2">{{ dateTime(order.created_at) }}</td>
                         </tr>
                     </tbody>
                 </table>

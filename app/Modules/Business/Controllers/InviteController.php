@@ -36,6 +36,7 @@ final class InviteController extends Controller
                 ],
                 'roles' => $member->memberRoles->map(fn ($assignment) => [
                     'role_name' => $assignment->role->name,
+                    'template' => $assignment->role->template,
                     'branch_id' => $assignment->branch_id,
                 ])->values(),
                 'invited_at' => $member->invited_at?->toDateTimeString(),

@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import PermissionGroups, {
+    type CatalogPermission,
+} from "../../../Components/Roles/PermissionGroups.vue";
+import { roleDisplayName } from "../../../Components/Roles/roleName";
 
-// Role edit (F2.4). Template roles: permissions editable, name
-// fixed. Custom roles: name and permissions editable.
+// Role edit. Template roles: Arabic template name shown, permissions
+// editable, stored name fixed. Custom roles: name and permissions
+// editable. Permissions grouped by sidebar group with Arabic labels.
 const props = defineProps<{
     business: { id: number; name: string };
     role: {
@@ -13,7 +19,7 @@ const props = defineProps<{
         is_template: boolean;
         permissions: string[];
     };
-    catalog: Record<string, { scope: string; description: string }>;
+    catalog: Record<string, CatalogPermission>;
 }>();
 
 const form = useForm({
@@ -28,9 +34,11 @@ function submit(): void {
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex w-full max-w-md flex-col gap-6">
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <h1 class="text-2xl font-bold">{{ $t("roles.edit_role") }}</h1>
+                <h1 class="text-2xl font-bold">
+                    {{ $t("roles.edit_role") }}: {{ roleDisplayName(props.role, trans) }}
+                </h1>
             </div>
             <p v-if="props.role.is_template" class="text-sm text-slate-500">
                 {{ $t("roles.template_note") }}
@@ -59,23 +67,13 @@ function submit(): void {
 
                 <fieldset>
                     <legend class="text-sm font-medium text-slate-700">
-                        {{ $t("roles.permissions") }}
+                        {{ $t("roles.permissions_title") }}
                     </legend>
-                    <div class="mt-2 flex flex-col gap-2">
-                        <label
-                            v-for="(_definition, permission) in props.catalog"
-                            :key="permission"
-                            class="flex items-center gap-2 text-sm text-slate-700"
-                        >
-                            <input
-                                v-model="form.permissions"
-                                type="checkbox"
-                                :value="permission"
-                                class="rounded border-slate-300"
-                            />
-                            {{ permission }}
-                        </label>
-                    </div>
+                    <PermissionGroups
+                        v-model="form.permissions"
+                        :catalog="props.catalog"
+                        class="mt-2"
+                    />
                     <p v-if="form.errors.permissions" class="mt-1 text-sm text-red-600">
                         {{ form.errors.permissions }}
                     </p>
@@ -84,7 +82,7 @@ function submit(): void {
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                     {{ $t("business.save") }}
                 </button>

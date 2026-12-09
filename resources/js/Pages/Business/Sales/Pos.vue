@@ -4,6 +4,12 @@ import { router, useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import { Search } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { dateOnly, money, quantity } from "../../../Components/Sales/salesFormat";
 
 // POS screen (F8.2): scan/search, cart,
 // held carts, customer, checkout. The cart
@@ -59,6 +65,8 @@ type CartLine = {
     product_name: string;
     unit_name: string | null;
     variant_name: string | null;
+    units: LookupUnit[];
+    variants: { id: number; name: string }[];
     on_hand: string | null;
     last_price: LastPriceHistory | null;
     last_price_key: string;
@@ -185,6 +193,23 @@ function storedToCart(line: StoredLine): CartLine {
         product_name: line.product?.name_ar ?? "",
         unit_name: line.unit?.name_ar ?? null,
         variant_name: line.variant?.name ?? null,
+        // A held cart only knows its chosen unit/variant; the full
+        // option lists arrive with a fresh lookup add.
+        units:
+            line.unit_id !== null
+                ? [
+                      {
+                          unit_id: line.unit_id,
+                          name_ar: line.unit?.name_ar ?? null,
+                          conversion_factor: "1",
+                          unit_role: "base",
+                      },
+                  ]
+                : [],
+        variants:
+            line.variant_id !== null
+                ? [{ id: line.variant_id, name: line.variant?.name ?? "" }]
+                : [],
         on_hand: null,
         last_price: null,
         last_price_key: "",
@@ -463,6 +488,8 @@ function addProduct(product: LookupProduct, unit: LookupUnit | undefined, quanti
         product_name: product.name_ar,
         unit_name: unit?.name_ar ?? null,
         variant_name: null,
+        units: product.units,
+        variants: product.variants,
         on_hand: product.on_hand,
         last_price: null,
         last_price_key: "",
@@ -561,6 +588,18 @@ async function tryScaleBarcode(code: string): Promise<void> {
                 product_name: data.product_name,
                 unit_name: data.unit_name,
                 variant_name: null,
+                units:
+                    data.unit_id !== null
+                        ? [
+                              {
+                                  unit_id: data.unit_id,
+                                  name_ar: data.unit_name,
+                                  conversion_factor: "1",
+                                  unit_role: "base",
+                              },
+                          ]
+                        : [],
+                variants: [],
                 on_hand: null,
                 use_last_price: false,
                 last_price: null,
@@ -583,6 +622,21 @@ function pickResult(product: LookupProduct): void {
 
 function removeLine(index: number): void {
     cart.value.splice(index, 1);
+}
+
+function onCartUnitChange(index: number): void {
+    const line = cart.value[index];
+    if (line !== undefined) {
+        line.unit_name = line.units.find((unit) => unit.unit_id === line.unit_id)?.name_ar ?? null;
+    }
+}
+
+function onCartVariantChange(index: number): void {
+    const line = cart.value[index];
+    if (line !== undefined) {
+        line.variant_name =
+            line.variants.find((variant) => variant.id === line.variant_id)?.name ?? null;
+    }
 }
 
 // Saving the cart: the draft is written
@@ -649,6 +703,16 @@ async function saveCart(): Promise<boolean> {
     } finally {
         saving.value = false;
     }
+}
+
+const discardCartOpen = ref(false);
+
+function requestNewCart(): void {
+    if (dirty.value && cart.value.length > 0) {
+        discardCartOpen.value = true;
+        return;
+    }
+    newCart();
 }
 
 function newCart(): void {
@@ -842,7 +906,7 @@ function onKeydown(event: KeyboardEvent): void {
         void saveCart();
     } else if (event.key === "F6") {
         event.preventDefault();
-        newCart();
+        requestNewCart();
     } else if (event.key === "Escape" && checkoutOpen.value) {
         checkoutOpen.value = false;
     }
@@ -867,17 +931,16 @@ onUnmounted(() => {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ $t("sales.pos") }}</h1>
-                <span
-                    v-if="dirty"
-                    class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-sm"
-                >
-                    {{ $t("sales.unsaved_changes") }}
-                </span>
-            </div>
+            <SalesPageHeader :title="$t('sales.pos')">
+                <template #badge>
+                    <span
+                        v-if="dirty"
+                        class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-sm"
+                    >
+                        {{ $t("sales.unsaved_changes") }}
+                    </span>
+                </template>
+            </SalesPageHeader>
 
             <div class="flex flex-wrap gap-2">
                 <label class="flex flex-col gap-1 text-sm">
@@ -958,10 +1021,10 @@ onUnmounted(() => {
                         <button type="button" class="text-start" @click="pickResult(product)">
                             {{ product.name_ar }} ({{ product.sku }})
                             <span v-if="product.unit_price !== undefined">
-                                · {{ $t("sales.unit_price") }}: {{ product.unit_price }}
+                                · {{ $t("sales.unit_price") }}: {{ money(product.unit_price) }}
                             </span>
                             <span v-if="product.on_hand !== null">
-                                · {{ $t("sales.on_hand") }}: {{ product.on_hand }}
+                                · {{ $t("sales.on_hand") }}: {{ quantity(product.on_hand) }}
                             </span>
                             <span
                                 v-else-if="
@@ -969,14 +1032,16 @@ onUnmounted(() => {
                                     product.available_qty !== null
                                 "
                             >
-                                · {{ $t("sales.on_hand") }}: {{ product.available_qty }}
+                                · {{ $t("sales.on_hand") }}:
+                                {{ quantity(product.available_qty) }}
                             </span>
                         </button>
                     </li>
                 </ul>
             </div>
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <EmptyState v-if="cart.length === 0" :title="$t('sales_pages.empty_cart')" />
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50">
@@ -1006,17 +1071,56 @@ onUnmounted(() => {
                             <tr class="border-t border-slate-200">
                                 <td class="px-4 py-2">
                                     {{ line.product_name }}
-                                    <span v-if="line.variant_name">— {{ line.variant_name }}</span>
                                     <span v-if="line.on_hand !== null">
-                                        ({{ $t("sales.on_hand") }}: {{ line.on_hand }})
+                                        ({{ $t("sales.on_hand") }}: {{ quantity(line.on_hand) }})
                                     </span>
+                                    <label
+                                        v-if="line.variants.length > 0"
+                                        class="mt-1 flex flex-col gap-1 text-sm"
+                                    >
+                                        {{ $t("sales.variant") }}
+                                        <select
+                                            v-model="line.variant_id"
+                                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            @change="onCartVariantChange(index)"
+                                        >
+                                            <option :value="null">
+                                                {{ $t("sales_pages.no_variant") }}
+                                            </option>
+                                            <option
+                                                v-for="variant in line.variants"
+                                                :key="variant.id"
+                                                :value="variant.id"
+                                            >
+                                                {{ variant.name }}
+                                            </option>
+                                        </select>
+                                    </label>
                                 </td>
-                                <td class="px-4 py-2">{{ line.unit_name ?? "—" }}</td>
+                                <td class="px-4 py-2">
+                                    <label class="flex flex-col gap-1 text-sm">
+                                        {{ $t("sales.unit") }}
+                                        <select
+                                            v-model="line.unit_id"
+                                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                            @change="onCartUnitChange(index)"
+                                        >
+                                            <option
+                                                v-for="unit in line.units"
+                                                :key="unit.unit_id"
+                                                :value="unit.unit_id"
+                                            >
+                                                {{ unit.name_ar ?? "—" }}
+                                            </option>
+                                        </select>
+                                    </label>
+                                </td>
                                 <td class="px-4 py-2">
                                     <input
                                         v-model="line.unit_quantity"
                                         type="text"
                                         inputmode="decimal"
+                                        :aria-label="$t('sales.quantity')"
                                         class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                     />
                                 </td>
@@ -1025,36 +1129,54 @@ onUnmounted(() => {
                                         v-model="line.discount_percent"
                                         type="text"
                                         inputmode="decimal"
+                                        :aria-label="$t('sales.line_discount')"
                                         class="w-16 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                     />
                                 </td>
                                 <td class="px-4 py-2">
-                                    {{ preview?.lines[index]?.unit_price ?? "—" }}
+                                    {{
+                                        preview?.lines[index]
+                                            ? money(preview.lines[index].unit_price)
+                                            : "—"
+                                    }}
                                 </td>
                                 <td class="px-4 py-2">
-                                    {{ preview?.lines[index]?.line_total ?? "—" }}
+                                    {{
+                                        preview?.lines[index]
+                                            ? money(preview.lines[index].line_total)
+                                            : "—"
+                                    }}
                                 </td>
                                 <td class="px-4 py-2">
-                                    <button type="button" @click="removeLine(index)">✕</button>
+                                    <button
+                                        type="button"
+                                        :aria-label="$t('sales_pages.remove_line')"
+                                        :title="$t('sales_pages.remove_line')"
+                                        @click="removeLine(index)"
+                                    >
+                                        ✕
+                                    </button>
                                 </td>
                             </tr>
                             <tr v-if="line.last_price !== null" class="border-t border-slate-200">
                                 <td colspan="7" class="px-4 py-2 text-sm">
                                     <span v-if="line.last_price.last !== null">
                                         {{ $t("sales.last_price") }}:
-                                        {{ line.last_price.last.unit_price }}
-                                        ({{ line.last_price.last.date }}،
+                                        {{ money(line.last_price.last.unit_price) }}
+                                        ({{ dateOnly(line.last_price.last.date) }}،
                                         {{ $t("sales.quantity") }}:
-                                        {{ line.last_price.last.unit_quantity }}) ·
+                                        {{ quantity(line.last_price.last.unit_quantity) }}) ·
                                         {{ $t("sales.last_price_average") }}:
-                                        {{ line.last_price.average }}
+                                        {{ money(line.last_price.average) }}
                                         <span
                                             v-for="(point, pointIndex) in line.last_price
                                                 .last_three"
                                             :key="pointIndex"
                                         >
                                             <span v-if="pointIndex > 0"> · </span
-                                            >{{ point.unit_price }} ({{ point.date }})
+                                            >{{ money(point.unit_price) }} ({{
+                                                dateOnly(point.date)
+                                            }})
                                         </span>
                                     </span>
                                     <span v-else>{{ $t("sales.last_price_none") }}</span>
@@ -1101,11 +1223,28 @@ onUnmounted(() => {
                     <input v-model="isTaxInclusive" type="checkbox" />
                     {{ $t("sales.tax_inclusive") }}
                 </label>
-                <p v-if="preview" class="text-sm">
-                    {{ $t("sales.subtotal") }}: {{ preview.net_total }} · {{ $t("sales.tax") }}:
-                    {{ preview.tax_total }} ·
-                    <strong>{{ $t("sales.total") }}: {{ preview.total }}</strong>
-                </p>
+                <SalesTotalsBlock
+                    v-if="preview"
+                    class="w-full"
+                    :rows="[
+                        { label: $t('sales_pages.before_discount'), value: preview.gross_total },
+                        {
+                            label: $t('sales.discount'),
+                            value: -(
+                                Number(preview.line_discount_total) +
+                                Number(preview.invoice_discount_total)
+                            ),
+                        },
+                        { label: $t('sales_pages.net'), value: preview.net_total },
+                        { label: $t('sales.tax'), value: preview.tax_total },
+                        { label: $t('sales.total'), value: preview.total, strong: true },
+                    ]"
+                    :note="
+                        isTaxInclusive
+                            ? $t('sales.tax_inclusive')
+                            : $t('sales_pages.tax_exclusive_note')
+                    "
+                />
                 <p v-if="previewError" class="text-sm text-red-700">{{ previewError }}</p>
                 <p
                     v-for="warning in preview?.warnings ?? []"
@@ -1125,11 +1264,11 @@ onUnmounted(() => {
                     class="text-sm text-slate-600"
                 >
                     {{ $t("sales.credit_position_outstanding") }}:
-                    {{ preview.credit.outstanding }} · {{ $t("sales.credit_position_limit") }}:
-                    {{ preview.credit.limit }}
+                    {{ money(preview.credit.outstanding) }} ·
+                    {{ $t("sales.credit_position_limit") }}: {{ money(preview.credit.limit) }}
                     <span v-if="preview.credit.has_overdue" class="text-red-700">
                         · {{ $t("sales.credit_position_overdue") }}:
-                        {{ preview.credit.overdue_outstanding }}
+                        {{ money(preview.credit.overdue_outstanding) }}
                     </span>
                 </p>
                 <p
@@ -1157,7 +1296,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    @click="newCart"
+                    @click="requestNewCart"
                 >
                     {{ $t("sales.new_cart") }}
                 </button>
@@ -1231,6 +1370,9 @@ onUnmounted(() => {
 
             <div class="flex flex-col gap-2">
                 <h2 class="text-base font-semibold">{{ $t("sales.held_carts") }}</h2>
+                <p v-if="props.heldCarts.length === 0" class="text-sm text-slate-600">
+                    {{ $t("sales_pages.held_carts_empty") }}
+                </p>
                 <ul class="flex flex-col gap-1">
                     <li
                         v-for="draft in props.heldCarts"
@@ -1239,7 +1381,7 @@ onUnmounted(() => {
                     >
                         <button type="button" @click="openHeldCart(draft)">
                             {{ draft.document_number }} · {{ draft.customer?.name }} ·
-                            {{ draft.total_amount }}
+                            {{ money(draft.total_amount, draft.currency) }}
                         </button>
                         <span v-if="draft.id === savedDraftId" class="text-sm text-slate-600">
                             {{ $t("sales.draft") }}
@@ -1274,8 +1416,10 @@ onUnmounted(() => {
 
                     <p>
                         {{ $t("sales.total") }}:
-                        {{ preview?.total ?? props.activeCart?.total_amount ?? "0" }}
+                        {{ money(preview?.total ?? props.activeCart?.total_amount ?? "0") }}
                     </p>
+
+                    <SalesFormErrors :errors="checkoutForm.errors" />
 
                     <p
                         v-if="preview?.credit?.would_exceed_limit"
@@ -1346,46 +1490,66 @@ onUnmounted(() => {
                         <div
                             v-for="(split, index) in checkoutForm.splits"
                             :key="index"
-                            class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                            class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4"
                         >
-                            <select
-                                v-model="split.payment_method_id"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            >
-                                <option
-                                    v-for="method in props.paymentMethods"
-                                    :key="method.id"
-                                    :value="method.id"
+                            <span class="w-full text-sm font-semibold">
+                                {{ $t("sales_pages.split_number", { number: String(index + 1) }) }}
+                            </span>
+                            <label class="flex flex-col gap-1 text-sm">
+                                {{ $t("sales.payment_method") }}
+                                <select
+                                    v-model="split.payment_method_id"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 >
-                                    {{ method.name_ar }}
-                                </option>
-                            </select>
-                            <select
-                                v-model="split.cash_account_id"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            >
-                                <option
-                                    v-for="account in props.cashAccounts"
-                                    :key="account.id"
-                                    :value="account.id"
+                                    <option
+                                        v-for="method in props.paymentMethods"
+                                        :key="method.id"
+                                        :value="method.id"
+                                    >
+                                        {{ method.name_ar }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="flex flex-col gap-1 text-sm">
+                                {{ $t("sales.cash_account") }}
+                                <select
+                                    v-model="split.cash_account_id"
+                                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 >
-                                    {{ account.name_ar }}
-                                </option>
-                            </select>
-                            <input
-                                v-model="split.amount"
-                                type="text"
-                                inputmode="decimal"
-                                :placeholder="$t('sales.amount')"
-                                class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <input
-                                v-model="split.external_reference"
-                                type="text"
-                                :placeholder="$t('sales.reference')"
-                                class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
-                            <button type="button" @click="removeSplit(index)">✕</button>
+                                    <option
+                                        v-for="account in props.cashAccounts"
+                                        :key="account.id"
+                                        :value="account.id"
+                                    >
+                                        {{ account.name_ar }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="flex flex-col gap-1 text-sm">
+                                {{ $t("sales.amount") }}
+                                <input
+                                    v-model="split.amount"
+                                    type="text"
+                                    inputmode="decimal"
+                                    class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label class="flex flex-col gap-1 text-sm">
+                                {{ $t("sales.reference") }}
+                                <input
+                                    v-model="split.external_reference"
+                                    type="text"
+                                    class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <button
+                                type="button"
+                                :aria-label="$t('sales_pages.remove_line')"
+                                :title="$t('sales_pages.remove_line')"
+                                @click="removeSplit(index)"
+                            >
+                                ✕
+                            </button>
                         </div>
                         <button
                             type="button"
@@ -1396,7 +1560,7 @@ onUnmounted(() => {
                         </button>
                     </div>
 
-                    <p>{{ $t("sales.remaining") }}: {{ remaining.toFixed(4) }}</p>
+                    <p>{{ $t("sales.remaining") }}: {{ money(remaining) }}</p>
 
                     <label class="flex items-center gap-2">
                         {{ $t("sales.cash_tendered") }}
@@ -1407,7 +1571,7 @@ onUnmounted(() => {
                             class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <p>{{ $t("sales.change_due") }}: {{ changeDue.toFixed(4) }}</p>
+                    <p>{{ $t("sales.change_due") }}: {{ money(changeDue) }}</p>
 
                     <div
                         class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3"
@@ -1418,13 +1582,15 @@ onUnmounted(() => {
                             :key="index"
                             class="text-sm"
                         >
-                            {{ methodName(split.payment_method_id) }} · {{ split.amount }} ·
+                            {{ methodName(split.payment_method_id) }} · {{ money(split.amount) }} ·
                             {{ accountName(split.cash_account_id) }}
                         </p>
                         <p class="text-sm">
                             {{ $t("sales.cash_tendered") }}:
-                            {{ checkoutForm.cash_tendered || "—" }} · {{ $t("sales.change_due") }}:
-                            {{ changeDue.toFixed(4) }}
+                            {{
+                                checkoutForm.cash_tendered ? money(checkoutForm.cash_tendered) : "—"
+                            }}
+                            · {{ $t("sales.change_due") }}: {{ money(changeDue) }}
                         </p>
                     </div>
 
@@ -1469,6 +1635,18 @@ onUnmounted(() => {
                     </div>
                 </div>
             </div>
+
+            <ConfirmDialog
+                :open="discardCartOpen"
+                :title="$t('sales_pages.discard_cart_title')"
+                :message="$t('sales_pages.discard_cart_message')"
+                :confirm-label="$t('sales.new_cart')"
+                @confirm="
+                    discardCartOpen = false;
+                    newCart();
+                "
+                @cancel="discardCartOpen = false"
+            />
         </div>
     </AppLayout>
 </template>

@@ -2,6 +2,11 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import { money, quantity } from "../../../Components/Sales/salesFormat";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 
 // Sales return show page (F8.9): the
 // lines with their server-computed value,
@@ -127,6 +132,8 @@ function removeSplitRow(index: number): void {
     splitRows.value.splice(index, 1);
 }
 
+const pendingDelete = ref(false);
+
 function completeExchange(): void {
     exchangeForm
         .transform((data) => ({
@@ -148,50 +155,54 @@ function completeExchange(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-                <h1 class="text-2xl font-bold">{{ props.salesReturn.document_number }}</h1>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/print`"
-                        target="_blank"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.return_print") }}
-                    </a>
-                    <a
-                        v-if="isDraft && props.canManage"
-                        :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/edit`"
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ $t("sales.edit") }}
-                    </a>
-                    <button
-                        v-if="isDraft && props.canDelete"
-                        type="button"
-                        class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-                        @click="deleteReturn"
-                    >
-                        {{ $t("app.actions.delete") }}
-                    </button>
-                </div>
-            </div>
+            <SalesPageHeader :title="props.salesReturn.document_number">
+                <template #badge>
+                    <SalesStatusBadge
+                        :status="props.salesReturn.status"
+                        :label="$t(`sales.${props.salesReturn.status}`)"
+                    />
+                </template>
+                <a
+                    :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/print`"
+                    target="_blank"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.return_print") }}
+                </a>
+                <a
+                    v-if="isDraft && props.canManage"
+                    :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/edit`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("sales.edit") }}
+                </a>
+                <button
+                    v-if="isDraft && props.canDelete"
+                    type="button"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                    @click="pendingDelete = true"
+                >
+                    {{ $t("app.actions.delete") }}
+                </button>
+            </SalesPageHeader>
 
             <dl
                 class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm md:grid-cols-3"
             >
-                <div>
-                    <dt class="text-slate-500">{{ $t("sales.status") }}</dt>
-                    <dd>{{ $t(`sales.${props.salesReturn.status}`) }}</dd>
-                </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.return_type") }}</dt>
                     <dd>{{ $t(`sales.return_${props.salesReturn.return_type}`) }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.disposition") }}</dt>
-                    <dd>{{ $t(`sales.disposition_${props.salesReturn.disposition}`) }}</dd>
+                    <dd>
+                        {{ $t(`sales.disposition_${props.salesReturn.disposition}`) }}
+                        <span class="block text-xs text-slate-500">
+                            {{
+                                $t(`sales_pages.disposition_${props.salesReturn.disposition}_note`)
+                            }}
+                        </span>
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.customer") }}</dt>
@@ -219,16 +230,16 @@ function completeExchange(): void {
                     <dd>{{ props.salesReturn.quarantineWarehouse.name }}</dd>
                 </div>
                 <div>
-                    <dt class="text-slate-500">{{ $t("sales.subtotal") }}</dt>
-                    <dd>{{ props.salesReturn.subtotal_amount }}</dd>
+                    <dt class="text-slate-500">{{ $t("sales_pages.net") }}</dt>
+                    <dd>{{ money(props.salesReturn.subtotal_amount) }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.tax") }}</dt>
-                    <dd>{{ props.salesReturn.tax_amount }}</dd>
+                    <dd>{{ money(props.salesReturn.tax_amount) }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.total") }}</dt>
-                    <dd class="font-semibold">{{ props.salesReturn.total_amount }}</dd>
+                    <dd class="font-semibold">{{ money(props.salesReturn.total_amount) }}</dd>
                 </div>
                 <div v-if="props.salesReturn.reason !== null">
                     <dt class="text-slate-500">{{ $t("sales.return_reason") }}</dt>
@@ -236,7 +247,13 @@ function completeExchange(): void {
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.settlement") }}</dt>
-                    <dd>{{ $t(`sales.settlement_${props.salesReturn.settlement}`) }}</dd>
+                    <dd>
+                        {{
+                            isDraft
+                                ? $t("sales_pages.settlement_pending")
+                                : $t(`sales.settlement_${props.salesReturn.settlement}`)
+                        }}
+                    </dd>
                 </div>
                 <div v-if="props.salesReturn.appliedToInvoice !== null">
                     <dt class="text-slate-500">{{ $t("sales.applied_to") }}</dt>
@@ -247,7 +264,7 @@ function completeExchange(): void {
                         >
                             {{ props.salesReturn.appliedToInvoice.document_number }}
                         </a>
-                        — {{ props.salesReturn.applied_amount }}
+                        — {{ money(props.salesReturn.applied_amount) }}
                     </dd>
                 </div>
                 <div v-if="props.salesReturn.refundPayment !== null">
@@ -263,7 +280,11 @@ function completeExchange(): void {
                         >
                             {{ props.salesReturn.exchangeInvoice.document_number }}
                         </a>
-                        — {{ $t(`sales.${props.salesReturn.exchangeInvoice.status}`) }}
+                        —
+                        <SalesStatusBadge
+                            :status="props.salesReturn.exchangeInvoice.status"
+                            :label="$t(`sales.${props.salesReturn.exchangeInvoice.status}`)"
+                        />
                     </dd>
                 </div>
             </dl>
@@ -303,12 +324,12 @@ function completeExchange(): void {
                                 <span v-if="line.variant !== null">— {{ line.variant.name }}</span>
                             </td>
                             <td class="px-4 py-2">
-                                {{ line.unit_quantity }} {{ line.unit?.name_ar ?? "" }}
+                                {{ quantity(line.unit_quantity) }} {{ line.unit?.name_ar ?? "" }}
                             </td>
-                            <td class="px-4 py-2">{{ line.value_amount }}</td>
-                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
-                            <td class="px-4 py-2">{{ line.cost_amount }}</td>
-                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                            <td class="px-4 py-2">{{ money(line.value_amount) }}</td>
+                            <td class="px-4 py-2">{{ money(line.tax_amount) }}</td>
+                            <td class="px-4 py-2">{{ money(line.cost_amount) }}</td>
+                            <td class="px-4 py-2">{{ money(line.line_total) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -320,6 +341,7 @@ function completeExchange(): void {
                 @submit.prevent="postReturn"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.post") }}</h2>
+                <SalesFormErrors :errors="postForm.errors" />
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.settlement") }}
                     <select
@@ -378,7 +400,8 @@ function completeExchange(): void {
                                 :key="invoice.id"
                                 :value="invoice.id"
                             >
-                                {{ invoice.document_number }} — {{ invoice.outstanding_amount }}
+                                {{ invoice.document_number }} —
+                                {{ money(invoice.outstanding_amount) }}
                             </option>
                         </select>
                     </label>
@@ -405,44 +428,60 @@ function completeExchange(): void {
                     {{ $t("sales.exchange_create_sale") }}
                 </button>
                 <form v-else class="flex flex-col gap-4" @submit.prevent="completeExchange">
-                    <p class="text-sm">{{ $t("sales.exchange_net_due") }}: {{ netDue }}</p>
+                    <p class="text-sm">{{ $t("sales.exchange_net_due") }}: {{ money(netDue) }}</p>
+                    <SalesFormErrors :errors="exchangeForm.errors" />
                     <div
                         v-for="(row, index) in splitRows"
                         :key="index"
                         class="flex flex-wrap items-center gap-2"
                     >
-                        <select
-                            v-model="row.payment_method_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        >
-                            <option
-                                v-for="method in props.paymentMethods"
-                                :key="method.id"
-                                :value="method.id"
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.payment_method") }}
+                            <select
+                                v-model="row.payment_method_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
-                                {{ method.name_ar }}
-                            </option>
-                        </select>
-                        <select
-                            v-model="row.cash_account_id"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        >
-                            <option
-                                v-for="account in props.cashAccounts"
-                                :key="account.id"
-                                :value="account.id"
+                                <option
+                                    v-for="method in props.paymentMethods"
+                                    :key="method.id"
+                                    :value="method.id"
+                                >
+                                    {{ method.name_ar }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.cash_account") }}
+                            <select
+                                v-model="row.cash_account_id"
+                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
-                                {{ account.name_ar }}
-                            </option>
-                        </select>
-                        <input
-                            v-model="row.amount"
-                            type="text"
-                            inputmode="decimal"
-                            :placeholder="$t('sales.amount')"
-                            class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <button type="button" @click="removeSplitRow(index)">✕</button>
+                                <option
+                                    v-for="account in props.cashAccounts"
+                                    :key="account.id"
+                                    :value="account.id"
+                                >
+                                    {{ account.name_ar }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            {{ $t("sales.amount") }}
+                            <input
+                                v-model="row.amount"
+                                type="text"
+                                inputmode="decimal"
+                                class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </label>
+                        <button
+                            type="button"
+                            :aria-label="$t('sales_pages.remove_line')"
+                            :title="$t('sales_pages.remove_line')"
+                            @click="removeSplitRow(index)"
+                        >
+                            ✕
+                        </button>
                     </div>
                     <button
                         type="button"
@@ -459,6 +498,18 @@ function completeExchange(): void {
                     </button>
                 </form>
             </div>
+
+            <ConfirmDialog
+                :open="pendingDelete"
+                :title="$t('sales_pages.confirm_delete_title')"
+                :message="$t('sales_pages.confirm_delete_message')"
+                :confirm-label="$t('app.actions.delete')"
+                @confirm="
+                    pendingDelete = false;
+                    deleteReturn();
+                "
+                @cancel="pendingDelete = false"
+            />
         </div>
     </AppLayout>
 </template>

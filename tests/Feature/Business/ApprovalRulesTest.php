@@ -62,7 +62,7 @@ it('validates the rule input', function () {
     ])->assertSessionHasErrors('threshold_amount');
 });
 
-it('refuses rule changes to anyone without settings update', function () {
+it('lets the manager change rules (manager has every permission)', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
 
@@ -70,10 +70,11 @@ it('refuses rule changes to anyone without settings update', function () {
     addMemberWithRole($manager, $business, RoleTemplates::TEMPLATE_MANAGER);
     actingAs($manager);
 
+    // Manager has every permission (owner instruction 2026-12-09).
     patch("/businesses/{$business->getKey()}/approval-rules", [
         'action' => 'cash_transfer',
         'threshold_amount' => '5000',
-    ])->assertForbidden();
+    ])->assertRedirect();
 
     get("/businesses/{$business->getKey()}/approval-rules")->assertOk();
 });

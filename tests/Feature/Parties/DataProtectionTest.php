@@ -239,13 +239,21 @@ it('anonymizes a customer but keeps the accounting records', function () {
     expect(json_encode($audit->changes))->not->toContain('Ahmed')
         ->and(json_encode($audit->changes))->not->toContain('01012345678');
 
-    // Anonymizing is owner-only: a manager gets 403.
+    // Manager has every permission (owner instruction 2026-12-09),
+    // including anonymize; a cashier still gets 403.
     $manager = createUser();
     addMemberWithRole($manager, $business, 'manager');
     actingAs($manager);
 
     $other = pdpCustomer($business, $manager, 'Sara Ali', '01099999999');
-    post("/businesses/{$business->getKey()}/parties/customers/{$other->getKey()}/anonymize")->assertForbidden();
+    post("/businesses/{$business->getKey()}/parties/customers/{$other->getKey()}/anonymize")->assertRedirect();
+
+    $cashier = createUser();
+    addMemberWithRole($cashier, $business, 'cashier');
+    actingAs($cashier);
+
+    $third = pdpCustomer($business, $cashier, 'Mona Ali', '01088888888');
+    post("/businesses/{$business->getKey()}/parties/customers/{$third->getKey()}/anonymize")->assertForbidden();
 });
 
 it('refuses to anonymize a customer with an open balance, the walk-in, or an archived customer', function () {

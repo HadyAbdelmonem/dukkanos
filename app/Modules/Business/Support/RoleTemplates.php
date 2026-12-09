@@ -513,8 +513,9 @@ final class RoleTemplates
     }
 
     /**
-     * Template name => permission names. The Owner template gets
-     * every catalog permission; the others get a subset.
+     * Template name => permission names. The Owner and Manager templates get
+     * every catalog permission (owner instruction 2026-12-09:
+     * the manager has everything); the others get a subset.
      *
      * @return array<string, array<int, string>>
      */
@@ -524,98 +525,7 @@ final class RoleTemplates
 
         return [
             self::TEMPLATE_OWNER => $all,
-            self::TEMPLATE_MANAGER => [
-                'business.view',
-                'business.settings.view',
-                'branch.view',
-                'branch.create',
-                'branch.update',
-                'branch.archive',
-                'branch.settings.set',
-                'members.view',
-                'members.invite',
-                'roles.view',
-                'audit.view',
-                'attachments.view',
-                'attachments.upload',
-                'cash_account.view',
-                'cash_account.view_balances',
-                'cash_account.view_ledger',
-                'cash_account.create_receipt',
-                'cash_account.create_payment',
-                'cash_account.transfer',
-                'cash_account.approve_transfer',
-                'cash_account.export_statement',
-                'bank_statement.manage',
-                'fixed_assets.view',
-                'fixed_assets.manage',
-                'backup.view',
-                'backup.manage',
-                'support.report',
-                'support.manage',
-                'cash_session.manage',
-                'expenses.view',
-                'expenses.manage',
-                'cheques.view',
-                'cheques.manage',
-                'collections.view',
-                'collections.manage',
-                'custody.view',
-                'custody.manage',
-                'day_close.view',
-                'day_close.lock',
-                'dashboard.view',
-                'reports.view',
-                'alerts.view',
-                'alerts.manage',
-                'digest.view',
-                'digest.manage',
-                'warehouse.view',
-                'warehouse.manage',
-                'stock.view',
-                'stock.manage',
-                'purchase.view',
-                'purchase.manage',
-                'sales.view',
-                'sales.manage',
-                'sales.approve_price',
-                'sales.approve_credit',
-                'sales.edit_price',
-                'sales.cancel_order',
-                'sales.cancel_invoice',
-                'sales.return_unlinked',
-                'sales.view_profit',
-                'sales.view_warranty',
-                'sales.manage_warranty',
-                'payment_method.edit_settings',
-                'catalog.view',
-                'catalog.import',
-                'catalog.export',
-                'catalog.print_labels',
-                'catalog.scale_manage',
-                'catalog.cable_manage',
-                'tax.manage',
-                'fx.manage',
-                'landed_cost.manage',
-                'installments.manage',
-                'projects.manage',
-                'consignment.manage',
-                'accounting.manage',
-                'parties.manage',
-                'parties.export_customer_data',
-                'cash_account.manage',
-                'product.view',
-                'product.create',
-                'product.update',
-                'product.archive',
-                'category.manage',
-                'brand.manage',
-                'unit.manage',
-                'price_list.manage',
-                'price.manage',
-                'price_history.view',
-                'price.bulk_update',
-            ],
+            self::TEMPLATE_MANAGER => $all,
             self::TEMPLATE_CASHIER => [
                 'business.view',
                 'branch.view',
@@ -724,5 +634,160 @@ final class RoleTemplates
             self::TEMPLATE_ACCOUNTANT => 'Accountant',
             self::TEMPLATE_WAREHOUSE => 'Warehouse',
         ];
+    }
+
+    /**
+     * Permission groups in sidebar order: group key => permission
+     * names. Group labels live in lang/{ar,en}/roles.php under
+     * `groups`, permission labels under `permissions` (nested by
+     * dot segments), so the owner reads the same Arabic names as
+     * the sidebar. Every catalog permission belongs to exactly
+     * one group (asserted by RoleTest).
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function permissionGroups(): array
+    {
+        return [
+            'dashboard' => [
+                'dashboard.view',
+                'alerts.view',
+                'digest.view',
+                'digest.manage',
+            ],
+            'sales' => [
+                'sales.view',
+                'sales.manage',
+                'sales.approve_price',
+                'sales.approve_credit',
+                'sales.edit_price',
+                'sales.cancel_order',
+                'sales.cancel_invoice',
+                'sales.return_unlinked',
+                'sales.view_profit',
+                'sales.view_warranty',
+                'sales.manage_warranty',
+                'collections.view',
+                'collections.manage',
+                'installments.manage',
+            ],
+            'purchasing' => [
+                'purchase.view',
+                'purchase.manage',
+                'landed_cost.manage',
+                'consignment.manage',
+            ],
+            'inventory' => [
+                'warehouse.view',
+                'warehouse.manage',
+                'stock.view',
+                'stock.manage',
+            ],
+            'catalog' => [
+                'catalog.view',
+                'catalog.import',
+                'catalog.export',
+                'catalog.print_labels',
+                'catalog.scale_manage',
+                'catalog.cable_manage',
+                'product.view',
+                'product.create',
+                'product.update',
+                'product.archive',
+                'category.manage',
+                'brand.manage',
+                'unit.manage',
+                'price_list.manage',
+                'price.manage',
+                'price_history.view',
+                'price.bulk_update',
+            ],
+            'parties' => [
+                'parties.manage',
+                'parties.export_customer_data',
+                'parties.anonymize_customer',
+            ],
+            'finance' => [
+                'cash_account.view',
+                'cash_account.view_balances',
+                'cash_account.view_ledger',
+                'cash_account.create_receipt',
+                'cash_account.create_payment',
+                'cash_account.transfer',
+                'cash_account.approve_transfer',
+                'cash_account.reverse_payment',
+                'cash_account.reverse_transfer',
+                'cash_account.reconcile',
+                'cash_account.export_statement',
+                'cash_account.manage',
+                'cash_session.manage',
+                'expenses.view',
+                'expenses.manage',
+                'owner_transactions.view',
+                'owner_transactions.manage',
+                'cheques.view',
+                'cheques.manage',
+                'custody.view',
+                'custody.manage',
+                'day_close.view',
+                'day_close.lock',
+                'day_close.post_backdated',
+                'bank_statement.manage',
+                'payment_method.edit_settings',
+                'fx.manage',
+            ],
+            'accounting' => [
+                'accounting.manage',
+                'fixed_assets.view',
+                'fixed_assets.manage',
+            ],
+            'tax' => [
+                'tax.manage',
+            ],
+            'reports' => [
+                'reports.view',
+            ],
+            'projects' => [
+                'projects.manage',
+            ],
+            'settings' => [
+                'business.view',
+                'business.update',
+                'business.archive',
+                'business.settings.view',
+                'business.settings.update',
+                'branch.view',
+                'branch.create',
+                'branch.update',
+                'branch.archive',
+                'branch.settings.set',
+                'members.view',
+                'members.invite',
+                'members.manage',
+                'roles.view',
+                'roles.manage',
+                'audit.view',
+                'attachments.view',
+                'attachments.upload',
+                'attachments.delete',
+                'alerts.manage',
+                'backup.view',
+                'backup.manage',
+                'support.report',
+                'support.manage',
+            ],
+        ];
+    }
+
+    /** Sidebar group key for a permission, or null if unknown. */
+    public static function groupForPermission(string $permission): ?string
+    {
+        foreach (self::permissionGroups() as $group => $permissions) {
+            if (in_array($permission, $permissions, true)) {
+                return $group;
+            }
+        }
+
+        return null;
     }
 }

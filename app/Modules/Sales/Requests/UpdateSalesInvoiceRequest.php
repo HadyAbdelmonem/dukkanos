@@ -35,6 +35,13 @@ final class UpdateSalesInvoiceRequest extends FormRequest
                     $fail(trans('sales.paid_amount_positive'));
                 }
             }],
+            // Same one-submit post as the store
+            // request: `post` posts/checks out the
+            // updated draft; the split destination
+            // is required then for cash / partial.
+            'submit_action' => ['nullable', 'string', Rule::in(['draft', 'post'])],
+            'cash_account_id' => ['nullable', 'integer', 'exists:cash_accounts,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
+            'payment_method_id' => ['nullable', 'integer', 'exists:payment_methods,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
             'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],
             'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],

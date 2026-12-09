@@ -322,7 +322,7 @@ test('a photo uploads to an RMA and deletes', function (): void {
     expect(Attachment::query()->where('business_id', $business->getKey())->count())->toBe(0);
 });
 
-test('the manager can upload to an RMA but cannot delete', function (): void {
+test('the manager can upload to an RMA and delete (manager has every permission)', function (): void {
     [$business, $owner, $cashbox, $bank, $customer, $supplier] = attBusiness();
     $invoice = attPurchaseInvoice($business, $supplier, $owner);
     $rma = attRma($business, $supplier, $invoice, $owner);
@@ -338,7 +338,7 @@ test('the manager can upload to an RMA but cannot delete', function (): void {
     $row = Attachment::query()->where('business_id', $business->getKey())->firstOrFail();
 
     delete("/businesses/{$business->getKey()}/purchasing/rmas/{$rma->getKey()}/attachments/{$row->getKey()}")
-        ->assertForbidden();
+        ->assertRedirect();
 });
 
 test('the already-built surfaces still accept uploads: purchase invoice, expense, cheque', function (): void {

@@ -1039,3 +1039,166 @@ it('looks a product up by barcode with its base price and on-hand', function () 
         ->assertOk()
         ->assertJsonPath('products', []);
 });
+
+/**
+ * The exact payload shape the rebuilt form
+ * sends (Phase B1 regression): the invoice
+ * discount as type + value ONLY (no legacy
+ * amount/percent keys — the requests prohibit
+ * them together, which used to 422 every
+ * submit), and the line discount as
+ * discount_type + discount_amount (the old
+ * discount_value key was silently dropped).
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function invFormShapedPayload(Business $business, Warehouse $warehouse, Customer $customer, Product $product, Unit $unit, array $overrides = []): array
+{
+    return array_merge([
+        'customer_id' => (int) $customer->getKey(),
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'branch_id' => null,
+        'salesperson_id' => null,
+        'payment_type' => 'cash',
+        'paid_amount' => null,
+        'cash_account_id' => (int) invCashbox($business)->getKey(),
+        'payment_method_id' => (int) invMethod($business, 'cash')->getKey(),
+        'invoice_discount_type' => 'percent',
+        'invoice_discount_value' => '10',
+        'is_tax_inclusive' => false,
+        'currency' => 'EGP',
+        'exchange_rate' => null,
+        'notes' => '',
+        'submit_action' => 'draft',
+        'approval' => null,
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'variant_id' => null,
+            'unit_id' => (int) $unit->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'amount',
+            'discount_amount' => '5',
+            'unit_price_override' => null,
+            'is_tax_inclusive' => null,
+            'cable_roll_id' => null,
+            'use_last_price' => false,
+        ]],
+    ], $overrides);
+}
+
+it('previews and stores the exact form-shaped payload (invoice discount type+value, line discount amount)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $payload = invFormShapedPayload($business, $warehouse, $customer, $product, $piece);
+
+    // 2 x 10.00 = 20.00 gross, 5.00 line discount = 15.00,
+    // 10% invoice discount = 1.50, net 13.50, 14% VAT 1.89.
+    postJson("/businesses/{$business->getKey()}/sales/pricing/preview", $payload)
+        ->assertOk()
+        ->assertJsonPath('gross_total', '20.0000')
+        ->assertJsonPath('line_discount_total', '5.0000')
+        ->assertJsonPath('invoice_discount_total', '1.5000')
+        ->assertJsonPath('net_total', '13.5000')
+        ->assertJsonPath('tax_total', '1.8900')
+        ->assertJsonPath('total', '15.3900');
+
+    $draftId = invCreateDraft($business, $payload);
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    $line = $invoice->lines()->firstOrFail();
+
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_DRAFT)
+        ->and($invoice->invoice_discount_type)->toBe('percent')
+        ->and($invoice->invoice_discount_value)->toBe('10.0000')
+        ->and($invoice->discount_amount)->toBe('1.5000')
+        ->and($invoice->total_amount)->toBe('15.3900')
+        ->and($line->discount_type)->toBe('amount')
+        ->and($line->discount_amount)->toBe('5.0000')
+        ->and($line->discount_percent)->toBe('25.0000');
+});
+
+it('posts an edited draft in the same submit (edit-mode save and post)', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invFormShapedPayload($business, $warehouse, $customer, $product, $piece));
+
+    putJson(
+        "/businesses/{$business->getKey()}/sales/invoices/{$draftId}",
+        invFormShapedPayload($business, $warehouse, $customer, $product, $piece, [
+            'submit_action' => 'post',
+        ]),
+    )->assertOk()->assertJsonPath('invoice.status', SalesInvoice::STATUS_POSTED);
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+
+    expect($invoice->status)->toBe(SalesInvoice::STATUS_POSTED)
+        ->and($invoice->total_amount)->toBe('15.3900')
+        ->and($invoice->outstandingAmount())->toBe('0.0000');
+});
+
+it('posts an edited credit draft in the same submit with no payment', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invFormShapedPayload($business, $warehouse, $customer, $product, $piece, [
+        'payment_type' => 'credit',
+        'paid_amount' => '0',
+    ]));
+
+    putJson(
+        "/businesses/{$business->getKey()}/sales/invoices/{$draftId}",
+        invFormShapedPayload($business, $warehouse, $customer, $product, $piece, [
+            'payment_type' => 'credit',
+            'paid_amount' => '0',
+            'submit_action' => 'post',
+        ]),
+    )->assertOk()->assertJsonPath('invoice.status', SalesInvoice::STATUS_POSTED);
+
+    expect(SalesInvoice::query()->findOrFail($draftId)->outstandingAmount())->toBe('15.3900');
+});
+
+it('sends the business default customer credit limit to the invoice form', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $business->settings->update(['default_customer_credit_limit' => '75000.0000']);
+
+    get("/businesses/{$business->getKey()}/sales/invoices/create")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesInvoiceForm')
+            ->where('default_customer_credit_limit', '75000.0000'));
+
+    $draftId = invCreateDraft($business, invFormShapedPayload($business, $warehouse, $customer, $product, $piece));
+
+    get("/businesses/{$business->getKey()}/sales/invoices/{$draftId}/edit")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Business/Sales/SalesInvoiceForm')
+            ->where('default_customer_credit_limit', '75000.0000'));
+});
+
+it('reports sales validation errors in Arabic with Arabic attribute names', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    // The legacy amount key alongside type+value is prohibited —
+    // the message must be Arabic, not the English framework text.
+    $response = postJson("/businesses/{$business->getKey()}/sales/invoices", invFormShapedPayload(
+        $business, $warehouse, $customer, $product, $piece,
+        ['invoice_discount_amount' => '1.5000'],
+    ));
+    $response->assertStatus(422);
+
+    $messages = collect($response->json('errors'))->flatten()->implode(' ');
+    expect($messages)->toContain('خصم الفاتورة')
+        ->and($messages)->not->toContain('prohibits');
+
+    // A discount type without its value: required_with in Arabic.
+    $payload = invFormShapedPayload($business, $warehouse, $customer, $product, $piece);
+    unset($payload['invoice_discount_value']);
+
+    $response = postJson("/businesses/{$business->getKey()}/sales/invoices", $payload);
+    $response->assertStatus(422)->assertJsonValidationErrors('invoice_discount_value');
+
+    $messages = collect($response->json('errors'))->flatten()->implode(' ');
+    expect($messages)->toContain('قيمة خصم الفاتورة')
+        ->and($messages)->not->toContain('required when');
+});

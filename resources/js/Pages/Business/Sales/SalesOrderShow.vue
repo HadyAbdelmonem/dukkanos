@@ -2,6 +2,12 @@
 import { computed, reactive, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
+import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
+import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import { dateTime, money, quantity } from "../../../Components/Sales/salesFormat";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 
 // Sales order show page (F8.8): the
 // lines with their fulfilled + remaining
@@ -212,23 +218,41 @@ const cancelForm = useForm({
 function cancel(): void {
     cancelForm.post(`/businesses/${props.business.id}/sales/orders/${props.order.id}/cancel`);
 }
+
+const pendingAction = ref<"delete" | "cancel" | null>(null);
+
+function confirmPending(): void {
+    const action = pendingAction.value;
+    pendingAction.value = null;
+    if (action === "delete") {
+        destroy();
+    } else if (action === "cancel") {
+        cancel();
+    }
+}
+
+const depositsTotal = computed(() =>
+    props.order.deposits.reduce(
+        (sum, deposit) => sum + Number(deposit.payment?.total_amount ?? 0),
+        0,
+    ),
+);
 </script>
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex max-w-4xl flex-col gap-6">
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+        <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <SalesPageHeader
+                :title="props.order.document_number"
+                :subtitle="$t('sales_pages.order_confirm_note')"
             >
-                <h1 class="text-2xl font-bold">
-                    {{ props.order.document_number }}
-                </h1>
-                <span
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-                >
-                    {{ $t(`sales.${props.order.status}`) }}
-                </span>
-            </div>
+                <template #badge>
+                    <SalesStatusBadge
+                        :status="props.order.status"
+                        :label="$t(`sales.${props.order.status}`)"
+                    />
+                </template>
+            </SalesPageHeader>
 
             <div
                 class="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
@@ -252,27 +276,42 @@ function cancel(): void {
                         {{ props.order.quotation.document_number }}
                     </a>
                 </p>
-                <p>
-                    {{ $t("sales.subtotal") }}: {{ props.order.subtotal_amount }}
-                    {{ props.order.currency }}
-                </p>
-                <p>
-                    {{ $t("sales.tax") }}: {{ props.order.tax_amount }}
-                    {{ props.order.currency }}
-                </p>
-                <p>
-                    {{ $t("sales.total") }}: {{ props.order.total_amount }}
-                    {{ props.order.currency }}
-                </p>
                 <p v-if="props.order.confirmed_at">
-                    {{ $t("sales.order_confirmed_at") }}: {{ props.order.confirmed_at }}
+                    {{ $t("sales.order_confirmed_at") }}: {{ dateTime(props.order.confirmed_at) }}
                 </p>
                 <p v-if="props.order.cancelled_at">
-                    {{ $t("sales.order_cancelled_at") }}: {{ props.order.cancelled_at }}
+                    {{ $t("sales.order_cancelled_at") }}: {{ dateTime(props.order.cancelled_at) }}
                     <span v-if="props.order.cancel_reason">— {{ props.order.cancel_reason }}</span>
                 </p>
                 <p v-if="props.order.notes">{{ $t("sales.notes") }}: {{ props.order.notes }}</p>
             </div>
+
+            <SalesTotalsBlock
+                :currency="props.order.currency"
+                :rows="[
+                    { label: $t('sales_pages.net'), value: props.order.subtotal_amount },
+                    {
+                        label: $t('sales.invoice_discount'),
+                        value: -Number(props.order.discount_amount),
+                    },
+                    { label: $t('sales.tax'), value: props.order.tax_amount },
+                    { label: $t('sales.total'), value: props.order.total_amount, strong: true },
+                    ...(props.order.deposits.length > 0
+                        ? [
+                              { label: $t('sales.order_deposits'), value: depositsTotal },
+                              {
+                                  label: $t('sales.remaining'),
+                                  value: Number(props.order.total_amount) - depositsTotal,
+                              },
+                          ]
+                        : []),
+                ]"
+                :note="
+                    props.order.is_tax_inclusive
+                        ? $t('sales.tax_inclusive')
+                        : $t('sales_pages.tax_exclusive_note')
+                "
+            />
 
             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
@@ -318,12 +357,18 @@ function cancel(): void {
                                     {{ $t("sales.awaiting_arrival") }}
                                 </span>
                             </td>
-                            <td class="px-4 py-2">{{ line.unit_quantity }}</td>
-                            <td class="px-4 py-2">{{ line.fulfilled_quantity }}</td>
-                            <td class="px-4 py-2">{{ remainingOf(line) }}</td>
-                            <td class="px-4 py-2">{{ line.unit_price }}</td>
-                            <td class="px-4 py-2">{{ line.tax_amount }}</td>
-                            <td class="px-4 py-2">{{ line.line_total }}</td>
+                            <td class="px-4 py-2">{{ quantity(line.unit_quantity) }}</td>
+                            <td class="px-4 py-2">{{ quantity(line.fulfilled_quantity) }}</td>
+                            <td class="px-4 py-2">{{ quantity(remainingOf(line)) }}</td>
+                            <td class="px-4 py-2">
+                                {{ money(line.unit_price, props.order.currency) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ money(line.tax_amount, props.order.currency) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ money(line.line_total, props.order.currency) }}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -356,7 +401,7 @@ function cancel(): void {
                     v-if="props.canDelete && props.order.status === 'draft'"
                     type="button"
                     class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-                    @click="destroy"
+                    @click="pendingAction = 'delete'"
                 >
                     {{ $t("app.actions.delete") }}
                 </button>
@@ -368,6 +413,8 @@ function cancel(): void {
                 @submit.prevent="recordDeposit"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_deposit") }}</h2>
+                <p class="text-sm text-slate-600">{{ $t("sales_pages.order_deposit_note") }}</p>
+                <SalesFormErrors :errors="depositForm.errors" />
                 <div class="flex flex-wrap gap-2">
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.payment_method") }}
@@ -465,34 +512,59 @@ function cancel(): void {
                                 class="border-t border-slate-200"
                             >
                                 <td class="px-4 py-2">{{ deposit.payment?.document_number }}</td>
-                                <td class="px-4 py-2">{{ deposit.payment?.total_amount }}</td>
-                                <td class="px-4 py-2">{{ deposit.applied_amount }}</td>
                                 <td class="px-4 py-2">
-                                    {{ deposit.refunded_amount }}
+                                    {{ money(deposit.payment?.total_amount, props.order.currency) }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    {{ money(deposit.applied_amount, props.order.currency) }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    {{ money(deposit.refunded_amount, props.order.currency) }}
                                     <span v-if="deposit.refund_payment">
                                         ({{ deposit.refund_payment.document_number }})
                                     </span>
                                 </td>
                                 <td class="px-4 py-2">
-                                    {{ deposit.forfeited_amount }}
+                                    {{ money(deposit.forfeited_amount, props.order.currency) }}
                                     <span v-if="deposit.forfeit_journal_entry">
                                         ({{ deposit.forfeit_journal_entry.document_number }})
                                     </span>
                                 </td>
-                                <td class="px-4 py-2">{{ depositRemainder(deposit) }}</td>
-                                <td class="px-4 py-2">{{ $t(`sales.${deposit.status}`) }}</td>
+                                <td class="px-4 py-2">
+                                    {{ money(depositRemainder(deposit), props.order.currency) }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    <SalesStatusBadge
+                                        :status="deposit.status"
+                                        :label="$t(`sales.${deposit.status}`)"
+                                    />
+                                </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
+            <p
+                v-if="props.canFulfill && props.order.status === 'draft'"
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            >
+                {{ $t("sales_pages.order_confirm_first_note") }}
+            </p>
+
             <form
-                v-if="props.canFulfill && orderOpen && fulfillableLines.length > 0"
+                v-if="
+                    props.canFulfill &&
+                    (props.order.status === 'confirmed' ||
+                        props.order.status === 'partially_fulfilled') &&
+                    fulfillableLines.length > 0
+                "
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="fulfill"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_fulfill") }}</h2>
+                <p class="text-sm text-slate-600">{{ $t("sales_pages.order_confirm_note") }}</p>
+                <SalesFormErrors :errors="fulfillForm.errors" />
                 <label class="flex items-center gap-2 text-sm">
                     {{ $t("sales.warehouse") }}
                     <select
@@ -521,13 +593,15 @@ function cancel(): void {
                             )?.product?.name_ar
                         }}
                     </span>
-                    <input
-                        v-model="line.unit_quantity"
-                        type="text"
-                        inputmode="decimal"
-                        :placeholder="$t('sales.quantity')"
-                        class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <label class="flex flex-col gap-1 text-sm">
+                        {{ $t("sales_pages.fulfill_quantity") }}
+                        <input
+                            v-model="line.unit_quantity"
+                            type="text"
+                            inputmode="decimal"
+                            class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                    </label>
                     <label class="flex items-center gap-1 text-sm text-slate-600">
                         {{ $t("sales.cable_roll") }}
                         <select
@@ -598,16 +672,22 @@ function cancel(): void {
                     >
                         {{ invoice.document_number }}
                     </a>
-                    · {{ $t(`sales.${invoice.status}`) }} · {{ invoice.total_amount }}
+                    ·
+                    <SalesStatusBadge
+                        :status="invoice.status"
+                        :label="$t(`sales.${invoice.status}`)"
+                    />
+                    · {{ money(invoice.total_amount, props.order.currency) }}
                 </p>
             </div>
 
             <form
                 v-if="props.canCancel && orderOpen"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-                @submit.prevent="cancel"
+                @submit.prevent="pendingAction = 'cancel'"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_cancel") }}</h2>
+                <SalesFormErrors :errors="cancelForm.errors" />
                 <p class="text-sm text-slate-600">
                     {{ $t("business.deposit_policy") }}:
                     {{
@@ -672,6 +752,25 @@ function cancel(): void {
                     {{ $t("sales.order_cancel") }}
                 </button>
             </form>
+
+            <ConfirmDialog
+                :open="pendingAction !== null"
+                :title="
+                    pendingAction === 'cancel'
+                        ? $t('sales_pages.confirm_cancel_title')
+                        : $t('sales_pages.confirm_delete_title')
+                "
+                :message="
+                    pendingAction === 'cancel'
+                        ? $t('sales_pages.confirm_cancel_message')
+                        : $t('sales_pages.confirm_delete_message')
+                "
+                :confirm-label="
+                    pendingAction === 'cancel' ? $t('sales.order_cancel') : $t('app.actions.delete')
+                "
+                @confirm="confirmPending"
+                @cancel="pendingAction = null"
+            />
         </div>
     </AppLayout>
 </template>

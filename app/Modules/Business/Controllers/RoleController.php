@@ -50,7 +50,7 @@ final class RoleController extends Controller
                 'is_template' => $role->isTemplate(),
                 'permissions' => $role->permissions->pluck('name')->values(),
             ])->values(),
-            'catalog' => RoleTemplates::catalog(),
+            'catalog' => $this->catalog(),
         ]);
     }
 
@@ -87,7 +87,7 @@ final class RoleController extends Controller
                 'is_template' => $role->isTemplate(),
                 'permissions' => $role->permissions()->pluck('name')->values(),
             ],
-            'catalog' => RoleTemplates::catalog(),
+            'catalog' => $this->catalog(),
         ]);
     }
 
@@ -121,6 +121,32 @@ final class RoleController extends Controller
         $action($role, $this->user());
 
         return back()->with('success', trans('roles.deleted'));
+    }
+
+    /**
+     * Catalog enriched for the UI: Arabic/English label and sidebar
+     * group per permission (lang roles.permissions / roles.groups),
+     * so the owner reads the same names as the sidebar instead of
+     * raw permission keys.
+     *
+     * @return array<string, array{scope: string, description: string, label: string, group: string, group_label: string}>
+     */
+    private function catalog(): array
+    {
+        $catalog = [];
+
+        foreach (RoleTemplates::catalog() as $name => $definition) {
+            $group = RoleTemplates::groupForPermission($name) ?? 'settings';
+
+            $catalog[$name] = [
+                ...$definition,
+                'label' => trans('roles.permissions.'.$name),
+                'group' => $group,
+                'group_label' => trans('roles.groups.'.$group),
+            ];
+        }
+
+        return $catalog;
     }
 
     private function roleOf(Business $business, int $id): Role
