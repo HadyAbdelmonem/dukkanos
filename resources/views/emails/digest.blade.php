@@ -23,46 +23,46 @@
         <table style="width: 100%; border-collapse: collapse; font-size: 15px;">
             <tr>
                 <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.net_sales') }}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>{{ $sales['net_sales'] }}</strong> ({{ __('digest.invoices_count', ['count' => $sales['invoice_count']]) }})</td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>@money($sales['net_sales'])</strong> ({{ __('digest.invoices_count', ['count' => $sales['invoice_count']]) }})</td>
             </tr>
             <tr>
                 <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.collections') }}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>{{ $collections['total'] }}</strong></td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>@money($collections['total'])</strong></td>
             </tr>
             @foreach ($collections['by_method'] as $method)
                 <tr>
                     <td style="padding: 6px 0 6px 16px; border-bottom: 1px solid #e2e8f0; color: #475569; font-size: 14px;">— {{ $method['name_ar'] }}</td>
-                    <td style="padding: 6px 0; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px;">{{ $method['total'] }}</td>
+                    <td style="padding: 6px 0; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px;">@money($method['total'])</td>
                 </tr>
             @endforeach
             <tr>
                 <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.expenses') }}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>{{ $payload['expenses'] }}</strong></td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>@money($payload['expenses'])</strong></td>
             </tr>
             @if (is_string($payload['gross_profit']))
                 <tr>
                     <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.gross_profit') }}</td>
-                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>{{ $payload['gross_profit'] }}</strong></td>
+                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;"><strong>@money($payload['gross_profit'])</strong></td>
                 </tr>
             @endif
             <tr>
                 <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.receivables') }}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">{{ $payload['receivables'] }}</td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">@money($payload['receivables'])</td>
             </tr>
             <tr>
                 <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.payables') }}</td>
-                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">{{ $payload['payables'] }}</td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">@money($payload['payables'])</td>
             </tr>
             @foreach ($accounts as $account)
                 <tr>
                     <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ $account['name_ar'] }}</td>
-                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">{{ $account['balance'] }} {{ $account['currency'] }}</td>
+                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">@money($account['balance'], $account['currency'])</td>
                 </tr>
             @endforeach
             @if ((int) $dueCheques['count'] > 0)
                 <tr>
                     <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">{{ __('digest.due_cheques') }}</td>
-                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">{{ $dueCheques['count'] }} ({{ $dueCheques['total'] }})</td>
+                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">{{ $dueCheques['count'] }} (@money($dueCheques['total']))</td>
                 </tr>
             @endif
             @if ((int) $payload['open_alerts'] > 0)

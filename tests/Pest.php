@@ -351,3 +351,5 @@ uses()->in('Unit');
 uses(TestCase::class)
     ->beforeEach(fn () => withoutVite())
     ->in('Feature');
+
+uses(TestCase::class)->in('Architecture');

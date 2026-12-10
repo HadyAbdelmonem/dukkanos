@@ -15,6 +15,7 @@ return [
     'price_list_created' => 'Price list created.',
     'price_list_updated' => 'Price list updated.',
     'price_list_archived' => 'Price list archived.',
+    'default_price_list_archive_refused' => 'The default price list ":name" cannot be archived because no other active price list contains prices, and archiving it would stop sales. Add prices to another active price list first, then try again.',
     'price_saved' => 'Price saved.',
     'price_removed' => 'Price removed.',
     'price_list_not_found' => 'The price list does not exist in this business.',

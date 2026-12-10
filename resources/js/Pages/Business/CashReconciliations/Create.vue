@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -81,8 +82,8 @@ function submit(): void {
                 </label>
 
                 <p v-if="liveVariance !== null" class="text-sm font-semibold">
-                    {{ $t("statements.live_variance") }}: {{ liveVariance.toFixed(4) }}
-                    {{ props.account.currency }}
+                    {{ $t("statements.live_variance") }}:
+                    {{ money(liveVariance, props.account.currency) }}
                 </p>
 
                 <label class="block text-sm font-medium text-slate-700">

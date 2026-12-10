@@ -65,6 +65,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.update');
     Route::post('/businesses/{business}/archive', [BusinessController::class, 'archive'])
         ->name('businesses.archive');
+    Route::post('/businesses/{business}/unarchive', [BusinessController::class, 'unarchive'])
+        ->name('businesses.unarchive');
     Route::get('/businesses/{business}/setup', [BusinessController::class, 'setup'])
         ->name('businesses.setup.index');
     Route::get('/businesses/{business}/privacy', [BusinessController::class, 'privacy'])
@@ -141,6 +143,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.branches.update');
     Route::post('/businesses/{business}/branches/{branch}/archive', [BranchController::class, 'archive'])
         ->name('businesses.branches.archive');
+    Route::post('/businesses/{business}/branches/{branch}/unarchive', [BranchController::class, 'unarchive'])
+        ->name('businesses.branches.unarchive');
 
     Route::post('/businesses/{business}/branches/{branch}/settings', [BranchSettingController::class, 'store'])
         ->name('businesses.branches.settings.store');
@@ -239,16 +243,22 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/cash-accounts/{account}/sessions', [CashSessionsController::class, 'store'])
         ->name('businesses.cash-accounts.sessions.store');
     Route::get('/businesses/{business}/cash-accounts/{account}/sessions/{session}', [CashSessionsController::class, 'show'])
+        ->whereNumber('session')
         ->name('businesses.cash-accounts.sessions.show');
     Route::get('/businesses/{business}/cash-accounts/{account}/sessions/{session}/close', [CashSessionsController::class, 'closeForm'])
+        ->whereNumber('session')
         ->name('businesses.cash-accounts.sessions.close-form');
     Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/close', [CashSessionsController::class, 'close'])
+        ->whereNumber('session')
         ->name('businesses.cash-accounts.sessions.close');
     Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/review', [CashSessionsController::class, 'review'])
+        ->whereNumber('session')
         ->name('businesses.cash-accounts.sessions.review');
     Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/handover', [CashSessionsController::class, 'handover'])
+        ->whereNumber('session')
         ->name('businesses.cash-accounts.sessions.handover');
     Route::post('/businesses/{business}/cash-accounts/{account}/sessions/{session}/handovers/{handover}/confirm', [CashSessionsController::class, 'confirmHandover'])
+        ->whereNumber(['session', 'handover'])
         ->name('businesses.cash-accounts.sessions.handovers.confirm');
     Route::get('/businesses/{business}/expenses', [ExpensesController::class, 'index'])
         ->name('businesses.expenses.index');

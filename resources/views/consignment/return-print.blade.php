@@ -40,15 +40,15 @@
                             @if ($line->lot?->product?->sku) ({{ $line->lot->product->sku }}) @endif
                         </td>
                         <td>{{ $line->quantity }}</td>
-                        <td>{{ $line->lot?->agreed_unit_cost }}</td>
-                        <td>{{ number_format((float) $line->quantity * (float) $line->lot?->agreed_unit_cost, 4) }}</td>
+                        <td>@money($line->lot?->agreed_unit_cost)</td>
+                        <td>@money((float) $line->quantity * (float) $line->lot?->agreed_unit_cost)</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div class="totals">
-            <p><strong>{{ __('consignment.total_value') }}: {{ $totalValue }}</strong></p>
+            <p><strong>{{ __('consignment.total_value') }}: @money($totalValue)</strong></p>
         </div>
 
         @if ($return->reason)

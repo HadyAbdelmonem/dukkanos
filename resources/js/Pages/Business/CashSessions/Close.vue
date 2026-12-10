@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
 
 // Close a cash session (F9.2): the counted closing is entered
 // directly or derived from a denomination count. In blind mode
@@ -123,12 +124,12 @@ function submit() {
                     </p>
                     <p v-if="hasDenominations" class="mt-2 text-sm font-medium">
                         {{ $t("cash_sessions.counted_from_denominations") }}:
-                        {{ denominationsTotal.toFixed(4) }} {{ props.account.currency }}
+                        {{ money(denominationsTotal, props.account.currency) }}
                     </p>
                 </div>
 
                 <p v-if="liveVariance !== null" class="text-sm font-semibold">
-                    {{ $t("cash_sessions.live_variance") }}: {{ liveVariance.toFixed(4) }}
+                    {{ $t("cash_sessions.live_variance") }}: {{ money(liveVariance) }}
                     {{ props.account.currency }}
                 </p>
 

@@ -7,10 +7,12 @@ return [
     'created' => 'Business created.',
     'updated' => 'Business updated.',
     'archived' => 'Business and its branches archived.',
+    'unarchived' => 'Business and its branches unarchived and active again.',
     'settings_updated' => 'Settings updated.',
     'branch_created' => 'Branch created.',
     'branch_updated' => 'Branch updated.',
     'branch_archived' => 'Branch archived.',
+    'branch_unarchived' => 'Branch unarchived and active again.',
     'branch_setting_saved' => 'Branch setting saved.',
 
     // Validation
@@ -38,6 +40,7 @@ return [
     'status_archived' => 'Archived',
     'save' => 'Save',
     'archive' => 'Archive',
+    'unarchive' => 'Unarchive',
     'archive_confirm' => 'Are you sure? The business and all of its branches will be archived.',
     'edit' => 'Edit',
     'back_to_businesses' => 'Back to businesses',

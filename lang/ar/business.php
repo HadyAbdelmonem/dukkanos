@@ -7,10 +7,12 @@ return [
     'created' => 'تم إنشاء النشاط التجاري.',
     'updated' => 'تم تحديث النشاط التجاري.',
     'archived' => 'تم أرشفة النشاط التجاري وفروعه.',
+    'unarchived' => 'تم إلغاء أرشفة النشاط التجاري وفروعه، وأصبح نشطًا من جديد.',
     'settings_updated' => 'تم تحديث الإعدادات.',
     'branch_created' => 'تم إنشاء الفرع.',
     'branch_updated' => 'تم تحديث الفرع.',
     'branch_archived' => 'تم أرشفة الفرع.',
+    'branch_unarchived' => 'تم إلغاء أرشفة الفرع، وأصبح نشطًا من جديد.',
     'branch_setting_saved' => 'تم حفظ إعداد الفرع.',
 
     // Validation
@@ -38,6 +40,7 @@ return [
     'status_archived' => 'مؤرشف',
     'save' => 'حفظ',
     'archive' => 'أرشفة',
+    'unarchive' => 'إلغاء الأرشفة',
     'archive_confirm' => 'هل أنت متأكد؟ ستتم أرشفة النشاط التجاري وجميع فروعه.',
     'edit' => 'تعديل',
     'back_to_businesses' => 'العودة إلى الأنشطة التجارية',

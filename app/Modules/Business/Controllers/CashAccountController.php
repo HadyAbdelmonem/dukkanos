@@ -122,13 +122,17 @@ final class CashAccountController
             $flows = $periodFlows->get($account->getKey(), collect());
             $inflowRow = $flows->firstWhere('direction', CashAccountMovement::DIRECTION_IN);
             $outflowRow = $flows->firstWhere('direction', CashAccountMovement::DIRECTION_OUT);
-            // A DB SUM returns an unscaled number ('114'); the
-            // overview always shows 4dp money strings.
-            $inflows = $inflowRow !== null ? (string) BigDecimal::of($inflowRow->total)->toScale(4) : '0.0000';
+            // A DB SUM returns an unscaled number ('114' on MySQL,
+            // a float on SQLite — BigDecimal::of() rejects floats);
+            // cast to string and guard the empty (null SUM) case.
+            // The overview always shows 4dp money strings.
+            $inflows = $inflowRow !== null && $inflowRow->total !== null
+                ? (string) BigDecimal::of((string) $inflowRow->total)->toScale(4)
+                : '0.0000';
             // Outflows are stored as negative signed amounts; the
             // overview shows the outflow magnitude as positive.
-            $outflows = $outflowRow !== null
-                ? (string) BigDecimal::of($outflowRow->total)->negated()->toScale(4)
+            $outflows = $outflowRow !== null && $outflowRow->total !== null
+                ? (string) BigDecimal::of((string) $outflowRow->total)->negated()->toScale(4)
                 : '0.0000';
 
             return [

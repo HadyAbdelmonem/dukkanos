@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import InventoryProductPicker from "../../../Components/Inventory/InventoryProductPicker.vue";
@@ -34,7 +35,7 @@ const valueImpact = computed(() => {
     if (selected.value === null || form.new_average_cost === "" || !Number.isFinite(next)) {
         return null;
     }
-    return (quantity * (next - current)).toFixed(4);
+    return quantity * (next - current);
 });
 
 function submit(): void {
@@ -105,7 +106,7 @@ function submit(): void {
                         class="mt-1 block text-sm font-normal text-slate-600"
                     >
                         {{ $t("stock.value_impact") }}:
-                        <span class="font-medium">{{ valueImpact }}</span>
+                        <span class="font-medium">{{ money(valueImpact, null) }}</span>
                         — {{ $t("stock.value_impact_hint") }}
                     </span>
                     <span

@@ -69,6 +69,14 @@ function submitSetting(key: string): void {
         });
 }
 
+function unarchive(): void {
+    router.post(
+        `/businesses/${props.business.id}/branches/${props.branch.id}/unarchive`,
+        {},
+        { preserveScroll: true },
+    );
+}
+
 function confirmArchive(): void {
     router.post(
         `/businesses/${props.business.id}/branches/${props.branch.id}/archive`,
@@ -111,6 +119,14 @@ function confirmArchive(): void {
                             @click="archiveBranch = true"
                         >
                             {{ $t("business.archive") }}
+                        </button>
+                        <button
+                            v-else
+                            type="button"
+                            class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                            @click="unarchive"
+                        >
+                            {{ $t("business.unarchive") }}
                         </button>
                     </div>
                 </div>

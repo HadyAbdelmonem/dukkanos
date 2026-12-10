@@ -37,15 +37,15 @@
 
         @foreach ($invoice->lines as $line)
             <p>{{ $line->product?->name_ar }}</p>
-            <p class="row"><span>{{ $line->unit_quantity }} × {{ $line->unit_price }}</span><span>{{ $line->line_total }}</span></p>
+            <p class="row"><span>{{ $line->unit_quantity }} × @money($line->unit_price)</span><span>@money($line->line_total)</span></p>
         @endforeach
 
         <hr />
 
-        <p class="row"><span>{{ __('sales.subtotal') }}</span><span>{{ $invoice->subtotal_amount }} {{ $invoice->currency }}</span></p>
-        <p class="row"><span>{{ __('sales.discount') }}</span><span>{{ $invoice->discount_amount }} {{ $invoice->currency }}</span></p>
-        <p class="row"><span>{{ __('sales.tax') }}</span><span>{{ $invoice->tax_amount }} {{ $invoice->currency }}</span></p>
-        <p class="row"><strong>{{ __('sales.total') }}</strong><strong>{{ $invoice->total_amount }} {{ $invoice->currency }}</strong></p>
+        <p class="row"><span>{{ __('sales.subtotal') }}</span><span>@money($invoice->subtotal_amount, $invoice->currency)</span></p>
+        <p class="row"><span>{{ __('sales.discount') }}</span><span>@money($invoice->discount_amount, $invoice->currency)</span></p>
+        <p class="row"><span>{{ __('sales.tax') }}</span><span>@money($invoice->tax_amount, $invoice->currency)</span></p>
+        <p class="row"><strong>{{ __('sales.total') }}</strong><strong>@money($invoice->total_amount, $invoice->currency)</strong></p>
 
         @if ($payments->isNotEmpty())
             <hr />
@@ -61,16 +61,16 @@
                                 @endif
                             @endif
                         </span>
-                        <span>{{ $split->amount }}</span>
+                        <span>@money($split->amount)</span>
                     </p>
                 @endforeach
             @endforeach
-            <p class="row"><span>{{ __('sales.paid') }}</span><span>{{ $allocatedAmount }} {{ $invoice->currency }}</span></p>
+            <p class="row"><span>{{ __('sales.paid') }}</span><span>@money($allocatedAmount, $invoice->currency)</span></p>
             @if (bccomp((string) $invoice->change_due, '0', 4) > 0)
-                <p class="row"><span>{{ __('sales.change_due') }}</span><span>{{ $invoice->change_due }} {{ $invoice->currency }}</span></p>
+                <p class="row"><span>{{ __('sales.change_due') }}</span><span>@money($invoice->change_due, $invoice->currency)</span></p>
             @endif
             @if (bccomp((string) $outstandingAmount, '0', 4) > 0)
-                <p class="row"><span>{{ __('sales.outstanding') }}</span><span>{{ $outstandingAmount }} {{ $invoice->currency }}</span></p>
+                <p class="row"><span>{{ __('sales.outstanding') }}</span><span>@money($outstandingAmount, $invoice->currency)</span></p>
             @endif
         @endif
 

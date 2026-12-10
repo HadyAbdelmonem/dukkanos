@@ -18,7 +18,7 @@
         <p>{{ $business->name }}</p>
         <p>{{ $statement['party']['name'] }} ({{ $statement['party']['code'] }})</p>
         <p>{{ $from }} — {{ $to }}</p>
-        <p>{{ __('statements.opening_balance') }}: {{ $statement['opening_balance'] }}</p>
+        <p>{{ __('statements.opening_balance') }}: @money($statement['opening_balance'])</p>
 
         <table>
             <thead>
@@ -35,14 +35,14 @@
                     <tr>
                         <td>{{ $line['date'] }}</td>
                         <td>{{ $line['number'] ?? __('statements.' . $line['type']) }}</td>
-                        <td>{{ $line['debit'] }}</td>
-                        <td>{{ $line['credit'] }}</td>
-                        <td>{{ $line['running_balance'] }}</td>
+                        <td>@money($line['debit'])</td>
+                        <td>@money($line['credit'])</td>
+                        <td>@money($line['running_balance'])</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
-        <p class="closing">{{ __('statements.closing_balance') }}: {{ $statement['closing_balance'] }}</p>
+        <p class="closing">{{ __('statements.closing_balance') }}: @money($statement['closing_balance'])</p>
     </body>
 </html>

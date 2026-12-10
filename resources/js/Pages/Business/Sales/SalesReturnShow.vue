@@ -52,10 +52,10 @@ const props = defineProps<{
         customer: { id: number; name: string; code: string; is_walk_in: boolean } | null;
         invoice: { id: number; document_number: string } | null;
         warehouse: { id: number; name: string } | null;
-        quarantineWarehouse: { id: number; name: string } | null;
-        appliedToInvoice: { id: number; document_number: string } | null;
-        refundPayment: { id: number; document_number: string } | null;
-        exchangeInvoice: {
+        quarantine_warehouse: { id: number; name: string } | null;
+        applied_to_invoice: { id: number; document_number: string } | null;
+        refund_payment: { id: number; document_number: string } | null;
+        exchange_invoice: {
             id: number;
             document_number: string;
             status: string;
@@ -101,7 +101,7 @@ const splitRows = ref([
 ]);
 
 const netDue = computed(() => {
-    const exchangeTotal = Number(props.salesReturn.exchangeInvoice?.total_amount ?? 0);
+    const exchangeTotal = Number(props.salesReturn.exchange_invoice?.total_amount ?? 0);
     const returnTotal = Number(props.salesReturn.total_amount);
     return Math.max(0, exchangeTotal - returnTotal).toFixed(4);
 });
@@ -206,28 +206,28 @@ function completeExchange(): void {
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.customer") }}</dt>
-                    <dd>{{ props.salesReturn.customer?.name }}</dd>
+                    <dd>{{ props.salesReturn.customer?.name ?? "—" }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.linked_invoice") }}</dt>
                     <dd>
                         <a
-                            v-if="props.salesReturn.invoice !== null"
-                            :href="`/businesses/${props.business.id}/sales/invoices/${props.salesReturn.invoice.id}`"
+                            v-if="props.salesReturn.invoice"
+                            :href="`/businesses/${props.business.id}/sales/invoices/${props.salesReturn.invoice?.id}`"
                             class="text-cyan-700 underline"
                         >
-                            {{ props.salesReturn.invoice.document_number }}
+                            {{ props.salesReturn.invoice?.document_number ?? "—" }}
                         </a>
                         <span v-else>—</span>
                     </dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales.warehouse") }}</dt>
-                    <dd>{{ props.salesReturn.warehouse?.name }}</dd>
+                    <dd>{{ props.salesReturn.warehouse?.name ?? "—" }}</dd>
                 </div>
-                <div v-if="props.salesReturn.quarantineWarehouse !== null">
+                <div v-if="props.salesReturn.quarantine_warehouse">
                     <dt class="text-slate-500">{{ $t("sales.disposition_quarantine") }}</dt>
-                    <dd>{{ props.salesReturn.quarantineWarehouse.name }}</dd>
+                    <dd>{{ props.salesReturn.quarantine_warehouse?.name ?? "—" }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-500">{{ $t("sales_pages.net") }}</dt>
@@ -241,7 +241,7 @@ function completeExchange(): void {
                     <dt class="text-slate-500">{{ $t("sales.total") }}</dt>
                     <dd class="font-semibold">{{ money(props.salesReturn.total_amount) }}</dd>
                 </div>
-                <div v-if="props.salesReturn.reason !== null">
+                <div v-if="props.salesReturn.reason">
                     <dt class="text-slate-500">{{ $t("sales.return_reason") }}</dt>
                     <dd>{{ props.salesReturn.reason }}</dd>
                 </div>
@@ -255,35 +255,35 @@ function completeExchange(): void {
                         }}
                     </dd>
                 </div>
-                <div v-if="props.salesReturn.appliedToInvoice !== null">
+                <div v-if="props.salesReturn.applied_to_invoice">
                     <dt class="text-slate-500">{{ $t("sales.applied_to") }}</dt>
                     <dd>
                         <a
-                            :href="`/businesses/${props.business.id}/sales/invoices/${props.salesReturn.appliedToInvoice.id}`"
+                            :href="`/businesses/${props.business.id}/sales/invoices/${props.salesReturn.applied_to_invoice?.id}`"
                             class="text-cyan-700 underline"
                         >
-                            {{ props.salesReturn.appliedToInvoice.document_number }}
+                            {{ props.salesReturn.applied_to_invoice?.document_number ?? "—" }}
                         </a>
                         — {{ money(props.salesReturn.applied_amount) }}
                     </dd>
                 </div>
-                <div v-if="props.salesReturn.refundPayment !== null">
+                <div v-if="props.salesReturn.refund_payment">
                     <dt class="text-slate-500">{{ $t("sales.refund_payment") }}</dt>
-                    <dd>{{ props.salesReturn.refundPayment.document_number }}</dd>
+                    <dd>{{ props.salesReturn.refund_payment?.document_number ?? "—" }}</dd>
                 </div>
-                <div v-if="props.salesReturn.exchangeInvoice !== null">
+                <div v-if="props.salesReturn.exchange_invoice">
                     <dt class="text-slate-500">{{ $t("sales.exchange_invoice") }}</dt>
                     <dd>
                         <a
-                            :href="`/businesses/${props.business.id}/sales/invoices/${props.salesReturn.exchangeInvoice.id}`"
+                            :href="`/businesses/${props.business.id}/sales/invoices/${props.salesReturn.exchange_invoice?.id}`"
                             class="text-cyan-700 underline"
                         >
-                            {{ props.salesReturn.exchangeInvoice.document_number }}
+                            {{ props.salesReturn.exchange_invoice?.document_number ?? "—" }}
                         </a>
                         —
                         <SalesStatusBadge
-                            :status="props.salesReturn.exchangeInvoice.status"
-                            :label="$t(`sales.${props.salesReturn.exchangeInvoice.status}`)"
+                            :status="props.salesReturn.exchange_invoice?.status ?? ''"
+                            :label="$t(`sales.${props.salesReturn.exchange_invoice?.status}`)"
                         />
                     </dd>
                 </div>
@@ -320,11 +320,11 @@ function completeExchange(): void {
                             class="border-t border-slate-200"
                         >
                             <td class="px-4 py-2">
-                                {{ line.product?.name_ar ?? "" }}
-                                <span v-if="line.variant !== null">— {{ line.variant.name }}</span>
+                                {{ line.product?.name_ar ?? "—" }}
+                                <span v-if="line.variant">— {{ line.variant?.name }}</span>
                             </td>
                             <td class="px-4 py-2">
-                                {{ quantity(line.unit_quantity) }} {{ line.unit?.name_ar ?? "" }}
+                                {{ quantity(line.unit_quantity) }} {{ line.unit?.name_ar ?? "—" }}
                             </td>
                             <td class="px-4 py-2">{{ money(line.value_amount) }}</td>
                             <td class="px-4 py-2">{{ money(line.tax_amount) }}</td>
@@ -420,7 +420,7 @@ function completeExchange(): void {
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.exchange") }}</h2>
                 <button
-                    v-if="props.salesReturn.exchangeInvoice === null"
+                    v-if="!props.salesReturn.exchange_invoice"
                     type="button"
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
                     @click="createExchangeSale"

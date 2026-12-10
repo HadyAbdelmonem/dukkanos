@@ -86,6 +86,14 @@ final class VatReturnController extends Controller
 
     public function show(int $business, string $period): Response
     {
+        // A period is YYYY-MM or a real YYYY-MM-DD date; anything
+        // else (e.g. 2026-02-31, which passes the route shape)
+        // is a 404, not a Carbon parse 500.
+        if (preg_match('/^(\d{4})-(\d{2})(?:-(\d{2}))?$/', $period, $matches) !== 1
+            || ! checkdate((int) $matches[2], (int) ($matches[3] ?? 1), (int) $matches[1])) {
+            abort(404);
+        }
+
         $businessModel = $this->accessibleBusiness($business);
         $this->authorizeTax($businessModel);
 

@@ -52,18 +52,18 @@
                         </td>
                         <td>{{ $line->unit_quantity }}</td>
                         <td>{{ $line->fulfilled_quantity }}</td>
-                        <td>{{ $line->unit_price }}</td>
-                        <td>{{ $line->tax_amount }}</td>
-                        <td>{{ $line->line_total }}</td>
+                        <td>@money($line->unit_price)</td>
+                        <td>@money($line->tax_amount)</td>
+                        <td>@money($line->line_total)</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div class="totals">
-            <p>{{ __('sales.subtotal') }}: {{ $order->subtotal_amount }} {{ $order->currency }}</p>
-            <p>{{ __('sales.tax') }}: {{ $order->tax_amount }} {{ $order->currency }}</p>
-            <p><strong>{{ __('sales.total') }}: {{ $order->total_amount }} {{ $order->currency }}</strong></p>
+            <p>{{ __('sales.subtotal') }}: @money($order->subtotal_amount, $order->currency)</p>
+            <p>{{ __('sales.tax') }}: @money($order->tax_amount, $order->currency)</p>
+            <p><strong>{{ __('sales.total') }}: @money($order->total_amount, $order->currency)</strong></p>
         </div>
 
         @if ($order->deposits->isNotEmpty())
@@ -81,10 +81,10 @@
                     @foreach ($order->deposits as $deposit)
                         <tr>
                             <td>{{ $deposit->payment?->document_number }}</td>
-                            <td>{{ $deposit->payment?->total_amount }}</td>
-                            <td>{{ $deposit->applied_amount }}</td>
-                            <td>{{ $deposit->refunded_amount }}</td>
-                            <td>{{ $deposit->forfeited_amount }}</td>
+                            <td>@money($deposit->payment?->total_amount)</td>
+                            <td>@money($deposit->applied_amount)</td>
+                            <td>@money($deposit->refunded_amount)</td>
+                            <td>@money($deposit->forfeited_amount)</td>
                         </tr>
                     @endforeach
                 </tbody>

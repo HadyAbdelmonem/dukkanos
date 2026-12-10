@@ -10,6 +10,7 @@ use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Catalog\Actions\CreateCableRollAction;
 use App\Modules\Catalog\Actions\CreateCategoryAction;
 use App\Modules\Catalog\Actions\CreateProductAction;
 use App\Modules\Catalog\Actions\CreateUnitAction;
@@ -26,6 +27,8 @@ use App\Modules\Parties\Actions\CreateCustomerAction;
 use App\Modules\Parties\Actions\CreateSupplierAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Modules\Payments\Models\PaymentMethod;
+use App\Modules\Purchasing\Actions\CreatePurchaseInvoiceAction;
+use App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction;
 use App\Modules\Sales\Actions\CheckoutSaleAction;
 use App\Modules\Sales\Actions\CreateSalesInvoiceAction;
 use Illuminate\Support\Str;
@@ -44,10 +47,13 @@ use Illuminate\Validation\ValidationException;
 final class SeedDemoDataAction extends Action
 {
     /**
-     * @var list<array{name_ar: string, sku: string, price: string, cost: string, on_hand: string}>
+     * The cable (DEMO-001) is sold by the metre, cut from a roll —
+     * the shop's real scenario; the rest are pieces.
+     *
+     * @var list<array{name_ar: string, sku: string, price: string, cost: string, on_hand: string, by_metre?: bool}>
      */
     private const PRODUCTS = [
-        ['name_ar' => 'سلك نحاس 1.5 مم', 'sku' => 'DEMO-001', 'price' => '45.0000', 'cost' => '27.0000', 'on_hand' => '100.000'],
+        ['name_ar' => 'سلك نحاس 1.5 مم', 'sku' => 'DEMO-001', 'price' => '45.0000', 'cost' => '27.0000', 'on_hand' => '100.000', 'by_metre' => true],
         ['name_ar' => 'مفتاح كهرباء 16 أمبير', 'sku' => 'DEMO-002', 'price' => '25.0000', 'cost' => '15.0000', 'on_hand' => '80.000'],
         ['name_ar' => 'لمبة LED 9 واط', 'sku' => 'DEMO-003', 'price' => '35.0000', 'cost' => '21.0000', 'on_hand' => '120.000'],
         ['name_ar' => 'فيشة ثلاثية', 'sku' => 'DEMO-004', 'price' => '15.0000', 'cost' => '9.0000', 'on_hand' => '200.000'],
@@ -113,6 +119,14 @@ final class SeedDemoDataAction extends Action
             'precision' => 0,
         ], $actor);
 
+        // Cable is cut and sold by the metre (3 decimals).
+        $metre = app(CreateUnitAction::class)($business, [
+            'name_ar' => 'متر',
+            'name_en' => 'Metre',
+            'symbol' => 'م',
+            'precision' => 3,
+        ], $actor);
+
         $retail = PriceList::query()
             ->where('business_id', $businessId)
             ->where('name', 'Retail')
@@ -127,13 +141,15 @@ final class SeedDemoDataAction extends Action
                 'tax_class' => 'standard',
             ], $actor);
 
+            $productUnit = ($item['by_metre'] ?? false) ? $metre : $unit;
+
             // The first assignment is the base unit by construction.
             app(SetProductUnitAction::class)($product, [
-                'unit_id' => (int) $unit->getKey(),
+                'unit_id' => (int) $productUnit->getKey(),
             ], $actor);
 
             app(SetProductPriceAction::class)($product, [
-                'unit_id' => (int) $unit->getKey(),
+                'unit_id' => (int) $productUnit->getKey(),
                 'price_list_id' => (int) $retail->getKey(),
                 'price' => $item['price'],
             ], $actor);
@@ -161,10 +177,39 @@ final class SeedDemoDataAction extends Action
             'phone' => '01000000002',
         ], [], [], $actor);
 
-        app(CreateSupplierAction::class)($business, [
+        $supplier = app(CreateSupplierAction::class)($business, [
             'name' => 'مورد تجريبي',
             'phone' => '01000000003',
         ], [], [], $actor);
+
+        // The physical roll the demo cable is cut from: 100 m at
+        // 27.00/m, matching the opening stock seeded above.
+        $roll = app(CreateCableRollAction::class)($business, $products[0], [
+            'original_length_m' => '100.000',
+            'total_cost' => '2700.0000',
+            'supplier_id' => (int) $supplier->getKey(),
+            'warehouse_id' => (int) $warehouse->getKey(),
+        ], $actor);
+
+        // One posted purchase in metres, so the trainee sees the
+        // purchasing side of the cable scenario too: 50.500 m.
+        $purchase = app(CreatePurchaseInvoiceAction::class)($business, [
+            'supplier_id' => (int) $supplier->getKey(),
+            'warehouse_id' => (int) $warehouse->getKey(),
+            'lines' => [[
+                'product_id' => (int) $products[0]->getKey(),
+                'unit_id' => (int) $metre->getKey(),
+                'unit_quantity' => '50.500',
+                'unit_cost' => '27.0000',
+            ]],
+        ], $actor);
+
+        app(PostPurchaseInvoiceAction::class)(
+            $business,
+            $purchase->fresh(),
+            'demo-seed-purchase-'.$purchase->getKey(),
+            $actor,
+        );
 
         $cashbox = app(CreateCashAccountAction::class)($business, [
             'name_ar' => 'الصندوق الرئيسي',
@@ -185,16 +230,18 @@ final class SeedDemoDataAction extends Action
             ->where('code', 'cash')
             ->firstOrFail();
 
-        // One posted sale, so the trainee sees real reports: 2 pieces of
-        // the cable at 45.00 + 1 LED lamp at 35.00, standard 14% tax.
+        // One posted sale, so the trainee sees real reports: 2.500 m of
+        // cable cut from the roll at 45.00/m + 1 LED lamp at 35.00,
+        // standard 14% tax.
         $posted = app(CreateSalesInvoiceAction::class)($business, [
             'customer_id' => (int) $customerOne->getKey(),
             'warehouse_id' => (int) $warehouse->getKey(),
             'lines' => [
                 [
                     'product_id' => (int) $products[0]->getKey(),
-                    'unit_id' => (int) $unit->getKey(),
-                    'unit_quantity' => '2',
+                    'unit_id' => (int) $metre->getKey(),
+                    'unit_quantity' => '2.500',
+                    'cable_roll_id' => (int) $roll->getKey(),
                 ],
                 [
                     'product_id' => (int) $products[2]->getKey(),

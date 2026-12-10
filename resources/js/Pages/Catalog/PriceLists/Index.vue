@@ -29,6 +29,7 @@ const props = defineProps<{
 
 const form = useForm({ name: "" });
 const archiveId = ref<number | null>(null);
+const archiveError = ref<string | null>(null);
 
 function submit(): void {
     form.post(`/businesses/${props.business.id}/price-lists`, {
@@ -41,10 +42,18 @@ function confirmArchive(): void {
     if (archiveId.value === null) {
         return;
     }
+    archiveError.value = null;
     router.post(
         `/businesses/${props.business.id}/price-lists/${archiveId.value}/archive`,
         {},
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            // Archiving the default list can be refused (fix-v2
+            // item 4) — show the server's reason, not silence.
+            onError: (errors) => {
+                archiveError.value = errors.price_list ?? null;
+            },
+        },
     );
     archiveId.value = null;
 }
@@ -84,6 +93,14 @@ function confirmArchive(): void {
                     {{ $t("pricing.create") }}
                 </button>
             </form>
+
+            <p
+                v-if="archiveError"
+                role="alert"
+                class="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+            >
+                {{ archiveError }}
+            </p>
 
             <EmptyState
                 v-if="priceLists.data.length === 0"

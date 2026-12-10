@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
 
 interface Supplier {
     id: number;
@@ -220,7 +221,7 @@ function submit(): void {
                         <div class="flex items-center justify-between gap-2 text-sm sm:col-span-2">
                             <span>
                                 {{ $t("consignment.line_total") }}:
-                                <strong>{{ lineTotal(line).toFixed(4) }}</strong>
+                                <strong>{{ money(lineTotal(line)) }}</strong>
                             </span>
                             <button
                                 v-if="form.lines.length > 1"
@@ -234,7 +235,7 @@ function submit(): void {
                     </div>
                     <p class="text-sm">
                         {{ $t("consignment.total_value") }}:
-                        <strong>{{ totalValue.toFixed(4) }}</strong>
+                        <strong>{{ money(totalValue) }}</strong>
                     </p>
                     <p v-if="form.errors.lines" class="text-sm text-red-600">
                         {{ form.errors.lines }}

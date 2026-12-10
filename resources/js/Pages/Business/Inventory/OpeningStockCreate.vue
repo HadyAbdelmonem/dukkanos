@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import InventoryProductPicker from "../../../Components/Inventory/InventoryProductPicker.vue";
@@ -35,9 +36,7 @@ function blankLine(): Line {
 const lines = ref<Line[]>([blankLine()]);
 
 const total = computed(() =>
-    lines.value
-        .reduce((sum, line) => sum + Number(line.quantity) * Number(line.unit_cost), 0)
-        .toFixed(4),
+    lines.value.reduce((sum, line) => sum + Number(line.quantity) * Number(line.unit_cost), 0),
 );
 
 const form = useForm({ lines: lines.value });
@@ -165,7 +164,7 @@ function submit(): void {
 
                 <div>
                     <p class="text-base font-semibold">
-                        {{ $t("stock.opening_total_value") }}: {{ total }}
+                        {{ $t("stock.opening_total_value") }}: {{ money(total, null) }}
                     </p>
                     <p class="text-sm text-slate-500">{{ $t("stock.opening_total_hint") }}</p>
                 </div>

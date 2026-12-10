@@ -74,6 +74,18 @@ function confirmArchiveBranch(): void {
     archiveBranchId.value = null;
 }
 
+function unarchiveBusiness(): void {
+    router.post(`/businesses/${props.business.id}/unarchive`, {}, { preserveScroll: true });
+}
+
+function unarchiveBranch(branchId: number): void {
+    router.post(
+        `/businesses/${props.business.id}/branches/${branchId}/unarchive`,
+        {},
+        { preserveScroll: true },
+    );
+}
+
 function seedDemo(): void {
     router.post(`/businesses/${props.business.id}/demo-data`, {}, { preserveScroll: true });
 }
@@ -119,6 +131,14 @@ function seedDemo(): void {
                         @click="archiveBusiness = true"
                     >
                         {{ $t("business.archive") }}
+                    </button>
+                    <button
+                        v-else
+                        type="button"
+                        class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                        @click="unarchiveBusiness"
+                    >
+                        {{ $t("business.unarchive") }}
                     </button>
                 </div>
             </div>
@@ -239,6 +259,14 @@ function seedDemo(): void {
                                     @click="archiveBranchId = branch.id"
                                 >
                                     {{ $t("business.archive") }}
+                                </button>
+                                <button
+                                    v-else
+                                    type="button"
+                                    class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                                    @click="unarchiveBranch(branch.id)"
+                                >
+                                    {{ $t("business.unarchive") }}
                                 </button>
                             </div>
                         </div>

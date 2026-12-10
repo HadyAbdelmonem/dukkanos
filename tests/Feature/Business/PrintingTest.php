@@ -175,9 +175,10 @@ test('the A4 invoice print shows the invoice, lines, totals and split payments',
         ->assertOk()
         ->assertSee($invoice->document_number)
         ->assertSee($business->name)
-        ->assertSee('22.8000')
-        ->assertSee('20.0000')
-        ->assertSee('2.8000')
+        ->assertSee('22.80')
+        ->assertDontSee('22.8000')
+        ->assertSee('20.00')
+        ->assertSee('2.80')
         ->assertSee('•••• 1234')
         ->assertSee('@page', false)
         ->assertSee('size: A4', false);
@@ -190,9 +191,9 @@ test('the 80 mm receipt shows split methods with masked accounts and no full num
     $response = get("/businesses/{$business->getKey()}/sales/invoices/{$invoice->getKey()}/receipt");
     $response->assertOk()
         ->assertSee($invoice->document_number)
-        ->assertSee('22.8000')
-        ->assertSee('10.0000')
-        ->assertSee('12.8000')
+        ->assertSee('22.80')
+        ->assertSee('10.00')
+        ->assertSee('12.80')
         ->assertSee('•••• 1234')
         ->assertSee('size: 80mm', false)
         ->assertSee('width: 80mm', false)
@@ -229,7 +230,7 @@ test('the receipt shows change on overpayment', function (): void {
 
     get("/businesses/{$business->getKey()}/sales/invoices/{$invoice->getKey()}/receipt")
         ->assertOk()
-        ->assertSee('7.2000')
+        ->assertSee('7.20')
         ->assertSee('الباقي');
 });
 

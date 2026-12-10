@@ -27,6 +27,10 @@ function askArchive(id: number): void {
     archiveId.value = id;
 }
 
+function unarchive(id: number): void {
+    router.post(`/businesses/${id}/unarchive`, {}, { preserveScroll: true });
+}
+
 function confirmArchive(): void {
     if (archiveId.value === null) {
         return;
@@ -109,6 +113,14 @@ function confirmArchive(): void {
                             @click="askArchive(business.id)"
                         >
                             {{ $t("business.archive") }}
+                        </button>
+                        <button
+                            v-else
+                            type="button"
+                            class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                            @click="unarchive(business.id)"
+                        >
+                            {{ $t("business.unarchive") }}
                         </button>
                     </div>
                 </li>

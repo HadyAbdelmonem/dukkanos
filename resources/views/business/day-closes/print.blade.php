@@ -43,10 +43,10 @@
                 <tbody>
                     <tr>
                         <td>{{ $line->cashAccount?->name_ar ?? $line->cash_account_id }}</td>
-                        <td>{{ $line->opening_balance }}</td>
-                        <td>{{ $line->expected_close }}</td>
-                        <td>{{ $line->actual_close ?? __('day_close.unmeasured') }}</td>
-                        <td class="{{ $line->variance !== null && $line->variance !== '0.0000' ? 'variance' : '' }}">{{ $line->variance ?? '—' }}</td>
+                        <td>@money($line->opening_balance)</td>
+                        <td>@money($line->expected_close)</td>
+                        <td>@if ($line->actual_close !== null) @money($line->actual_close) @else {{ __('day_close.unmeasured') }} @endif</td>
+                        <td class="{{ $line->variance !== null && $line->variance !== '0.0000' ? 'variance' : '' }}">@money($line->variance)</td>
                     </tr>
                 </tbody>
             </table>
@@ -62,7 +62,7 @@
                         @if ($total !== '0.0000')
                             <tr>
                                 <td>{{ __('day_close.category_'.$category) }}</td>
-                                <td>{{ $total }}</td>
+                                <td>@money($total)</td>
                             </tr>
                         @endif
                     @endforeach

@@ -390,7 +390,7 @@ it('records change due without posting it as a payment (E8.5)', function () {
     expect((string) $movement->signed_amount)->toBe('22.8000');
 });
 
-it('numbers drafts sequentially per branch', function () {
+it('numbers drafts sequentially with distinct numbers across branches', function () {
     [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
 
     $first = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
@@ -402,13 +402,15 @@ it('numbers drafts sequentially per branch', function () {
     expect(SalesInvoice::query()->findOrFail($first)->document_number)->toBe('INV-0001')
         ->and(SalesInvoice::query()->findOrFail($second)->document_number)->toBe('INV-0002');
 
-    // Another branch has its own sequence.
+    // Another branch continues the business sequence (fix-v2
+    // item 11): numbers are distinct across branch scopes, never
+    // a second INV-0001 under a different scope.
     $otherBranch = createBranch(['business_id' => $business->getKey()]);
     $third = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
         'branch_id' => (int) $otherBranch->getKey(),
     ]));
 
-    expect(SalesInvoice::query()->findOrFail($third)->document_number)->toBe('INV-0001');
+    expect(SalesInvoice::query()->findOrFail($third)->document_number)->toBe('INV-0003');
 });
 
 it('replays a post with the same key and refuses a different key', function () {
@@ -543,18 +545,11 @@ it('lists and filters invoices by number, salesperson, branch, date and outstand
 
     $otherBranch = createBranch(['business_id' => $business->getKey()]);
 
-    // The partial is created first (business
-    // sequence INV-0001); the draft lives on
-    // the other branch (its own INV-0001);
-    // the paid invoice is the business
-    // sequence's INV-0002. Both checkouts
-    // stay on the business sequence — a
-    // payment on the second branch would hit
-    // the same per-branch collision on the
-    // payments table (recorded residual:
-    // payments + purchase documents share
-    // it), and the branch filter here is
-    // about invoices, not payments.
+    // The partial is created first (INV-0001);
+    // the draft lives on the other branch
+    // (INV-0002 — numbers are distinct across
+    // branch scopes, fix-v2 item 11); the paid
+    // invoice is INV-0003.
     $partialId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece));
     postJson("/businesses/{$business->getKey()}/sales/invoices/{$partialId}/checkout", invCheckoutPayload([
         ['payment_method_id' => (int) invMethod($business, 'cash')->getKey(), 'cash_account_id' => (int) invCashbox($business)->getKey(), 'amount' => '10.0000'],
@@ -576,11 +571,9 @@ it('lists and filters invoices by number, salesperson, branch, date and outstand
 
     get($list)->assertOk()->assertInertia(fn ($page) => $page->has('invoices.data', 3));
 
-    // INV-0002 is unique (only the
-    // business-level sequence has one);
-    // INV-0001 exists on two branches now
-    // (per-branch numbering, migration
-    // 000126), so it matches two rows.
+    // Every number is unique across branch
+    // scopes now (fix-v2 item 11), so each
+    // number search matches exactly one row.
     $paid = SalesInvoice::query()->findOrFail($paidId);
 
     get($list.'?q='.$paid->document_number)
@@ -592,7 +585,7 @@ it('lists and filters invoices by number, salesperson, branch, date and outstand
 
     get($list.'?q='.$draft->document_number)
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('invoices.data', 2));
+        ->assertInertia(fn ($page) => $page->has('invoices.data', 1));
 
     get($list.'?salesperson_id='.(int) $owner->getKey())
         ->assertOk()

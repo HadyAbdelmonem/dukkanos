@@ -46,3 +46,38 @@ export function formatMoney(amount: string, currency: string, locale: string): s
         maximumFractionDigits: 2,
     }).format(Number(amount));
 }
+
+/**
+ * The one money format for the whole app (fix-v2 item 5): exactly
+ * two decimals, half-up via Intl, for EGP and every other currency.
+ * Storage stays DECIMAL(18,4) — this is display only, so a stored
+ * "45.0000" renders "45.00", never "45.0000".
+ *
+ * `currency` defaults to EGP; pass null for a clean two-decimal
+ * number without a currency symbol (list pages with no currency
+ * prop). Null/undefined/empty/invalid values render a dash.
+ * `locale` defaults to the locale the server rendered on
+ * <html lang>.
+ */
+export function money(
+    value: string | number | null | undefined,
+    currency: string | null | undefined = "EGP",
+    locale?: string,
+): string {
+    if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) {
+        return "—";
+    }
+
+    const resolvedLocale =
+        locale ??
+        (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "ar");
+
+    if (currency) {
+        return formatMoney(String(value), currency, resolvedLocale);
+    }
+
+    return new Intl.NumberFormat(bcp47(resolvedLocale), {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(Number(value));
+}

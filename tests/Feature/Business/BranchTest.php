@@ -96,6 +96,29 @@ it('archives a branch when another active branch remains', function () {
     ]);
 });
 
+it('unarchives a branch (archive round trip)', function () {
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
+    $branch1 = createBranch(['business_id' => $business->getKey()]);
+    createBranch(['business_id' => $business->getKey()]);
+
+    post("/businesses/{$business->getKey()}/branches/{$branch1->getKey()}/archive")
+        ->assertRedirect();
+    expect($branch1->fresh()->status)->toBe(Branch::STATUS_ARCHIVED);
+
+    post("/businesses/{$business->getKey()}/branches/{$branch1->getKey()}/unarchive")
+        ->assertRedirect("/businesses/{$business->getKey()}/branches/{$branch1->getKey()}");
+
+    expect($branch1->fresh()->status)->toBe(Branch::STATUS_ACTIVE);
+
+    assertDatabaseHas('audit_logs', [
+        'action' => 'branch.unarchived',
+        'auditable_type' => Branch::class,
+        'auditable_id' => $branch1->getKey(),
+        'user_id' => $user->getKey(),
+    ]);
+});
+
 it('refuses to archive the last active branch of an active business', function () {
     $user = actingAsOwner();
     $business = createBusinessFor($user);

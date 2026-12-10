@@ -23,6 +23,12 @@ final class UpdatePriceListAction extends Action
         /** @var User $actor */
         [$list, $data, $actor] = $args;
 
+        // Archiving through the status field must not bypass the
+        // default-list guard (fix-v2 item 4).
+        if (($data['status'] ?? null) === PriceList::STATUS_ARCHIVED) {
+            ArchivePriceListAction::assertArchivable($list);
+        }
+
         $before = $list->only(['name', 'status']);
 
         $list->update(array_filter([

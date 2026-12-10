@@ -77,7 +77,7 @@ it('seeds a sandbox business with real demo data, once only', function () {
         ->and(CashAccount::query()->where('business_id', $businessId)->where('type', CashAccount::TYPE_CASHBOX)->firstOrFail()->opening_balance)->toBe('5000.0000')
         ->and(SalesInvoice::query()->where('business_id', $businessId)->where('status', SalesInvoice::STATUS_POSTED)->count())->toBe(1)
         ->and(SalesInvoice::query()->where('business_id', $businessId)->where('status', SalesInvoice::STATUS_DRAFT)->count())->toBe(1)
-        ->and(SalesInvoice::query()->where('business_id', $businessId)->where('status', SalesInvoice::STATUS_POSTED)->firstOrFail()->total_amount)->toBe('142.5000')
+        ->and(SalesInvoice::query()->where('business_id', $businessId)->where('status', SalesInvoice::STATUS_POSTED)->firstOrFail()->total_amount)->toBe('168.1500')
         ->and(JournalEntry::query()->where('business_id', $businessId)->count())->toBeGreaterThan(0)
         ->and(Payment::query()->where('business_id', $businessId)->count())->toBe(1);
 

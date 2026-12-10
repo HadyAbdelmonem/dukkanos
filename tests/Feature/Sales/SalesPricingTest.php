@@ -547,3 +547,24 @@ it('refuses an explicit override for a user without sales.edit_price', function 
         ]],
     ]))->assertStatus(422)->assertJsonValidationErrors('lines');
 });
+
+it('names the price list and product code when a line has no price', function () {
+    [$business, $owner, $product, $piece, $carton, $retail] = pricingBusiness();
+
+    // A second product with no price row in the default list.
+    $unpriced = createProduct([
+        'business_id' => $business->getKey(),
+        'category_id' => $product->category_id,
+        'sku' => 'NOPRICE-1',
+    ]);
+    assignUnit($unpriced, $piece, 'base', '1');
+
+    $response = postJson(
+        "/businesses/{$business->getKey()}/sales/pricing/preview",
+        previewPayload($unpriced, $piece),
+    )->assertStatus(422)->assertJsonValidationErrors('lines');
+
+    $message = $response->json('errors.lines.0');
+    expect($message)->toContain('Retail')
+        ->and($message)->toContain('NOPRICE-1');
+});

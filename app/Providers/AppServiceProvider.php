@@ -114,11 +114,13 @@ use App\Shared\LinkedRecords\Resolvers\JournalEntryLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PartyLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PaymentLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\SalesInvoiceLinkedRecords;
+use App\Shared\Money\MoneyFormatter;
 use App\Shared\Observability\SlowQueryRecorder;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -170,6 +172,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // One money format in Blade print/receipt views (fix-v2
+        // item 5): @money($amount, $currency) prints two decimals.
+        Blade::directive('money', fn (string $expression): string => '<?php echo e('.MoneyFormatter::class."::format({$expression})); ?>");
+
         // Auth-surface rate limits (F12.9). Login and the 2FA challenge
         // already throttle INSIDE their actions (LoginAction and
         // VerifyTwoFactorChallengeAction: 5 attempts / 60s per email+IP,

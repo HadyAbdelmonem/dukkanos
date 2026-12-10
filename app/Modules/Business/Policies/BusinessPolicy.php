@@ -31,6 +31,17 @@ final class BusinessPolicy
         return app(PermissionService::class)->userCan($user, $business, 'business.archive');
     }
 
+    /**
+     * Unarchiving reuses `business.archive`: whoever may archive
+     * a business may undo it (fix-v2 item 3), so existing roles
+     * need no new permission grant to recover an archived
+     * business.
+     */
+    public function unarchive(User $user, Business $business): bool
+    {
+        return app(PermissionService::class)->userCan($user, $business, 'business.archive');
+    }
+
     /** Creating a branch is checked against the business (no branch exists yet). */
     public function createBranch(User $user, Business $business): bool
     {

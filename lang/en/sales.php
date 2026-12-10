@@ -6,7 +6,7 @@ return [
     'title' => 'Sales',
     'pricing_preview' => 'Sales pricing preview',
     'no_price_list' => 'No active price list for this business — activate a price list first.',
-    'no_price_for_line' => 'No price for product :product in the applied price list.',
+    'no_price_for_line' => 'No price for product :product (code: :code) in price list ":price_list". Add a price for this product to that list, or choose a price list that contains its price.',
     'discount_exceeds_subtotal' => 'The invoice discount is greater than the lines subtotal after line discounts.',
     'product_not_found' => 'One of the products does not exist in this business.',
     'customer_not_found' => 'The customer does not exist in this business.',

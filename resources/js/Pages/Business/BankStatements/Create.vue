@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -246,16 +247,17 @@ function submit(): void {
                         <p class="mt-1 text-slate-600">
                             {{ $t("bank_statements.preview_lines") }}: {{ previewLines.length }} ·
                             {{ $t("bank_statements.preview_total") }}:
-                            {{ previewTotal.toFixed(4) }}
+                            {{ money(previewTotal, props.account.currency) }}
                             <span v-if="previewComputedClosing !== null">
                                 · {{ $t("bank_statements.preview_computed_closing") }}:
-                                {{ previewComputedClosing.toFixed(4) }}
+                                {{ money(previewComputedClosing, props.account.currency) }}
                             </span>
                         </p>
                         <ul class="mt-2 flex flex-col gap-1 text-slate-600">
                             <li v-for="(line, index) in previewLines.slice(0, 10)" :key="index">
                                 {{ line.date }} · {{ line.reference || "—" }} ·
-                                {{ line.description || "—" }} · {{ line.amount.toFixed(4) }}
+                                {{ line.description || "—" }} ·
+                                {{ money(line.amount, props.account.currency) }}
                             </li>
                         </ul>
                         <p v-if="previewLines.length > 10" class="mt-1 text-slate-500">

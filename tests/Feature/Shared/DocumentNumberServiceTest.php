@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Parties\Models\Supplier;
+use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Shared\Sequences\DocumentNumberService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -38,14 +40,42 @@ it('issues sequential numbers for one business, branch and type', function () {
         ->and(numbering()->next($b1, null, 'sales_invoice', 'INV-'))->toBe('INV-0003');
 });
 
-it('keeps separate sequences per business, branch and type', function () {
+it('keeps sequences separate per business and type, distinct across branch scopes', function () {
     [$b1, $b2, $br1, $br2] = tenants();
 
+    // Fix-v2 item 11: branch scopes of one business must NOT each
+    // restart at 0001 — documents such as purchase invoices carry
+    // a business-wide unique number, so a branch-scoped PI-0001
+    // collided with the PI-0001 already issued under another scope.
     expect(numbering()->next($b1, null, 'sales_invoice', 'INV-'))->toBe('INV-0001')
         ->and(numbering()->next($b2, null, 'sales_invoice', 'INV-'))->toBe('INV-0001')
-        ->and(numbering()->next($b1, $br1, 'sales_invoice', 'INV-'))->toBe('INV-0001')
-        ->and(numbering()->next($b1, $br2, 'sales_invoice', 'INV-'))->toBe('INV-0001')
+        ->and(numbering()->next($b1, $br1, 'sales_invoice', 'INV-'))->toBe('INV-0002')
+        ->and(numbering()->next($b1, $br2, 'sales_invoice', 'INV-'))->toBe('INV-0003')
+        // And the older scope continues after the branch scopes,
+        // never re-issuing a number a branch already took.
+        ->and(numbering()->next($b1, null, 'sales_invoice', 'INV-'))->toBe('INV-0004')
         ->and(numbering()->next($b1, null, 'purchase_order', 'PO-'))->toBe('PO-0001');
+});
+
+it('issues distinct numbers for documents created under both branch scopes', function () {
+    [$b1, $b2, $br1, $br2] = tenants();
+    $supplier = Supplier::factory()
+        ->create(['business_id' => $b1]);
+
+    // Purchase invoices: the document type from the fix-v2 report
+    // (PI-0001 under one scope, then a branch scope starting at 1).
+    $documents = collect([null, $br1, $br2, null])->map(
+        fn (?int $branchId) => PurchaseInvoice::factory()->create([
+            'business_id' => $b1,
+            'branch_id' => $branchId,
+            'supplier_id' => $supplier->getKey(),
+            'document_number' => numbering()->next($b1, $branchId, 'purchase_invoice', 'PI-'),
+        ]),
+    );
+
+    expect($documents->pluck('document_number')->all())
+        ->toBe(['PI-0001', 'PI-0002', 'PI-0003', 'PI-0004'])
+        ->and($documents->pluck('document_number')->unique())->toHaveCount(4);
 });
 
 it('keeps the prefix and padding fixed at sequence creation', function () {

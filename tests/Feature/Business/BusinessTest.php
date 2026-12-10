@@ -139,6 +139,35 @@ it('archives a business and its branches', function () {
     ]);
 });
 
+it('unarchives a business and its branches (archive round trip)', function () {
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
+    $branch = createBranch(['business_id' => $business->getKey()]);
+
+    post("/businesses/{$business->getKey()}/archive")->assertRedirect('/businesses');
+    expect($business->fresh()->status)->toBe(Business::STATUS_ARCHIVED)
+        ->and($branch->fresh()->status)->toBe(Business::STATUS_ARCHIVED);
+
+    // The owner of an ARCHIVED business must still reach the
+    // unarchive route (tenant resolution is by membership, not
+    // by business status) — otherwise there is no way back in.
+    post("/businesses/{$business->getKey()}/unarchive")
+        ->assertRedirect("/businesses/{$business->getKey()}");
+
+    expect($business->fresh()->status)->toBe(Business::STATUS_ACTIVE)
+        ->and($branch->fresh()->status)->toBe(Business::STATUS_ACTIVE);
+
+    // Usable again: the business page loads for the owner.
+    get("/businesses/{$business->getKey()}")->assertOk();
+
+    assertDatabaseHas('audit_logs', [
+        'action' => 'business.unarchived',
+        'auditable_type' => Business::class,
+        'auditable_id' => $business->getKey(),
+        'user_id' => $user->getKey(),
+    ]);
+});
+
 it('requires login for business pages', function () {
     get('/businesses')->assertRedirect('/login');
     get('/businesses/create')->assertRedirect('/login');

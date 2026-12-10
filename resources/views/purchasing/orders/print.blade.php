@@ -60,15 +60,15 @@
                         <td>{{ $line->unit_quantity }}</td>
                         <td>{{ $lineProgress[$line->id]['received_quantity'] ?? '0.000' }}</td>
                         <td>{{ $lineProgress[$line->id]['remaining_quantity'] ?? $line->unit_quantity }}</td>
-                        <td>{{ $line->unit_cost }}</td>
-                        <td>{{ number_format((float) $line->unit_quantity * (float) $line->unit_cost, 2) }}</td>
+                        <td>@money($line->unit_cost)</td>
+                        <td>@money((float) $line->unit_quantity * (float) $line->unit_cost)</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div class="totals">
-            <p><strong>{{ __('purchasing.total_amount') }}: {{ $totalAmount }} {{ $order->currency }}</strong></p>
+            <p><strong>{{ __('purchasing.total_amount') }}: @money($totalAmount, $order->currency)</strong></p>
             <p>{{ __('purchasing.order_totals_note') }}</p>
         </div>
 

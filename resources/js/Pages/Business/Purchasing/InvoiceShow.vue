@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 // Purchase invoice show page (F7.1): the
@@ -184,20 +185,23 @@ function deleteAttachment(attachmentId: number): void {
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.total_amount") }}</dt>
                     <dd class="font-medium text-slate-900">
-                        {{ props.invoice.total_amount }} {{ props.invoice.currency }}
+                        {{ money(props.invoice.total_amount, props.invoice.currency) }}
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.exchange_rate") }}</dt>
                     <dd class="font-medium text-slate-900">{{ props.invoice.exchange_rate }}</dd>
                     <dt class="text-slate-500">{{ $t("purchasing.allocated") }}</dt>
-                    <dd class="font-medium text-slate-900">{{ props.allocatedAmount }}</dd>
+                    <dd class="font-medium text-slate-900">
+                        {{ money(props.allocatedAmount, props.invoice.currency) }}
+                    </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.outstanding") }}</dt>
                     <dd class="font-medium text-slate-900">
                         {{
-                            (
+                            money(
                                 Number(props.invoice.total_amount) -
-                                Number(props.allocatedAmount) -
-                                Number(props.returnedAmount)
-                            ).toFixed(4)
+                                    Number(props.allocatedAmount) -
+                                    Number(props.returnedAmount),
+                                props.invoice.currency,
+                            )
                         }}
                     </dd>
                     <dt v-if="props.invoice.posted_at" class="text-slate-500">
@@ -289,8 +293,12 @@ function deleteAttachment(attachmentId: number): void {
                                         }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-2">{{ line.tax_amount }}</td>
-                                <td class="px-4 py-2">{{ line.line_total }}</td>
+                                <td class="px-4 py-2">
+                                    {{ money(line.tax_amount, props.invoice.currency) }}
+                                </td>
+                                <td class="px-4 py-2">
+                                    {{ money(line.line_total, props.invoice.currency) }}
+                                </td>
                             </tr>
                         </tbody>
                     </table>

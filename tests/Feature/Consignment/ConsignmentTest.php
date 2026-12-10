@@ -492,9 +492,10 @@ test('batch D: index and show pages carry total value, sku and dates, lookup fin
     get("/businesses/{$business->getKey()}/consignment/receipts/{$receipt->getKey()}/print")
         ->assertOk()
         ->assertSee($receipt->document_number)
-        ->assertSee('60.0000');
+        ->assertSee('60.00')
+        ->assertDontSee('60.0000');
 
     get("/businesses/{$business->getKey()}/consignment/returns/{$returnId}/print")
         ->assertOk()
-        ->assertSee('24.0000');
+        ->assertSee('24.00');
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatMoney, formatNumber } from "../utils/format";
+import { formatDate, formatDateTime, formatMoney, formatNumber, money } from "../utils/format";
 
 describe("format", () => {
     it("formats dates and numbers per locale", () => {
@@ -17,6 +17,18 @@ describe("format", () => {
 
         const ar = formatMoney("1250.50", "EGP", "ar");
         expect(ar).not.toBe(en);
+    });
+
+    it("money() renders two decimals for EGP, never four", () => {
+        expect(money("45.0000", "EGP", "en")).toContain("45.00");
+        expect(money("45.0000", "EGP", "en")).not.toContain("45.0000");
+        expect(money("102.6000", "EGP", "en")).toContain("102.60");
+        expect(money(1250.5, "EGP", "en")).toContain("1,250.50");
+        // No currency: clean two-decimal number (list pages).
+        expect(money("45.0000", null, "en")).toBe("45.00");
+        expect(money(null, "EGP", "en")).toBe("—");
+        expect(money(undefined, "EGP", "en")).toBe("—");
+        expect(money("", "EGP", "en")).toBe("—");
     });
 
     it("shows the same instant in Africa/Cairo time", () => {

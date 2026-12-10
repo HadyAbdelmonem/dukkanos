@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Actions\ArchiveBusinessAction;
 use App\Modules\Business\Actions\CreateBusinessAction;
 use App\Modules\Business\Actions\SeedDemoDataAction;
+use App\Modules\Business\Actions\UnarchiveBusinessAction;
 use App\Modules\Business\Actions\UpdateBusinessAction;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\BranchSettings;
@@ -190,6 +191,23 @@ final class BusinessController extends Controller
 
         return redirect()->route('businesses.index')
             ->with('success', trans('business.archived'));
+    }
+
+    public function unarchive(
+        int $business,
+        UnarchiveBusinessAction $action,
+    ): RedirectResponse {
+        // Resolution is by active MEMBERSHIP, not business status
+        // (ResolvesBusiness + tenant middleware), so the owner of
+        // an archived business can still reach this route.
+        $business = $this->accessibleBusiness($business);
+
+        Gate::authorize('unarchive', $business);
+
+        $action($business, $this->user());
+
+        return redirect()->route('businesses.show', $business)
+            ->with('success', trans('business.unarchived'));
     }
 
     /** @return array<string, mixed> */

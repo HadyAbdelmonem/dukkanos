@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
+import { money } from "../../../utils/format";
 import { computed } from "vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
@@ -31,7 +32,7 @@ const form = useForm({
 // Display-only straight-line preview, mirroring the server
 // service: (cost - salvage) / life, 4dp. The server
 // recomputes on save; the last month takes the remainder.
-const monthlyPreview = computed<string | null>(() => {
+const monthlyPreview = computed<number | null>(() => {
     const cost = Number(form.cost);
     const salvage = Number(form.salvage_value || 0);
     const life = Number(form.useful_life_months);
@@ -41,7 +42,7 @@ const monthlyPreview = computed<string | null>(() => {
     if (cost <= 0 || salvage < 0 || salvage >= cost || life < 1) {
         return null;
     }
-    return ((cost - salvage) / life).toFixed(4);
+    return (cost - salvage) / life;
 });
 </script>
 
@@ -163,7 +164,7 @@ const monthlyPreview = computed<string | null>(() => {
                 >
                     <span class="font-medium">
                         {{ $t("fixed_assets.monthly_depreciation_preview") }}:
-                        {{ monthlyPreview }}
+                        {{ money(monthlyPreview, null) }}
                     </span>
                     <p class="mt-1 text-slate-500">
                         {{ $t("fixed_assets.monthly_depreciation_hint") }}

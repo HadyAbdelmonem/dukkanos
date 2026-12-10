@@ -46,6 +46,17 @@ final class BranchPolicy
         );
     }
 
+    /** Unarchiving reuses `branch.archive` (fix-v2 item 3). */
+    public function unarchive(User $user, Branch $branch): bool
+    {
+        return app(PermissionService::class)->userCan(
+            $user,
+            $branch->business,
+            'branch.archive',
+            $branch->getKey(),
+        );
+    }
+
     public function setSetting(User $user, Branch $branch): bool
     {
         return app(PermissionService::class)->userCan(

@@ -684,7 +684,11 @@ final class SalesPricingService
 
         if ($row === null) {
             throw ValidationException::withMessages([
-                'lines' => trans('sales.no_price_for_line', ['product' => $product->name_ar]),
+                'lines' => trans('sales.no_price_for_line', [
+                    'product' => $product->name_ar,
+                    'code' => $product->sku,
+                    'price_list' => $priceList->name,
+                ]),
             ]);
         }
 

@@ -24,7 +24,16 @@ use InvalidArgumentException;
  * (two transactions creating the same row) is resolved by retrying the
  * locked read after the unique-constraint violation.
  *
- * Numbers are unique and correctly sequenced per (business, branch, type).
+ * Numbers are unique and correctly sequenced per (business, type) —
+ * DISTINCT across branch scopes (fix-v2 item 11). A branch-scoped row
+ * used to start at 1 while e.g. PI-0001 already existed under another
+ * scope, and purchase documents / payments carry a business-wide
+ * unique index on the number, so the second branch's first document
+ * collided. Allocation therefore locks every scope row for the
+ * (business, type), issues the highest `next_number` among them, and
+ * advances all rows together, so no two scopes can ever issue the
+ * same number (a one-off seed offset would still collide on the
+ * following allocation in the older scope).
  * Gaps can only come from a committed allocation whose document was later
  * cancelled-by-reversal — which is a business event, not a numbering loss.
  */
@@ -90,48 +99,67 @@ final class DocumentNumberService
         }
 
         return DB::transaction(function () use ($businessId, $branchId, $documentType, $prefix, $padding) {
-            $sequence = $this->lockOrCreate($businessId, $branchId, $documentType, $prefix, $padding);
+            [$sequence, $number] = $this->lockOrCreate($businessId, $branchId, $documentType, $prefix, $padding);
 
-            $number = $sequence->next_number;
-
+            // Advance EVERY branch scope together (fix-v2 item 11):
+            // the issued number is then distinct business-wide, and
+            // the next allocation in any scope continues after it.
             // The UPDATE runs inside the (caller's) transaction, so a
             // rollback releases this number — see the class docblock.
-            $sequence->increment('next_number');
+            DocumentSequence::query()
+                ->where('business_id', $businessId)
+                ->where('document_type', $documentType)
+                ->update(['next_number' => $number + 1]);
 
             return [$number, $sequence->prefix, $sequence->padding];
         });
     }
 
+    /**
+     * Lock every scope row for the (business, type), creating the
+     * requested scope's row when missing, and return it with the
+     * number to issue: the highest `next_number` across scopes.
+     *
+     * @return array{0: DocumentSequence, 1: int}
+     */
     private function lockOrCreate(
         int $businessId,
         ?int $branchId,
         string $documentType,
         ?string $prefix,
         int $padding,
-    ): DocumentSequence {
+    ): array {
         $attempts = 0;
 
         while (true) {
-            $sequence = DocumentSequence::query()
+            $sequences = DocumentSequence::query()
                 ->where('business_id', $businessId)
-                ->where('branch_id', $branchId)
                 ->where('document_type', $documentType)
+                ->orderBy('id')
                 ->lockForUpdate()
-                ->first();
+                ->get();
+
+            $number = (int) ($sequences->max('next_number') ?? 1);
+
+            $sequence = $sequences->first(
+                fn (DocumentSequence $row): bool => $row->branch_id === $branchId,
+            );
 
             if ($sequence !== null) {
-                return $sequence;
+                return [$sequence, $number];
             }
 
             try {
-                return DocumentSequence::create([
+                $sequence = DocumentSequence::create([
                     'business_id' => $businessId,
                     'branch_id' => $branchId,
                     'document_type' => $documentType,
                     'prefix' => $prefix,
-                    'next_number' => 1,
+                    'next_number' => $number,
                     'padding' => $padding,
                 ]);
+
+                return [$sequence, $number];
             } catch (QueryException $e) {
                 // Another transaction created the row first (unique
                 // constraint on business/branch/type). Re-read it locked.

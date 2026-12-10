@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
 
 // Open a cash session (F9.2): the float is the cashier's physical
 // count at open. The denomination count is optional; when given,
@@ -106,7 +107,7 @@ function submit() {
                     </p>
                     <p v-if="hasDenominations" class="mt-1 text-sm font-medium">
                         {{ $t("cash_sessions.denominations_total") }}:
-                        {{ denominationsTotal.toFixed(4) }} {{ props.account.currency }}
+                        {{ money(denominationsTotal, props.account.currency) }}
                         <span v-if="denominationsMatch" class="text-emerald-700">
                             · {{ $t("cash_sessions.denominations_match") }}
                         </span>

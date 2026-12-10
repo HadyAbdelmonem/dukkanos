@@ -7,6 +7,7 @@ namespace App\Modules\Business\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Actions\ArchiveBranchAction;
 use App\Modules\Business\Actions\CreateBranchAction;
+use App\Modules\Business\Actions\UnarchiveBranchAction;
 use App\Modules\Business\Actions\UpdateBranchAction;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\BranchSettings;
@@ -141,6 +142,22 @@ final class BranchController extends Controller
 
         return redirect()->route('businesses.show', $business)
             ->with('success', trans('business.branch_archived'));
+    }
+
+    public function unarchive(
+        int $business,
+        int $branch,
+        UnarchiveBranchAction $action,
+    ): RedirectResponse {
+        $business = $this->accessibleBusiness($business);
+        $branch = $this->branchOf($business, $branch);
+
+        Gate::authorize('unarchive', $branch);
+
+        $action($branch, $this->user());
+
+        return redirect()->route('businesses.branches.show', [$business, $branch])
+            ->with('success', trans('business.branch_unarchived'));
     }
 
     private function branchOf(Business $business, int $id): Branch

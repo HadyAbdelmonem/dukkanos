@@ -56,21 +56,21 @@
                             @if ($line->unit) ({{ $line->unit->name_ar }}) @endif
                         </td>
                         <td>{{ $line->unit_quantity }}</td>
-                        <td>{{ $line->value_amount }}</td>
-                        <td>{{ $line->tax_amount }}</td>
-                        <td>{{ $line->cost_amount }}</td>
-                        <td>{{ $line->line_total }}</td>
+                        <td>@money($line->value_amount)</td>
+                        <td>@money($line->tax_amount)</td>
+                        <td>@money($line->cost_amount)</td>
+                        <td>@money($line->line_total)</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div class="totals">
-            <p>{{ __('sales.subtotal') }}: {{ $salesReturn->subtotal_amount }}</p>
-            <p>{{ __('sales.tax') }}: {{ $salesReturn->tax_amount }}</p>
-            <p><strong>{{ __('sales.total') }}: {{ $salesReturn->total_amount }}</strong></p>
+            <p>{{ __('sales.subtotal') }}: @money($salesReturn->subtotal_amount)</p>
+            <p>{{ __('sales.tax') }}: @money($salesReturn->tax_amount)</p>
+            <p><strong>{{ __('sales.total') }}: @money($salesReturn->total_amount)</strong></p>
             @if ($salesReturn->appliedToInvoice)
-                <p>{{ __('sales.applied_to') }}: {{ $salesReturn->appliedToInvoice->document_number }} — {{ $salesReturn->applied_amount }}</p>
+                <p>{{ __('sales.applied_to') }}: {{ $salesReturn->appliedToInvoice->document_number }} — @money($salesReturn->applied_amount)</p>
             @endif
             @if ($salesReturn->exchangeInvoice)
                 <p>{{ __('sales.exchange_invoice') }}: {{ $salesReturn->exchangeInvoice->document_number }}</p>

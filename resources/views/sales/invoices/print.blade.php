@@ -59,22 +59,22 @@
                             @if ($line->unit) ({{ $line->unit->name_ar }}) @endif
                         </td>
                         <td>{{ $line->unit_quantity }}</td>
-                        <td>{{ $line->unit_price }}</td>
-                        <td>{{ $line->discount_amount }}</td>
-                        <td>{{ $line->tax_amount }}</td>
-                        <td>{{ $line->line_total }}</td>
+                        <td>@money($line->unit_price)</td>
+                        <td>@money($line->discount_amount)</td>
+                        <td>@money($line->tax_amount)</td>
+                        <td>@money($line->line_total)</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div class="totals">
-            <p>{{ __('sales.subtotal') }}: {{ $invoice->subtotal_amount }} {{ $invoice->currency }}</p>
-            <p>{{ __('sales.discount') }}: {{ $invoice->discount_amount }} {{ $invoice->currency }}</p>
-            <p>{{ __('sales.tax') }}: {{ $invoice->tax_amount }} {{ $invoice->currency }}</p>
-            <p><strong>{{ __('sales.total') }}: {{ $invoice->total_amount }} {{ $invoice->currency }}</strong></p>
-            <p>{{ __('sales.paid') }}: {{ $allocatedAmount }} {{ $invoice->currency }}</p>
-            <p>{{ __('sales.outstanding') }}: {{ $outstandingAmount }} {{ $invoice->currency }}</p>
+            <p>{{ __('sales.subtotal') }}: @money($invoice->subtotal_amount, $invoice->currency)</p>
+            <p>{{ __('sales.discount') }}: @money($invoice->discount_amount, $invoice->currency)</p>
+            <p>{{ __('sales.tax') }}: @money($invoice->tax_amount, $invoice->currency)</p>
+            <p><strong>{{ __('sales.total') }}: @money($invoice->total_amount, $invoice->currency)</strong></p>
+            <p>{{ __('sales.paid') }}: @money($allocatedAmount, $invoice->currency)</p>
+            <p>{{ __('sales.outstanding') }}: @money($outstandingAmount, $invoice->currency)</p>
         </div>
 
         @if ($payments->isNotEmpty())
@@ -98,7 +98,7 @@
                                         — {{ $split->account->masked_identifier }}
                                     @endif
                                 </td>
-                                <td>{{ $split->amount }}</td>
+                                <td>@money($split->amount)</td>
                             </tr>
                         @endforeach
                     @endforeach

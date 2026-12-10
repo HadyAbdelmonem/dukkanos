@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { money } from "../../../utils/format";
 import { Link, useForm } from "@inertiajs/vue3";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -261,10 +262,12 @@ function submit(): void {
                 </button>
 
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-                    <p>{{ $t("accounting.debit") }}: {{ debitTotal.toFixed(4) }}</p>
-                    <p class="mt-1">{{ $t("accounting.credit") }}: {{ creditTotal.toFixed(4) }}</p>
+                    <p>{{ $t("accounting.debit") }}: {{ money(debitTotal, null) }}</p>
+                    <p class="mt-1">
+                        {{ $t("accounting.credit") }}: {{ money(creditTotal, null) }}
+                    </p>
                     <p class="mt-1 font-medium">
-                        {{ $t("accounting.opening_equity_plug") }}: {{ plug.toFixed(4) }}
+                        {{ $t("accounting.opening_equity_plug") }}: {{ money(plug, null) }}
                     </p>
                 </div>
                 <div v-if="form.errors.balances" class="text-sm text-red-600">

@@ -20,6 +20,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/vat-returns', [VatReturnController::class, 'index'])
         ->name('businesses.vat-returns.index');
     Route::get('/businesses/{business}/vat-returns/{period}', [VatReturnController::class, 'show'])
+        ->where('period', '\d{4}-(0[1-9]|1[0-2])(-\d{2})?')
         ->name('businesses.vat-returns.show');
     Route::post('/businesses/{business}/vat-returns/file', [VatReturnController::class, 'file'])
         ->name('businesses.vat-returns.file');

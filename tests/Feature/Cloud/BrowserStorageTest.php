@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\File;
+
 // F1.7 / E1.9 — the browser must never hold authoritative data.
 // No localStorage / sessionStorage / IndexedDB usage anywhere in the
 // frontend source or Blade views, and the session cookie carries an ID
@@ -32,15 +34,34 @@ it('uses no browser storage APIs in the frontend source', function () {
         'CacheStorage',
     ];
 
-    $files = array_merge(
-        glob(base_path('resources/js/**/*.{ts,vue}'), GLOB_BRACE) ?: [],
-        glob(base_path('resources/views/**/*.blade.php'), GLOB_BRACE) ?: [],
-        // The app shell sits directly under views/ (the ** glob above
-        // does not reach it) and carries the one permitted registration.
-        [base_path('resources/views/app.blade.php')],
-    );
+    // Recursive scan (fix v2 item 6): PHP's glob ** behaves like a
+    // single *, so the old pattern matched only ~13% of the
+    // frontend, and GLOB_BRACE is undefined on some PHP builds.
+    // File::allFiles() recurses the whole tree, including the
+    // app shell directly under views/ (the one permitted
+    // service-worker registration).
+    $jsFiles = collect(File::allFiles(resource_path('js')))
+        ->filter(fn ($file): bool => in_array($file->getExtension(), ['ts', 'vue'], true))
+        ->map(fn ($file): string => $file->getPathname())
+        ->values()
+        ->all();
+    $bladeFiles = collect(File::allFiles(resource_path('views')))
+        ->filter(fn ($file): bool => str_ends_with($file->getFilename(), '.blade.php'))
+        ->map(fn ($file): string => $file->getPathname())
+        ->values()
+        ->all();
+    $files = array_merge($jsFiles, $bladeFiles);
 
-    expect($files)->not->toBeEmpty();
+    // Report the real coverage so a shrinking scan is visible,
+    // and pin floors well above the old glob's 38 + 4 (+ shell).
+    fwrite(STDERR, sprintf(
+        "\nBrowserStorageTest scanned %d JS/TS/Vue files and %d Blade files.\n",
+        count($jsFiles),
+        count($bladeFiles),
+    ));
+    expect(count($jsFiles))->toBeGreaterThan(200)
+        ->and(count($bladeFiles))->toBeGreaterThanOrEqual(15)
+        ->and($files)->toContain(resource_path('views/app.blade.php'));
 
     $offenders = [];
     $registrations = 0;
@@ -63,7 +84,7 @@ it('uses no browser storage APIs in the frontend source', function () {
 
         foreach ($patterns as $pattern) {
             if (str_contains($contents, $pattern)) {
-                $offenders[] = basename($file).": {$pattern}";
+                $offenders[] = str_replace(base_path().'/', '', $file).": {$pattern}";
             }
         }
     }

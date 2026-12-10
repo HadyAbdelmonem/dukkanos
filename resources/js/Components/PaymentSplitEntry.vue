@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { trans } from "laravel-vue-i18n";
+import { money as formatMoneyValue } from "../utils/format";
 
 export interface PaymentSplit {
     payment_method_id: number;
@@ -36,10 +37,7 @@ const entryAmount = computed(() =>
 );
 
 function money(value: string | number): string {
-    return Number(value || 0).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
+    return formatMoneyValue(value || 0, null);
 }
 
 function pickMethod(method: { id: number; code?: string }): void {

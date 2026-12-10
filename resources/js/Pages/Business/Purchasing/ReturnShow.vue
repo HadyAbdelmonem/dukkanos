@@ -22,7 +22,7 @@ const props = defineProps<{
         supplier: { id: number; name: string } | null;
         invoice: { id: number; document_number: string } | null;
         warehouse: { id: number; name: string } | null;
-        quarantineWarehouse: { id: number; name: string } | null;
+        quarantine_warehouse: { id: number; name: string } | null;
         lines: {
             id: number;
             product: { id: number; name_ar: string; sku: string } | null;
@@ -94,17 +94,14 @@ function confirmPending(): void {
                     <dd class="font-medium text-slate-900">
                         {{ $t(`purchasing.disposition_${props.purchaseReturn.disposition}`) }}
                     </dd>
-                    <dt
-                        v-if="props.purchaseReturn.quarantineWarehouse !== null"
-                        class="text-slate-500"
-                    >
+                    <dt v-if="props.purchaseReturn.quarantine_warehouse" class="text-slate-500">
                         {{ $t("purchasing.quarantine_warehouse") }}
                     </dt>
                     <dd
-                        v-if="props.purchaseReturn.quarantineWarehouse !== null"
+                        v-if="props.purchaseReturn.quarantine_warehouse"
                         class="font-medium text-slate-900"
                     >
-                        {{ props.purchaseReturn.quarantineWarehouse.name }}
+                        {{ props.purchaseReturn.quarantine_warehouse?.name ?? "—" }}
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.return_total") }}</dt>
                     <dd class="font-medium text-slate-900">
@@ -176,13 +173,13 @@ function confirmPending(): void {
                                 class="border-t border-slate-200"
                             >
                                 <td class="px-4 py-2">
-                                    {{ line.product?.name_ar }}
-                                    <span v-if="line.variant">— {{ line.variant.name }}</span>
+                                    {{ line.product?.name_ar ?? "—" }}
+                                    <span v-if="line.variant">— {{ line.variant?.name }}</span>
                                     <span v-if="line.product?.sku" class="text-xs text-slate-500">
-                                        ({{ line.product.sku }})
+                                        ({{ line.product?.sku }})
                                     </span>
                                 </td>
-                                <td class="px-4 py-2">{{ line.unit?.name_ar }}</td>
+                                <td class="px-4 py-2">{{ line.unit?.name_ar ?? "—" }}</td>
                                 <td class="px-4 py-2">{{ line.unit_quantity }}</td>
                                 <td class="px-4 py-2">{{ line.cost_snapshot }}</td>
                                 <td class="px-4 py-2">{{ line.tax_amount }}</td>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -157,8 +158,8 @@ function submit(): void {
                 </label>
 
                 <p class="text-sm font-semibold">
-                    {{ $t("internal_transfers.total_with_fee") }}: {{ totalWithFee.toFixed(4) }}
-                    {{ form.currency }}
+                    {{ $t("internal_transfers.total_with_fee") }}:
+                    {{ money(totalWithFee, form.currency) }}
                 </p>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

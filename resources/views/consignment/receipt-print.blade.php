@@ -41,8 +41,8 @@
                             @if ($line->product?->sku) ({{ $line->product->sku }}) @endif
                         </td>
                         <td>{{ $line->quantity }}</td>
-                        <td>{{ $line->agreed_unit_cost }}</td>
-                        <td>{{ number_format((float) $line->quantity * (float) $line->agreed_unit_cost, 4) }}</td>
+                        <td>@money($line->agreed_unit_cost)</td>
+                        <td>@money((float) $line->quantity * (float) $line->agreed_unit_cost)</td>
                         <td>{{ $line->quantity_remaining }}</td>
                     </tr>
                 @endforeach
@@ -50,7 +50,7 @@
         </table>
 
         <div class="totals">
-            <p><strong>{{ __('consignment.total_value') }}: {{ $totalValue }}</strong></p>
+            <p><strong>{{ __('consignment.total_value') }}: @money($totalValue)</strong></p>
         </div>
 
         @if ($receipt->notes)

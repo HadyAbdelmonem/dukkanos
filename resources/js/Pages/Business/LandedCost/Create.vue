@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { money } from "../../../utils/format";
 import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -307,7 +308,7 @@ function toggleReceipt(id: number): void {
                     </button>
                     <p class="mt-2 text-sm">
                         {{ $t("landed_cost.total") }}:
-                        <strong>{{ total.toFixed(4) }} {{ props.baseCurrency }}</strong>
+                        <strong>{{ money(total, props.baseCurrency) }}</strong>
                     </p>
                     <p v-if="form.errors.components" class="mt-1 text-sm text-red-600">
                         {{ form.errors.components }}
@@ -415,7 +416,7 @@ function toggleReceipt(id: number): void {
                                     <td class="px-4 py-2">{{ row.basis.toFixed(4) }}</td>
                                     <td class="px-4 py-2">{{ row.share.toFixed(2) }}%</td>
                                     <td class="px-4 py-2">
-                                        {{ row.allocated.toFixed(4) }} {{ props.baseCurrency }}
+                                        {{ money(row.allocated, props.baseCurrency) }}
                                     </td>
                                 </tr>
                             </tbody>

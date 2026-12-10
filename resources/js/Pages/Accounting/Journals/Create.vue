@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -341,14 +342,14 @@ function submit(): void {
                 >
                     <span
                         >{{ $t("accounting.journal_total_debit") }}:
-                        {{ debitTotal.toFixed(4) }}</span
+                        {{ money(debitTotal, null) }}</span
                     >
                     <span>
-                        {{ $t("accounting.journal_total_credit") }}: {{ creditTotal.toFixed(4) }}
+                        {{ $t("accounting.journal_total_credit") }}: {{ money(creditTotal, null) }}
                     </span>
                     <span
                         >{{ $t("accounting.journal_difference") }}:
-                        {{ difference.toFixed(4) }}</span
+                        {{ money(difference, null) }}</span
                     >
                     <span class="font-semibold">
                         {{

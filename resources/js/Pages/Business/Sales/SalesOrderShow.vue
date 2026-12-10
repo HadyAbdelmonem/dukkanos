@@ -104,7 +104,7 @@ function depositRemainder(deposit: DepositRow): string {
         Number(deposit.applied_amount) -
         Number(deposit.refunded_amount) -
         Number(deposit.forfeited_amount);
-    return remainder.toFixed(4);
+    return String(remainder);
 }
 
 const orderOpen = computed(
