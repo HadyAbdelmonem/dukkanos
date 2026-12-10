@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { router, useForm } from "@inertiajs/vue3";
 import type { Page } from "@inertiajs/core";
 import { trans } from "laravel-vue-i18n";
-import { Pencil, Plus, Search, Trash2 } from "lucide-vue-next";
+import { Pencil, Search, Trash2 } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import { money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
@@ -15,8 +15,8 @@ import { money, quantity as qtyText } from "../../../Components/Sales/salesForma
 // from the last purchase cost, خصم/زيادة adjustment),
 // Enter commits the line into the table below, edit
 // loads a row back up, delete confirms, and the
-// totals bar carries إجمالي/صافي/عدد القطع/خصم-زيادة
-// الأصناف. Supplier combobox + quick-add, available
+// totals card carries خصم/زيادة الفاتورة, عدد القطع
+// and the إجمالي/صافي bars. Supplier combobox + quick-add, available
 // qty, variant picker, supplier invoice number/date/
 // due date and the server pricing preview are kept.
 // There is no payment panel: payment is registered
@@ -134,7 +134,10 @@ const props = defineProps<{
 
 let uid = 0;
 
-function trimDecimal(value: string): string {
+function trimDecimal(value: string | null | undefined): string {
+    if (value === null || value === undefined || value === "") {
+        return "0";
+    }
     if (!value.includes(".")) {
         return value;
     }
@@ -264,7 +267,7 @@ function lineError(index: number, field: string): string | undefined {
 const inputClass =
     "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#1b7fb8] focus:outline-none focus:ring-1 focus:ring-[#1b7fb8]";
 const labelClass = "flex flex-col gap-1 text-sm font-medium text-slate-700";
-const cellLabelClass = "mb-1 block text-xs font-semibold text-[#1b7fb8]";
+const cellLabelClass = "mb-1 block text-xs font-semibold text-slate-600";
 
 // Signed adjustment display: discount shows
 // as -X, addition as +X (stored/preview
@@ -581,8 +584,7 @@ function pickProduct(product: LookupProduct): void {
     line.last_cost = product.last_cost;
     // Auto-fill سعر الشراء from the last purchase
     // cost (per base unit, and the picked unit is
-    // the base unit); it stays editable, and the
-    // original cost is kept for the table column.
+    // the base unit); it stays editable.
     if (product.last_cost !== null) {
         line.unit_cost = trimDecimal(product.last_cost);
     } else if (product.average_cost !== null) {
@@ -812,7 +814,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex w-full max-w-6xl flex-col gap-4">
+        <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 bg-[#eef1f6] p-4">
             <!-- Sticky bar -->
             <div
                 class="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
@@ -1038,18 +1040,14 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                 </section>
 
                 <!-- Entry row + invoice items table: search/edit above, Enter drops the line below. No scroll containers anywhere here. -->
-                <section class="rounded-xl border border-[#c4dff2] bg-white px-4 py-4 shadow-sm">
-                    <div class="mb-3 flex flex-wrap items-center gap-3">
-                        <h2 class="text-base font-bold text-[#1b7fb8]">
-                            {{ $t("purchasing.lines") }}
-                        </h2>
-                        <span class="text-xs text-slate-500">{{
-                            $t("purchasing.entry_hint")
-                        }}</span>
-                        <span class="text-xs text-slate-500">
-                            {{ $t("purchasing.shortcuts_hint") }}
-                        </span>
-                    </div>
+                <div class="flex flex-wrap items-center gap-3 px-1">
+                    <span class="text-xs text-slate-500">{{ $t("purchasing.entry_hint") }}</span>
+                    <span class="text-xs text-slate-500">
+                        {{ $t("purchasing.shortcuts_hint") }}
+                    </span>
+                </div>
+                <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+                    <h2 class="mb-3 text-base font-bold">{{ $t("purchasing.add_item") }}</h2>
                     <p
                         v-if="editingIndex !== null"
                         class="mb-2 flex flex-wrap items-center gap-2 rounded bg-amber-50 px-2 py-1 text-sm text-amber-800"
@@ -1064,13 +1062,9 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         </button>
                     </p>
 
-                    <!-- Entry panel -->
-                    <div
-                        class="rounded-lg border-2 border-[#1b7fb8]/40 bg-[#eef6fc] px-3 py-3"
-                        @keydown.enter.prevent="commitEntry()"
-                    >
-                        <div class="flex flex-wrap items-start gap-2">
-                            <div class="min-w-56 flex-1">
+                    <div @keydown.enter.prevent="commitEntry()">
+                        <div class="grid items-start gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+                            <div>
                                 <span :class="cellLabelClass">{{ $t("purchasing.item") }}</span>
                                 <div class="relative">
                                     <Search
@@ -1131,7 +1125,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 </p>
                             </div>
 
-                            <div class="w-28">
+                            <div>
                                 <span :class="cellLabelClass">{{ $t("purchasing.unit") }}</span>
                                 <select
                                     v-model="entry.unit_id"
@@ -1149,7 +1143,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 </select>
                             </div>
 
-                            <div class="w-24">
+                            <div>
                                 <span :class="cellLabelClass">
                                     {{ $t("purchasing.quantity") }}
                                 </span>
@@ -1164,20 +1158,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 />
                             </div>
 
-                            <div class="w-24 pt-0 lg:pt-2">
+                            <div>
                                 <span :class="cellLabelClass">
                                     {{ $t("purchasing.available_in_warehouse") }}
                                 </span>
-                                <span class="text-sm text-slate-600">
-                                    {{
-                                        entry.available_qty !== null
-                                            ? qtyText(entry.available_qty)
-                                            : "—"
-                                    }}
+                                <span
+                                    class="block rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600"
+                                >
+                                    {{ qtyText(entry.available_qty) }}
                                 </span>
                             </div>
 
-                            <div class="w-32">
+                            <div>
                                 <span :class="cellLabelClass">
                                     {{ $t("purchasing.unit_cost") }}
                                 </span>
@@ -1198,46 +1190,54 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     {{ money(entry.last_cost, form.currency) }}
                                 </p>
                             </div>
+                        </div>
 
-                            <!-- Adjustment: discount OR addition, percent or amount -->
-                            <div class="w-64">
+                        <div
+                            class="mt-3 grid items-start gap-3 md:grid-cols-[auto_1fr_1fr_1fr_auto]"
+                        >
+                            <div>
+                                <span :class="cellLabelClass">
+                                    {{ $t("purchasing.discount_or_addition") }}
+                                </span>
+                                <div
+                                    class="flex overflow-hidden rounded-lg border border-slate-300"
+                                >
+                                    <button
+                                        type="button"
+                                        class="px-3 py-2 text-sm"
+                                        :class="
+                                            entry.adjustment_direction === 'discount'
+                                                ? 'bg-[#15803d] font-semibold text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        @click="entry.adjustment_direction = 'discount'"
+                                    >
+                                        {{ $t("purchasing.adjustment_discount") }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="px-3 py-2 text-sm"
+                                        :class="
+                                            entry.adjustment_direction === 'addition'
+                                                ? 'bg-[#b45309] font-semibold text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        @click="entry.adjustment_direction = 'addition'"
+                                    >
+                                        {{ $t("purchasing.adjustment_addition") }}
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
                                 <span :class="cellLabelClass">
                                     {{ $t("purchasing.line_adjustment") }}
                                 </span>
                                 <div class="flex">
-                                    <div
-                                        class="flex shrink-0 overflow-hidden rounded-s-lg border border-e-0 border-slate-300"
-                                    >
-                                        <button
-                                            type="button"
-                                            class="px-2 text-sm"
-                                            :class="
-                                                entry.adjustment_direction === 'discount'
-                                                    ? 'bg-[#1b7fb8] font-semibold text-white'
-                                                    : 'bg-white text-slate-600 hover:bg-slate-50'
-                                            "
-                                            @click="entry.adjustment_direction = 'discount'"
-                                        >
-                                            {{ $t("purchasing.adjustment_discount") }}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="px-2 text-sm"
-                                            :class="
-                                                entry.adjustment_direction === 'addition'
-                                                    ? 'bg-emerald-700 text-white'
-                                                    : 'bg-white text-slate-600 hover:bg-slate-50'
-                                            "
-                                            @click="entry.adjustment_direction = 'addition'"
-                                        >
-                                            {{ $t("purchasing.adjustment_addition") }}
-                                        </button>
-                                    </div>
                                     <input
                                         v-model="entry.discount_value"
                                         type="text"
                                         inputmode="decimal"
-                                        :class="[inputClass, 'rounded-none']"
+                                        :class="[inputClass, 'rounded-e-none']"
                                         :aria-label="$t('purchasing.line_adjustment')"
                                         @focus="($event.target as HTMLInputElement).select()"
                                     />
@@ -1249,7 +1249,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 entry.discount_type === 'percent'
-                                                    ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                    ? 'bg-[#16202e] font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_percent')"
@@ -1262,7 +1262,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 entry.discount_type === 'amount'
-                                                    ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                    ? 'bg-[#16202e] font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_amount')"
@@ -1273,12 +1273,23 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     </div>
                                 </div>
                             </div>
-
-                            <div class="w-28 pt-0 lg:pt-2">
+                            <div>
+                                <span :class="cellLabelClass">
+                                    {{ $t("purchasing.tax_amount") }} %
+                                </span>
+                                <span
+                                    class="block rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600"
+                                >
+                                    —
+                                </span>
+                            </div>
+                            <div>
                                 <span :class="cellLabelClass">
                                     {{ $t("purchasing.line_total") }}
                                 </span>
-                                <span class="text-base font-bold text-[#1b7fb8]">
+                                <span
+                                    class="block rounded-lg bg-[#eef6fc] px-3 py-2 text-base font-bold text-[#14648f]"
+                                >
                                     {{
                                         entry.product_id !== 0
                                             ? money(String(entryLineTotal), form.currency)
@@ -1286,15 +1297,16 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     }}
                                 </span>
                             </div>
-
-                            <button
-                                type="button"
-                                class="flex items-center gap-1.5 self-start rounded-lg bg-[#1b7fb8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#14648f] lg:mt-5"
-                                @click="commitEntry()"
-                            >
-                                <Plus class="h-4 w-4" />
-                                {{ $t("purchasing.entry_commit") }}
-                            </button>
+                            <div>
+                                <span :class="cellLabelClass">&nbsp;</span>
+                                <button
+                                    type="button"
+                                    class="rounded-lg bg-[#1b7fb8] px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-[#14648f]"
+                                    @click="commitEntry()"
+                                >
+                                    {{ $t("purchasing.add_to_invoice") }}
+                                </button>
+                            </div>
                         </div>
 
                         <p v-if="entryError" class="mt-2 text-sm text-red-700" role="alert">
@@ -1350,28 +1362,31 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                             </p>
                         </div>
                     </div>
+                </section>
 
-                    <!-- Invoice items table (fits the width, wraps — never scrolls sideways) -->
-                    <h3 class="mt-4 mb-2 text-sm font-bold text-[#14648f]">
-                        {{ $t("purchasing.invoice_items") }}
-                    </h3>
+                <!-- Table card -->
+                <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+                    <h3 class="mb-2 text-sm font-bold">{{ $t("purchasing.invoice_items") }}</h3>
                     <p
                         v-if="form.lines.length === 0"
-                        class="rounded-lg border border-dashed border-[#c4dff2] bg-[#f7fafc] px-3 py-4 text-center text-sm text-slate-500"
+                        class="rounded-lg border border-dashed border-[#dbe2ec] bg-[#f7fafc] px-3 py-4 text-center text-sm text-slate-500"
                     >
                         {{ $t("purchasing.invoice_items_empty") }}
                     </p>
                     <table
                         v-else
-                        class="w-full table-fixed border-collapse border border-[#c4dff2] text-sm"
+                        class="w-full table-fixed border-collapse border border-[#dbe2ec] text-sm"
                     >
                         <thead>
                             <tr class="bg-[#1b7fb8] text-white">
+                                <th class="w-[9%] px-2 py-2.5 text-start font-bold">
+                                    {{ $t("purchasing.actions") }}
+                                </th>
                                 <th class="w-[4%] px-2 py-2.5 text-start font-bold">#</th>
                                 <th class="w-[11%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.product_code") }}
                                 </th>
-                                <th class="w-[24%] px-2 py-2.5 text-start font-bold">
+                                <th class="w-[22%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.product_name") }}
                                 </th>
                                 <th class="w-[10%] px-2 py-2.5 text-start font-bold">
@@ -1380,20 +1395,20 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 <th class="w-[8%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.quantity") }}
                                 </th>
-                                <th class="w-[11%] px-2 py-2.5 text-start font-bold">
+                                <th class="w-[10%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.line_total") }}
                                 </th>
-                                <th class="w-[10%] px-2 py-2.5 text-start font-bold">
+                                <th class="w-[9%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.warehouse") }}
                                 </th>
-                                <th class="w-[11%] px-2 py-2.5 text-start font-bold">
+                                <th class="w-[9%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.line_adjustment") }}
                                 </th>
-                                <th class="w-[7%] px-2 py-2.5 text-start font-bold">
-                                    {{ $t("purchasing.original_price") }}
+                                <th class="w-[8%] px-2 py-2.5 text-start font-bold">
+                                    {{ $t("purchasing.tax_amount") }}
                                 </th>
-                                <th class="w-[4%] px-2 py-2.5 text-start font-bold">
-                                    {{ $t("purchasing.actions") }}
+                                <th class="w-[10%] px-2 py-2.5 text-start font-bold">
+                                    {{ $t("purchasing.line_final") }}
                                 </th>
                             </tr>
                         </thead>
@@ -1401,9 +1416,31 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                             <tr
                                 v-for="(line, index) in form.lines"
                                 :key="line._uid"
-                                class="border-b border-[#e8f3fb] align-top hover:bg-[#eef6fc]"
+                                class="border-b border-[#dbe2ec] align-top"
                                 :class="index % 2 === 1 ? 'bg-[#f7fafc]' : 'bg-white'"
                             >
+                                <td class="px-2 py-2">
+                                    <div class="flex gap-1">
+                                        <button
+                                            type="button"
+                                            class="rounded border border-[#dbe2ec] p-1.5 text-[#1b7fb8] hover:bg-[#eef6fc]"
+                                            :title="$t('purchasing.edit_line')"
+                                            :aria-label="$t('purchasing.edit_line')"
+                                            @click="editRow(index)"
+                                        >
+                                            <Pencil class="h-4 w-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="rounded border border-red-200 p-1.5 text-[#c81e1e] hover:bg-red-50"
+                                            :title="$t('purchasing.delete_line')"
+                                            :aria-label="$t('purchasing.delete_line')"
+                                            @click="deleteRow(index)"
+                                        >
+                                            <Trash2 class="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </td>
                                 <td class="px-2 py-2 break-words text-slate-500">
                                     {{ index + 1 }}
                                 </td>
@@ -1425,11 +1462,13 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 <td class="px-2 py-2 break-words">
                                     {{ qtyText(line.unit_quantity) }}
                                 </td>
-                                <td class="px-2 py-2 font-bold break-words text-[#14648f]">
+                                <td class="px-2 py-2 break-words">
                                     {{
                                         money(
-                                            preview?.lines[index]?.line_total ??
-                                                String(lineClientTotal(line)),
+                                            String(
+                                                Number(line.unit_cost || 0) *
+                                                    Number(line.unit_quantity || 0),
+                                            ),
                                             form.currency,
                                         )
                                     }}
@@ -1444,8 +1483,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     class="px-2 py-2 break-words"
                                     :class="
                                         line.adjustment_direction === 'addition'
-                                            ? 'font-medium text-emerald-700'
-                                            : ''
+                                            ? 'font-medium text-[#b45309]'
+                                            : 'text-[#15803d]'
                                     "
                                 >
                                     {{
@@ -1464,122 +1503,30 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         }}{{ line.discount_type === "percent" ? "%" : "" }}
                                     </span>
                                 </td>
-                                <td class="px-2 py-2 break-words text-slate-600">
+                                <td class="px-2 py-2 break-words">
+                                    {{ money(preview?.lines[index]?.tax_amount, form.currency) }}
+                                </td>
+                                <td class="px-2 py-2 font-bold break-words text-[#14648f]">
                                     {{
                                         money(
-                                            line.original_cost ?? line.last_cost ?? line.unit_cost,
+                                            preview?.lines[index]?.line_total ??
+                                                String(lineClientTotal(line)),
                                             form.currency,
                                         )
                                     }}
                                 </td>
-                                <td class="px-2 py-2">
-                                    <div class="flex gap-1">
-                                        <button
-                                            type="button"
-                                            class="rounded-lg border border-[#c4dff2] p-1.5 text-[#1b7fb8] hover:bg-[#eef6fc]"
-                                            :title="$t('purchasing.edit_line')"
-                                            :aria-label="$t('purchasing.edit_line')"
-                                            @click="editRow(index)"
-                                        >
-                                            <Pencil class="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="rounded-lg border border-red-200 p-1.5 text-[#c81e1e] hover:bg-red-50"
-                                            :title="$t('purchasing.delete_line')"
-                                            :aria-label="$t('purchasing.delete_line')"
-                                            @click="deleteRow(index)"
-                                        >
-                                            <Trash2 class="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                </td>
                             </tr>
                         </tbody>
                     </table>
-
-                    <!-- Totals bar: إجمالي / صافي / عدد القطع / خصم-زيادة الأصناف (no payment blocks — payment is registered separately) -->
-                    <div class="mt-3 flex flex-wrap gap-2 text-sm">
-                        <div
-                            class="min-w-36 flex-1 rounded-lg bg-[#e8890c] px-3 py-2 font-bold text-white"
-                        >
-                            <span class="block text-xs font-semibold">
-                                {{ $t("purchasing.invoice_gross_total") }}
-                            </span>
-                            <strong class="text-lg font-bold">
-                                {{ money(preview?.gross ?? String(clientGross), form.currency) }}
-                            </strong>
-                        </div>
-                        <div
-                            class="min-w-36 flex-1 rounded-lg bg-[#1b7fb8] px-3 py-2 font-bold text-white"
-                        >
-                            <span class="block text-xs font-semibold">
-                                {{ $t("purchasing.invoice_net_total") }}
-                            </span>
-                            <strong class="text-lg font-bold">
-                                {{ money(grandTotal.toFixed(2), form.currency) }}
-                            </strong>
-                        </div>
-                        <div
-                            class="min-w-28 flex-1 rounded-lg bg-[#eef6fc] px-3 py-2 text-[#14648f]"
-                        >
-                            <span class="block text-xs font-semibold text-[#1b7fb8]">
-                                {{ $t("purchasing.pieces_count") }}
-                            </span>
-                            <strong>{{ qtyText(String(piecesCount)) }}</strong>
-                        </div>
-                        <div
-                            class="min-w-36 flex-1 rounded-lg bg-[#eef6fc] px-3 py-2 text-[#14648f]"
-                        >
-                            <span class="block text-xs font-semibold text-[#1b7fb8]">
-                                {{ $t("purchasing.items_adjustment_total") }}
-                            </span>
-                            <strong>
-                                {{
-                                    signedMoney(
-                                        preview?.line_discounts ?? String(clientLineAdjustments),
-                                    )
-                                }}
-                            </strong>
-                        </div>
-                    </div>
-
-                    <p v-if="previewError" class="mt-2 text-sm text-red-700" role="alert">
-                        {{ previewError }}
-                    </p>
                 </section>
 
-                <!-- Totals + notes -->
-                <section
-                    class="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 lg:grid-cols-2"
-                >
-                    <div>
-                        <h2 class="mb-3 text-base font-bold">
-                            {{ $t("purchasing.additional_data") }}
-                        </h2>
-                        <label :class="labelClass">
-                            {{ $t("purchasing.notes") }}
-                            <textarea v-model="form.notes" rows="3" :class="inputClass" />
-                        </label>
-                        <p class="mt-3 text-xs text-slate-500">
-                            {{ $t("purchasing.shortcuts_hint") }}
-                        </p>
-                    </div>
+                <!-- Totals card -->
+                <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
                     <dl class="flex flex-col gap-2 text-sm">
-                        <div class="flex items-center justify-between">
-                            <dt>{{ $t("purchasing.gross_before_discount") }}</dt>
-                            <dd>
-                                {{ preview !== null ? money(preview.gross, form.currency) : "—" }}
-                            </dd>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <dt>{{ $t("purchasing.line_discounts_total") }}</dt>
-                            <dd>
-                                {{ preview !== null ? signedMoney(preview.line_discounts) : "—" }}
-                            </dd>
-                        </div>
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <dt>{{ $t("purchasing.invoice_adjustment") }}</dt>
+                            <dt class="text-slate-600">
+                                {{ $t("purchasing.invoice_adjustment") }}
+                            </dt>
                             <dd class="flex items-center gap-2">
                                 <span class="text-slate-600">
                                     {{
@@ -1596,7 +1543,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         class="px-2 text-sm"
                                         :class="
                                             form.invoice_adjustment_direction === 'discount'
-                                                ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                ? 'bg-[#15803d] font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         @click="form.invoice_adjustment_direction = 'discount'"
@@ -1608,7 +1555,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         class="px-2 text-sm"
                                         :class="
                                             form.invoice_adjustment_direction === 'addition'
-                                                ? 'bg-emerald-700 text-white'
+                                                ? 'bg-[#b45309] font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         @click="form.invoice_adjustment_direction = 'addition'"
@@ -1632,7 +1579,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 form.discount_type === 'percent'
-                                                    ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                    ? 'bg-[#16202e] font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_percent')"
@@ -1645,7 +1592,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 form.discount_type === 'amount'
-                                                    ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                    ? 'bg-[#16202e] font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_amount')"
@@ -1660,6 +1607,70 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         <p v-if="fieldError('discount_value')" class="text-xs text-red-700">
                             {{ fieldError("discount_value") }}
                         </p>
+                    </dl>
+                    <div class="mt-3 flex flex-wrap gap-4 text-sm">
+                        <span>
+                            {{ $t("purchasing.pieces_count") }}:
+                            <strong>{{ qtyText(String(piecesCount)) }}</strong>
+                        </span>
+                    </div>
+                    <div class="mt-3 flex flex-col gap-2">
+                        <div
+                            class="flex items-center justify-between rounded-lg bg-[#e8890c] px-4 py-2.5 font-bold text-white"
+                        >
+                            <span>{{ $t("purchasing.invoice_gross_total") }}</span>
+                            <strong class="text-lg">
+                                {{ money(preview?.gross ?? String(clientGross), form.currency) }}
+                            </strong>
+                        </div>
+                        <div
+                            class="flex items-center justify-between rounded-lg bg-[#1b7fb8] px-4 py-2.5 font-bold text-white"
+                        >
+                            <span>{{ $t("purchasing.invoice_net_total") }}</span>
+                            <strong class="text-lg">
+                                {{ money(grandTotal.toFixed(2), form.currency) }}
+                            </strong>
+                        </div>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">
+                        {{ $t("purchasing.items_adjustment_total") }}:
+                        {{ signedMoney(preview?.line_discounts ?? String(clientLineAdjustments)) }}
+                        · {{ $t("purchasing.tax_total") }}:
+                        {{ money(preview?.tax_total, form.currency) }} ·
+                        {{ $t("purchasing.freight_amount") }}:
+                        {{ money(form.freight_amount || "0", form.currency) }}
+                    </p>
+                    <p v-if="previewError" class="mt-2 text-sm text-red-700" role="alert">
+                        {{ previewError }}
+                    </p>
+                </section>
+
+                <!-- Totals + notes -->
+                <section
+                    class="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 lg:grid-cols-2"
+                >
+                    <div>
+                        <h2 class="mb-3 text-base font-bold">
+                            {{ $t("purchasing.additional_data") }}
+                        </h2>
+                        <label :class="labelClass">
+                            {{ $t("purchasing.notes") }}
+                            <textarea v-model="form.notes" rows="3" :class="inputClass" />
+                        </label>
+                    </div>
+                    <dl class="flex flex-col gap-2 text-sm">
+                        <div class="flex items-center justify-between">
+                            <dt>{{ $t("purchasing.gross_before_discount") }}</dt>
+                            <dd>
+                                {{ preview !== null ? money(preview.gross, form.currency) : "—" }}
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <dt>{{ $t("purchasing.line_discounts_total") }}</dt>
+                            <dd>
+                                {{ preview !== null ? signedMoney(preview.line_discounts) : "—" }}
+                            </dd>
+                        </div>
                         <div class="flex items-center justify-between">
                             <dt>{{ $t("purchasing.freight_amount") }}</dt>
                             <dd>{{ money(form.freight_amount || "0", form.currency) }}</dd>
