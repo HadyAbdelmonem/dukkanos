@@ -28,7 +28,8 @@ const form = useForm({
     volume_m3: "0",
     default_supplier_id: "" as string | number,
     base_unit_id: "" as string | number,
-    sale_price: "",
+    // type=number input: Vue casts the typed value to a number.
+    sale_price: "" as string | number,
 });
 
 function submit(): void {
@@ -37,7 +38,7 @@ function submit(): void {
         brand_id: data.brand_id === "" ? null : data.brand_id,
         default_supplier_id: data.default_supplier_id === "" ? null : data.default_supplier_id,
         base_unit_id: data.base_unit_id === "" ? null : data.base_unit_id,
-        sale_price: data.sale_price.trim() === "" ? null : data.sale_price.trim(),
+        sale_price: String(data.sale_price).trim() === "" ? null : String(data.sale_price).trim(),
     })).post(`/businesses/${props.business.id}/products`);
 }
 </script>
