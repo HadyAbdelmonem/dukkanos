@@ -29,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * invoice is never edited — correction is a
  * reversal / return (F7.5).
  *
- * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>}  $data
+ * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, splits?: list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference?: string|null}>|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>}  $data
  */
 final class UpdatePurchaseInvoiceAction extends Action
 {
@@ -42,7 +42,7 @@ final class UpdatePurchaseInvoiceAction extends Action
     {
         /** @var Business $business */
         /** @var PurchaseInvoice $invoice */
-        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>} $data */
+        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, splits?: list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference?: string|null}>|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 

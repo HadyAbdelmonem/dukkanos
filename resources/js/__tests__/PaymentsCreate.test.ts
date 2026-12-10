@@ -80,6 +80,6 @@ describe("Business/Payments/Create", () => {
         expect(wrapper.text()).toContain("payment_methods.method");
         expect(wrapper.text()).toContain("expenses.cash_account");
         expect(wrapper.text()).toContain("expenses.amount");
-        expect(wrapper.text()).toContain("sales.reference");
+        expect(wrapper.text()).toContain("sales.operation_reference");
     });
 });
