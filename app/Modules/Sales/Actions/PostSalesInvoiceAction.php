@@ -218,7 +218,8 @@ final class PostSalesInvoiceAction extends Action
                         'unit_quantity' => (string) $line->unit_quantity,
                         'discount_percent' => (string) $line->discount_percent,
                         'discount_type' => (string) ($line->discount_type ?? 'percent'),
-                        'discount_amount' => (string) $line->discount_amount,
+                        'discount_amount' => (string) abs((float) $line->discount_amount),
+                        'adjustment_direction' => (string) ($line->adjustment_direction ?? 'discount'),
                         'unit_price_override' => $line->unit_price_override !== null ? (string) $line->unit_price_override : null,
                         'is_tax_inclusive' => (bool) $line->is_tax_inclusive,
                         'use_last_price' => (bool) $line->use_last_price,
@@ -250,7 +251,7 @@ final class PostSalesInvoiceAction extends Action
                 } else {
                     $discountForCompute = $invoice->invoice_discount_type === 'amount'
                         ? (string) $invoice->invoice_discount_value
-                        : (string) $invoice->discount_amount;
+                        : (string) abs((float) $invoice->discount_amount);
 
                     if ($storedRate !== '1.00000000') {
                         $discountForCompute = $converter->toBase($discountForCompute, $storedRate);
@@ -267,6 +268,9 @@ final class PostSalesInvoiceAction extends Action
                     CarbonImmutable::today(),
                     $actor,
                     (int) $invoice->warehouse_id,
+                    null,
+                    null,
+                    (string) ($invoice->invoice_adjustment_direction ?? 'discount'),
                 );
 
                 $baseTotal = $computed['total'];
@@ -439,6 +443,7 @@ final class PostSalesInvoiceAction extends Action
                 }
 
                 $invoice->update([
+                    'discount_amount' => $computed['invoice_discount_total'],
                     'subtotal_amount' => $computed['net_total'],
                     'tax_amount' => $computed['tax_total'],
                     'total_amount' => $computed['total'],

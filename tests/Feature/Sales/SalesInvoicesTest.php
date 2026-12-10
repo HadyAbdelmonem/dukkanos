@@ -1206,3 +1206,123 @@ it('reports sales validation errors in Arabic with Arabic attribute names', func
     expect($messages)->toContain('قيمة خصم الفاتورة')
         ->and($messages)->not->toContain('required when');
 });
+
+it('adds a line addition percent on top of the net before tax', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'percent',
+            'discount_percent' => '10',
+            'adjustment_direction' => 'addition',
+        ]],
+    ]));
+
+    $invoice = SalesInvoice::query()->with('lines')->findOrFail($draftId);
+    // Gross 20 + 10% addition = 22 net, 14% tax = 3.08.
+    expect((string) $invoice->subtotal_amount)->toBe('22.0000')
+        ->and((string) $invoice->tax_amount)->toBe('3.0800')
+        ->and((string) $invoice->total_amount)->toBe('25.0800')
+        ->and((string) $invoice->lines[0]->discount_amount)->toBe('-2.0000')
+        ->and($invoice->lines[0]->adjustment_direction)->toBe('addition');
+});
+
+it('adds an invoice addition amount and allocates it signed', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'invoice_discount_type' => 'amount',
+        'invoice_discount_value' => '5',
+        'invoice_adjustment_direction' => 'addition',
+    ]));
+
+    $invoice = SalesInvoice::query()->with('lines')->findOrFail($draftId);
+    // Gross 20 + 5 addition = 25 net, 14% tax = 3.50.
+    expect((string) $invoice->discount_amount)->toBe('-5.0000')
+        ->and($invoice->invoice_adjustment_direction)->toBe('addition')
+        ->and((string) $invoice->subtotal_amount)->toBe('25.0000')
+        ->and((string) $invoice->total_amount)->toBe('28.5000')
+        ->and((string) $invoice->lines[0]->allocated_discount_amount)->toBe('-5.0000');
+});
+
+it('keeps additions through an edit round trip', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $payload = invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'invoice_discount_type' => 'percent',
+        'invoice_discount_value' => '10',
+        'invoice_adjustment_direction' => 'addition',
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'amount',
+            'discount_amount' => '3',
+            'adjustment_direction' => 'addition',
+        ]],
+    ]);
+    $draftId = invCreateDraft($business, $payload);
+    $before = SalesInvoice::query()->findOrFail($draftId);
+
+    putJson("/businesses/{$business->getKey()}/sales/invoices/{$draftId}", $payload)->assertOk();
+
+    $after = SalesInvoice::query()->with('lines')->findOrFail($draftId);
+    expect((string) $after->total_amount)->toBe((string) $before->total_amount)
+        ->and($after->invoice_adjustment_direction)->toBe('addition')
+        ->and($after->lines[0]->adjustment_direction)->toBe('addition')
+        ->and((string) $after->lines[0]->discount_amount)->toBe('-3.0000');
+});
+
+it('refuses a discount percent over 100 but allows an addition percent over 100', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $line = [
+        'product_id' => (int) $product->getKey(),
+        'unit_id' => (int) $piece->getKey(),
+        'unit_quantity' => '2',
+        'discount_type' => 'percent',
+        'discount_percent' => '150',
+    ];
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", invDraftPayload(
+        $business, $warehouse, $customer, $product, $piece, ['lines' => [$line]],
+    ))->assertStatus(422);
+
+    $draftId = invCreateDraft($business, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'lines' => [$line + ['adjustment_direction' => 'addition']],
+    ]));
+
+    $invoice = SalesInvoice::query()->findOrFail($draftId);
+    // Gross 20 + 150% = 50 net before tax.
+    expect((string) $invoice->subtotal_amount)->toBe('50.0000');
+});
+
+it('previews additions consistently with the saved invoice', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+
+    $response = postJson("/businesses/{$business->getKey()}/sales/pricing/preview", [
+        'customer_id' => (int) $customer->getKey(),
+        'warehouse_id' => (int) $warehouse->getKey(),
+        'invoice_discount_type' => 'amount',
+        'invoice_discount_value' => '5',
+        'invoice_adjustment_direction' => 'addition',
+        'lines' => [[
+            'product_id' => (int) $product->getKey(),
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '2',
+            'discount_type' => 'percent',
+            'discount_percent' => '10',
+            'adjustment_direction' => 'addition',
+        ]],
+    ]);
+
+    $response->assertOk();
+    // Gross 20 + 2 line addition + 5 invoice addition = 27 net.
+    expect($response->json('net_total'))->toBe('27.0000')
+        ->and($response->json('line_discount_total'))->toBe('-2.0000')
+        ->and($response->json('invoice_discount_total'))->toBe('-5.0000')
+        ->and($response->json('lines.0.adjustment_direction'))->toBe('addition');
+});

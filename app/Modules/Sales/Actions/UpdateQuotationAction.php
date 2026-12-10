@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  * rules apply the same way as at creation
  * (F8.7 decision 10).
  *
- * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, payment_terms?: string|null, delivery_terms?: string|null, payment_terms?: string|null, delivery_terms?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
+ * @param  array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, payment_terms?: string|null, delivery_terms?: string|null, payment_terms?: string|null, delivery_terms?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, invoice_adjustment_direction?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>}  $data
  */
 final class UpdateQuotationAction extends Action
 {
@@ -48,7 +48,7 @@ final class UpdateQuotationAction extends Action
     {
         /** @var Business $business */
         /** @var Quotation $quotation */
-        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, payment_terms?: string|null, delivery_terms?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
+        /** @var array{customer_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, valid_until?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, invoice_adjustment_direction?: string|null, payment_terms?: string|null, delivery_terms?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null}>} $data */
         /** @var User $actor */
         [$business, $quotation, $data, $actor] = $args;
 
@@ -123,6 +123,7 @@ final class UpdateQuotationAction extends Action
             'discount_percent' => $line['discount_percent'],
             'discount_type' => $line['discount_type'],
             'discount_amount' => $line['discount_amount'],
+            'adjustment_direction' => $line['adjustment_direction'],
             'unit_price_override' => $line['unit_price_override'],
             'is_tax_inclusive' => $line['is_tax_inclusive'],
             'use_last_price' => $line['use_last_price'],
@@ -144,6 +145,21 @@ final class UpdateQuotationAction extends Action
             : ($invoiceDiscountAmount !== null ? 'amount' : null);
         $invoiceDiscountValue = $invoiceDiscountPercent ?? $invoiceDiscountAmount;
 
+        $invoiceAdjustmentDirection = ($data['invoice_adjustment_direction'] ?? null) === 'addition'
+            ? 'addition'
+            : (($data['invoice_adjustment_direction'] ?? null) === 'discount'
+                ? 'discount'
+                : (string) ($quotation->invoice_adjustment_direction ?? 'discount'));
+
+        // Percent caps mirror the line ones: a discount percent
+        // caps at 100, an addition percent at 1000.
+        if ($invoiceDiscountPercent !== null
+            && ((float) $invoiceDiscountPercent < 0 || (float) $invoiceDiscountPercent > ($invoiceAdjustmentDirection === 'addition' ? 1000 : 100))) {
+            throw ValidationException::withMessages([
+                'invoice_discount_value' => trans('sales.discount_percent_range'),
+            ]);
+        }
+
         $computed = $this->pricing->compute(
             $business,
             $customer,
@@ -154,11 +170,14 @@ final class UpdateQuotationAction extends Action
             CarbonImmutable::today(),
             $actor,
             null,
+            null,
+            null,
+            $invoiceAdjustmentDirection,
         );
 
         $approvalResult = $this->priceApprovals->verifyIfNeeded($business, $actor, $computed['violations'], $data['approval'] ?? null);
 
-        return DB::transaction(function () use ($business, $businessId, $quotation, $data, $actor, $customer, $branchId, $salespersonId, $computed, $resolved, $invoiceDiscountType, $invoiceDiscountValue, $approvalResult): Quotation {
+        return DB::transaction(function () use ($business, $businessId, $quotation, $data, $actor, $customer, $branchId, $salespersonId, $computed, $resolved, $invoiceDiscountType, $invoiceDiscountValue, $approvalResult, $invoiceAdjustmentDirection): Quotation {
             $wasSent = $quotation->isSent();
 
             if ($wasSent) {
@@ -184,6 +203,7 @@ final class UpdateQuotationAction extends Action
                 'discount_amount' => $computed['invoice_discount_total'],
                 'invoice_discount_type' => $invoiceDiscountType,
                 'invoice_discount_value' => $invoiceDiscountValue,
+                'invoice_adjustment_direction' => $invoiceAdjustmentDirection,
                 'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? $quotation->is_tax_inclusive),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
@@ -205,6 +225,7 @@ final class UpdateQuotationAction extends Action
                     'unit_price_override' => $line['unit_price_override'],
                     'discount_percent' => $line['discount_percent'],
                     'discount_type' => $line['discount_type'],
+                    'adjustment_direction' => $line['adjustment_direction'],
                     'discount_amount' => $line['line_discount'],
                     'allocated_discount_amount' => $line['allocated_invoice_discount'],
                     'tax_amount' => $line['tax'],
@@ -253,6 +274,7 @@ final class UpdateQuotationAction extends Action
             'version' => (int) $quotation->version,
             'valid_until' => $quotation->valid_until !== null ? $quotation->valid_until->toDateString() : null,
             'discount_amount' => (string) $quotation->discount_amount,
+            'invoice_adjustment_direction' => (string) ($quotation->invoice_adjustment_direction ?? 'discount'),
             'is_tax_inclusive' => (bool) $quotation->is_tax_inclusive,
             'subtotal_amount' => (string) $quotation->subtotal_amount,
             'tax_amount' => (string) $quotation->tax_amount,
@@ -269,6 +291,7 @@ final class UpdateQuotationAction extends Action
                 'discount_percent' => (string) $line->discount_percent,
                 'discount_type' => (string) $line->discount_type,
                 'discount_amount' => (string) $line->discount_amount,
+                'adjustment_direction' => (string) ($line->adjustment_direction ?? 'discount'),
                 'tax_amount' => (string) $line->tax_amount,
                 'line_total' => (string) $line->line_total,
             ])->all(),

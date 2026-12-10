@@ -35,6 +35,7 @@ type LineInput = {
     unit_id: number | null;
     unit_quantity: string;
     discount_type: "percent" | "amount";
+    adjustment_direction: "discount" | "addition";
     discount_value: string;
     unit_price_override: string;
     price_edited: boolean;
@@ -51,6 +52,7 @@ type StoredLine = {
     discount_percent: string;
     discount_amount?: string | null;
     discount_type?: string | null;
+    adjustment_direction?: string | null;
     unit_price_override?: string | null;
     is_tax_inclusive: boolean;
     product: { id: number; name_ar: string; sku: string } | null;
@@ -107,6 +109,7 @@ const props = defineProps<{
         discount_amount: string;
         invoice_discount_type?: string | null;
         invoice_discount_value?: string | null;
+        invoice_adjustment_direction?: string | null;
         is_tax_inclusive: boolean;
         notes: string | null;
         lines: StoredLine[];
@@ -146,8 +149,17 @@ const form = useForm({
     invoice_discount_type: (props.order?.invoice_discount_type === "percent"
         ? "percent"
         : "amount") as "percent" | "amount",
-    invoice_discount_value:
-        props.order?.invoice_discount_value ?? props.order?.discount_amount ?? "0",
+    // Stored amounts are signed (negative = addition); the entered
+    // value is unsigned and the direction travels separately, so an
+    // order converted from a quotation keeps its زيادة on edit.
+    invoice_discount_value: String(
+        Math.abs(
+            Number(props.order?.invoice_discount_value ?? props.order?.discount_amount ?? "0"),
+        ),
+    ),
+    invoice_adjustment_direction: (props.order?.invoice_adjustment_direction === "addition"
+        ? "addition"
+        : "discount") as "discount" | "addition",
     is_tax_inclusive: props.order?.is_tax_inclusive ?? false,
     notes: props.order?.notes ?? "",
     approval: null as { approver_email: string; approver_password: string; reason: string } | null,
@@ -158,9 +170,11 @@ const form = useForm({
               unit_id: line.unit_id,
               unit_quantity: line.unit_quantity,
               discount_type: line.discount_type === "amount" ? "amount" : "percent",
+              adjustment_direction:
+                  line.adjustment_direction === "addition" ? "addition" : "discount",
               discount_value:
                   line.discount_type === "amount"
-                      ? (line.discount_amount ?? "0")
+                      ? String(Math.abs(Number(line.discount_amount ?? "0")))
                       : line.discount_percent,
               unit_price_override: line.unit_price_override ?? "",
               price_edited: Boolean(line.unit_price_override),
@@ -175,6 +189,7 @@ const form = useForm({
                   unit_id: null,
                   unit_quantity: "1",
                   discount_type: "percent",
+                  adjustment_direction: "discount",
                   discount_value: "0",
                   unit_price_override: "",
                   price_edited: false,
@@ -194,6 +209,7 @@ function linePayload(line: LineInput): Record<string, unknown> {
         unit_id: line.unit_id,
         unit_quantity: line.unit_quantity,
         discount_type: line.discount_type,
+        adjustment_direction: line.adjustment_direction,
         ...(line.discount_type === "percent"
             ? { discount_percent: line.discount_value === "" ? "0" : line.discount_value }
             : { discount_amount: line.discount_value === "" ? "0" : line.discount_value }),
@@ -211,6 +227,7 @@ form.transform((data) => ({
     delivery_date: data.delivery_date === "" ? null : data.delivery_date,
     invoice_discount_type: data.invoice_discount_type,
     invoice_discount_value: data.invoice_discount_value === "" ? "0" : data.invoice_discount_value,
+    invoice_adjustment_direction: data.invoice_adjustment_direction,
     is_tax_inclusive: data.is_tax_inclusive,
     notes: data.notes,
     approval: data.approval,
@@ -263,6 +280,7 @@ function addLine(): void {
         unit_id: null,
         unit_quantity: "1",
         discount_type: "percent",
+        adjustment_direction: "discount",
         discount_value: "0",
         unit_price_override: "",
         price_edited: false,
@@ -319,6 +337,7 @@ async function fetchPreview(): Promise<void> {
                 invoice_discount_type: form.invoice_discount_type,
                 invoice_discount_value:
                     form.invoice_discount_value === "" ? "0" : form.invoice_discount_value,
+                invoice_adjustment_direction: form.invoice_adjustment_direction,
                 is_tax_inclusive: form.is_tax_inclusive,
             }),
         });
@@ -362,6 +381,7 @@ watch(
         () => form.customer_id,
         () => form.invoice_discount_value,
         () => form.invoice_discount_type,
+        () => form.invoice_adjustment_direction,
         () => form.is_tax_inclusive,
     ],
     () => schedulePreview(),
@@ -626,8 +646,19 @@ void fetchPreview();
                         </span>
                     </label>
                     <label class="flex flex-col gap-1 text-sm">
-                        {{ $t("sales.line_discount") }}
+                        {{ $t("sales.line_adjustment") }}
                         <span class="flex items-center gap-1">
+                            <select
+                                v-model="line.adjustment_direction"
+                                class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                            >
+                                <option value="discount">
+                                    {{ $t("sales.adjustment_discount") }}
+                                </option>
+                                <option value="addition">
+                                    {{ $t("sales.adjustment_addition") }}
+                                </option>
+                            </select>
                             <select
                                 v-model="line.discount_type"
                                 class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
@@ -688,8 +719,15 @@ void fetchPreview();
                 </button>
 
                 <label class="flex flex-col gap-1 text-sm">
-                    {{ $t("sales.invoice_discount") }}
+                    {{ $t("sales.invoice_adjustment") }}
                     <span class="flex items-center gap-1">
+                        <select
+                            v-model="form.invoice_adjustment_direction"
+                            class="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                        >
+                            <option value="discount">{{ $t("sales.adjustment_discount") }}</option>
+                            <option value="addition">{{ $t("sales.adjustment_addition") }}</option>
+                        </select>
                         <select
                             v-model="form.invoice_discount_type"
                             class="rounded-lg border border-slate-300 px-2 py-2 text-sm"

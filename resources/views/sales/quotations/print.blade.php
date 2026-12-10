@@ -34,6 +34,7 @@
                     <th>{{ __('sales.product') }}</th>
                     <th>{{ __('sales.quantity') }}</th>
                     <th>{{ __('sales.unit_price') }}</th>
+                    <th>{{ __('sales.line_adjustment') }}</th>
                     <th>{{ __('sales.tax') }}</th>
                     <th>{{ __('sales.total') }}</th>
                 </tr>
@@ -48,6 +49,14 @@
                         </td>
                         <td>{{ $line->unit_quantity }}</td>
                         <td>{{ $line->unit_price }}</td>
+                        <td>
+                            @if ((float) $line->discount_amount !== 0.0)
+                                {{ (float) $line->discount_amount < 0 ? '+' : '-' }}{{ ltrim((string) $line->discount_amount, '-') }}
+                                ({{ ($line->adjustment_direction ?? 'discount') === 'addition' ? __('sales.adjustment_addition') : __('sales.adjustment_discount') }})
+                            @else
+                                —
+                            @endif
+                        </td>
                         <td>{{ $line->tax_amount }}</td>
                         <td>{{ $line->line_total }}</td>
                     </tr>
@@ -57,6 +66,9 @@
 
         <div class="totals">
             <p>{{ __('sales.subtotal') }}: {{ $quotation->subtotal_amount }} {{ $quotation->currency }}</p>
+            @if ((float) $quotation->discount_amount !== 0.0)
+                <p>{{ __('sales.quotation_adjustment') }}: {{ (float) $quotation->discount_amount < 0 ? '+' : '-' }}{{ ltrim((string) $quotation->discount_amount, '-') }} {{ $quotation->currency }} ({{ ($quotation->invoice_adjustment_direction ?? 'discount') === 'addition' ? __('sales.adjustment_addition') : __('sales.adjustment_discount') }})</p>
+            @endif
             <p>{{ __('sales.tax') }}: {{ $quotation->tax_amount }} {{ $quotation->currency }}</p>
             <p><strong>{{ __('sales.total') }}: {{ $quotation->total_amount }} {{ $quotation->currency }}</strong></p>
         </div>

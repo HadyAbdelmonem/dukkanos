@@ -13,8 +13,11 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductPrice;
 use App\Modules\Catalog\Models\Unit;
 use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\StockBalance;
+use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Sales\Models\Quotation;
 use App\Modules\Sales\Models\QuotationRevision;
 use App\Modules\Sales\Models\SalesInvoice;
@@ -683,4 +686,216 @@ it('carries the negotiated price into a converted sales order', function (): voi
     expect($orderLine->unit_price)->toBe('8.0000')
         ->and($orderLine->unit_price_override)->toBe('8.0000')
         ->and(SalesOrder::find($orderId)->total_amount)->toBe('80.0000');
+});
+
+it('adds a line addition percent on top of the net and deducts no stock and collects no payment', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $balancesBefore = StockBalance::query()->count();
+    $movementsBefore = StockMovement::query()->count();
+    $paymentsBefore = Payment::query()->count();
+
+    // Gross 10 × 10 = 100; +10% line addition = 110 (exempt).
+    $quotationId = (int) quoCreate($business, quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [
+            [
+                'product_id' => (int) $product->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '10',
+                'discount_type' => 'percent',
+                'discount_percent' => '10',
+                'adjustment_direction' => 'addition',
+                'is_tax_inclusive' => null,
+            ],
+        ],
+    ]))->assertCreated()->json('quotation.id');
+
+    $quotation = Quotation::find($quotationId);
+    expect($quotation->total_amount)->toBe('110.0000')
+        ->and($quotation->lines->first()->discount_amount)->toBe('-10.0000')
+        ->and($quotation->lines->first()->adjustment_direction)->toBe('addition')
+        ->and($quotation->invoice_adjustment_direction)->toBe('discount');
+
+    // Send + accept still move no stock and take no payment:
+    // a quotation is an offer, never an issue or a collection.
+    quoSend($business, $quotationId)->assertRedirect();
+    quoAccept($business, $quotationId)->assertRedirect();
+
+    expect(StockBalance::query()->count())->toBe($balancesBefore)
+        ->and(StockMovement::query()->count())->toBe($movementsBefore)
+        ->and(Payment::query()->count())->toBe($paymentsBefore);
+});
+
+it('adds a quotation addition amount and allocates it signed', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $payload = quoPayload($business, $branch, $customer, $product, $piece);
+    unset($payload['invoice_discount_amount']);
+    $payload['invoice_discount_type'] = 'amount';
+    $payload['invoice_discount_value'] = '5';
+    $payload['invoice_adjustment_direction'] = 'addition';
+
+    $quotationId = (int) quoCreate($business, $payload)->assertCreated()->json('quotation.id');
+
+    $quotation = Quotation::find($quotationId);
+    // Gross 100 + 5 quotation addition = 105.
+    expect($quotation->discount_amount)->toBe('-5.0000')
+        ->and($quotation->invoice_adjustment_direction)->toBe('addition')
+        ->and($quotation->invoice_discount_type)->toBe('amount')
+        ->and($quotation->invoice_discount_value)->toBe('5.0000')
+        ->and($quotation->total_amount)->toBe('105.0000')
+        ->and($quotation->lines->first()->allocated_discount_amount)->toBe('-5.0000');
+});
+
+it('keeps line and quotation additions through an edit round trip', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $payload = quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [
+            [
+                'product_id' => (int) $product->getKey(),
+                'variant_id' => null,
+                'unit_id' => (int) $piece->getKey(),
+                'unit_quantity' => '10',
+                'discount_type' => 'percent',
+                'discount_percent' => '10',
+                'adjustment_direction' => 'addition',
+                'is_tax_inclusive' => null,
+            ],
+        ],
+    ]);
+    unset($payload['invoice_discount_amount']);
+    $payload['invoice_discount_type'] = 'amount';
+    $payload['invoice_discount_value'] = '5';
+    $payload['invoice_adjustment_direction'] = 'addition';
+
+    // Gross 100 + 10 line addition + 5 quotation addition = 115.
+    $quotationId = (int) quoCreate($business, $payload)->assertCreated()->json('quotation.id');
+    expect(Quotation::find($quotationId)->total_amount)->toBe('115.0000');
+
+    // Edit prefill carries both directions back.
+    get("/businesses/{$business->getKey()}/sales/quotations/{$quotationId}/edit")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('quotation.invoice_adjustment_direction', 'addition')
+            ->where('quotation.lines.0.adjustment_direction', 'addition'));
+
+    putJson("/businesses/{$business->getKey()}/sales/quotations/{$quotationId}", $payload)->assertOk();
+
+    $after = Quotation::find($quotationId);
+    expect($after->total_amount)->toBe('115.0000')
+        ->and($after->discount_amount)->toBe('-5.0000')
+        ->and($after->invoice_adjustment_direction)->toBe('addition')
+        ->and($after->lines->first()->discount_amount)->toBe('-10.0000')
+        ->and($after->lines->first()->adjustment_direction)->toBe('addition');
+});
+
+it('carries additions and the negotiated price into the converted invoice and order', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $makeQuotation = function () use ($business, $branch, $customer, $product, $piece): int {
+        $payload = quoPayload($business, $branch, $customer, $product, $piece, [
+            'lines' => [
+                [
+                    'product_id' => (int) $product->getKey(),
+                    'variant_id' => null,
+                    'unit_id' => (int) $piece->getKey(),
+                    'unit_quantity' => '10',
+                    'discount_type' => 'amount',
+                    'discount_amount' => '8',
+                    'adjustment_direction' => 'addition',
+                    'unit_price_override' => '8',
+                    'is_tax_inclusive' => null,
+                ],
+            ],
+        ]);
+        unset($payload['invoice_discount_amount']);
+        $payload['invoice_discount_type'] = 'amount';
+        $payload['invoice_discount_value'] = '2';
+        $payload['invoice_adjustment_direction'] = 'addition';
+
+        // Negotiated 8 × 10 = 80 + 8 line addition + 2 quotation
+        // addition = 90.
+        $quotationId = (int) quoCreate($business, $payload)->assertCreated()->json('quotation.id');
+        expect(Quotation::find($quotationId)->total_amount)->toBe('90.0000');
+        quoSend($business, $quotationId)->assertRedirect();
+        quoAccept($business, $quotationId)->assertRedirect();
+
+        return $quotationId;
+    };
+
+    $invoiceQuotationId = $makeQuotation();
+    $orderQuotationId = $makeQuotation();
+
+    // The list moves after acceptance: the negotiated price and
+    // both additions must survive conversion unchanged.
+    quoSetPrice($business, $retail, $product, $piece, '12.00');
+
+    $invoiceId = (int) quoConvert($business, $invoiceQuotationId, ['warehouse_id' => (int) $warehouse->getKey()])
+        ->assertCreated()
+        ->json('invoice.id');
+
+    $invoice = SalesInvoice::find($invoiceId);
+    expect($invoice->total_amount)->toBe('90.0000')
+        ->and($invoice->discount_amount)->toBe('-2.0000')
+        ->and($invoice->invoice_adjustment_direction)->toBe('addition')
+        ->and($invoice->lines->first()->unit_price_override)->toBe('8.0000')
+        ->and($invoice->lines->first()->discount_amount)->toBe('-8.0000')
+        ->and($invoice->lines->first()->adjustment_direction)->toBe('addition');
+
+    $orderId = (int) postJson("/businesses/{$business->getKey()}/sales/quotations/{$orderQuotationId}/convert-to-order", [
+        'warehouse_id' => (int) $warehouse->getKey(),
+    ])->assertCreated()->json('order.id');
+
+    $order = SalesOrder::find($orderId);
+    expect($order->total_amount)->toBe('90.0000')
+        ->and($order->discount_amount)->toBe('-2.0000')
+        ->and($order->invoice_adjustment_direction)->toBe('addition')
+        ->and($order->lines->first()->unit_price_override)->toBe('8.0000')
+        ->and($order->lines->first()->discount_amount)->toBe('-8.0000')
+        ->and($order->lines->first()->adjustment_direction)->toBe('addition');
+});
+
+it('refuses adjustment percents over their caps but allows an addition over 100', function (): void {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer, $retail] = quoBusiness();
+
+    $line = fn (array $overrides): array => quoPayload($business, $branch, $customer, $product, $piece, [
+        'lines' => [array_merge([
+            'product_id' => (int) $product->getKey(),
+            'variant_id' => null,
+            'unit_id' => (int) $piece->getKey(),
+            'unit_quantity' => '10',
+            'discount_type' => 'percent',
+            'is_tax_inclusive' => null,
+        ], $overrides)],
+    ]);
+
+    // Line discount percent over 100.
+    quoCreate($business, $line(['discount_percent' => '101']))->assertStatus(422);
+
+    // Line addition percent over 1000.
+    quoCreate($business, $line([
+        'discount_percent' => '1001',
+        'adjustment_direction' => 'addition',
+    ]))->assertStatus(422);
+
+    // Quotation discount percent over 100.
+    $payload = quoPayload($business, $branch, $customer, $product, $piece);
+    unset($payload['invoice_discount_amount']);
+    $payload['invoice_discount_type'] = 'percent';
+    $payload['invoice_discount_value'] = '101';
+    quoCreate($business, $payload)->assertStatus(422);
+
+    // Quotation addition percent over 1000.
+    $payload['invoice_discount_value'] = '1001';
+    $payload['invoice_adjustment_direction'] = 'addition';
+    quoCreate($business, $payload)->assertStatus(422);
+
+    // An addition percent over 100 is allowed: 100 + 150% = 250.
+    $quotationId = (int) quoCreate($business, $line([
+        'discount_percent' => '150',
+        'adjustment_direction' => 'addition',
+    ]))->assertCreated()->json('quotation.id');
+    expect(Quotation::find($quotationId)->total_amount)->toBe('250.0000');
 });

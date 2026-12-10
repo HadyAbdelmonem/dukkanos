@@ -121,6 +121,7 @@ final class SalesPricingController
             $warehouseId,
             $paymentType,
             $paidAmount,
+            isset($validated['invoice_adjustment_direction']) ? (string) $validated['invoice_adjustment_direction'] : null,
         );
 
         if ($exchangeRate !== '1.00000000') {

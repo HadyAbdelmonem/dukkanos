@@ -98,7 +98,10 @@ final class ConvertQuotationToOrderAction extends Action
                 'branch_id' => $locked->branch_id !== null ? (int) $locked->branch_id : null,
                 'salesperson_id' => $locked->salesperson_id !== null ? (int) $locked->salesperson_id : null,
                 'quotation_id' => (int) $locked->getKey(),
-                'invoice_discount_amount' => (string) $locked->discount_amount,
+                // Stored amounts are signed (negative = addition):
+                // carry the direction and the unsigned magnitude.
+                'invoice_discount_amount' => ltrim((string) $locked->discount_amount, '-'),
+                'invoice_adjustment_direction' => (string) ($locked->invoice_adjustment_direction ?? 'discount'),
                 'is_tax_inclusive' => (bool) $locked->is_tax_inclusive,
                 'notes' => $locked->notes,
                 'approval' => $data['approval'] ?? null,
@@ -114,7 +117,8 @@ final class ConvertQuotationToOrderAction extends Action
                     // Lines without either keep re-pricing from
                     // the current list.
                     'discount_type' => $line->discount_type === 'amount' ? 'amount' : 'percent',
-                    'discount_amount' => $line->discount_type === 'amount' ? (string) $line->discount_amount : null,
+                    'discount_amount' => $line->discount_type === 'amount' ? ltrim((string) $line->discount_amount, '-') : null,
+                    'adjustment_direction' => (string) ($line->adjustment_direction ?? 'discount'),
                     'unit_price_override' => $line->unit_price_override !== null ? (string) $line->unit_price_override : null,
                     'is_tax_inclusive' => (bool) $line->is_tax_inclusive,
                 ])->all(),

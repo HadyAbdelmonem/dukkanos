@@ -16,6 +16,7 @@ const props = defineProps<{
         freight_amount: string;
         freight_allocation: string;
         discount_amount: string;
+        invoice_adjustment_direction?: string | null;
         supplier_invoice_number: string | null;
         supplier_invoice_date: string | null;
         due_date: string | null;
@@ -36,6 +37,7 @@ const props = defineProps<{
             unit_quantity: string;
             unit_cost: string;
             discount_amount: string;
+            adjustment_direction?: string | null;
             allocated_discount_amount: string;
             allocated_freight_amount: string;
             tax_amount: string;
@@ -159,6 +161,27 @@ function deleteAttachment(attachmentId: number): void {
                     <dd class="font-medium text-slate-900">
                         {{ props.invoice.warehouse?.name ?? "—" }}
                     </dd>
+                    <dt v-if="Number(props.invoice.discount_amount) !== 0" class="text-slate-500">
+                        {{ $t("purchasing.invoice_adjustment") }}
+                    </dt>
+                    <dd
+                        v-if="Number(props.invoice.discount_amount) !== 0"
+                        class="font-medium"
+                        :class="
+                            props.invoice.invoice_adjustment_direction === 'addition'
+                                ? 'text-emerald-700'
+                                : 'text-slate-900'
+                        "
+                    >
+                        {{
+                            `${Number(props.invoice.discount_amount) < 0 ? "+" : "-"} ${Math.abs(Number(props.invoice.discount_amount)).toFixed(2)} ${props.invoice.currency}`
+                        }}
+                        ({{
+                            props.invoice.invoice_adjustment_direction === "addition"
+                                ? $t("purchasing.adjustment_addition")
+                                : $t("purchasing.adjustment_discount")
+                        }})
+                    </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.total_amount") }}</dt>
                     <dd class="font-medium text-slate-900">
                         {{ props.invoice.total_amount }} {{ props.invoice.currency }}
@@ -219,6 +242,9 @@ function deleteAttachment(attachmentId: number): void {
                                     {{ $t("purchasing.unit_cost") }}
                                 </th>
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                    {{ $t("purchasing.line_adjustment") }}
+                                </th>
+                                <th class="px-4 py-2 text-start font-medium text-slate-500">
                                     {{ $t("purchasing.tax_amount") }}
                                 </th>
                                 <th class="px-4 py-2 text-start font-medium text-slate-500">
@@ -239,6 +265,30 @@ function deleteAttachment(attachmentId: number): void {
                                 </td>
                                 <td class="px-4 py-2">{{ line.unit_quantity }}</td>
                                 <td class="px-4 py-2">{{ line.unit_cost }}</td>
+                                <td
+                                    class="px-4 py-2"
+                                    :class="
+                                        line.adjustment_direction === 'addition'
+                                            ? 'font-medium text-emerald-700'
+                                            : ''
+                                    "
+                                >
+                                    {{
+                                        Number(line.discount_amount) === 0
+                                            ? "—"
+                                            : `${Number(line.discount_amount) < 0 ? "+" : "-"} ${Math.abs(Number(line.discount_amount)).toFixed(2)}`
+                                    }}
+                                    <span
+                                        v-if="Number(line.discount_amount) !== 0"
+                                        class="block text-xs text-slate-500"
+                                    >
+                                        {{
+                                            line.adjustment_direction === "addition"
+                                                ? $t("purchasing.adjustment_addition")
+                                                : $t("purchasing.adjustment_discount")
+                                        }}
+                                    </span>
+                                </td>
                                 <td class="px-4 py-2">{{ line.tax_amount }}</td>
                                 <td class="px-4 py-2">{{ line.line_total }}</td>
                             </tr>

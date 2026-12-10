@@ -60,6 +60,7 @@ const props = defineProps<{
             unit_price: string;
             discount_percent: string;
             discount_amount: string;
+            adjustment_direction?: string | null;
             allocated_discount_amount: string;
             tax_amount: string;
             line_total: string;
@@ -336,7 +337,7 @@ function confirmCancel(): void {
                 :currency="props.invoice.currency"
                 :rows="[
                     { label: $t('sales_pages.before_discount'), value: beforeDiscount },
-                    { label: $t('sales.discount'), value: -discountTotal },
+                    { label: $t('sales.invoice_adjustment'), value: -discountTotal },
                     { label: $t('sales_pages.net'), value: props.invoice.subtotal_amount },
                     { label: $t('sales.tax'), value: props.invoice.tax_amount },
                     { label: $t('sales.total'), value: props.invoice.total_amount, strong: true },
@@ -401,6 +402,9 @@ function confirmCancel(): void {
                                 {{ $t("sales.unit_price") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("sales.line_adjustment") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("sales.tax") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
@@ -429,6 +433,30 @@ function confirmCancel(): void {
                             <td class="px-4 py-2">{{ quantity(line.unit_quantity) }}</td>
                             <td class="px-4 py-2">
                                 {{ money(line.unit_price, props.invoice.currency) }}
+                            </td>
+                            <td
+                                class="px-4 py-2"
+                                :class="
+                                    line.adjustment_direction === 'addition'
+                                        ? 'font-medium text-emerald-700'
+                                        : ''
+                                "
+                            >
+                                {{
+                                    Number(line.discount_amount) === 0
+                                        ? "—"
+                                        : `${Number(line.discount_amount) < 0 ? "+" : "-"} ${money(String(Math.abs(Number(line.discount_amount))), props.invoice.currency)}`
+                                }}
+                                <span
+                                    v-if="Number(line.discount_amount) !== 0"
+                                    class="block text-xs text-slate-500"
+                                >
+                                    {{
+                                        line.adjustment_direction === "addition"
+                                            ? $t("sales.adjustment_addition")
+                                            : $t("sales.adjustment_discount")
+                                    }}
+                                </span>
                             </td>
                             <td class="px-4 py-2">
                                 {{ money(line.tax_amount, props.invoice.currency) }}

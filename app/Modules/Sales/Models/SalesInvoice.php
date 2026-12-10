@@ -48,7 +48,8 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string $payment_type cash | credit | partial — how the invoice will be settled (cash pays in full at checkout, credit pays nothing now, partial pays paid_amount now).
  * @property string $paid_amount The amount paid with the invoice for a partial payment (0 for cash and credit drafts).
- * @property string $discount_amount
+ * @property string $discount_amount Signed: negative when invoice_adjustment_direction is addition.
+ * @property string $invoice_adjustment_direction discount | addition
  * @property string|null $invoice_discount_type percent | amount — how the stored invoice discount was entered.
  * @property string|null $invoice_discount_value The entered invoice discount (a percent, or an amount in the invoice currency).
  * @property bool $is_tax_inclusive
@@ -73,7 +74,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property Carbon|null $due_date Explicit due date for credit/partial; null derives from customer terms in aging.
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'payment_type', 'paid_amount', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes', 'due_date'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'payment_type', 'paid_amount', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes', 'due_date'])]
 final class SalesInvoice extends Model
 {
     use BelongsToBusiness;

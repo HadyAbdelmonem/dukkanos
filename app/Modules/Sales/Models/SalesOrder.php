@@ -40,7 +40,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $warehouse_id
  * @property string $document_number
  * @property string $status
- * @property string $discount_amount
+ * @property string $discount_amount Signed: negative when invoice_adjustment_direction is addition.
+ * @property string $invoice_adjustment_direction discount | addition
  * @property bool $is_tax_inclusive
  * @property string $subtotal_amount
  * @property string $tax_amount
@@ -57,7 +58,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $invoice_discount_type percent | amount — how the order discount was entered.
  * @property string|null $invoice_discount_value The entered order discount.
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'delivery_date', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'delivery_date', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
 final class SalesOrder extends Model
 {
     use BelongsToBusiness;

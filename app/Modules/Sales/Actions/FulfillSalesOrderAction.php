@@ -179,6 +179,7 @@ final class FulfillSalesOrderAction extends Action
                     'unit_id' => $line->unit_id !== null ? (int) $line->unit_id : null,
                     'unit_quantity' => (string) BigDecimal::of((string) $requested['unit_quantity'])->toScale(3, RoundingMode::HalfUp),
                     'discount_percent' => (string) $line->discount_percent,
+                    'adjustment_direction' => (string) ($line->adjustment_direction ?? 'discount'),
                     // The negotiated price survives fulfillment;
                     // the discount stays a percent here so a
                     // partial fulfillment discounts proportionally.
@@ -196,7 +197,10 @@ final class FulfillSalesOrderAction extends Action
                 'salesperson_id' => $order->salesperson_id,
                 'sales_order_id' => (int) $order->getKey(),
                 'idempotency_key' => $idempotencyKey,
-                'invoice_discount_amount' => (string) $discountShare->toScale(4, RoundingMode::HalfUp),
+                // The share is signed (negative = addition): carry
+                // the direction and the unsigned magnitude.
+                'invoice_discount_amount' => (string) $discountShare->abs()->toScale(4, RoundingMode::HalfUp),
+                'invoice_adjustment_direction' => (string) ($order->invoice_adjustment_direction ?? 'discount'),
                 'is_tax_inclusive' => (bool) $order->is_tax_inclusive,
                 'notes' => 'Fulfillment of '.$order->document_number,
                 'approval' => $data['approval'] ?? null,
@@ -271,12 +275,11 @@ final class FulfillSalesOrderAction extends Action
      */
     private function discountShare(SalesOrder $order, array $requestedLines, Collection $byId): BigDecimal
     {
+        // Signed throughout: a discount is positive, an addition
+        // negative, and the already-applied sum carries the same
+        // sign, so the remainder keeps the order's direction.
         $remainingDiscount = BigDecimal::of($order->discount_amount)
             ->minus(BigDecimal::of($this->discountAlreadyApplied($order)));
-
-        if ($remainingDiscount->isNegative()) {
-            $remainingDiscount = BigDecimal::zero();
-        }
 
         $final = true;
 
@@ -312,7 +315,9 @@ final class FulfillSalesOrderAction extends Action
 
         $share = $share->toScale(4, RoundingMode::HalfUp);
 
-        return $share->compareTo($remainingDiscount) > 0 ? $remainingDiscount : $share;
+        // Cap the share's magnitude at the remainder, whichever
+        // direction the adjustment runs.
+        return $share->abs()->compareTo($remainingDiscount->abs()) > 0 ? $remainingDiscount : $share;
     }
 
     /** The discount already carried by earlier fulfillment invoices. */

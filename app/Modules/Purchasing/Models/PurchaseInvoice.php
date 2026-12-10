@@ -45,7 +45,8 @@ use Illuminate\Support\Carbon;
  * @property bool $is_consignment
  * @property string $freight_amount
  * @property string $freight_allocation
- * @property string $discount_amount
+ * @property string $discount_amount Signed: negative when invoice_adjustment_direction is addition.
+ * @property string $invoice_adjustment_direction discount | addition
  * @property string|null $discount_type
  * @property string|null $discount_value
  * @property string|null $supplier_invoice_number
@@ -61,7 +62,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $posted_at
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
 final class PurchaseInvoice extends Model
 {
     use BelongsToBusiness;

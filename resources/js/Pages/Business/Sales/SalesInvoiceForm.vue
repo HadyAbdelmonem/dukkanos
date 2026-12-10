@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useForm, usePage } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
-import { Copy, Plus, Printer, Search, Trash2 } from "lucide-vue-next";
+import { Pencil, Plus, Printer, Search, Trash2 } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import { formatDate, formatMoney, formatNumber } from "../../../utils/format";
 
@@ -44,6 +44,7 @@ type LastPriceHistory = {
 };
 
 type DiscountType = "percent" | "amount";
+type AdjustmentDirection = "discount" | "addition";
 type PaymentType = "cash" | "credit" | "partial";
 
 type LineInput = {
@@ -60,6 +61,7 @@ type LineInput = {
     unit_id: number | null;
     unit_quantity: string;
     discount_type: DiscountType;
+    adjustment_direction: AdjustmentDirection;
     discount_value: string;
     unit_price_override: string;
     is_tax_inclusive: boolean | null;
@@ -75,6 +77,7 @@ type StoredLine = {
     discount_percent: string;
     discount_amount?: string | null;
     discount_type?: string | null;
+    adjustment_direction?: string | null;
     unit_price_override?: string | null;
     is_tax_inclusive: boolean;
     cable_roll_id: number | null;
@@ -101,7 +104,9 @@ type PreviewLine = {
     unit_quantity: string;
     unit_price: string;
     gross: string;
+    adjustment_direction?: string;
     line_discount: string;
+    allocated_invoice_discount?: string;
     net: string;
     tax: string;
     rate: string;
@@ -168,6 +173,7 @@ const props = defineProps<{
         discount_amount: string;
         invoice_discount_type?: string | null;
         invoice_discount_value?: string | null;
+        invoice_adjustment_direction?: string | null;
         payment_type?: string | null;
         paid_amount?: string | null;
         due_date?: string | null;
@@ -220,8 +226,13 @@ function storedLineToInput(line: StoredLine): LineInput {
     // percent lines (there is no discount_value
     // column — reading it silently zeroed the
     // prefill).
+    // Stored amounts are signed (negative =
+    // addition); the entered value is unsigned
+    // and the direction travels separately.
     const discountValue =
-        discountType === "amount" ? (line.discount_amount ?? "0") : (line.discount_percent ?? "0");
+        discountType === "amount"
+            ? String(Math.abs(Number(line.discount_amount ?? "0")))
+            : (line.discount_percent ?? "0");
     const override = line.unit_price_override ?? "";
     return {
         _uid: nextUid++,
@@ -234,6 +245,7 @@ function storedLineToInput(line: StoredLine): LineInput {
         unit_id: line.unit_id,
         unit_quantity: line.unit_quantity,
         discount_type: discountType,
+        adjustment_direction: line.adjustment_direction === "addition" ? "addition" : "discount",
         discount_value: trimDecimal(discountValue),
         unit_price_override: override,
         is_tax_inclusive: line.is_tax_inclusive,
@@ -254,6 +266,7 @@ function blankLine(): LineInput {
         unit_id: null,
         unit_quantity: "1",
         discount_type: "percent",
+        adjustment_direction: "discount",
         discount_value: "0",
         unit_price_override: "",
         is_tax_inclusive: null,
@@ -293,15 +306,21 @@ const form = useForm({
     // (the computed money amount — wrong for a
     // percent discount).
     invoice_discount_value: trimDecimal(props.invoice?.invoice_discount_value ?? "0"),
+    invoice_adjustment_direction: (props.invoice?.invoice_adjustment_direction === "addition"
+        ? "addition"
+        : "discount") as AdjustmentDirection,
     is_tax_inclusive: props.invoice?.is_tax_inclusive ?? false,
     currency: props.invoice?.currency ?? props.baseCurrency,
     exchange_rate: props.invoice?.exchange_rate ?? "",
     notes: props.invoice?.notes ?? "",
     submit_action: "draft" as "draft" | "post",
     approval: null as { approver_email: string; approver_password: string; reason: string } | null,
+    // Committed table rows only; the entry
+    // row above the table is separate state
+    // and joins these on Enter.
     lines: (props.invoice !== null
         ? props.invoice.lines.map(storedLineToInput)
-        : [blankLine()]) as LineInput[],
+        : []) as LineInput[],
 });
 
 // One line in backend shape: the discount is
@@ -315,6 +334,7 @@ function linePayload(line: LineInput): Record<string, unknown> {
         unit_id: line.unit_id,
         unit_quantity: line.unit_quantity,
         discount_type: line.discount_type,
+        adjustment_direction: line.adjustment_direction,
         ...(line.discount_type === "percent"
             ? { discount_percent: line.discount_value === "" ? "0" : line.discount_value }
             : { discount_amount: line.discount_value === "" ? "0" : line.discount_value }),
@@ -349,6 +369,7 @@ form.transform((data) => ({
     payment_method_id: data.payment_method_id,
     invoice_discount_type: data.invoice_discount_type,
     invoice_discount_value: data.invoice_discount_value === "" ? "0" : data.invoice_discount_value,
+    invoice_adjustment_direction: data.invoice_adjustment_direction,
     is_tax_inclusive: data.is_tax_inclusive,
     currency: data.currency,
     exchange_rate: data.exchange_rate === "" ? null : data.exchange_rate,
@@ -407,9 +428,9 @@ function lineError(index: number, field: string): string | undefined {
 }
 
 const inputClass =
-    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none focus:ring-1 focus:ring-cyan-600";
+    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#1b7fb8] focus:outline-none focus:ring-1 focus:ring-[#1b7fb8]";
 const labelClass = "flex flex-col gap-1 text-sm font-medium text-slate-700";
-const cellLabelClass = "mb-1 block text-xs font-medium text-slate-500 lg:hidden";
+const cellLabelClass = "mb-1 block text-xs font-semibold text-[#1b7fb8] lg:hidden";
 
 // --- Lines -----------------------------------------------------------
 
@@ -431,11 +452,7 @@ function clearPriceOverride(line: LineInput): void {
     line.price_edited = false;
 }
 
-function onProductChange(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function onProductChange(line: LineInput): void {
     line.variant_id = null;
     line.unit_id = baseUnitOf(line.product_id)?.unit_id ?? null;
     line.cable_roll_id = null;
@@ -443,70 +460,183 @@ function onProductChange(index: number): void {
     // A typed price belonged to the previous
     // product — never carry it over.
     clearPriceOverride(line);
-    void fetchRolls(index);
-    void fetchLastPrice(index);
+    void fetchRolls(line);
+    void fetchLastPrice(line);
 }
 
-function onLineOptionChange(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function onLineOptionChange(line: LineInput): void {
     // A different variant or unit has its own
     // price and history — the applied/typed
     // price is stale.
     line.use_last_price = false;
     clearPriceOverride(line);
-    void fetchLastPrice(index);
+    void fetchLastPrice(line);
 }
 
-function addLine(): void {
-    form.lines.push(blankLine());
-    void nextTick(() => focusLineSearch(form.lines.length - 1));
+// Entry row state: search + edit price/qty/
+// adjustment here, Enter drops the line into
+// the table below (form.lines). Editing a
+// table row loads it back up here (removed
+// from the table, reinserted at its index on
+// Enter — never duplicated).
+const entry = ref<LineInput>(blankLine());
+const editingIndex = ref<number | null>(null);
+const entryError = ref<string | null>(null);
+const entryQtyInput = ref<HTMLInputElement | null>(null);
+
+function resetEntry(): void {
+    entry.value = blankLine();
+    editingIndex.value = null;
+    entryError.value = null;
 }
 
-function duplicateLine(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
+function commitEntry(refocus = true): boolean {
+    const line = entry.value;
+    if (line.product_id === 0 || line.unit_id === null) {
+        entryError.value = trans("sales.entry_product_required");
+        return false;
+    }
+    if (!(Number(line.unit_quantity) > 0)) {
+        entryError.value = trans("sales.entry_quantity_positive");
+        return false;
+    }
+    const value = Number(line.discount_value || 0);
+    if (Number.isNaN(value) || value < 0) {
+        entryError.value = trans("sales.entry_value_negative");
+        return false;
+    }
+    if (
+        line.discount_type === "percent" &&
+        line.adjustment_direction === "discount" &&
+        value > 100
+    ) {
+        entryError.value = trans("sales.entry_discount_percent_range");
+        return false;
+    }
+    if (
+        line.discount_type === "percent" &&
+        line.adjustment_direction === "addition" &&
+        value > 1000
+    ) {
+        entryError.value = trans("sales.entry_addition_percent_range");
+        return false;
+    }
+    const duplicate = form.lines.some(
+        (row) => row.product_id === line.product_id && row.variant_id === line.variant_id,
+    );
+    if (duplicate) {
+        entryError.value = trans("sales.entry_duplicate");
+        return false;
+    }
+    const committed: LineInput = { ...line };
+    if (editingIndex.value !== null) {
+        form.lines.splice(editingIndex.value, 0, committed);
+    } else {
+        form.lines.push(committed);
+    }
+    resetEntry();
+    schedulePreview();
+    if (refocus) {
+        void nextTick(() => focusEntrySearch());
+    }
+    return true;
+}
+
+function editRow(index: number): void {
+    const row = form.lines[index];
+    if (row === undefined) {
         return;
     }
-    // Same product + variant is refused
-    // server-side; the copy is a starting point
-    // for another variant/unit. The cable roll
-    // is not copied (one roll, one cut).
-    form.lines.splice(index + 1, 0, { ...line, _uid: nextUid++, cable_roll_id: null });
+    // An uncommitted entry would be lost —
+    // commit it first when it holds a product.
+    if (entry.value.product_id !== 0 && editingIndex.value === null && !commitEntry(false)) {
+        return;
+    }
+    if (editingIndex.value !== null) {
+        // Put the row being edited back first.
+        form.lines.splice(editingIndex.value, 0, { ...entry.value });
+        if (editingIndex.value <= index) {
+            index += 1;
+        }
+    }
+    const [removed] = form.lines.splice(index, 1);
+    if (removed === undefined) {
+        return;
+    }
+    entry.value = { ...removed };
+    editingIndex.value = index;
+    entryError.value = null;
+    void fetchRolls(entry.value);
+    void fetchLastPrice(entry.value);
+    schedulePreview();
+    void nextTick(() => focusEntrySearch());
 }
 
-function removeLine(index: number): void {
-    if (form.lines.length > 1) {
-        form.lines.splice(index, 1);
+function cancelEdit(): void {
+    if (editingIndex.value !== null) {
+        form.lines.splice(editingIndex.value, 0, { ...entry.value });
     }
+    resetEntry();
+    schedulePreview();
+    void nextTick(() => focusEntrySearch());
 }
+
+function deleteRow(index: number): void {
+    if (!window.confirm(trans("sales.delete_line_confirm"))) {
+        return;
+    }
+    form.lines.splice(index, 1);
+    schedulePreview();
+}
+
+function focusEntrySearch(): void {
+    searchInputs[entry.value._uid]?.focus();
+}
+
+// Signed adjustment display: discount shows
+// as -X, addition as +X (stored/preview
+// amounts are signed, negative = addition).
+function signedMoney(value: string | null | undefined): string {
+    if (value === null || value === undefined || value === "") {
+        return "—";
+    }
+    const amount = Number(value);
+    if (amount === 0) {
+        return money("0");
+    }
+    return `${amount < 0 ? "+" : "-"} ${money(String(Math.abs(amount)))}`;
+}
+
+const piecesCount = computed(() =>
+    form.lines.reduce((sum, line) => sum + Number(line.unit_quantity || 0), 0),
+);
+
+// Entry line total (display only, pre-tax):
+// qty x price with the signed adjustment.
+const entryLineTotal = computed(() => {
+    const line = entry.value;
+    const price = line.price_edited
+        ? Number(line.unit_price_override || 0)
+        : Number(line.lookup_price || 0);
+    const gross = Number(line.unit_quantity || 0) * price;
+    const value = Number(line.discount_value || 0);
+    const adjustment =
+        line.discount_type === "percent" ? (gross * value) / 100 : Math.min(value, gross);
+    return line.adjustment_direction === "addition" ? gross + adjustment : gross - adjustment;
+});
 
 // The price cell shows a real value: the typed
 // override when edited by hand, otherwise the
 // preview's unit price (falling back to the
 // lookup price before the preview lands).
-function priceDisplay(index: number): string {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return "";
-    }
+function priceDisplay(line: LineInput): string {
     if (line.price_edited) {
         return line.unit_price_override;
-    }
-    const previewPrice = preview.value?.lines[index]?.unit_price;
-    if (previewPrice !== undefined) {
-        return trimDecimal(previewPrice);
     }
     return line.lookup_price !== "" ? trimDecimal(line.lookup_price) : "";
 }
 
-function onPriceInput(index: number, event: Event): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function onPriceInput(line: LineInput, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     if (value.trim() === "") {
         // Clearing the cell drops the override
@@ -517,7 +647,6 @@ function onPriceInput(index: number, event: Event): void {
         line.price_edited = true;
         line.use_last_price = false;
     }
-    schedulePreview();
 }
 
 function quantityOverAvailable(line: LineInput): boolean {
@@ -535,12 +664,9 @@ function quantityOverAvailable(line: LineInput): boolean {
 // line uid so insert/remove never shifts them.
 const rolls = reactive<Record<number, Roll[]>>({});
 
-async function fetchRolls(index: number): Promise<void> {
-    const line = form.lines[index];
-    if (line === undefined || line.product_id === 0) {
-        if (line !== undefined) {
-            rolls[line._uid] = [];
-        }
+async function fetchRolls(line: LineInput): Promise<void> {
+    if (line.product_id === 0) {
+        rolls[line._uid] = [];
         return;
     }
     const params = new URLSearchParams({ product_id: String(line.product_id) });
@@ -570,11 +696,7 @@ function walkInId(): number | null {
     return props.customers.find((customer) => customer.is_walk_in)?.id ?? null;
 }
 
-async function fetchLastPrice(index: number): Promise<void> {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+async function fetchLastPrice(line: LineInput): Promise<void> {
     if (line.product_id === 0 || line.unit_id === null || form.customer_id === walkInId()) {
         lastPrices[line._uid] = null;
         return;
@@ -598,22 +720,14 @@ async function fetchLastPrice(index: number): Promise<void> {
     }
 }
 
-function applyLastPrice(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function applyLastPrice(line: LineInput): void {
     // Last price replaces any typed override.
     clearPriceOverride(line);
     line.use_last_price = true;
     schedulePreview();
 }
 
-function clearLastPrice(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function clearLastPrice(line: LineInput): void {
     line.use_last_price = false;
     schedulePreview();
 }
@@ -636,13 +750,6 @@ function setSearchInput(uid: number, el: unknown): void {
     searchInputs[uid] = el instanceof HTMLInputElement ? el : null;
 }
 
-function focusLineSearch(index: number): void {
-    const line = form.lines[index];
-    if (line !== undefined) {
-        searchInputs[line._uid]?.focus();
-    }
-}
-
 function productName(productId: number): string {
     return props.products.find((product) => product.id === productId)?.name_ar ?? "";
 }
@@ -651,11 +758,7 @@ function lineQuery(line: LineInput): string {
     return lineSearch[line._uid] ?? productName(line.product_id);
 }
 
-async function fetchProductSearch(index: number): Promise<LookupProduct[]> {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return [];
-    }
+async function fetchProductSearch(line: LineInput): Promise<LookupProduct[]> {
     const query = (lineSearch[line._uid] ?? "").trim();
     if (query === "") {
         lineResults[line._uid] = [];
@@ -703,22 +806,14 @@ async function fetchProductSearch(index: number): Promise<LookupProduct[]> {
     }
 }
 
-function scheduleProductSearch(index: number): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function scheduleProductSearch(line: LineInput): void {
     if (lineSearchTimers[line._uid] !== undefined) {
         clearTimeout(lineSearchTimers[line._uid]);
     }
-    lineSearchTimers[line._uid] = setTimeout(() => void fetchProductSearch(index), 250);
+    lineSearchTimers[line._uid] = setTimeout(() => void fetchProductSearch(line), 250);
 }
 
-function onLineSearchInput(index: number, event: Event): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function onLineSearchInput(line: LineInput, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     lineSearch[line._uid] = value;
     if (value.trim() === "") {
@@ -726,7 +821,7 @@ function onLineSearchInput(index: number, event: Event): void {
         lineSearchOpen[line._uid] = false;
         return;
     }
-    scheduleProductSearch(index);
+    scheduleProductSearch(line);
 }
 
 function onLineSearchBlur(line: LineInput): void {
@@ -739,11 +834,7 @@ function onLineSearchBlur(line: LineInput): void {
     }, 150);
 }
 
-function selectLineProduct(index: number, product: LookupProduct): void {
-    const line = form.lines[index];
-    if (line === undefined) {
-        return;
-    }
+function selectLineProduct(line: LineInput, product: LookupProduct): void {
     line.product_id = product.id;
     line.sku = product.sku;
     line.available_qty = product.available_qty;
@@ -753,24 +844,28 @@ function selectLineProduct(index: number, product: LookupProduct): void {
     lineSearch[line._uid] = product.name_ar;
     lineResults[line._uid] = [];
     lineSearchOpen[line._uid] = false;
-    onProductChange(index);
-    schedulePreview();
+    onProductChange(line);
+    entryError.value = null;
+    void nextTick(() => entryQtyInput.value?.select());
 }
 
-async function onLineSearchEnter(index: number): Promise<void> {
-    const line = form.lines[index];
-    if (line === undefined) {
+async function onLineSearchEnter(line: LineInput): Promise<void> {
+    const query = (lineSearch[line._uid] ?? "").trim();
+    // Product already chosen and Enter pressed
+    // again in the search box: drop it into
+    // the table.
+    if (line.product_id !== 0 && query === productName(line.product_id)) {
+        commitEntry();
         return;
     }
-    const results = await fetchProductSearch(index);
-    const query = (lineSearch[line._uid] ?? "").trim();
+    const results = await fetchProductSearch(line);
     const exact = results.find((product) => product.barcode !== null && product.barcode === query);
     if (exact !== undefined) {
-        selectLineProduct(index, exact);
+        selectLineProduct(line, exact);
         return;
     }
     if (results.length === 1 && results[0] !== undefined) {
-        selectLineProduct(index, results[0]);
+        selectLineProduct(line, results[0]);
     }
 }
 
@@ -990,6 +1085,7 @@ async function fetchPreview(): Promise<void> {
                 invoice_discount_type: form.invoice_discount_type,
                 invoice_discount_value:
                     form.invoice_discount_value === "" ? "0" : form.invoice_discount_value,
+                invoice_adjustment_direction: form.invoice_adjustment_direction,
                 is_tax_inclusive: form.is_tax_inclusive,
                 currency: form.currency,
                 exchange_rate: form.exchange_rate === "" ? null : form.exchange_rate,
@@ -1037,6 +1133,7 @@ watch(
         () => form.paid_amount,
         () => form.invoice_discount_type,
         () => form.invoice_discount_value,
+        () => form.invoice_adjustment_direction,
         () => form.is_tax_inclusive,
         () => form.currency,
         () => form.exchange_rate,
@@ -1048,12 +1145,12 @@ watch(
 watch(
     () => form.warehouse_id,
     () => {
-        form.lines.forEach((line, index) => {
+        [...form.lines, entry.value].forEach((line) => {
             // Availability was for the old warehouse.
             line.available_qty = null;
             if (line.product_id !== 0) {
                 line.cable_roll_id = null;
-                void fetchRolls(index);
+                void fetchRolls(line);
             }
         });
         schedulePreview();
@@ -1075,9 +1172,9 @@ watch(
 watch(
     () => form.customer_id,
     () => {
-        form.lines.forEach((line, index) => {
+        [...form.lines, entry.value].forEach((line) => {
             line.use_last_price = false;
-            void fetchLastPrice(index);
+            void fetchLastPrice(line);
         });
     },
 );
@@ -1104,6 +1201,12 @@ function submitApproval(): void {
 
 function submit(action: "draft" | "post", printAfter = false): void {
     if (form.processing) {
+        return;
+    }
+    // An item still sitting in the entry row
+    // joins the table first — never silently
+    // dropped from the saved invoice.
+    if (entry.value.product_id !== 0 && !commitEntry(false)) {
         return;
     }
     if (action === "post" && form.payment_type === "partial" && !partialValid.value) {
@@ -1162,8 +1265,7 @@ function onKeydown(event: KeyboardEvent): void {
     }
     if (event.key === "F2") {
         event.preventDefault();
-        const emptyIndex = form.lines.findIndex((line) => line.product_id === 0);
-        focusLineSearch(emptyIndex >= 0 ? emptyIndex : form.lines.length - 1);
+        focusEntrySearch();
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         submit("draft");
@@ -1178,10 +1280,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 
 // Load rolls + last prices for pre-filled
 // lines (draft edit) and price the form.
-form.lines.forEach((line, index) => {
+form.lines.forEach((line) => {
     if (line.product_id !== 0) {
-        void fetchRolls(index);
-        void fetchLastPrice(index);
+        void fetchRolls(line);
+        void fetchLastPrice(line);
     }
 });
 void fetchPreview();
@@ -1282,7 +1384,7 @@ void fetchPreview();
                                 />
                                 <ul
                                     v-if="customerOpen && filteredCustomers.length > 0"
-                                    class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-300 bg-white shadow-lg"
+                                    class="absolute z-30 mt-1 w-full rounded-lg border border-slate-300 bg-white shadow-lg"
                                 >
                                     <li v-for="customer in filteredCustomers" :key="customer.id">
                                         <button
@@ -1425,10 +1527,11 @@ void fetchPreview();
                 </div>
             </section>
 
-            <!-- Lines grid. -->
-            <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+            <!-- Entry row + invoice items table: search/edit above, Enter drops the line below. No scroll containers anywhere here. -->
+            <section class="rounded-xl border border-[#c4dff2] bg-white px-4 py-4 shadow-sm">
                 <div class="mb-3 flex flex-wrap items-center gap-3">
-                    <h2 class="text-base font-semibold">{{ $t("sales.lines") }}</h2>
+                    <h2 class="text-base font-bold text-[#1b7fb8]">{{ $t("sales.lines") }}</h2>
+                    <span class="text-xs text-slate-500">{{ $t("sales.entry_hint") }}</span>
                     <span class="text-xs text-slate-500">{{ $t("sales.shortcuts_hint") }}</span>
                     <span class="ms-auto text-xs text-slate-500">
                         {{
@@ -1441,458 +1544,536 @@ void fetchPreview();
                 <p v-if="fieldError('lines')" class="mb-2 text-sm text-red-700" role="alert">
                     {{ fieldError("lines") }}
                 </p>
+                <p
+                    v-if="editingIndex !== null"
+                    class="mb-2 flex flex-wrap items-center gap-2 rounded bg-amber-50 px-2 py-1 text-sm text-amber-800"
+                >
+                    {{ $t("sales.entry_editing") }}
+                    <button
+                        type="button"
+                        class="rounded border border-amber-300 px-2 py-0.5 text-xs font-medium hover:bg-amber-100"
+                        @click="cancelEdit"
+                    >
+                        {{ $t("sales.entry_cancel_edit") }}
+                    </button>
+                </p>
 
-                <div class="overflow-x-auto">
-                    <div class="lg:min-w-[1150px]">
-                        <div
-                            class="mb-1 hidden gap-2 px-2 text-xs font-semibold text-slate-500 lg:grid lg:grid-cols-[2rem_minmax(13rem,1fr)_7rem_6rem_7rem_8.5rem_10rem_6.5rem_8rem_4.5rem]"
-                        >
-                            <span>{{ $t("sales.line_number") }}</span>
-                            <span>{{ $t("sales.item") }}</span>
-                            <span>{{ $t("sales.unit") }}</span>
-                            <span>{{ $t("sales.quantity") }}</span>
-                            <span>{{ $t("sales.available_in_warehouse") }}</span>
-                            <span>{{ $t("sales.unit_price") }}</span>
-                            <span>{{ $t("sales.line_discount") }}</span>
-                            <span>{{ $t("sales.vat") }}</span>
-                            <span>{{ $t("sales.line_total") }}</span>
-                            <span>{{ $t("sales.actions") }}</span>
+                <!-- Entry panel -->
+                <div
+                    class="rounded-lg border-2 border-[#1b7fb8]/40 bg-[#eef6fc] px-3 py-3"
+                    @keydown.enter.prevent="commitEntry()"
+                >
+                    <div class="flex flex-wrap items-start gap-2">
+                        <div class="min-w-56 flex-1">
+                            <span :class="cellLabelClass">{{ $t("sales.item") }}</span>
+                            <div class="relative">
+                                <Search
+                                    class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                />
+                                <input
+                                    :ref="(el) => setSearchInput(entry._uid, el)"
+                                    :value="lineQuery(entry)"
+                                    type="text"
+                                    :placeholder="$t('sales.product_search_placeholder')"
+                                    :class="[inputClass, 'ps-9']"
+                                    @input="onLineSearchInput(entry, $event)"
+                                    @keydown.enter.stop.prevent="void onLineSearchEnter(entry)"
+                                    @focus="
+                                        () => {
+                                            if ((lineResults[entry._uid] ?? []).length > 0) {
+                                                lineSearchOpen[entry._uid] = true;
+                                            }
+                                        }
+                                    "
+                                    @blur="onLineSearchBlur(entry)"
+                                />
+                                <ul
+                                    v-if="
+                                        lineSearchOpen[entry._uid] &&
+                                        (lineResults[entry._uid] ?? []).length > 0
+                                    "
+                                    class="absolute z-30 mt-1 w-full min-w-64 rounded-lg border border-[#c4dff2] bg-white shadow-lg"
+                                >
+                                    <li
+                                        v-for="product in lineResults[entry._uid]"
+                                        :key="product.id"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="w-full px-3 py-2 text-start text-sm hover:bg-[#eef6fc]"
+                                            @mousedown.prevent="selectLineProduct(entry, product)"
+                                        >
+                                            <span class="font-medium">{{ product.name_ar }}</span>
+                                            <span class="block text-xs text-slate-500">
+                                                <span dir="ltr">{{ product.sku }}</span>
+                                                <span v-if="product.barcode" dir="ltr">
+                                                    · {{ product.barcode }}
+                                                </span>
+                                                <span v-if="product.unit_price !== ''">
+                                                    · {{ money(product.unit_price) }}
+                                                </span>
+                                                <span v-if="product.available_qty !== null">
+                                                    · {{ $t("sales.product_available") }}:
+                                                    {{ qtyText(product.available_qty) }}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                            <p v-if="entry.sku" class="mt-0.5 text-xs text-slate-500" dir="ltr">
+                                {{ entry.sku }}
+                            </p>
                         </div>
 
-                        <div
-                            v-for="(line, index) in form.lines"
-                            :key="line._uid"
-                            class="mb-2 rounded-lg border px-2 py-2"
-                            :class="
-                                lineBelowCost(index)
-                                    ? 'border-red-300 bg-red-50/40'
-                                    : 'border-slate-200'
-                            "
-                        >
-                            <div
-                                class="grid grid-cols-2 items-start gap-2 lg:grid-cols-[2rem_minmax(13rem,1fr)_7rem_6rem_7rem_8.5rem_10rem_6.5rem_8rem_4.5rem]"
+                        <div class="w-28">
+                            <span :class="cellLabelClass">{{ $t("sales.unit") }}</span>
+                            <select
+                                v-model="entry.unit_id"
+                                :class="inputClass"
+                                :aria-label="$t('sales.unit')"
+                                @change="onLineOptionChange(entry)"
                             >
-                                <span class="hidden pt-2 text-sm text-slate-500 lg:block">
-                                    {{ index + 1 }}
-                                </span>
+                                <option :value="null">—</option>
+                                <option
+                                    v-for="unit in unitsFor(entry.product_id)"
+                                    :key="unit.unit_id"
+                                    :value="unit.unit_id"
+                                >
+                                    {{ unit.unit_name }}
+                                </option>
+                            </select>
+                        </div>
 
-                                <!-- Item search -->
-                                <div class="col-span-2 lg:col-span-1">
-                                    <span :class="cellLabelClass">{{ $t("sales.item") }}</span>
-                                    <div class="relative">
-                                        <Search
-                                            class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                        />
-                                        <input
-                                            :ref="(el) => setSearchInput(line._uid, el)"
-                                            :value="lineQuery(line)"
-                                            type="text"
-                                            :placeholder="$t('sales.product_search_placeholder')"
-                                            :class="[inputClass, 'ps-9']"
-                                            @input="onLineSearchInput(index, $event)"
-                                            @keydown.enter.prevent="void onLineSearchEnter(index)"
-                                            @focus="
-                                                () => {
-                                                    if ((lineResults[line._uid] ?? []).length > 0) {
-                                                        lineSearchOpen[line._uid] = true;
-                                                    }
-                                                }
-                                            "
-                                            @blur="onLineSearchBlur(line)"
-                                        />
-                                        <ul
-                                            v-if="
-                                                lineSearchOpen[line._uid] &&
-                                                (lineResults[line._uid] ?? []).length > 0
-                                            "
-                                            class="absolute z-20 mt-1 max-h-64 w-full min-w-64 overflow-auto rounded-lg border border-slate-300 bg-white shadow-lg"
-                                        >
-                                            <li
-                                                v-for="product in lineResults[line._uid]"
-                                                :key="product.id"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    class="w-full px-3 py-2 text-start text-sm hover:bg-slate-50"
-                                                    @mousedown.prevent="
-                                                        selectLineProduct(index, product)
-                                                    "
-                                                >
-                                                    <span class="font-medium">{{
-                                                        product.name_ar
-                                                    }}</span>
-                                                    <span class="block text-xs text-slate-500">
-                                                        <span dir="ltr">{{ product.sku }}</span>
-                                                        <span v-if="product.barcode" dir="ltr">
-                                                            · {{ product.barcode }}
-                                                        </span>
-                                                        <span v-if="product.unit_price !== ''">
-                                                            · {{ money(product.unit_price) }}
-                                                        </span>
-                                                        <span v-if="product.available_qty !== null">
-                                                            · {{ $t("sales.product_available") }}:
-                                                            {{ qtyText(product.available_qty) }}
-                                                        </span>
-                                                    </span>
-                                                </button>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                    <p
-                                        v-if="line.sku"
-                                        class="mt-0.5 text-xs text-slate-500"
-                                        dir="ltr"
-                                    >
-                                        {{ line.sku }}
-                                    </p>
-                                    <p
-                                        v-if="lineError(index, 'product_id')"
-                                        class="text-sm text-red-700"
-                                    >
-                                        {{ lineError(index, "product_id") }}
-                                    </p>
-                                </div>
+                        <div class="w-24">
+                            <span :class="cellLabelClass">{{ $t("sales.quantity") }}</span>
+                            <input
+                                ref="entryQtyInput"
+                                v-model="entry.unit_quantity"
+                                type="text"
+                                inputmode="decimal"
+                                :class="inputClass"
+                                :aria-label="$t('sales.quantity')"
+                                @focus="($event.target as HTMLInputElement).select()"
+                            />
+                        </div>
 
-                                <!-- Unit -->
-                                <div>
-                                    <span :class="cellLabelClass">{{ $t("sales.unit") }}</span>
-                                    <select
-                                        v-model="line.unit_id"
-                                        :class="inputClass"
-                                        :aria-label="$t('sales.unit')"
-                                        @change="onLineOptionChange(index)"
-                                    >
-                                        <option :value="null">—</option>
-                                        <option
-                                            v-for="unit in unitsFor(line.product_id)"
-                                            :key="unit.unit_id"
-                                            :value="unit.unit_id"
-                                        >
-                                            {{ unit.unit_name }}
-                                        </option>
-                                    </select>
-                                    <p
-                                        v-if="lineError(index, 'unit_id')"
-                                        class="text-sm text-red-700"
-                                    >
-                                        {{ lineError(index, "unit_id") }}
-                                    </p>
-                                </div>
+                        <div class="w-24 pt-0 lg:pt-2">
+                            <span :class="cellLabelClass">
+                                {{ $t("sales.available_in_warehouse") }}
+                            </span>
+                            <span
+                                class="text-sm"
+                                :class="
+                                    quantityOverAvailable(entry)
+                                        ? 'font-semibold text-red-700'
+                                        : 'text-slate-600'
+                                "
+                            >
+                                {{ qtyText(entry.available_qty) }}
+                            </span>
+                            <p v-if="quantityOverAvailable(entry)" class="text-xs text-red-700">
+                                {{ $t("sales.quantity_over_available") }}
+                            </p>
+                        </div>
 
-                                <!-- Quantity -->
-                                <div>
-                                    <span :class="cellLabelClass">{{ $t("sales.quantity") }}</span>
-                                    <input
-                                        v-model="line.unit_quantity"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :class="inputClass"
-                                        :aria-label="$t('sales.quantity')"
-                                    />
-                                    <p
-                                        v-if="lineError(index, 'unit_quantity')"
-                                        class="text-sm text-red-700"
-                                    >
-                                        {{ lineError(index, "unit_quantity") }}
-                                    </p>
-                                </div>
+                        <div class="w-32">
+                            <span :class="cellLabelClass">{{ $t("sales.unit_price") }}</span>
+                            <input
+                                v-if="props.canEditPrice === true"
+                                :value="priceDisplay(entry)"
+                                type="text"
+                                inputmode="decimal"
+                                :class="inputClass"
+                                :aria-label="$t('sales.unit_price')"
+                                @input="onPriceInput(entry, $event)"
+                                @focus="($event.target as HTMLInputElement).select()"
+                            />
+                            <span v-else class="block px-1 pt-2 text-sm font-medium">
+                                {{ money(entry.lookup_price) }}
+                            </span>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                <template v-if="entry.price_edited">
+                                    {{ $t("sales.manual_price") }}
+                                </template>
+                                <template v-else-if="entry.use_last_price">
+                                    {{ $t("sales.last_price_applied") }}
+                                </template>
+                            </p>
+                        </div>
 
-                                <!-- Available -->
-                                <div class="pt-0 lg:pt-2">
-                                    <span :class="cellLabelClass">
-                                        {{ $t("sales.available_in_warehouse") }}
-                                    </span>
-                                    <span
-                                        class="text-sm"
-                                        :class="
-                                            quantityOverAvailable(line)
-                                                ? 'font-semibold text-red-700'
-                                                : 'text-slate-600'
-                                        "
-                                    >
-                                        {{ qtyText(line.available_qty) }}
-                                    </span>
-                                    <p
-                                        v-if="quantityOverAvailable(line)"
-                                        class="text-xs text-red-700"
-                                    >
-                                        {{ $t("sales.quantity_over_available") }}
-                                    </p>
-                                </div>
-
-                                <!-- Unit price: real value, editable only with permission. -->
-                                <div>
-                                    <span :class="cellLabelClass">{{
-                                        $t("sales.unit_price")
-                                    }}</span>
-                                    <input
-                                        v-if="props.canEditPrice === true"
-                                        :value="priceDisplay(index)"
-                                        type="text"
-                                        inputmode="decimal"
-                                        :class="inputClass"
-                                        :aria-label="$t('sales.unit_price')"
-                                        @input="onPriceInput(index, $event)"
-                                        @focus="($event.target as HTMLInputElement).select()"
-                                    />
-                                    <span v-else class="block px-1 pt-2 text-sm font-medium">
-                                        {{
-                                            money(
-                                                preview?.lines[index]?.unit_price ??
-                                                    line.lookup_price,
-                                            )
-                                        }}
-                                    </span>
-                                    <p class="mt-0.5 text-xs text-slate-500">
-                                        <template v-if="line.price_edited">
-                                            {{ $t("sales.manual_price") }}
-                                        </template>
-                                        <template v-else-if="line.use_last_price">
-                                            {{ $t("sales.last_price_applied") }}
-                                        </template>
-                                    </p>
-                                    <p
-                                        v-if="lineError(index, 'unit_price_override')"
-                                        class="text-sm text-red-700"
-                                    >
-                                        {{ lineError(index, "unit_price_override") }}
-                                    </p>
-                                </div>
-
-                                <!-- Line discount value + %/amount toggle -->
-                                <div>
-                                    <span :class="cellLabelClass">{{
-                                        $t("sales.line_discount")
-                                    }}</span>
-                                    <div class="flex">
-                                        <input
-                                            v-model="line.discount_value"
-                                            type="text"
-                                            inputmode="decimal"
-                                            :class="[inputClass, 'rounded-e-none']"
-                                            :aria-label="$t('sales.line_discount')"
-                                        />
-                                        <div
-                                            class="flex shrink-0 overflow-hidden rounded-e-lg border border-s-0 border-slate-300"
-                                        >
-                                            <button
-                                                type="button"
-                                                class="px-2 text-sm"
-                                                :class="
-                                                    line.discount_type === 'percent'
-                                                        ? 'bg-slate-900 text-white'
-                                                        : 'bg-white text-slate-600 hover:bg-slate-50'
-                                                "
-                                                :aria-label="$t('sales.discount_type_percent')"
-                                                @click="line.discount_type = 'percent'"
-                                            >
-                                                {{ $t("sales.discount_percent_short") }}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                class="px-2 text-sm"
-                                                :class="
-                                                    line.discount_type === 'amount'
-                                                        ? 'bg-slate-900 text-white'
-                                                        : 'bg-white text-slate-600 hover:bg-slate-50'
-                                                "
-                                                :aria-label="$t('sales.discount_type_amount')"
-                                                @click="line.discount_type = 'amount'"
-                                            >
-                                                {{ $t("sales.discount_amount_short") }}
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <p
-                                        v-if="
-                                            lineError(index, 'discount_percent') ||
-                                            lineError(index, 'discount_amount')
-                                        "
-                                        class="text-sm text-red-700"
-                                    >
-                                        {{
-                                            lineError(index, "discount_percent") ??
-                                            lineError(index, "discount_amount")
-                                        }}
-                                    </p>
-                                </div>
-
-                                <!-- VAT rate (read-only, from preview) -->
-                                <div class="pt-0 lg:pt-2">
-                                    <span :class="cellLabelClass">{{ $t("sales.vat") }}</span>
-                                    <span class="text-sm text-slate-600">
-                                        <template v-if="preview?.lines[index]">
-                                            {{ trimDecimal(preview.lines[index].rate) }}%
-                                        </template>
-                                        <template v-else>—</template>
-                                    </span>
-                                </div>
-
-                                <!-- Line total -->
-                                <div class="pt-0 lg:pt-2">
-                                    <span :class="cellLabelClass">{{
-                                        $t("sales.line_total")
-                                    }}</span>
-                                    <span class="text-sm font-bold">
-                                        {{ money(preview?.lines[index]?.line_total) }}
-                                    </span>
-                                </div>
-
-                                <!-- Duplicate / delete -->
-                                <div class="flex gap-1 pt-0 lg:pt-1">
+                        <!-- Adjustment: discount OR addition, percent or amount -->
+                        <div class="w-64">
+                            <span :class="cellLabelClass">{{ $t("sales.line_adjustment") }}</span>
+                            <div class="flex">
+                                <div
+                                    class="flex shrink-0 overflow-hidden rounded-s-lg border border-e-0 border-slate-300"
+                                >
                                     <button
                                         type="button"
-                                        class="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50"
-                                        :title="$t('sales.duplicate_line')"
-                                        :aria-label="$t('sales.duplicate_line')"
-                                        @click="duplicateLine(index)"
+                                        class="px-2 text-sm"
+                                        :class="
+                                            entry.adjustment_direction === 'discount'
+                                                ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        @click="entry.adjustment_direction = 'discount'"
                                     >
-                                        <Copy class="h-4 w-4" />
+                                        {{ $t("sales.adjustment_discount") }}
                                     </button>
                                     <button
                                         type="button"
-                                        class="rounded-lg border border-slate-300 p-2 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                                        class="px-2 text-sm"
+                                        :class="
+                                            entry.adjustment_direction === 'addition'
+                                                ? 'bg-emerald-700 text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        @click="entry.adjustment_direction = 'addition'"
+                                    >
+                                        {{ $t("sales.adjustment_addition") }}
+                                    </button>
+                                </div>
+                                <input
+                                    v-model="entry.discount_value"
+                                    type="text"
+                                    inputmode="decimal"
+                                    :class="[inputClass, 'rounded-none']"
+                                    :aria-label="$t('sales.line_adjustment')"
+                                    @focus="($event.target as HTMLInputElement).select()"
+                                />
+                                <div
+                                    class="flex shrink-0 overflow-hidden rounded-e-lg border border-s-0 border-slate-300"
+                                >
+                                    <button
+                                        type="button"
+                                        class="px-2 text-sm"
+                                        :class="
+                                            entry.discount_type === 'percent'
+                                                ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        :aria-label="$t('sales.discount_type_percent')"
+                                        @click="entry.discount_type = 'percent'"
+                                    >
+                                        {{ $t("sales.discount_percent_short") }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="px-2 text-sm"
+                                        :class="
+                                            entry.discount_type === 'amount'
+                                                ? 'bg-[#1b7fb8] font-semibold text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        :aria-label="$t('sales.discount_type_amount')"
+                                        @click="entry.discount_type = 'amount'"
+                                    >
+                                        {{ $t("sales.discount_amount_short") }}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="w-28 pt-0 lg:pt-2">
+                            <span :class="cellLabelClass">{{ $t("sales.line_total") }}</span>
+                            <span class="text-base font-bold text-[#1b7fb8]">
+                                {{ entry.product_id !== 0 ? money(String(entryLineTotal)) : "—" }}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="flex items-center gap-1.5 self-start rounded-lg bg-[#1b7fb8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#14648f] lg:mt-5"
+                            @click="commitEntry()"
+                        >
+                            <Plus class="h-4 w-4" />
+                            {{ $t("sales.entry_commit") }}
+                        </button>
+                    </div>
+
+                    <p v-if="entryError" class="mt-2 text-sm text-red-700" role="alert">
+                        {{ entryError }}
+                    </p>
+
+                    <!-- Entry sub-row: variant / cable roll / last price -->
+                    <div
+                        v-if="
+                            variantsFor(entry.product_id).length > 0 ||
+                            rollsFor(entry).length > 0 ||
+                            entry.cable_roll_id !== null ||
+                            lastPrices[entry._uid]
+                        "
+                        class="mt-2 flex flex-wrap items-end gap-3 border-t border-[#c4dff2] pt-2"
+                    >
+                        <label
+                            v-if="variantsFor(entry.product_id).length > 0"
+                            class="flex flex-col gap-1 text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("sales.variant") }}
+                            <select
+                                v-model="entry.variant_id"
+                                :class="[inputClass, 'w-48']"
+                                @change="onLineOptionChange(entry)"
+                            >
+                                <option :value="null">—</option>
+                                <option
+                                    v-for="variant in variantsFor(entry.product_id)"
+                                    :key="variant.id"
+                                    :value="variant.id"
+                                >
+                                    {{ variant.name }}
+                                </option>
+                            </select>
+                        </label>
+
+                        <label
+                            v-if="rollsFor(entry).length > 0 || entry.cable_roll_id !== null"
+                            class="flex flex-col gap-1 text-sm font-medium text-slate-700"
+                        >
+                            {{ $t("sales.cable_roll") }}
+                            <select v-model="entry.cable_roll_id" :class="[inputClass, 'w-48']">
+                                <option :value="null">—</option>
+                                <option
+                                    v-for="roll in rollsFor(entry)"
+                                    :key="roll.id"
+                                    :value="roll.id"
+                                >
+                                    {{ roll.roll_code }} ({{ qtyText(roll.remaining_length_m) }})
+                                </option>
+                            </select>
+                        </label>
+
+                        <p
+                            v-if="lastPrices[entry._uid]"
+                            class="flex flex-wrap items-center gap-2 text-sm text-slate-600"
+                        >
+                            <span v-if="lastPrices[entry._uid]!.last !== null">
+                                {{ $t("sales.last_price") }}:
+                                {{ money(lastPrices[entry._uid]!.last!.unit_price) }}
+                                ({{ lastPrices[entry._uid]!.last!.date }}،
+                                {{ $t("sales.quantity") }}:
+                                {{ qtyText(lastPrices[entry._uid]!.last!.unit_quantity) }}) ·
+                                {{ $t("sales.last_price_average") }}:
+                                {{ money(lastPrices[entry._uid]!.average) }}
+                            </span>
+                            <span v-else>{{ $t("sales.last_price_none") }}</span>
+                            <button
+                                v-if="
+                                    lastPrices[entry._uid]!.last !== null && !entry.use_last_price
+                                "
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="applyLastPrice(entry)"
+                            >
+                                {{ $t("sales.last_price_apply") }}
+                            </button>
+                            <span
+                                v-if="entry.use_last_price"
+                                class="rounded bg-[#e8f3fb] px-2 py-1 font-medium text-[#14648f]"
+                            >
+                                {{ $t("sales.last_price_applied") }}
+                            </span>
+                            <button
+                                v-if="entry.use_last_price"
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="clearLastPrice(entry)"
+                            >
+                                {{ $t("sales.last_price_clear") }}
+                            </button>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Invoice items table (fits the width, wraps — never scrolls sideways) -->
+                <h3 class="mt-4 mb-2 text-sm font-bold text-[#14648f]">
+                    {{ $t("sales.invoice_items") }}
+                </h3>
+                <p
+                    v-if="form.lines.length === 0"
+                    class="rounded-lg border border-dashed border-[#c4dff2] bg-[#f7fafc] px-3 py-4 text-center text-sm text-slate-500"
+                >
+                    {{ $t("sales.invoice_items_empty") }}
+                </p>
+                <table
+                    v-else
+                    class="w-full table-fixed border-collapse border border-[#c4dff2] text-sm"
+                >
+                    <thead>
+                        <tr class="bg-[#1b7fb8] text-white">
+                            <th class="w-[4%] px-2 py-2.5 text-start font-bold">#</th>
+                            <th class="w-[11%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.product_code") }}
+                            </th>
+                            <th class="w-[24%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.product_name") }}
+                            </th>
+                            <th class="w-[10%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.unit_price") }}
+                            </th>
+                            <th class="w-[8%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.quantity") }}
+                            </th>
+                            <th class="w-[11%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.line_total") }}
+                            </th>
+                            <th class="w-[10%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.warehouse") }}
+                            </th>
+                            <th class="w-[11%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.line_adjustment") }}
+                            </th>
+                            <th class="w-[7%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.original_price") }}
+                            </th>
+                            <th class="w-[4%] px-2 py-2.5 text-start font-bold">
+                                {{ $t("sales.actions") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="(line, index) in form.lines"
+                            :key="line._uid"
+                            class="border-b border-[#e8f3fb] align-top hover:bg-[#eef6fc]"
+                            :class="
+                                lineBelowCost(index)
+                                    ? 'bg-red-50/60'
+                                    : index % 2 === 1
+                                      ? 'bg-[#f7fafc]'
+                                      : 'bg-white'
+                            "
+                        >
+                            <td class="px-2 py-2 break-words text-slate-500">{{ index + 1 }}</td>
+                            <td class="px-2 py-2 break-words" dir="ltr">{{ line.sku || "—" }}</td>
+                            <td class="px-2 py-2 font-medium break-words">
+                                {{ productName(line.product_id) }}
+                                <span
+                                    v-if="lineBelowCost(index)"
+                                    class="block text-xs font-normal text-red-700"
+                                >
+                                    {{ $t("sales.below_cost_line") }}
+                                </span>
+                                <span
+                                    v-if="lineError(index, 'product_id')"
+                                    class="block text-xs font-normal text-red-700"
+                                >
+                                    {{ lineError(index, "product_id") }}
+                                </span>
+                            </td>
+                            <td class="px-2 py-2 break-words">
+                                {{ money(preview?.lines[index]?.unit_price ?? line.lookup_price) }}
+                            </td>
+                            <td class="px-2 py-2 break-words">{{ qtyText(line.unit_quantity) }}</td>
+                            <td class="px-2 py-2 font-bold break-words text-[#14648f]">
+                                {{ money(preview?.lines[index]?.line_total) }}
+                            </td>
+                            <td class="px-2 py-2 break-words text-slate-600">
+                                {{
+                                    props.warehouses.find((w) => w.id === form.warehouse_id)
+                                        ?.name ?? "—"
+                                }}
+                            </td>
+                            <td
+                                class="px-2 py-2 break-words"
+                                :class="
+                                    line.adjustment_direction === 'addition'
+                                        ? 'font-medium text-emerald-700'
+                                        : ''
+                                "
+                            >
+                                {{ signedMoney(preview?.lines[index]?.line_discount) }}
+                                <span class="block text-xs text-slate-500">
+                                    {{
+                                        line.adjustment_direction === "addition"
+                                            ? $t("sales.adjustment_addition")
+                                            : $t("sales.adjustment_discount")
+                                    }}
+                                    {{ trimDecimal(line.discount_value)
+                                    }}{{ line.discount_type === "percent" ? "%" : "" }}
+                                </span>
+                            </td>
+                            <td class="px-2 py-2 break-words text-slate-600">
+                                {{
+                                    money(
+                                        line.lookup_price !== ""
+                                            ? line.lookup_price
+                                            : preview?.lines[index]?.unit_price,
+                                    )
+                                }}
+                            </td>
+                            <td class="px-2 py-2">
+                                <div class="flex gap-1">
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-[#c4dff2] p-1.5 text-[#1b7fb8] hover:bg-[#eef6fc]"
+                                        :title="$t('sales.edit_line')"
+                                        :aria-label="$t('sales.edit_line')"
+                                        @click="editRow(index)"
+                                    >
+                                        <Pencil class="h-4 w-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-red-200 p-1.5 text-[#c81e1e] hover:bg-red-50"
                                         :title="$t('sales.delete_line')"
                                         :aria-label="$t('sales.delete_line')"
-                                        :disabled="form.lines.length <= 1"
-                                        @click="removeLine(index)"
+                                        @click="deleteRow(index)"
                                     >
                                         <Trash2 class="h-4 w-4" />
                                     </button>
                                 </div>
-                            </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
 
-                            <!-- Sub-row: variant / cable roll (labeled), last price, warnings. -->
-                            <div
-                                v-if="
-                                    variantsFor(line.product_id).length > 0 ||
-                                    rollsFor(line).length > 0 ||
-                                    line.cable_roll_id !== null ||
-                                    lastPrices[line._uid] ||
-                                    lineBelowCost(index)
-                                "
-                                class="mt-2 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-2"
-                            >
-                                <label
-                                    v-if="variantsFor(line.product_id).length > 0"
-                                    class="flex flex-col gap-1 text-sm font-medium text-slate-700"
-                                >
-                                    {{ $t("sales.variant") }}
-                                    <select
-                                        v-model="line.variant_id"
-                                        :class="[inputClass, 'w-48']"
-                                        @change="onLineOptionChange(index)"
-                                    >
-                                        <option :value="null">—</option>
-                                        <option
-                                            v-for="variant in variantsFor(line.product_id)"
-                                            :key="variant.id"
-                                            :value="variant.id"
-                                        >
-                                            {{ variant.name }}
-                                        </option>
-                                    </select>
-                                    <span
-                                        v-if="lineError(index, 'variant_id')"
-                                        class="text-sm font-normal text-red-700"
-                                    >
-                                        {{ lineError(index, "variant_id") }}
-                                    </span>
-                                </label>
-
-                                <label
-                                    v-if="rollsFor(line).length > 0 || line.cable_roll_id !== null"
-                                    class="flex flex-col gap-1 text-sm font-medium text-slate-700"
-                                >
-                                    {{ $t("sales.cable_roll") }}
-                                    <select
-                                        v-model="line.cable_roll_id"
-                                        :class="[inputClass, 'w-48']"
-                                    >
-                                        <option :value="null">—</option>
-                                        <option
-                                            v-for="roll in rollsFor(line)"
-                                            :key="roll.id"
-                                            :value="roll.id"
-                                        >
-                                            {{ roll.roll_code }} ({{
-                                                qtyText(roll.remaining_length_m)
-                                            }})
-                                        </option>
-                                    </select>
-                                    <span
-                                        v-if="lineError(index, 'cable_roll_id')"
-                                        class="text-sm font-normal text-red-700"
-                                    >
-                                        {{ lineError(index, "cable_roll_id") }}
-                                    </span>
-                                </label>
-
-                                <p
-                                    v-if="lastPrices[line._uid]"
-                                    class="flex flex-wrap items-center gap-2 text-sm text-slate-600"
-                                >
-                                    <span v-if="lastPrices[line._uid]!.last !== null">
-                                        {{ $t("sales.last_price") }}:
-                                        {{ money(lastPrices[line._uid]!.last!.unit_price) }}
-                                        ({{ lastPrices[line._uid]!.last!.date }}،
-                                        {{ $t("sales.quantity") }}:
-                                        {{ qtyText(lastPrices[line._uid]!.last!.unit_quantity) }}) ·
-                                        {{ $t("sales.last_price_average") }}:
-                                        {{ money(lastPrices[line._uid]!.average) }}
-                                    </span>
-                                    <span v-else>{{ $t("sales.last_price_none") }}</span>
-                                    <button
-                                        v-if="
-                                            lastPrices[line._uid]!.last !== null &&
-                                            !line.use_last_price
-                                        "
-                                        type="button"
-                                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                                        @click="applyLastPrice(index)"
-                                    >
-                                        {{ $t("sales.last_price_apply") }}
-                                    </button>
-                                    <span
-                                        v-if="line.use_last_price"
-                                        class="rounded bg-cyan-100 px-2 py-1 text-cyan-800"
-                                    >
-                                        {{ $t("sales.last_price_applied") }}
-                                    </span>
-                                    <button
-                                        v-if="line.use_last_price"
-                                        type="button"
-                                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                                        @click="clearLastPrice(index)"
-                                    >
-                                        {{ $t("sales.last_price_clear") }}
-                                    </button>
-                                </p>
-
-                                <p
-                                    v-if="lineBelowCost(index)"
-                                    class="rounded bg-red-100 px-2 py-1 text-sm text-red-800"
-                                >
-                                    {{ $t("sales.below_cost_line") }} —
-                                    {{
-                                        preview?.warnings.find(
-                                            (warning) => warning.line_index === index,
-                                        )?.product_name ?? ""
-                                    }}
-                                </p>
-                            </div>
-                        </div>
+                <!-- Totals bar -->
+                <div class="mt-3 flex flex-wrap gap-2 text-sm">
+                    <div
+                        class="min-w-36 flex-1 rounded-lg bg-[#e8890c] px-3 py-2 font-bold text-white"
+                    >
+                        <span class="block text-xs font-semibold">{{
+                            $t("sales.invoice_gross_total")
+                        }}</span>
+                        <strong class="text-lg font-bold">{{ money(preview?.gross_total) }}</strong>
+                    </div>
+                    <div
+                        class="min-w-36 flex-1 rounded-lg bg-[#1b7fb8] px-3 py-2 font-bold text-white"
+                    >
+                        <span class="block text-xs font-semibold">{{
+                            $t("sales.invoice_net_total")
+                        }}</span>
+                        <strong class="text-lg font-bold">{{ money(preview?.total) }}</strong>
+                    </div>
+                    <div class="min-w-28 flex-1 rounded-lg bg-[#eef6fc] px-3 py-2 text-[#14648f]">
+                        <span class="block text-xs font-semibold text-[#1b7fb8]">
+                            {{ $t("sales.pieces_count") }}
+                        </span>
+                        <strong>{{ qtyText(String(piecesCount)) }}</strong>
+                    </div>
+                    <div class="min-w-36 flex-1 rounded-lg bg-[#eef6fc] px-3 py-2 text-[#14648f]">
+                        <span class="block text-xs font-semibold text-[#1b7fb8]">
+                            {{ $t("sales.items_adjustment_total") }}
+                        </span>
+                        <strong>{{ signedMoney(preview?.line_discount_total) }}</strong>
+                    </div>
+                    <div class="min-w-28 flex-1 rounded-lg bg-[#eef6fc] px-3 py-2 text-[#14648f]">
+                        <span class="block text-xs font-semibold text-[#1b7fb8]">{{
+                            $t("sales.paid")
+                        }}</span>
+                        <strong>{{ preview !== null ? money(String(paidNumber)) : "—" }}</strong>
+                    </div>
+                    <div
+                        class="min-w-28 flex-1 rounded-lg bg-[#c81e1e] px-3 py-2 font-bold text-white"
+                    >
+                        <span class="block text-xs font-semibold">{{ $t("sales.remaining") }}</span>
+                        <strong class="text-lg font-bold">
+                            {{ preview !== null ? money(String(remainingBalance)) : "—" }}
+                        </strong>
                     </div>
                 </div>
-
-                <button
-                    type="button"
-                    class="mt-2 flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    @click="addLine"
-                >
-                    <Plus class="h-4 w-4" />
-                    {{ $t("sales.add_line") }}
-                </button>
 
                 <p v-if="previewErrorText" class="mt-2 text-sm text-red-700" role="alert">
                     {{ previewErrorText }}
@@ -2094,7 +2275,7 @@ void fetchPreview();
                         </div>
                         <div class="flex items-center justify-between">
                             <dt class="text-slate-600">{{ $t("sales.line_discounts_total") }}</dt>
-                            <dd>- {{ money(preview?.line_discount_total) }}</dd>
+                            <dd>{{ signedMoney(preview?.line_discount_total) }}</dd>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <dt class="text-slate-600">
@@ -2102,7 +2283,35 @@ void fetchPreview();
                             </dt>
                             <dd class="flex items-center gap-2">
                                 <span class="text-slate-600">
-                                    - {{ money(preview?.invoice_discount_total) }}
+                                    {{ signedMoney(preview?.invoice_discount_total) }}
+                                </span>
+                                <span
+                                    class="flex shrink-0 overflow-hidden rounded-lg border border-slate-300"
+                                >
+                                    <button
+                                        type="button"
+                                        class="px-2 text-sm"
+                                        :class="
+                                            form.invoice_adjustment_direction === 'discount'
+                                                ? 'bg-slate-900 text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        @click="form.invoice_adjustment_direction = 'discount'"
+                                    >
+                                        {{ $t("sales.adjustment_discount") }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="px-2 text-sm"
+                                        :class="
+                                            form.invoice_adjustment_direction === 'addition'
+                                                ? 'bg-emerald-700 text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-50'
+                                        "
+                                        @click="form.invoice_adjustment_direction = 'addition'"
+                                    >
+                                        {{ $t("sales.adjustment_addition") }}
+                                    </button>
                                 </span>
                                 <span class="flex">
                                     <input

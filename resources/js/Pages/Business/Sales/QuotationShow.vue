@@ -25,6 +25,7 @@ const props = defineProps<{
         version: number;
         valid_until: string | null;
         discount_amount: string;
+        invoice_adjustment_direction?: string | null;
         is_tax_inclusive: boolean;
         subtotal_amount: string;
         tax_amount: string;
@@ -49,6 +50,7 @@ const props = defineProps<{
             unit_price_override: string | null;
             discount_percent: string;
             discount_type: string | null;
+            adjustment_direction?: string | null;
             discount_amount: string;
             tax_amount: string;
             line_total: string;
@@ -152,6 +154,16 @@ function destroy(): void {
     deleteForm.delete(`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}`);
 }
 
+// Signed adjustment display: discount -X, addition +X
+// (stored amounts are signed, negative = addition).
+function signedMoney(value: string): string {
+    const amount = Number(value);
+    if (amount === 0) {
+        return money("0", props.quotation.currency);
+    }
+    return `${amount < 0 ? "+" : "-"} ${money(String(Math.abs(amount)), props.quotation.currency)}`;
+}
+
 const pendingAction = ref<"delete" | "reject" | null>(null);
 
 function confirmPending(): void {
@@ -242,8 +254,9 @@ function confirmPending(): void {
                 :rows="[
                     { label: $t('sales_pages.net'), value: props.quotation.subtotal_amount },
                     {
-                        label: $t('sales.invoice_discount'),
+                        label: $t('sales.quotation_adjustment'),
                         value: -Number(props.quotation.discount_amount),
+                        tone: Number(props.quotation.discount_amount) < 0 ? 'success' : 'default',
                     },
                     { label: $t('sales.tax'), value: props.quotation.tax_amount },
                     {
@@ -259,26 +272,26 @@ function confirmPending(): void {
                 "
             />
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                <table class="w-full text-sm">
+            <div class="rounded-xl border border-[#c4dff2] bg-white">
+                <table class="w-full table-fixed border-collapse text-sm">
                     <thead>
-                        <tr class="bg-slate-50">
-                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                        <tr class="bg-[#1b7fb8] text-white">
+                            <th class="px-4 py-2 text-start font-bold break-words">
                                 {{ $t("sales.product") }}
                             </th>
-                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                            <th class="px-4 py-2 text-start font-bold break-words">
                                 {{ $t("sales.quantity") }}
                             </th>
-                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                            <th class="px-4 py-2 text-start font-bold break-words">
                                 {{ $t("sales.unit_price") }}
                             </th>
-                            <th class="px-4 py-2 text-start font-medium text-slate-500">
-                                {{ $t("sales.line_discount") }}
+                            <th class="px-4 py-2 text-start font-bold break-words">
+                                {{ $t("sales.line_adjustment") }}
                             </th>
-                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                            <th class="px-4 py-2 text-start font-bold break-words">
                                 {{ $t("sales.tax") }}
                             </th>
-                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                            <th class="px-4 py-2 text-start font-bold break-words">
                                 {{ $t("sales.total") }}
                             </th>
                         </tr>
@@ -304,10 +317,22 @@ function confirmPending(): void {
                                     {{ $t("sales.manual_price") }}
                                 </span>
                             </td>
-                            <td class="px-4 py-2">
-                                <template v-if="Number(line.discount_amount) > 0">
-                                    {{ money(line.discount_amount, props.quotation.currency) }}
-                                    <span class="text-xs text-slate-500">
+                            <td
+                                class="px-4 py-2 break-words"
+                                :class="
+                                    line.adjustment_direction === 'addition'
+                                        ? 'font-medium text-emerald-700'
+                                        : ''
+                                "
+                            >
+                                <template v-if="Number(line.discount_amount) !== 0">
+                                    {{ signedMoney(line.discount_amount) }}
+                                    <span class="block text-xs text-slate-500">
+                                        {{
+                                            line.adjustment_direction === "addition"
+                                                ? $t("sales.adjustment_addition")
+                                                : $t("sales.adjustment_discount")
+                                        }}
                                         ({{
                                             line.discount_type === "amount"
                                                 ? $t("sales.discount_type_amount")

@@ -29,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * the draft is computed by the calculator —
  * the client never supplies a total.
  *
- * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>}  $data
+ * @param  array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>}  $data
  */
 final class CreatePurchaseInvoiceAction extends Action
 {
@@ -41,7 +41,7 @@ final class CreatePurchaseInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>} $data */
+        /** @var array{supplier_id: int, warehouse_id?: int|null, branch_id?: int|null, purchase_order_id?: int|null, currency?: string, exchange_rate?: string, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -120,6 +120,9 @@ final class CreatePurchaseInvoiceAction extends Action
         $freightAllocation = (string) ($data['freight_allocation'] ?? PurchaseInvoice::FREIGHT_BY_VALUE);
         $discountType = ($data['discount_type'] ?? null) !== null ? (string) $data['discount_type'] : null;
         $discountValue = ($data['discount_value'] ?? null) !== null ? (string) $data['discount_value'] : null;
+        $invoiceAdjustmentDirection = ($data['invoice_adjustment_direction'] ?? 'discount') === 'addition'
+            ? 'addition'
+            : 'discount';
         $invoiceDiscount = (string) ($data['discount_amount'] ?? '0');
         $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? false);
 
@@ -168,16 +171,15 @@ final class CreatePurchaseInvoiceAction extends Action
         }
 
         if ($discountType !== null) {
-            $invoiceDiscount = $this->calculator->invoiceDiscountAmount($discountType, $discountValue, $netSum);
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount($discountType, $discountValue, $netSum, $invoiceAdjustmentDirection);
         } elseif (($data['discount_amount'] ?? null) !== null) {
             $discountType = 'amount';
             $discountValue = $invoiceDiscount;
-        }
-
-        if (BigDecimal::of($invoiceDiscount)->isGreaterThan($netSum)) {
-            throw ValidationException::withMessages([
-                'discount_amount' => trans('purchasing.discount_exceeds_total'),
-            ]);
+            // Legacy amount path: signed by direction,
+            // same caps as the typed path.
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount('amount', $invoiceDiscount, $netSum, $invoiceAdjustmentDirection);
+        } elseif ($invoiceAdjustmentDirection === 'addition') {
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount('amount', $invoiceDiscount, $netSum, $invoiceAdjustmentDirection);
         }
 
         $computed = $this->calculator->compute(
@@ -213,7 +215,7 @@ final class CreatePurchaseInvoiceAction extends Action
             ? (string) BigDecimal::of((string) $data['exchange_rate'])->toScale(8, RoundingMode::HalfUp)
             : (string) app(CurrencyConverter::class)->rateFor($business, $currency, CarbonImmutable::today())->toScale(8, RoundingMode::HalfUp);
 
-        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $isTaxInclusive, $computed, $documentNumber, $currency, $exchangeRate): PurchaseInvoice {
+        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $invoiceAdjustmentDirection, $isTaxInclusive, $computed, $documentNumber, $currency, $exchangeRate): PurchaseInvoice {
             $invoice = PurchaseInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -227,6 +229,7 @@ final class CreatePurchaseInvoiceAction extends Action
                 'discount_amount' => $invoiceDiscount,
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
+                'invoice_adjustment_direction' => $invoiceAdjustmentDirection,
                 'supplier_invoice_number' => $supplierInvoiceNumber !== '' ? $supplierInvoiceNumber : null,
                 'supplier_invoice_date' => $data['supplier_invoice_date'] ?? null,
                 // Due date defaults from the supplier's payment
@@ -257,6 +260,7 @@ final class CreatePurchaseInvoiceAction extends Action
                     'discount_amount' => $line['discount_amount'],
                     'discount_type' => $line['discount_type'],
                     'discount_percent' => $line['discount_percent'],
+                    'adjustment_direction' => $line['adjustment_direction'],
                     'allocated_discount_amount' => $line['allocated_discount_amount'],
                     'allocated_freight_amount' => $line['allocated_freight_amount'],
                     'tax_amount' => $line['tax_amount'],

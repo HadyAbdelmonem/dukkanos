@@ -30,6 +30,7 @@ use Illuminate\Testing\TestResponse;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
 use function Pest\Laravel\put;
 
 /** @return array{0: Business, 1: User, 2: Warehouse} */
@@ -641,4 +642,181 @@ it('stores the supplier bill reference, defaults due date from terms, and refuse
     createDraft($business, invoicePayload($other->getKey(), $warehouse->getKey(), [
         invoiceLine($product->getKey()),
     ], ['supplier_invoice_number' => 'INV-7781', 'due_date' => '2027-01-15']));
+});
+
+it('adds a line addition percent on top of the net before tax', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business, ['tax_class' => 'standard']);
+
+    TaxRate::create([
+        'business_id' => $business->getKey(),
+        'name' => 'ضريبة 14%',
+        'rate' => '14',
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+    ]);
+
+    // Gross 10 × 100 = 1000; +10% addition = 1100 net before
+    // tax; VAT 14% of 1100 = 154; total 1254.
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), [
+            'unit_quantity' => '10', 'unit_cost' => '100',
+            'discount_type' => 'percent', 'discount_percent' => '10', 'discount_amount' => '0',
+            'adjustment_direction' => 'addition',
+        ]),
+    ]));
+
+    expect($invoice->total_amount)->toBe('1254.0000')
+        ->and($invoice->lines[0]->discount_amount)->toBe('-100.0000')
+        ->and($invoice->lines[0]->adjustment_direction)->toBe('addition')
+        ->and($invoice->lines[0]->tax_amount)->toBe('154.0000');
+
+    postInvoice($business, $invoice->getKey())->assertRedirect()->assertSessionHasNoErrors();
+    expect($invoice->fresh()->total_amount)->toBe('1254.0000');
+});
+
+it('adds an invoice addition amount and allocates it signed', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    // Gross 1000 + 50 invoice addition = 1050.
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), ['unit_quantity' => '10', 'unit_cost' => '100']),
+    ], [
+        'discount_amount' => null, 'discount_type' => 'amount', 'discount_value' => '50',
+        'invoice_adjustment_direction' => 'addition',
+    ]));
+
+    expect($invoice->total_amount)->toBe('1050.0000')
+        ->and($invoice->discount_amount)->toBe('-50.0000')
+        ->and($invoice->invoice_adjustment_direction)->toBe('addition')
+        ->and($invoice->lines[0]->allocated_discount_amount)->toBe('-50.0000');
+
+    postInvoice($business, $invoice->getKey())->assertRedirect()->assertSessionHasNoErrors();
+    expect($invoice->fresh()->total_amount)->toBe('1050.0000');
+});
+
+it('keeps additions through an edit round trip and a header-only edit', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    // Gross 1000 + 30 line addition = 1030; +10% invoice
+    // addition of 1030 = 103; total 1133.
+    $payload = invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), [
+            'unit_quantity' => '10', 'unit_cost' => '100',
+            'discount_type' => 'amount', 'discount_amount' => '30',
+            'adjustment_direction' => 'addition',
+        ]),
+    ], [
+        'discount_amount' => null, 'discount_type' => 'percent', 'discount_value' => '10',
+        'invoice_adjustment_direction' => 'addition',
+    ]);
+
+    $invoice = createDraft($business, $payload);
+    expect($invoice->total_amount)->toBe('1133.0000');
+
+    put("/businesses/{$business->getKey()}/purchasing/invoices/{$invoice->getKey()}", $payload)
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    $invoice->refresh()->load('lines');
+    expect($invoice->total_amount)->toBe('1133.0000')
+        ->and($invoice->invoice_adjustment_direction)->toBe('addition')
+        ->and($invoice->discount_amount)->toBe('-103.0000')
+        ->and($invoice->lines[0]->adjustment_direction)->toBe('addition')
+        ->and($invoice->lines[0]->discount_amount)->toBe('-30.0000');
+
+    // Header-only edit: stored signed amounts are reused.
+    put("/businesses/{$business->getKey()}/purchasing/invoices/{$invoice->getKey()}", [
+        'freight_amount' => '0',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($invoice->fresh()->total_amount)->toBe('1133.0000');
+});
+
+it('refuses adjustment percents over their caps but allows an addition over 100', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    $line = fn (array $overrides): array => invoicePayload(
+        $supplier->getKey(), $warehouse->getKey(),
+        [invoiceLine($product->getKey(), array_merge(
+            ['unit_quantity' => '10', 'unit_cost' => '100'], $overrides,
+        ))],
+    );
+
+    // Line discount percent over 100.
+    postJson("/businesses/{$business->getKey()}/purchasing/invoices", $line([
+        'discount_type' => 'percent', 'discount_percent' => '101', 'discount_amount' => '0',
+    ]))->assertStatus(422);
+
+    // Line addition percent over 1000.
+    postJson("/businesses/{$business->getKey()}/purchasing/invoices", $line([
+        'discount_type' => 'percent', 'discount_percent' => '1001', 'discount_amount' => '0',
+        'adjustment_direction' => 'addition',
+    ]))->assertStatus(422);
+
+    // Line discount amount over the gross.
+    postJson("/businesses/{$business->getKey()}/purchasing/invoices", $line([
+        'discount_type' => 'amount', 'discount_amount' => '1001',
+    ]))->assertStatus(422);
+
+    // Invoice discount percent over 100.
+    postJson("/businesses/{$business->getKey()}/purchasing/invoices", invoicePayload(
+        $supplier->getKey(), $warehouse->getKey(),
+        [invoiceLine($product->getKey(), ['unit_quantity' => '10', 'unit_cost' => '100'])],
+        ['discount_amount' => null, 'discount_type' => 'percent', 'discount_value' => '101'],
+    ))->assertStatus(422);
+
+    // Invoice addition percent over 1000.
+    postJson("/businesses/{$business->getKey()}/purchasing/invoices", invoicePayload(
+        $supplier->getKey(), $warehouse->getKey(),
+        [invoiceLine($product->getKey(), ['unit_quantity' => '10', 'unit_cost' => '100'])],
+        [
+            'discount_amount' => null, 'discount_type' => 'percent', 'discount_value' => '1001',
+            'invoice_adjustment_direction' => 'addition',
+        ],
+    ))->assertStatus(422);
+
+    // An addition percent over 100 is allowed: 1000 + 150% = 2500.
+    $invoice = createDraft($business, $line([
+        'discount_type' => 'percent', 'discount_percent' => '150', 'discount_amount' => '0',
+        'adjustment_direction' => 'addition',
+    ]));
+    expect($invoice->total_amount)->toBe('2500.0000');
+});
+
+it('previews additions consistently with the saved invoice', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    // Gross 1000 + 10% line addition (100) + 50 invoice
+    // addition = 1150, signed in the preview.
+    $payload = invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), [
+            'unit_quantity' => '10', 'unit_cost' => '100',
+            'discount_type' => 'percent', 'discount_percent' => '10', 'discount_amount' => '0',
+            'adjustment_direction' => 'addition',
+        ]),
+    ], [
+        'discount_amount' => null, 'discount_type' => 'amount', 'discount_value' => '50',
+        'invoice_adjustment_direction' => 'addition',
+    ]);
+
+    post("/businesses/{$business->getKey()}/purchasing/invoices/pricing-preview", $payload)
+        ->assertOk()
+        ->assertJsonPath('gross', '1000.0000')
+        ->assertJsonPath('line_discounts', '-100.0000')
+        ->assertJsonPath('invoice_discount', '-50.0000')
+        ->assertJsonPath('total', '1150.0000')
+        ->assertJsonPath('lines.0.discount_amount', '-100.0000')
+        ->assertJsonPath('lines.0.adjustment_direction', 'addition');
+
+    $invoice = createDraft($business, $payload);
+    expect($invoice->total_amount)->toBe('1150.0000');
 });

@@ -21,9 +21,10 @@ final class UpdatePurchaseInvoiceRequest extends FormRequest
             'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
             'freight_amount' => ['nullable', 'numeric', 'min:0'],
             'freight_allocation' => ['nullable', 'string', 'in:by_value,by_quantity'],
-            'discount_amount' => ['nullable', 'numeric', 'min:0', Rule::prohibitedIf(fn () => $this->filled('discount_type') || $this->filled('discount_value'))],
+            'discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999', Rule::prohibitedIf(fn () => $this->filled('discount_type') || $this->filled('discount_value'))],
             'discount_type' => ['nullable', 'string', 'in:percent,amount', 'required_with:discount_value'],
-            'discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:discount_type'],
+            'discount_value' => ['nullable', 'numeric', 'min:0', 'max:999999999', 'required_with:discount_type'],
+            'invoice_adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
             'supplier_invoice_number' => ['nullable', 'string', 'max:64'],
             'supplier_invoice_date' => ['nullable', 'date'],
             'due_date' => ['nullable', 'date'],
@@ -35,9 +36,10 @@ final class UpdatePurchaseInvoiceRequest extends FormRequest
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
-            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.discount_type' => ['nullable', 'string', 'in:percent,amount'],
-            'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'lines.*.adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
         ];
     }
 }

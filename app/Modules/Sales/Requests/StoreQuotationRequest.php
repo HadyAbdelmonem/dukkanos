@@ -38,9 +38,10 @@ final class StoreQuotationRequest extends FormRequest
             // invoice form's shape) XOR the legacy percent /
             // amount pair — never both together.
             'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
-            'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],
-            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],
-            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'prohibits:invoice_discount_percent,invoice_discount_type,invoice_discount_value'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'max:999999999', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],
+            'invoice_adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
+            'invoice_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:1000', 'prohibits:invoice_discount_amount,invoice_discount_type,invoice_discount_value'],
+            'invoice_discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999', 'prohibits:invoice_discount_percent,invoice_discount_type,invoice_discount_value'],
             'is_tax_inclusive' => ['nullable', 'boolean'],
             'payment_terms' => ['nullable', 'string', 'max:1000'],
             'delivery_terms' => ['nullable', 'string', 'max:1000'],
@@ -59,9 +60,10 @@ final class StoreQuotationRequest extends FormRequest
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
-            'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'lines.*.discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount'])],
-            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'lines.*.adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
             // An explicit negotiated unit price; the pricing
             // engine enforces `sales.edit_price` for it.
             'lines.*.unit_price_override' => ['nullable', 'numeric', 'min:0'],

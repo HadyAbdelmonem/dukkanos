@@ -36,8 +36,8 @@ final class SalesInvoiceLineResolver
     ) {}
 
     /**
-     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null, use_last_price?: bool|null}>  $lines
-     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, discount_percent: string, discount_type: string, discount_amount: string|null, unit_price_override: string|null, is_tax_inclusive: bool|null, cable_roll_id: int|null, use_last_price: bool}>
+     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null, use_last_price?: bool|null}>  $lines
+     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, discount_percent: string, discount_type: string, discount_amount: string|null, adjustment_direction: string, unit_price_override: string|null, is_tax_inclusive: bool|null, cable_roll_id: int|null, use_last_price: bool}>
      */
     public function resolve(Business $business, array $lines, ?int $warehouseId = null): array
     {
@@ -91,7 +91,16 @@ final class SalesInvoiceLineResolver
 
             $discountPercent = (string) ($line['discount_percent'] ?? '0');
 
-            if ((float) $discountPercent < 0 || (float) $discountPercent > 100) {
+            $adjustmentDirection = ($line['adjustment_direction'] ?? 'discount') === 'addition'
+                ? 'addition'
+                : 'discount';
+
+            // A discount percent caps at 100; an
+            // addition percent may exceed the
+            // gross but stays sane (<= 1000).
+            $percentCap = $adjustmentDirection === 'addition' ? 1000 : 100;
+
+            if ((float) $discountPercent < 0 || (float) $discountPercent > $percentCap) {
                 throw ValidationException::withMessages([
                     'lines' => trans('sales.discount_percent_range'),
                 ]);
@@ -199,6 +208,7 @@ final class SalesInvoiceLineResolver
                 'discount_percent' => $discountPercent,
                 'discount_type' => $discountType,
                 'discount_amount' => $discountAmount,
+                'adjustment_direction' => $adjustmentDirection,
                 'unit_price_override' => $unitPriceOverride,
                 'is_tax_inclusive' => $line['is_tax_inclusive'] ?? null,
                 'cable_roll_id' => $cableRollId,

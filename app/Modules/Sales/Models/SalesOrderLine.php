@@ -35,7 +35,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $unit_price_override
  * @property string $discount_type
  * @property string $discount_percent
- * @property string $discount_amount
+ * @property string $discount_amount Signed: negative when adjustment_direction is addition.
+ * @property string $adjustment_direction discount | addition
  * @property string $allocated_discount_amount
  * @property string $tax_amount
  * @property string $line_total
@@ -43,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $fulfilled_quantity
  * @property bool $awaiting_arrival
  */
-#[Fillable(['sales_order_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_price', 'unit_price_override', 'discount_percent', 'discount_type', 'discount_amount', 'allocated_discount_amount', 'tax_amount', 'line_total', 'is_tax_inclusive', 'fulfilled_quantity', 'awaiting_arrival'])]
+#[Fillable(['sales_order_id', 'product_id', 'variant_id', 'unit_id', 'unit_quantity', 'conversion_factor_snapshot', 'base_quantity', 'unit_price', 'unit_price_override', 'discount_percent', 'discount_type', 'adjustment_direction', 'discount_amount', 'allocated_discount_amount', 'tax_amount', 'line_total', 'is_tax_inclusive', 'fulfilled_quantity', 'awaiting_arrival'])]
 final class SalesOrderLine extends Model
 {
     /** @use HasFactory<SalesOrderLineFactory> */

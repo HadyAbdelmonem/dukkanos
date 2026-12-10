@@ -392,9 +392,12 @@ final class PurchaseInvoicesController
             $netSum = $netSum->plus($lineGross->minus($line['discount_amount']));
         }
 
+        $invoiceAdjustmentDirection = ($data['invoice_adjustment_direction'] ?? 'discount') === 'addition'
+            ? 'addition'
+            : 'discount';
         $invoiceDiscount = ($data['discount_type'] ?? null) !== null
-            ? $calculator->invoiceDiscountAmount((string) $data['discount_type'], isset($data['discount_value']) ? (string) $data['discount_value'] : null, $netSum)
-            : (string) ($data['discount_amount'] ?? '0');
+            ? $calculator->invoiceDiscountAmount((string) $data['discount_type'], isset($data['discount_value']) ? (string) $data['discount_value'] : null, $netSum, $invoiceAdjustmentDirection)
+            : $calculator->invoiceDiscountAmount('amount', (string) ($data['discount_amount'] ?? '0'), $netSum, $invoiceAdjustmentDirection);
         $freight = (string) ($data['freight_amount'] ?? '0');
 
         $computed = $calculator->compute(
@@ -420,6 +423,7 @@ final class PurchaseInvoicesController
                 'tax_class' => $line['tax_class'],
                 'line_total' => $line['line_total'],
                 'discount_amount' => $line['discount_amount'],
+                'adjustment_direction' => $line['adjustment_direction'],
             ], $computed['lines']),
             'gross' => (string) $gross->toScale(4, RoundingMode::HalfUp),
             'line_discounts' => (string) $lineDiscounts->toScale(4, RoundingMode::HalfUp),

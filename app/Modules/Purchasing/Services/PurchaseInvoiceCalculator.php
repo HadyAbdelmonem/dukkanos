@@ -11,6 +11,7 @@ use App\Modules\Purchasing\Models\PurchaseInvoice;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The one place a purchase invoice's money is
@@ -21,9 +22,11 @@ use Carbon\CarbonImmutable;
  * client-supplied total.
  *
  * Per line: gross = qty × unit cost; the
- * line discount and the invoice discount
+ * line adjustment and the invoice adjustment
  * (allocated pro-rata, largest-line remainder)
- * come off the gross; the freight (by value
+ * come off the gross — signed, so an addition
+ * (زيادة, negative discount) increases the net
+ * before tax, mirroring sales; the freight (by value
  * or by quantity, largest-line remainder)
  * is added to the line's landed cost; the
  * tax comes from the F3.9 seam. The landed
@@ -40,8 +43,8 @@ final class PurchaseInvoiceCalculator
     ) {}
 
     /**
-     * @param  list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type?: string, discount_percent?: string}>  $lines
-     * @return array{lines: list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string, allocated_discount_amount: string, allocated_freight_amount: string, tax_amount: string, tax_class: string, line_total: string, cost_snapshot: string}>, inventory_value: string, tax_total: string, total: string}
+     * @param  list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string}>  $lines
+     * @return array{lines: list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string, adjustment_direction: string, allocated_discount_amount: string, allocated_freight_amount: string, tax_amount: string, tax_class: string, line_total: string, cost_snapshot: string}>, inventory_value: string, tax_total: string, total: string}
      */
     public function compute(
         Business $business,
@@ -63,7 +66,15 @@ final class PurchaseInvoiceCalculator
             $nets[] = $gross->minus($line['discount_amount']);
         }
 
-        $discountShares = $this->allocate($invoiceDiscount, $nets);
+        // An invoice addition on zero-value lines
+        // has no net weights to split by — fall
+        // back to quantity weights (like freight)
+        // so the addition is never silently lost.
+        $discountWeights = $this->sum($nets)->isZero() && ! BigDecimal::of($invoiceDiscount)->isZero()
+            ? array_map(fn (array $line) => BigDecimal::of($line['base_quantity']), $lines)
+            : $nets;
+
+        $discountShares = $this->allocate($invoiceDiscount, $discountWeights);
 
         $discountedGrosses = [];
         foreach ($lines as $index => $line) {
@@ -121,6 +132,7 @@ final class PurchaseInvoiceCalculator
                 'discount_amount' => $line['discount_amount'],
                 'discount_type' => $line['discount_type'] ?? 'amount',
                 'discount_percent' => $line['discount_percent'] ?? '0',
+                'adjustment_direction' => ($line['adjustment_direction'] ?? 'discount') === 'addition' ? 'addition' : 'discount',
                 'allocated_discount_amount' => (string) $discountShares[$index]->toScale(4, RoundingMode::HalfUp),
                 'allocated_freight_amount' => (string) $freight->toScale(4, RoundingMode::HalfUp),
                 'tax_amount' => (string) $tax->toScale(4, RoundingMode::HalfUp),
@@ -143,22 +155,51 @@ final class PurchaseInvoiceCalculator
     }
 
     /**
-     * The invoice discount money value from
-     * the entered type/value: a percent of
-     * the lines' net (gross minus line
-     * discounts), or the fixed amount. The
-     * entered choice is stored alongside so
-     * an edit re-opens with it.
+     * The invoice adjustment money value from
+     * the entered type/value/direction: a
+     * percent of the lines' net (gross minus
+     * signed line adjustments), or the fixed
+     * amount. Signed: negative for an addition
+     * (زيادة). The entered choice is stored
+     * alongside so an edit re-opens with it.
+     * A discount percent caps at 100 (and a
+     * discount may never exceed the net); an
+     * addition percent stays sane (<= 1000).
      */
-    public function invoiceDiscountAmount(?string $type, ?string $value, BigDecimal $netSum): string
+    public function invoiceDiscountAmount(?string $type, ?string $value, BigDecimal $netSum, ?string $direction = null): string
     {
+        $isAddition = $direction === 'addition';
+
         if ($type === 'percent' && $value !== null) {
-            return (string) $netSum
+            $percentCap = $isAddition ? 1000 : 100;
+
+            if ((float) $value < 0 || (float) $value > $percentCap) {
+                throw ValidationException::withMessages([
+                    'discount_value' => trans('purchasing.discount_exceeds_total'),
+                ]);
+            }
+
+            $amount = $netSum
                 ->multipliedBy($value)
                 ->dividedBy('100', 4, RoundingMode::HalfUp);
+        } else {
+            $amount = BigDecimal::of($value ?? '0');
         }
 
-        return $value ?? '0';
+        if ($amount->isNegative()) {
+            throw ValidationException::withMessages([
+                'discount_value' => trans('purchasing.discount_negative'),
+            ]);
+        }
+
+        if (! $isAddition && $amount->isGreaterThan($netSum)) {
+            throw ValidationException::withMessages([
+                'discount_amount' => trans('purchasing.discount_exceeds_total'),
+            ]);
+        }
+
+        return (string) ($isAddition ? $amount->negated() : $amount)
+            ->toScale(4, RoundingMode::HalfUp);
     }
 
     /**

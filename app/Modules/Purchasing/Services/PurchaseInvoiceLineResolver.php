@@ -31,8 +31,8 @@ final class PurchaseInvoiceLineResolver
     ) {}
 
     /**
-     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>  $lines
-     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string}>
+     * @param  list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>  $lines
+     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string, adjustment_direction: string}>
      */
     public function resolve(Business $business, array $lines): array
     {
@@ -90,17 +90,28 @@ final class PurchaseInvoiceLineResolver
                 ]);
             }
 
-            // Line discount may be entered as a
+            // Line adjustment may be entered as a
             // percent of the line gross or as a
-            // fixed amount (sales-invoice parity);
-            // `discount_amount` stays the money
-            // value the calculator consumes.
+            // fixed amount (sales-invoice parity),
+            // as a discount (default) or an addition
+            // (زيادة) that increases the net before
+            // tax. `discount_amount` stays the money
+            // value the calculator consumes, signed:
+            // negative for an addition.
             $discountType = (string) ($line['discount_type'] ?? 'amount');
             $discountPercent = (string) ($line['discount_percent'] ?? '0');
+            $adjustmentDirection = ($line['adjustment_direction'] ?? 'discount') === 'addition'
+                ? 'addition'
+                : 'discount';
+
+            // A discount percent caps at 100; an
+            // addition percent may exceed the
+            // gross but stays sane (<= 1000).
+            $percentCap = $adjustmentDirection === 'addition' ? 1000 : 100;
 
             if (! in_array($discountType, ['percent', 'amount'], true)
                 || (float) $discountPercent < 0
-                || (float) $discountPercent > 100
+                || (float) $discountPercent > $percentCap
             ) {
                 throw ValidationException::withMessages([
                     'lines' => trans('purchasing.discount_exceeds_line'),
@@ -114,10 +125,17 @@ final class PurchaseInvoiceLineResolver
                     ->dividedBy('100', 4, RoundingMode::HalfUp)
                 : (string) ($line['discount_amount'] ?? '0');
 
-            if ((float) $discount < 0 || (float) $discount > (float) $unitQuantity * (float) $line['unit_cost']) {
+            if ((float) $discount < 0
+                || ($adjustmentDirection === 'discount'
+                    && (float) $discount > (float) $unitQuantity * (float) $line['unit_cost'])
+            ) {
                 throw ValidationException::withMessages([
                     'lines' => trans('purchasing.discount_exceeds_line'),
                 ]);
+            }
+
+            if ($adjustmentDirection === 'addition') {
+                $discount = (string) BigDecimal::of($discount)->negated()->toScale(4, RoundingMode::HalfUp);
             }
 
             $unitId = ($line['unit_id'] ?? null) !== null ? (int) $line['unit_id'] : null;
@@ -152,6 +170,7 @@ final class PurchaseInvoiceLineResolver
                 'discount_amount' => $discount,
                 'discount_type' => $discountType,
                 'discount_percent' => $discountType === 'percent' ? $discountPercent : '0',
+                'adjustment_direction' => $adjustmentDirection,
             ];
         }
 

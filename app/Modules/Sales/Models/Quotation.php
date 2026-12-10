@@ -41,7 +41,8 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property int $version
  * @property Carbon|null $valid_until
- * @property string $discount_amount
+ * @property string $discount_amount Signed: negative when invoice_adjustment_direction is addition.
+ * @property string $invoice_adjustment_direction discount | addition
  * @property string|null $invoice_discount_type
  * @property string|null $invoice_discount_value
  * @property bool $is_tax_inclusive
@@ -56,7 +57,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $payment_terms Free-text payment terms (nullable).
  * @property string|null $delivery_terms Free-text delivery terms (nullable).
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'converted_invoice_id', 'converted_order_id', 'document_number', 'status', 'version', 'valid_until', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'accepted_at', 'payment_terms', 'delivery_terms'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'converted_invoice_id', 'converted_order_id', 'document_number', 'status', 'version', 'valid_until', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'accepted_at', 'payment_terms', 'delivery_terms'])]
 final class Quotation extends Model
 {
     use BelongsToBusiness;

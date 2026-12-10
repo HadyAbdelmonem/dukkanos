@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * invoice is never edited — correction is a
  * reversal / return (F7.5).
  *
- * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>}  $data
+ * @param  array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>}  $data
  */
 final class UpdatePurchaseInvoiceAction extends Action
 {
@@ -41,7 +41,7 @@ final class UpdatePurchaseInvoiceAction extends Action
     {
         /** @var Business $business */
         /** @var PurchaseInvoice $invoice */
-        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string}>} $data */
+        /** @var array{supplier_id?: int, warehouse_id?: int|null, branch_id?: int|null, currency?: string|null, exchange_rate?: string|null, freight_amount?: string, freight_allocation?: string, discount_amount?: string, discount_type?: string|null, discount_value?: string|null, invoice_adjustment_direction?: string|null, supplier_invoice_number?: string|null, supplier_invoice_date?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, lines?: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, unit_cost: string, discount_amount?: string, discount_type?: string, discount_percent?: string, adjustment_direction?: string|null}>} $data */
         /** @var User $actor */
         [$business, $invoice, $data, $actor] = $args;
 
@@ -127,6 +127,9 @@ final class UpdatePurchaseInvoiceAction extends Action
         $discountValue = array_key_exists('discount_value', $data)
             ? ($data['discount_value'] !== null ? (string) $data['discount_value'] : null)
             : ($invoice->discount_value !== null ? (string) $invoice->discount_value : null);
+        $invoiceAdjustmentDirection = array_key_exists('invoice_adjustment_direction', $data)
+            ? (($data['invoice_adjustment_direction'] ?? 'discount') === 'addition' ? 'addition' : 'discount')
+            : (string) ($invoice->invoice_adjustment_direction ?? 'discount');
         $invoiceDiscount = (string) ($data['discount_amount'] ?? $invoice->discount_amount);
         $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? $invoice->is_tax_inclusive);
 
@@ -159,7 +162,9 @@ final class UpdatePurchaseInvoiceAction extends Action
             ]);
         }
 
-        if ((float) $invoiceDiscount < 0) {
+        // Only an ENTERED amount is unsigned; the
+        // stored amount is signed (negative = addition).
+        if (($data['discount_amount'] ?? null) !== null && (float) $data['discount_amount'] < 0) {
             throw ValidationException::withMessages([
                 'discount_amount' => trans('purchasing.discount_negative'),
             ]);
@@ -196,17 +201,23 @@ final class UpdatePurchaseInvoiceAction extends Action
         if ($discountType !== null) {
             // Recomputed from the entered choice
             // against the current lines — a
-            // percent discount follows line edits.
-            $invoiceDiscount = $this->calculator->invoiceDiscountAmount($discountType, $discountValue, $netSum);
+            // percent adjustment follows line edits.
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount($discountType, $discountValue, $netSum, $invoiceAdjustmentDirection);
         } elseif (($data['discount_amount'] ?? null) !== null) {
             $discountType = 'amount';
             $discountValue = $invoiceDiscount;
-        }
-
-        if (BigDecimal::of($invoiceDiscount)->isGreaterThan($netSum)) {
-            throw ValidationException::withMessages([
-                'discount_amount' => trans('purchasing.discount_exceeds_total'),
-            ]);
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount('amount', $invoiceDiscount, $netSum, $invoiceAdjustmentDirection);
+        } else {
+            // Stored signed amount; an explicit
+            // direction change re-signs it, and a
+            // discount may still not exceed the
+            // (possibly shrunk) lines net.
+            $invoiceDiscount = $this->calculator->invoiceDiscountAmount(
+                'amount',
+                (string) BigDecimal::of($invoiceDiscount)->abs(),
+                $netSum,
+                $invoiceAdjustmentDirection,
+            );
         }
 
         $computed = $this->calculator->compute(
@@ -219,7 +230,7 @@ final class UpdatePurchaseInvoiceAction extends Action
             CarbonImmutable::today(),
         );
 
-        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $isTaxInclusive, $computed, $currency, $exchangeRate): PurchaseInvoice {
+        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $invoiceAdjustmentDirection, $isTaxInclusive, $computed, $currency, $exchangeRate): PurchaseInvoice {
             $invoice->update([
                 'supplier_id' => $supplierId,
                 'warehouse_id' => $warehouseId,
@@ -229,6 +240,7 @@ final class UpdatePurchaseInvoiceAction extends Action
                 'discount_amount' => $invoiceDiscount,
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
+                'invoice_adjustment_direction' => $invoiceAdjustmentDirection,
                 'supplier_invoice_number' => $supplierInvoiceNumber !== '' ? $supplierInvoiceNumber : null,
                 'supplier_invoice_date' => array_key_exists('supplier_invoice_date', $data)
                     ? $data['supplier_invoice_date']
@@ -257,6 +269,7 @@ final class UpdatePurchaseInvoiceAction extends Action
                     'discount_amount' => $line['discount_amount'],
                     'discount_type' => $line['discount_type'],
                     'discount_percent' => $line['discount_percent'],
+                    'adjustment_direction' => $line['adjustment_direction'],
                     'allocated_discount_amount' => $line['allocated_discount_amount'],
                     'allocated_freight_amount' => $line['allocated_freight_amount'],
                     'tax_amount' => $line['tax_amount'],
@@ -281,7 +294,7 @@ final class UpdatePurchaseInvoiceAction extends Action
      * edits): the product is re-resolved, the
      * stored unit snapshot is reused as-is.
      *
-     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string}>
+     * @return list<array{product: Product, variant_id: int|null, unit_id: int|null, unit_quantity: string, conversion_factor: string, base_quantity: string, unit_cost: string, discount_amount: string, discount_type: string, discount_percent: string, adjustment_direction: string}>
      */
     private function storedLines(Business $business, PurchaseInvoice $invoice): array
     {
@@ -299,6 +312,7 @@ final class UpdatePurchaseInvoiceAction extends Action
                 'discount_amount' => (string) $stored->discount_amount,
                 'discount_type' => (string) $stored->discount_type,
                 'discount_percent' => (string) $stored->discount_percent,
+                'adjustment_direction' => (string) ($stored->adjustment_direction ?? 'discount'),
             ];
         }
 

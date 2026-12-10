@@ -75,12 +75,12 @@ final class SalesPricingService
     ) {}
 
     /**
-     * @param  list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, discount_percent: string|null, discount_type?: string, discount_amount?: string|null, unit_price_override?: string|null, is_tax_inclusive: bool|null, use_last_price?: bool, cable_roll_id?: int|null}>  $lines
+     * @param  list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, discount_percent: string|null, discount_type?: string, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive: bool|null, use_last_price?: bool, cable_roll_id?: int|null}>  $lines
      * @param  User|null  $actor  The actor, for the per-role discount limit (null skips it).
      * @param  int|null  $warehouseId  The warehouse, for the below-cost check (null skips it).
      * @param  string|null  $paymentType  cash | credit | partial — the credit position is computed on the unpaid part (cash pays in full, partial pays $paidAmount, credit pays nothing). Null counts the whole total, as before.
      * @param  string|null  $paidAmount  The amount paid in the same operation, in base currency (only read for a partial payment).
-     * @return array{price_list: array{id: int, name: string}, lines: list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, unit_price: string, unit_price_override: string|null, gross: string, discount_percent: string, discount_type: string, line_discount: string, allocated_invoice_discount: string, net: string, tax: string, tax_class: string, rate: string, line_total: string, is_tax_inclusive: bool}>, gross_total: string, line_discount_total: string, invoice_discount_total: string, net_total: string, tax_total: string, total: string, warnings: list<array<string, mixed>>, violations: list<array<string, mixed>>}
+     * @return array{price_list: array{id: int, name: string}, lines: list<array{product_id: int, variant_id: int|null, unit_id: int, unit_quantity: string, unit_price: string, unit_price_override: string|null, gross: string, discount_percent: string, discount_type: string, adjustment_direction: string, line_discount: string, allocated_invoice_discount: string, net: string, tax: string, tax_class: string, rate: string, line_total: string, is_tax_inclusive: bool}>, gross_total: string, line_discount_total: string, invoice_discount_total: string, net_total: string, tax_total: string, total: string, warnings: list<array<string, mixed>>, violations: list<array<string, mixed>>}
      */
     public function compute(
         Business $business,
@@ -94,6 +94,7 @@ final class SalesPricingService
         ?int $warehouseId = null,
         ?string $paymentType = null,
         ?string $paidAmount = null,
+        ?string $invoiceAdjustmentDirection = null,
     ): array {
         $priceList = $this->resolvePriceList($business, $customer);
         $date ??= CarbonImmutable::now();
@@ -197,10 +198,22 @@ final class SalesPricingService
             // `discount_percent` either way.
             $discountType = ($line['discount_type'] ?? 'percent') === 'amount' ? 'amount' : 'percent';
 
-            if ($discountType === 'amount') {
-                $lineDiscount = BigDecimal::of((string) ($line['discount_amount'] ?? '0'));
+            // Adjustment direction: a discount
+            // (default) or an addition (زيادة)
+            // that increases the net before tax,
+            // mirroring the discount. The signed
+            // line discount is negative for an
+            // addition, so every downstream total
+            // (tax, allocation, posting) follows
+            // from the sign alone.
+            $adjustmentDirection = ($line['adjustment_direction'] ?? 'discount') === 'addition'
+                ? 'addition'
+                : 'discount';
 
-                if ($lineDiscount->isGreaterThan($gross)) {
+            if ($discountType === 'amount') {
+                $lineDiscount = BigDecimal::of((string) ($line['discount_amount'] ?? '0'))->abs();
+
+                if ($adjustmentDirection === 'discount' && $lineDiscount->isGreaterThan($gross)) {
                     $lineDiscount = $gross;
                 }
 
@@ -209,12 +222,22 @@ final class SalesPricingService
                     : $lineDiscount->dividedBy($gross, 4, RoundingMode::HalfUp)->multipliedBy('100');
             } else {
                 $discountPercent = ($line['discount_percent'] ?? null) !== null
-                    ? BigDecimal::of($line['discount_percent'])
+                    ? BigDecimal::of($line['discount_percent'])->abs()
                     : BigDecimal::zero();
+
+                if ($adjustmentDirection === 'discount' && $discountPercent->isGreaterThan('100')) {
+                    throw ValidationException::withMessages([
+                        'lines' => trans('sales.discount_percent_range'),
+                    ]);
+                }
 
                 $lineDiscount = $gross
                     ->multipliedBy($discountPercent)
                     ->dividedBy('100', 4, RoundingMode::HalfUp);
+            }
+
+            if ($adjustmentDirection === 'addition') {
+                $lineDiscount = $lineDiscount->negated();
             }
 
             $discounted = $gross->minus($lineDiscount);
@@ -234,6 +257,7 @@ final class SalesPricingService
                 'gross' => (string) $gross,
                 'discount_percent' => (string) $discountPercent->toScale(4, RoundingMode::HalfUp),
                 'discount_type' => $discountType,
+                'adjustment_direction' => $adjustmentDirection,
                 'line_discount' => (string) $lineDiscount,
                 'discounted_gross' => $discounted,
                 'is_tax_inclusive' => $line['is_tax_inclusive'] ?? $invoiceInclusive,
@@ -248,10 +272,22 @@ final class SalesPricingService
                 ->dividedBy('100', 4, RoundingMode::HalfUp)
             : BigDecimal::of($invoiceDiscountAmount ?? '0');
 
-        if ($invoiceDiscount->isGreaterThan($discountedTotal)) {
+        // Invoice-level direction mirrors the
+        // line one: an addition increases the
+        // taxable net (signed negative), a
+        // discount may never exceed the
+        // discounted gross.
+        $invoiceDirection = $invoiceAdjustmentDirection === 'addition' ? 'addition' : 'discount';
+        $invoiceDiscount = $invoiceDiscount->abs();
+
+        if ($invoiceDirection === 'discount' && $invoiceDiscount->isGreaterThan($discountedTotal)) {
             throw ValidationException::withMessages([
                 'invoice_discount' => trans('sales.discount_exceeds_subtotal'),
             ]);
+        }
+
+        if ($invoiceDirection === 'addition') {
+            $invoiceDiscount = $invoiceDiscount->negated();
         }
 
         $shares = $this->allocate((string) $invoiceDiscount, $discountedGrosses);
@@ -290,6 +326,7 @@ final class SalesPricingService
                 'gross' => $line['gross'],
                 'discount_percent' => $line['discount_percent'],
                 'discount_type' => $line['discount_type'],
+                'adjustment_direction' => $line['adjustment_direction'],
                 'line_discount' => $line['line_discount'],
                 'allocated_invoice_discount' => (string) $shares[$index]->toScale(4, RoundingMode::HalfUp),
                 'net' => (string) $net->toScale(4, RoundingMode::HalfUp),

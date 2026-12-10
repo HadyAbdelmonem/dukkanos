@@ -149,7 +149,11 @@ final class PostPurchaseInvoiceAction extends Action
                         'conversion_factor' => (string) $line->conversion_factor_snapshot,
                         'base_quantity' => (string) $line->base_quantity,
                         'unit_cost' => (string) $line->unit_cost,
+                        // Signed: negative = addition (زيادة).
                         'discount_amount' => (string) $line->discount_amount,
+                        'discount_type' => (string) $line->discount_type,
+                        'discount_percent' => (string) $line->discount_percent,
+                        'adjustment_direction' => (string) ($line->adjustment_direction ?? 'discount'),
                     ];
                 }
 
