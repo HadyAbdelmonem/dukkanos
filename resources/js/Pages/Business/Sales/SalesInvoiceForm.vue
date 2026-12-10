@@ -4,6 +4,7 @@ import { useForm, usePage } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import { Pencil, Printer, Search, Trash2 } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import PaymentSplitEntry from "../../../Components/PaymentSplitEntry.vue";
 import { formatDate, formatMoney, formatNumber } from "../../../utils/format";
 
 // Sales invoice form (F8.3, rebuilt Phase B1):
@@ -179,6 +180,14 @@ const props = defineProps<{
         due_date?: string | null;
         cash_account_id?: number | null;
         payment_method_id?: number | null;
+        payment_splits?:
+            | {
+                  payment_method_id: number;
+                  cash_account_id: number;
+                  amount: string;
+                  external_reference?: string | null;
+              }[]
+            | null;
         is_tax_inclusive: boolean;
         currency: string;
         exchange_rate: string;
@@ -209,8 +218,8 @@ const props = defineProps<{
     }[];
     productVariants: { id: number; product_id: number; name: string }[];
     canEditPrice?: boolean;
-    cashAccounts?: { id: number; name_ar: string }[];
-    paymentMethods?: { id: number; name: string }[];
+    cashAccounts?: { id: number; name_ar: string; type?: string }[];
+    paymentMethods?: { id: number; name: string; code?: string; requires_reference?: boolean }[];
     default_customer_credit_limit?: string | number | null;
 }>();
 
@@ -318,6 +327,17 @@ const form = useForm({
     // Committed table rows only; the entry
     // row above the table is separate state
     // and joins these on Enter.
+    splits: (props.invoice?.payment_splits ?? []).map((split) => ({
+        payment_method_id: split.payment_method_id,
+        cash_account_id: split.cash_account_id,
+        amount: trimDecimal(split.amount),
+        external_reference: split.external_reference ?? "",
+    })) as {
+        payment_method_id: number;
+        cash_account_id: number;
+        amount: string;
+        external_reference: string;
+    }[],
     lines: (props.invoice !== null
         ? props.invoice.lines.map(storedLineToInput)
         : []) as LineInput[],
@@ -359,11 +379,14 @@ form.transform((data) => ({
     salesperson_id: data.salesperson_id,
     payment_type: data.payment_type,
     paid_amount:
-        data.payment_type === "partial"
-            ? data.paid_amount
-            : data.payment_type === "credit"
-              ? "0"
-              : null,
+        data.splits.length > 0
+            ? String(data.splits.reduce((sum, split) => sum + Number(split.amount || 0), 0))
+            : data.payment_type === "partial"
+              ? data.paid_amount
+              : data.payment_type === "credit"
+                ? "0"
+                : null,
+    splits: data.splits,
     due_date: data.payment_type === "cash" ? null : data.due_date === "" ? null : data.due_date,
     cash_account_id: data.cash_account_id,
     payment_method_id: data.payment_method_id,
@@ -1033,12 +1056,17 @@ async function createCustomer(): Promise<void> {
 // and the total. The due date defaults from
 // the customer's terms and stays editable.
 const totalNumber = computed(() => Number(preview.value?.total ?? 0));
+const splitsTotal = computed(() =>
+    form.splits.reduce((sum, split) => sum + Number(split.amount || 0), 0),
+);
 const paidNumber = computed(() =>
-    form.payment_type === "cash"
-        ? totalNumber.value
-        : form.payment_type === "partial"
-          ? Number(form.paid_amount || 0)
-          : 0,
+    form.splits.length > 0
+        ? splitsTotal.value
+        : form.payment_type === "cash"
+          ? totalNumber.value
+          : form.payment_type === "partial"
+            ? Number(form.paid_amount || 0)
+            : 0,
 );
 const remainingBalance = computed(() => totalNumber.value - paidNumber.value);
 const partialValid = computed(
@@ -1181,6 +1209,14 @@ watch(
         });
     },
 );
+
+function onSplitsUpdated(splits: typeof form.splits): void {
+    form.splits = splits;
+    form.paid_amount = String(splitsTotal.value);
+    if (splits.length > 0) {
+        form.payment_type = remainingBalance.value <= 0 ? "cash" : "partial";
+    }
+}
 
 function lineBelowCost(index: number): boolean {
     return preview.value?.warnings.some((warning) => warning.line_index === index) ?? false;
@@ -2290,58 +2326,16 @@ void fetchPreview();
                                 {{ fieldError("due_date") }}
                             </span>
                         </label>
-                        <template
+                        <PaymentSplitEntry
                             v-if="form.payment_type === 'cash' || form.payment_type === 'partial'"
-                        >
-                            <label
-                                v-if="
-                                    props.cashAccounts !== undefined &&
-                                    props.cashAccounts.length > 0
-                                "
-                                :class="labelClass"
-                            >
-                                {{ $t("sales.cash_account") }}
-                                <select v-model="form.cash_account_id" :class="inputClass">
-                                    <option
-                                        v-for="account in props.cashAccounts"
-                                        :key="account.id"
-                                        :value="account.id"
-                                    >
-                                        {{ account.name_ar }}
-                                    </option>
-                                </select>
-                                <span
-                                    v-if="fieldError('cash_account_id')"
-                                    class="text-sm font-normal text-red-700"
-                                >
-                                    {{ fieldError("cash_account_id") }}
-                                </span>
-                            </label>
-                            <label
-                                v-if="
-                                    props.paymentMethods !== undefined &&
-                                    props.paymentMethods.length > 0
-                                "
-                                :class="labelClass"
-                            >
-                                {{ $t("sales.collection_method") }}
-                                <select v-model="form.payment_method_id" :class="inputClass">
-                                    <option
-                                        v-for="method in props.paymentMethods"
-                                        :key="method.id"
-                                        :value="method.id"
-                                    >
-                                        {{ method.name }}
-                                    </option>
-                                </select>
-                                <span
-                                    v-if="fieldError('payment_method_id')"
-                                    class="text-sm font-normal text-red-700"
-                                >
-                                    {{ fieldError("payment_method_id") }}
-                                </span>
-                            </label>
-                        </template>
+                            class="sm:col-span-2"
+                            :splits="form.splits"
+                            :remaining="remainingBalance"
+                            :payment-methods="props.paymentMethods ?? []"
+                            :cash-accounts="props.cashAccounts ?? []"
+                            :error="fieldError('splits') ?? null"
+                            @update:splits="onSplitsUpdated"
+                        />
                     </div>
 
                     <p

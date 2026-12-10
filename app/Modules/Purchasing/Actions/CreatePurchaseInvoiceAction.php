@@ -14,6 +14,7 @@ use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseOrder;
 use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
 use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
+use App\Modules\Sales\Services\InvoicePaymentSplits;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
@@ -192,6 +193,13 @@ final class CreatePurchaseInvoiceAction extends Action
             CarbonImmutable::today(),
         );
 
+        $splitResult = app(InvoicePaymentSplits::class)->normalize($businessId, $data['splits'] ?? null, null);
+        $paymentSplits = $splitResult['splits'];
+
+        if ($paymentSplits !== null) {
+            app(InvoicePaymentSplits::class)->deriveType($splitResult['paid'], (string) $computed['total']);
+        }
+
         $documentNumber = app(DocumentNumberService::class)->next(
             $businessId, $branchId, 'purchase_invoice', 'PI-', 4,
         );
@@ -215,7 +223,7 @@ final class CreatePurchaseInvoiceAction extends Action
             ? (string) BigDecimal::of((string) $data['exchange_rate'])->toScale(8, RoundingMode::HalfUp)
             : (string) app(CurrencyConverter::class)->rateFor($business, $currency, CarbonImmutable::today())->toScale(8, RoundingMode::HalfUp);
 
-        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $invoiceAdjustmentDirection, $isTaxInclusive, $computed, $documentNumber, $currency, $exchangeRate): PurchaseInvoice {
+        return DB::transaction(function () use ($data, $actor, $businessId, $supplier, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $invoiceAdjustmentDirection, $isTaxInclusive, $computed, $documentNumber, $paymentSplits, $currency, $exchangeRate): PurchaseInvoice {
             $invoice = PurchaseInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -246,6 +254,7 @@ final class CreatePurchaseInvoiceAction extends Action
                 'created_by' => $actor->getKey(),
                 'posted_at' => null,
                 'notes' => $data['notes'] ?? null,
+                'payment_splits' => $paymentSplits,
             ]);
 
             foreach ($computed['lines'] as $line) {

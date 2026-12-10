@@ -12,6 +12,7 @@ use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Models\AccountMapping;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
@@ -22,6 +23,9 @@ use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseReceipt;
 use Illuminate\Http\RedirectResponse;
@@ -819,4 +823,36 @@ it('previews additions consistently with the saved invoice', function () {
 
     $invoice = createDraft($business, $payload);
     expect($invoice->total_amount)->toBe('1150.0000');
+});
+
+it('settles the supplier with split payments entered on the purchase invoice', function () {
+    [$business, $owner, $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+    purchaseUnits($business, $product);
+
+    app(SeedDefaultPaymentMethodsAction::class)($business);
+    $cashMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->firstOrFail();
+    $vodafoneMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'vodafone_cash')->firstOrFail();
+    $cashbox = CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_CASHBOX, 'overdraft_allowed' => true]);
+    $vodafone = CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_VODAFONE_CASH, 'overdraft_allowed' => true]);
+
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), ['unit_quantity' => '2', 'unit_cost' => '100']),
+    ], [
+        'splits' => [
+            ['payment_method_id' => $cashMethod->getKey(), 'cash_account_id' => $cashbox->getKey(), 'amount' => '100'],
+            ['payment_method_id' => $vodafoneMethod->getKey(), 'cash_account_id' => $vodafone->getKey(), 'amount' => '100', 'external_reference' => 'VF-9'],
+        ],
+    ]));
+
+    expect($invoice->payment_splits)->toHaveCount(2);
+
+    postInvoice($business, $invoice->getKey(), 'split-purchase-1')
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    $payment = Payment::query()->where('business_id', $business->getKey())->firstOrFail();
+    expect($payment->splits)->toHaveCount(2)
+        ->and($payment->total_amount)->toBe('200.0000')
+        ->and($invoice->fresh()->allocatedAmount())->toBe('200.0000');
 });

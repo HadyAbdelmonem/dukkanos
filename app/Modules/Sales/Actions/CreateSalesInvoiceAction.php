@@ -14,6 +14,7 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Projects\Services\ProjectLinkGuard;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesOrder;
+use App\Modules\Sales\Services\InvoicePaymentSplits;
 use App\Modules\Sales\Services\PriceApprovalService;
 use App\Modules\Sales\Services\SalesCurrencyConverter;
 use App\Modules\Sales\Services\SalesInvoiceLineResolver;
@@ -34,7 +35,7 @@ use Illuminate\Validation\ValidationException;
  * a price or a total. A draft with no
  * customer uses the walk-in customer.
  *
- * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, due_date?: string|null, due_date?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, invoice_adjustment_direction?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
+ * @param  array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, splits?: list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference?: string|null}>|null, due_date?: string|null, due_date?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, invoice_adjustment_direction?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>}  $data
  */
 final class CreateSalesInvoiceAction extends Action
 {
@@ -47,7 +48,7 @@ final class CreateSalesInvoiceAction extends Action
     protected function handle(mixed ...$args): mixed
     {
         /** @var Business $business */
-        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, invoice_adjustment_direction?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
+        /** @var array{customer_id?: int|null, project_id?: int|null, warehouse_id?: int|null, branch_id?: int|null, salesperson_id?: int|null, sales_order_id?: int|null, idempotency_key?: string|null, currency?: string|null, exchange_rate?: string|null, payment_type?: string, paid_amount?: string|null, splits?: list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference?: string|null}>|null, invoice_discount_type?: string|null, invoice_discount_value?: string|null, invoice_discount_percent?: string|null, invoice_discount_amount?: string|null, invoice_adjustment_direction?: string|null, due_date?: string|null, is_tax_inclusive?: bool, notes?: string|null, approval?: array{approver_email?: string|null, approver_password?: string|null, reason?: string|null}|null, lines: list<array{product_id: int, variant_id?: int|null, unit_id?: int|null, unit_quantity: string, discount_percent?: string|null, discount_type?: string|null, discount_amount?: string|null, adjustment_direction?: string|null, unit_price_override?: string|null, is_tax_inclusive?: bool|null, cable_roll_id?: int|null}>} $data */
         /** @var User $actor */
         [$business, $data, $actor] = $args;
 
@@ -89,13 +90,28 @@ final class CreateSalesInvoiceAction extends Action
             ? (string) $data['paid_amount']
             : '0';
 
+        // Split payments entered on the form:
+        // their sum IS the paid amount and the
+        // type derives from it once priced.
+        $splitResult = app(InvoicePaymentSplits::class)->normalize(
+            $businessId,
+            $data['splits'] ?? null,
+            ($data['paid_amount'] ?? null) !== null && (string) $data['paid_amount'] !== '' ? (string) $data['paid_amount'] : null,
+        );
+        $paymentSplits = $splitResult['splits'];
+
+        if ($paymentSplits !== null) {
+            $paidAmount = $splitResult['paid'];
+            $paymentType = SalesInvoice::PAYMENT_PARTIAL;
+        }
+
         if ($paymentType === SalesInvoice::PAYMENT_PARTIAL && (float) $paidAmount <= 0) {
             throw ValidationException::withMessages([
                 'paid_amount' => trans('sales.paid_amount_positive'),
             ]);
         }
 
-        if ($customer->is_walk_in && $paymentType !== SalesInvoice::PAYMENT_CASH) {
+        if ($paymentSplits === null && $customer->is_walk_in && $paymentType !== SalesInvoice::PAYMENT_CASH) {
             throw ValidationException::withMessages([
                 'customer_id' => trans('sales.walkin_credit_refused'),
             ]);
@@ -250,7 +266,15 @@ final class CreateSalesInvoiceAction extends Action
         // a partial one. The total is known
         // only after pricing, so the check
         // lives here, not in the request.
-        if ($paymentType === SalesInvoice::PAYMENT_PARTIAL
+        if ($paymentSplits !== null) {
+            $paymentType = app(InvoicePaymentSplits::class)->deriveType($paidAmount, (string) $computed['total']);
+
+            if ($customer->is_walk_in && $paymentType !== SalesInvoice::PAYMENT_CASH) {
+                throw ValidationException::withMessages([
+                    'customer_id' => trans('sales.walkin_credit_refused'),
+                ]);
+            }
+        } elseif ($paymentType === SalesInvoice::PAYMENT_PARTIAL
             && ! BigDecimal::of($paidAmount)->isLessThan(BigDecimal::of($computed['total']))
         ) {
             throw ValidationException::withMessages([
@@ -267,7 +291,7 @@ final class CreateSalesInvoiceAction extends Action
             $businessId, $branchId, 'sales_invoice', 'INV-', 4,
         );
 
-        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $exchangeRate, $approvalResult, $paymentType, $paidAmount, $invoiceDiscountType, $invoiceDiscountValue, $invoiceAdjustmentDirection): SalesInvoice {
+        return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $exchangeRate, $approvalResult, $paymentType, $paidAmount, $paymentSplits, $invoiceDiscountType, $invoiceDiscountValue, $invoiceAdjustmentDirection): SalesInvoice {
             $invoice = SalesInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
@@ -278,6 +302,7 @@ final class CreateSalesInvoiceAction extends Action
                 'status' => SalesInvoice::STATUS_DRAFT,
                 'payment_type' => $paymentType,
                 'paid_amount' => $paymentType === SalesInvoice::PAYMENT_PARTIAL ? $paidAmount : '0.0000',
+                'payment_splits' => $paymentSplits,
                 'discount_amount' => $computed['invoice_discount_total'],
                 'invoice_discount_type' => $invoiceDiscountType,
                 'invoice_discount_value' => $invoiceDiscountValue,

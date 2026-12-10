@@ -60,9 +60,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $request_hash
  * @property int|null $created_by
  * @property Carbon|null $posted_at
+ * @property list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference: string|null}>|null $payment_splits Draft split payments to the supplier.
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes', 'payment_splits'])]
 final class PurchaseInvoice extends Model
 {
     use BelongsToBusiness;
@@ -105,6 +106,7 @@ final class PurchaseInvoice extends Model
             'supplier_invoice_date' => 'date:Y-m-d',
             'due_date' => 'date:Y-m-d',
             'total_amount' => 'decimal:4',
+            'payment_splits' => 'array',
             'exchange_rate' => 'decimal:8',
             'is_tax_inclusive' => 'boolean',
             'is_consignment' => 'boolean',

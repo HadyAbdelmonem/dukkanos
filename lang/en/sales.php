@@ -440,4 +440,13 @@ return [
     'quotation_gross_total' => 'Quotation gross total',
     'quotation_net_total' => 'Quotation net total',
     'delete_line_confirm_quotation' => 'Delete this line from the quotation?',
+    'splits_sum_mismatch' => 'The payment splits do not sum to the paid amount.',
+    'splits_over_total' => 'The payment splits exceed the invoice total.',
+    'add_payment_split' => 'Add payment',
+    'payment_splits' => 'Invoice payments',
+    'split_amount' => 'Payment amount',
+    'remaining_after_splits' => 'Remaining after payments',
+    'fully_paid' => 'Invoice fully paid',
+    'delete_split' => 'Delete payment',
+    'operation_reference' => 'Operation number / reference',
 ];

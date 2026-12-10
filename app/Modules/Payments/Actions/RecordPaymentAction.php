@@ -392,7 +392,7 @@ final class RecordPaymentAction extends Action
 
         $sum = BigDecimal::zero();
 
-        foreach ($splits as $split) {
+        foreach ($splits as $splitIndex => $split) {
             $amount = BigDecimal::of($split['amount']);
 
             if (! $amount->isPositive()) {
@@ -429,7 +429,7 @@ final class RecordPaymentAction extends Action
 
             if ($method->requires_reference && empty($split['external_reference'])) {
                 throw ValidationException::withMessages([
-                    'splits' => trans('payments.reference_required'),
+                    'splits.'.$splitIndex.'.external_reference' => trans('payments.reference_required'),
                 ]);
             }
 

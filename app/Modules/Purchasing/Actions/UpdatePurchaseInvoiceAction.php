@@ -14,6 +14,7 @@ use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
 use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
+use App\Modules\Sales\Services\InvoicePaymentSplits;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -230,7 +231,18 @@ final class UpdatePurchaseInvoiceAction extends Action
             CarbonImmutable::today(),
         );
 
-        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $invoiceAdjustmentDirection, $isTaxInclusive, $computed, $currency, $exchangeRate): PurchaseInvoice {
+        $splitResult = app(InvoicePaymentSplits::class)->normalize(
+            $businessId,
+            array_key_exists('splits', $data) ? ($data['splits'] ?? null) : $invoice->payment_splits,
+            null,
+        );
+        $paymentSplits = $splitResult['splits'];
+
+        if ($paymentSplits !== null) {
+            app(InvoicePaymentSplits::class)->deriveType($splitResult['paid'], (string) $computed['total']);
+        }
+
+        return DB::transaction(function () use ($invoice, $data, $actor, $businessId, $supplierId, $supplierInvoiceNumber, $warehouseId, $branchId, $freightAmount, $freightAllocation, $invoiceDiscount, $discountType, $discountValue, $invoiceAdjustmentDirection, $isTaxInclusive, $computed, $paymentSplits, $currency, $exchangeRate): PurchaseInvoice {
             $invoice->update([
                 'supplier_id' => $supplierId,
                 'warehouse_id' => $warehouseId,
@@ -253,6 +265,7 @@ final class UpdatePurchaseInvoiceAction extends Action
                 'currency' => $currency,
                 'exchange_rate' => $exchangeRate,
                 'notes' => $data['notes'] ?? $invoice->notes,
+                'payment_splits' => $paymentSplits,
             ]);
 
             $invoice->lines()->delete();

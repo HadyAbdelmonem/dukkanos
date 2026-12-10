@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Catalog\Models\Product;
@@ -17,7 +18,9 @@ use App\Modules\Fx\Support\Currencies;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Services\AgingService;
+use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Purchasing\Actions\CreatePurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\UpdatePurchaseInvoiceAction;
@@ -36,6 +39,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -219,9 +223,43 @@ final class PurchaseInvoicesController
 
         Gate::authorize('post', $invoiceModel);
 
-        app(PostPurchaseInvoiceAction::class)(
-            $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(),
-        );
+        DB::transaction(function () use ($businessModel, $invoiceModel, $request): void {
+            $posted = app(PostPurchaseInvoiceAction::class)(
+                $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(),
+            );
+
+            // Split payments entered on the form
+            // settle the supplier in the same
+            // operation: ONE payment, splits out
+            // of each chosen account.
+            if (! empty($posted->payment_splits)) {
+                $paid = array_reduce(
+                    $posted->payment_splits,
+                    fn (BigDecimal $sum, array $split): BigDecimal => $sum->plus(BigDecimal::of((string) $split['amount'])),
+                    BigDecimal::zero(),
+                );
+
+                app(RecordPaymentAction::class)(
+                    $businessModel,
+                    [
+                        'payment_type' => Payment::TYPE_PAYMENT,
+                        'party_type' => 'supplier',
+                        'party_id' => (int) $posted->supplier_id,
+                        'branch_id' => $posted->branch_id !== null ? (int) $posted->branch_id : null,
+                        'total_amount' => (string) $paid->toScale(4, RoundingMode::HalfUp),
+                        'currency' => $posted->currency,
+                    ],
+                    $posted->payment_splits,
+                    [[
+                        'allocatable_type' => 'purchase_invoice',
+                        'allocatable_id' => (int) $posted->getKey(),
+                        'allocated_amount' => (string) $paid->toScale(4, RoundingMode::HalfUp),
+                    ]],
+                    $request->validated('idempotency_key').'-payment',
+                    $request->user(),
+                );
+            }
+        });
 
         return redirect()
             ->route('businesses.purchasing.invoices.show', [
@@ -454,6 +492,24 @@ final class PurchaseInvoicesController
                 ->where('business_id', $businessModel->getKey())
                 ->orderBy('name_ar')
                 ->get(['id', 'name_ar', 'sku'])
+                ->all(),
+            'cashAccounts' => CashAccount::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('status', CashAccount::STATUS_ACTIVE)
+                ->orderBy('name_ar')
+                ->get(['id', 'name_ar', 'type'])
+                ->all(),
+            'paymentMethods' => PaymentMethod::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get(['id', 'name_ar', 'code', 'requires_reference'])
+                ->map(fn (PaymentMethod $method): array => [
+                    'id' => (int) $method->getKey(),
+                    'name' => $method->name_ar,
+                    'code' => $method->code,
+                    'requires_reference' => $method->requires_reference,
+                ])
                 ->all(),
             'productUnits' => $this->productUnits($businessModel->getKey()),
             'productVariants' => ProductVariant::query()

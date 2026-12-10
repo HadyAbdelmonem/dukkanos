@@ -60,8 +60,13 @@ final class StoreSalesInvoiceRequest extends FormRequest
             // partial) — the split's destination
             // is required then.
             'submit_action' => ['nullable', 'string', Rule::in(['draft', 'post'])],
-            'cash_account_id' => ['nullable', 'integer', 'exists:cash_accounts,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
-            'payment_method_id' => ['nullable', 'integer', 'exists:payment_methods,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
+            'cash_account_id' => ['nullable', 'integer', 'exists:cash_accounts,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && empty($this->input('splits')) && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
+            'payment_method_id' => ['nullable', 'integer', 'exists:payment_methods,id', Rule::requiredIf(fn (): bool => $this->input('submit_action') === 'post' && empty($this->input('splits')) && in_array($this->input('payment_type', SalesInvoice::PAYMENT_CASH), [SalesInvoice::PAYMENT_CASH, SalesInvoice::PAYMENT_PARTIAL], true))],
+            'splits' => ['nullable', 'array'],
+            'splits.*.payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
+            'splits.*.cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
+            'splits.*.amount' => ['required', 'numeric', 'gt:0'],
+            'splits.*.external_reference' => ['nullable', 'string', 'max:128'],
             'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
             'invoice_adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0', 'max:999999999', 'required_with:invoice_discount_type', 'prohibits:invoice_discount_percent,invoice_discount_amount'],

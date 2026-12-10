@@ -440,4 +440,13 @@ return [
     'quotation_gross_total' => 'إجمالي عرض الأسعار',
     'quotation_net_total' => 'صافي عرض الأسعار',
     'delete_line_confirm_quotation' => 'حذف هذا السطر من عرض الأسعار؟',
+    'splits_sum_mismatch' => 'مجموع الدفعات لا يساوي المبلغ المدفوع.',
+    'splits_over_total' => 'مجموع الدفعات أكبر من إجمالي الفاتورة.',
+    'add_payment_split' => 'إضافة دفعة',
+    'payment_splits' => 'دفعات الفاتورة',
+    'split_amount' => 'مبلغ الدفعة',
+    'remaining_after_splits' => 'المتبقي بعد الدفعات',
+    'fully_paid' => 'الفاتورة مدفوعة بالكامل',
+    'delete_split' => 'حذف الدفعة',
+    'operation_reference' => 'رقم العملية/المرجع',
 ];

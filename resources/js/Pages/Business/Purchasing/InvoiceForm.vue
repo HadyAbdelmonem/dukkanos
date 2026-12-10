@@ -6,6 +6,7 @@ import { trans } from "laravel-vue-i18n";
 import { Pencil, Search, Trash2 } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
+import PaymentSplitEntry from "../../../Components/PaymentSplitEntry.vue";
 import { money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
 
 // Purchase invoice form (Batch B): the sales
@@ -19,8 +20,9 @@ import { money, quantity as qtyText } from "../../../Components/Sales/salesForma
 // and the إجمالي/صافي bars. Supplier combobox + quick-add, available
 // qty, variant picker, supplier invoice number/date/
 // due date and the server pricing preview are kept.
-// There is no payment panel: payment is registered
-// separately on the posted invoice, as before.
+// Split payments to the supplier can be entered
+// here and settle on post; otherwise payment is
+// registered separately on the posted invoice.
 type DiscountType = "percent" | "amount";
 type AdjustmentDirection = "discount" | "addition";
 
@@ -114,6 +116,14 @@ const props = defineProps<{
         due_date: string | null;
         is_tax_inclusive: boolean;
         notes: string | null;
+        payment_splits?:
+            | {
+                  payment_method_id: number;
+                  cash_account_id: number;
+                  amount: string;
+                  external_reference?: string | null;
+              }[]
+            | null;
         lines: StoredLine[];
     } | null;
     currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
@@ -130,6 +140,8 @@ const props = defineProps<{
         conversion_factor: string;
     }[];
     productVariants: { id: number; product_id: number; name: string; sku: string | null }[];
+    cashAccounts?: { id: number; name_ar: string; type?: string }[];
+    paymentMethods?: { id: number; name: string; code?: string; requires_reference?: boolean }[];
 }>();
 
 let uid = 0;
@@ -219,6 +231,12 @@ const form = useForm({
     notes: props.invoice?.notes ?? "",
     // Committed table rows only; the entry row
     // above the table is separate state.
+    splits: (props.invoice?.payment_splits ?? []).map((split) => ({
+        payment_method_id: split.payment_method_id,
+        cash_account_id: split.cash_account_id,
+        amount: trimDecimal(split.amount),
+        external_reference: split.external_reference ?? "",
+    })),
     lines: (props.invoice !== null ? props.invoice.lines.map(storedLine) : []) as LineInput[],
 });
 
@@ -253,6 +271,7 @@ form.transform((data) => ({
     due_date: data.due_date === "" ? null : data.due_date,
     is_tax_inclusive: data.is_tax_inclusive,
     notes: data.notes,
+    splits: data.splits,
     lines: data.lines.map(linePayload),
 }));
 
@@ -765,6 +784,10 @@ const clientTotal = computed(() => {
 const grandTotal = computed(() =>
     preview.value !== null ? Number(preview.value.total) : clientTotal.value,
 );
+const splitsTotal = computed(() =>
+    form.splits.reduce((sum, split) => sum + Number(split.amount || 0), 0),
+);
+const splitsRemaining = computed(() => grandTotal.value - splitsTotal.value);
 
 // --- Submit --------------------------------------------------------
 function submit(postAfter = false): void {
@@ -1643,6 +1666,19 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                     <p v-if="previewError" class="mt-2 text-sm text-red-700" role="alert">
                         {{ previewError }}
                     </p>
+                </section>
+
+                <!-- Split payment to supplier -->
+                <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                    <h2 class="mb-3 text-base font-bold">{{ $t("sales.payment_splits") }}</h2>
+                    <PaymentSplitEntry
+                        :splits="form.splits"
+                        :remaining="splitsRemaining"
+                        :payment-methods="props.paymentMethods ?? []"
+                        :cash-accounts="props.cashAccounts ?? []"
+                        :error="fieldError('splits') ?? null"
+                        @update:splits="form.splits = $event"
+                    />
                 </section>
 
                 <!-- Totals + notes -->

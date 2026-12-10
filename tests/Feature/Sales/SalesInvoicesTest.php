@@ -1326,3 +1326,84 @@ it('previews additions consistently with the saved invoice', function () {
         ->and($response->json('invoice_discount_total'))->toBe('-5.0000')
         ->and($response->json('lines.0.adjustment_direction'))->toBe('addition');
 });
+
+it('posts a sales invoice paid by split payments and round-trips draft splits', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $cashMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->firstOrFail();
+    $instapayMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'instapay')->firstOrFail();
+    $cashbox = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->firstOrFail();
+    $instapay = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_INSTAPAY)->firstOrFail();
+
+    $payload = [
+        'customer_id' => $customer->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'payment_type' => 'partial',
+        'paid_amount' => '2000',
+        'is_tax_inclusive' => true,
+        'splits' => [
+            ['payment_method_id' => $cashMethod->getKey(), 'cash_account_id' => $cashbox->getKey(), 'amount' => '1000'],
+            ['payment_method_id' => $instapayMethod->getKey(), 'cash_account_id' => $instapay->getKey(), 'amount' => '1000', 'external_reference' => 'IP-123'],
+        ],
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '2',
+            'unit_price_override' => '1000',
+            'is_tax_inclusive' => true,
+        ]],
+    ];
+
+    // Draft first: splits round-trip on the stored draft.
+    postJson("/businesses/{$business->getKey()}/sales/invoices", $payload)->assertCreated();
+    $draft = SalesInvoice::query()->latest('id')->firstOrFail();
+    expect($draft->payment_type)->toBe('cash')
+        ->and($draft->payment_splits)->toHaveCount(2)
+        ->and($draft->payment_splits[1]['external_reference'])->toBe('IP-123');
+
+    // Edit keeps splits, then post records ONE payment with 2 splits.
+    putJson("/businesses/{$business->getKey()}/sales/invoices/{$draft->getKey()}", $payload)->assertOk();
+    post("/businesses/{$business->getKey()}/sales/invoices/{$draft->getKey()}/post", [
+        'idempotency_key' => 'split-post-1',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $payment = Payment::query()->where('business_id', $business->getKey())->firstOrFail();
+    expect($payment->splits)->toHaveCount(2)
+        ->and($payment->total_amount)->toBe('2000.0000')
+        ->and($draft->fresh()->outstandingAmount())->toBe('0.0000');
+});
+
+it('refuses split payments whose sum mismatches or account is foreign or reference missing', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $instapayMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'instapay')->firstOrFail();
+    $instapay = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_INSTAPAY)->firstOrFail();
+    $foreign = CashAccount::factory()->create(['type' => CashAccount::TYPE_INSTAPAY]);
+
+    $base = [
+        'customer_id' => $customer->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'is_tax_inclusive' => true,
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '1',
+            'unit_price_override' => '200',
+            'is_tax_inclusive' => true,
+        ]],
+    ];
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", array_merge($base, [
+        'paid_amount' => '200',
+        'splits' => [['payment_method_id' => $instapayMethod->getKey(), 'cash_account_id' => $instapay->getKey(), 'amount' => '100', 'external_reference' => 'IP-1']],
+    ]))->assertStatus(422)->assertJsonValidationErrors('splits');
+
+    postJson("/businesses/{$business->getKey()}/sales/invoices", array_merge($base, [
+        'splits' => [['payment_method_id' => $instapayMethod->getKey(), 'cash_account_id' => $foreign->getKey(), 'amount' => '100', 'external_reference' => 'IP-1']],
+    ]))->assertStatus(422)->assertJsonValidationErrors('splits');
+
+    // InstaPay requires a reference: posting without one
+    // errors on the reference field itself.
+    postJson("/businesses/{$business->getKey()}/sales/invoices", array_merge($base, [
+        'submit_action' => 'post',
+        'splits' => [['payment_method_id' => $instapayMethod->getKey(), 'cash_account_id' => $instapay->getKey(), 'amount' => '200']],
+    ]))->assertStatus(422)->assertJsonValidationErrors('splits.0.external_reference');
+});

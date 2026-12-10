@@ -932,6 +932,10 @@ function confirmCheckout(): void {
     );
 }
 
+function methodRequiresReference(id: number): boolean {
+    return props.paymentMethods.find((item) => item.id === id)?.requires_reference === true;
+}
+
 function methodName(id: number): string {
     return props.paymentMethods.find((item) => item.id === id)?.name_ar ?? "";
 }
@@ -1638,10 +1642,14 @@ onUnmounted(() => {
                                 />
                             </label>
                             <label class="flex flex-col gap-1 text-sm">
-                                {{ $t("sales.reference") }}
+                                {{ $t("sales.operation_reference")
+                                }}<span v-if="methodRequiresReference(split.payment_method_id)">
+                                    *</span
+                                >
                                 <input
                                     v-model="split.external_reference"
                                     type="text"
+                                    :required="methodRequiresReference(split.payment_method_id)"
                                     class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
                             </label>

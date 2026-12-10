@@ -620,9 +620,19 @@ final class SalesInvoicesController
         // a partial one its stored amount, a
         // credit one nothing — the credit
         // created is the total minus this.
-        app(PostSalesInvoiceAction::class)(
-            $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(), $request->validated('approval'), $invoiceModel->payingNow(),
-        );
+        if (! empty($invoiceModel->payment_splits)) {
+            app(CheckoutSaleAction::class)(
+                $businessModel, $invoiceModel, [
+                    'idempotency_key' => $request->validated('idempotency_key'),
+                    'splits' => $invoiceModel->payment_splits,
+                    'approval' => $request->validated('approval'),
+                ], $request->user(),
+            );
+        } else {
+            app(PostSalesInvoiceAction::class)(
+                $businessModel, $invoiceModel, $request->validated('idempotency_key'), $request->user(), $request->validated('approval'), $invoiceModel->payingNow(),
+            );
+        }
 
         return redirect()
             ->route('businesses.sales.invoices.show', [
@@ -725,7 +735,7 @@ final class SalesInvoicesController
             app(CheckoutSaleAction::class)(
                 $businessModel, $fresh, [
                     'idempotency_key' => (string) Str::uuid(),
-                    'splits' => [[
+                    'splits' => ! empty($fresh->payment_splits) ? $fresh->payment_splits : [[
                         'payment_method_id' => (int) $validated['payment_method_id'],
                         'cash_account_id' => (int) $validated['cash_account_id'],
                         'amount' => $amount,
@@ -768,16 +778,18 @@ final class SalesInvoicesController
                 ->where('business_id', $businessId)
                 ->where('status', CashAccount::STATUS_ACTIVE)
                 ->orderBy('name_ar')
-                ->get(['id', 'name_ar'])
+                ->get(['id', 'name_ar', 'type'])
                 ->all(),
             'paymentMethods' => PaymentMethod::query()
                 ->where('business_id', $businessId)
                 ->where('is_active', true)
                 ->orderBy('code')
-                ->get(['id', 'name_ar'])
+                ->get(['id', 'name_ar', 'code', 'requires_reference'])
                 ->map(fn (PaymentMethod $method): array => [
                     'id' => (int) $method->getKey(),
                     'name' => $method->name_ar,
+                    'code' => $method->code,
+                    'requires_reference' => $method->requires_reference,
                 ])
                 ->all(),
             'products' => Product::query()

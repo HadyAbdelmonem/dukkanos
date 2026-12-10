@@ -71,6 +71,10 @@ interface SplitRow {
 // document gets an allocation row; the
 // prefilled one defaults to its full
 // outstanding amount.
+function methodRequiresReference(id: number | ""): boolean {
+    return props.methods.find((item) => item.id === id)?.requires_reference === true;
+}
+
 const form = useForm({
     payment_type: props.prefill.payment_type,
     party_type: props.prefill.party_type ?? "",
@@ -407,11 +411,15 @@ function submit(): void {
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700">
-                                    {{ $t("sales.reference") }}
+                                    {{ $t("sales.operation_reference")
+                                    }}<span v-if="methodRequiresReference(split.payment_method_id)">
+                                        *</span
+                                    >
                                 </label>
                                 <input
                                     v-model="split.external_reference"
                                     type="text"
+                                    :required="methodRequiresReference(split.payment_method_id)"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
                                 <FieldError

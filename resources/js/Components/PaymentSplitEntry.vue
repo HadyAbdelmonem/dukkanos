@@ -1,0 +1,212 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { trans } from "laravel-vue-i18n";
+
+export interface PaymentSplit {
+    payment_method_id: number;
+    cash_account_id: number;
+    amount: string;
+    external_reference: string;
+}
+
+const props = defineProps<{
+    splits: PaymentSplit[];
+    remaining: number;
+    paymentMethods: { id: number; name: string; code?: string; requires_reference?: boolean }[];
+    cashAccounts: { id: number; name_ar: string; type?: string }[];
+    error?: string | null;
+}>();
+
+const emit = defineEmits<{ "update:splits": [splits: PaymentSplit[]] }>();
+
+const entry = ref({
+    payment_method_id: props.paymentMethods[0]?.id ?? (null as number | null),
+    cash_account_id: props.cashAccounts[0]?.id ?? (null as number | null),
+    amount: "",
+    external_reference: "",
+});
+const entryError = ref<string | null>(null);
+
+const selectedMethod = computed(
+    () =>
+        props.paymentMethods.find((method) => method.id === entry.value.payment_method_id) ?? null,
+);
+const entryAmount = computed(() =>
+    entry.value.amount === "" ? Math.max(0, props.remaining) : Number(entry.value.amount || 0),
+);
+
+function money(value: string | number): string {
+    return Number(value || 0).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
+function pickMethod(method: { id: number; code?: string }): void {
+    entry.value.payment_method_id = method.id;
+    const typeByCode: Record<string, string> = {
+        cash: "cashbox",
+        instapay: "instapay",
+        vodafone_cash: "vodafone_cash",
+        bank: "bank",
+        bank_transfer: "bank",
+        wallet: "wallet",
+        card: "card_clearing",
+    };
+    const wanted = method.code !== undefined ? typeByCode[method.code] : undefined;
+    const account = props.cashAccounts.find((item) => item.type === wanted);
+    if (account !== undefined) {
+        entry.value.cash_account_id = account.id;
+    }
+}
+
+function addSplit(): void {
+    if (
+        entry.value.payment_method_id === null ||
+        entry.value.cash_account_id === null ||
+        entryAmount.value <= 0
+    ) {
+        return;
+    }
+    if (selectedMethod.value?.requires_reference && entry.value.external_reference.trim() === "") {
+        entryError.value = trans("payments.reference_required");
+        return;
+    }
+    entryError.value = null;
+    emit("update:splits", [
+        ...props.splits,
+        {
+            payment_method_id: entry.value.payment_method_id,
+            cash_account_id: entry.value.cash_account_id,
+            amount: String(entryAmount.value),
+            external_reference: entry.value.external_reference.trim(),
+        },
+    ]);
+    entry.value.amount = "";
+    entry.value.external_reference = "";
+}
+
+function removeSplit(index: number): void {
+    emit(
+        "update:splits",
+        props.splits.filter((_, i) => i !== index),
+    );
+}
+
+function methodName(id: number): string {
+    return props.paymentMethods.find((method) => method.id === id)?.name ?? "";
+}
+
+function accountName(id: number): string {
+    return props.cashAccounts.find((account) => account.id === id)?.name_ar ?? "";
+}
+</script>
+
+<template>
+    <div>
+        <div class="flex flex-wrap gap-2" role="group">
+            <button
+                v-for="method in props.paymentMethods"
+                :key="method.id"
+                type="button"
+                class="rounded-lg border px-3 py-2 text-sm font-medium"
+                :class="
+                    entry.payment_method_id === method.id
+                        ? 'border-[#1b7fb8] bg-[#1b7fb8] text-white'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                "
+                @click="pickMethod(method)"
+            >
+                {{ method.name }}
+            </button>
+        </div>
+        <div class="mt-3 grid gap-3 sm:grid-cols-3">
+            <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">
+                {{ $t("sales.cash_account") }}
+                <select
+                    v-model="entry.cash_account_id"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                    <option
+                        v-for="account in props.cashAccounts"
+                        :key="account.id"
+                        :value="account.id"
+                    >
+                        {{ account.name_ar }}
+                    </option>
+                </select>
+            </label>
+            <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">
+                {{ $t("sales.split_amount") }}
+                <input
+                    v-model="entry.amount"
+                    type="text"
+                    inputmode="decimal"
+                    :placeholder="money(Math.max(0, props.remaining))"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    @keydown.enter.prevent="addSplit"
+                />
+            </label>
+            <label
+                v-if="selectedMethod?.requires_reference"
+                class="flex flex-col gap-1 text-sm font-medium text-slate-700"
+            >
+                {{ $t("sales.operation_reference") }} *
+                <input
+                    v-model="entry.external_reference"
+                    type="text"
+                    required
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    @keydown.enter.prevent="addSplit"
+                />
+            </label>
+            <div class="flex items-end">
+                <button
+                    type="button"
+                    class="w-full rounded-lg bg-[#1b7fb8] px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+                    :disabled="props.remaining <= 0 || entryAmount <= 0"
+                    @click="addSplit"
+                >
+                    {{ $t("sales.add_payment_split") }}
+                </button>
+            </div>
+        </div>
+        <p v-if="entryError" class="mt-1 text-sm text-red-700">{{ entryError }}</p>
+        <ul v-if="props.splits.length > 0" class="mt-3 flex flex-col gap-1.5">
+            <li
+                v-for="(split, index) in props.splits"
+                :key="index"
+                class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"
+            >
+                <span>
+                    {{ methodName(split.payment_method_id) }} ·
+                    {{ accountName(split.cash_account_id) }}
+                    <template v-if="split.external_reference">
+                        · {{ split.external_reference }}
+                    </template>
+                </span>
+                <span class="flex items-center gap-3">
+                    <strong>{{ money(split.amount) }}</strong>
+                    <button
+                        type="button"
+                        class="text-red-700"
+                        :aria-label="$t('sales.delete_split')"
+                        @click="removeSplit(index)"
+                    >
+                        ✕
+                    </button>
+                </span>
+            </li>
+        </ul>
+        <p
+            class="mt-2 text-sm font-semibold"
+            :class="props.remaining > 0 ? 'text-red-700' : 'text-emerald-700'"
+        >
+            <template v-if="props.remaining > 0">
+                {{ $t("sales.remaining_after_splits") }}: {{ money(props.remaining) }}
+            </template>
+            <template v-else>{{ $t("sales.fully_paid") }}</template>
+        </p>
+        <p v-if="props.error" class="mt-1 text-sm text-red-700">{{ props.error }}</p>
+    </div>
+</template>
