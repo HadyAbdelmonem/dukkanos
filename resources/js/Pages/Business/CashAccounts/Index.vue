@@ -2,7 +2,11 @@
 import { router } from "@inertiajs/vue3";
 import { reactive, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
+import { usePage } from "@inertiajs/vue3";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+
+const locale = (usePage().props.locale as string) ?? "ar";
 
 // Cash accounts center (F2.9, E2.6; overview F9.1). The server
 // sends only the accounts this user may view, and money columns
@@ -228,7 +232,11 @@ watch(
                         </div>
                         <p class="text-sm font-medium text-slate-900">
                             <span v-if="account.expected_balance !== null">
-                                {{ account.expected_balance }} {{ account.currency }}
+                                {{
+                                    account.expected_balance === null
+                                        ? "—"
+                                        : money(account.expected_balance, account.currency, locale)
+                                }}
                             </span>
                             <span v-else class="text-slate-400">—</span>
                         </p>
@@ -240,7 +248,15 @@ watch(
                             </dt>
                             <dd class="font-medium text-slate-900">
                                 <span v-if="account.opening_balance !== null">
-                                    {{ account.opening_balance }} {{ account.currency }}
+                                    {{
+                                        account.opening_balance === null
+                                            ? "—"
+                                            : money(
+                                                  account.opening_balance,
+                                                  account.currency,
+                                                  locale,
+                                              )
+                                    }}
                                 </span>
                                 <span v-else class="text-slate-400">—</span>
                             </dd>
@@ -294,8 +310,8 @@ watch(
             >
                 <span>{{ $t("cash_accounts.totals") }} ({{ props.totals.currency }})</span>
                 <span>
-                    {{ $t("cash_accounts.expected_balance") }}: {{ props.totals.expected_balance }}
-                    {{ props.totals.currency }}
+                    {{ $t("cash_accounts.expected_balance") }}:
+                    {{ money(props.totals.expected_balance, props.totals.currency, locale) }}
                 </span>
             </div>
 

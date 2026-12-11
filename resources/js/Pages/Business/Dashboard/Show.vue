@@ -294,11 +294,14 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.gross_profit") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.gross_profit.profit }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.gross_profit.profit, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">
                         {{ $t("dashboard.net_revenue") }}:
-                        {{ props.dashboard.gross_profit.net_revenue }} · {{ $t("dashboard.cost") }}:
-                        {{ props.dashboard.gross_profit.cost }}
+                        {{ money(props.dashboard.gross_profit.net_revenue, "EGP", locale) }} ·
+                        {{ $t("dashboard.cost") }}:
+                        {{ money(props.dashboard.gross_profit.cost, "EGP", locale) }}
                         <span v-if="props.dashboard.gross_profit.margin_percent !== null">
                             · {{ $t("dashboard.margin_percent") }}:
                             {{ props.dashboard.gross_profit.margin_percent }}%
@@ -310,7 +313,9 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.due_cheques") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.due_cheques.total }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.due_cheques.total, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">
                         {{ $t("dashboard.count") }}: {{ props.dashboard.due_cheques.count }}
                         <span
@@ -319,7 +324,7 @@ const varianceClass = (variance: string): string =>
                         >
                             · {{ $t("dashboard.overdue") }}:
                             {{ props.dashboard.due_cheques.overdue_count }} ({{
-                                props.dashboard.due_cheques.overdue_total
+                                money(props.dashboard.due_cheques.overdue_total, "EGP", locale)
                             }})
                         </span>
                     </div>
@@ -329,7 +334,7 @@ const varianceClass = (variance: string): string =>
                         {{ $t("dashboard.unapplied_credits") }}
                     </div>
                     <div class="text-lg font-bold">
-                        {{ props.dashboard.unapplied_credits.total }}
+                        {{ money(props.dashboard.unapplied_credits.total, "EGP", locale) }}
                     </div>
                     <div class="text-xs text-slate-500">
                         {{ $t("dashboard.count") }}: {{ props.dashboard.unapplied_credits.count }}
@@ -367,7 +372,11 @@ const varianceClass = (variance: string): string =>
                                 <td class="px-4 py-2">{{ account.type }}</td>
                                 <td class="px-4 py-2">{{ account.currency }}</td>
                                 <td class="px-4 py-2">
-                                    {{ account.balance ?? $t("dashboard.not_visible") }}
+                                    {{
+                                        account.balance === null
+                                            ? $t("dashboard.not_visible")
+                                            : money(account.balance, account.currency, locale)
+                                    }}
                                 </td>
                             </tr>
                         </tbody>
@@ -375,7 +384,7 @@ const varianceClass = (variance: string): string =>
                 </div>
                 <p v-if="props.dashboard.accounts.combined_total !== null" class="mt-1 text-sm">
                     {{ $t("dashboard.combined_total") }}:
-                    {{ props.dashboard.accounts.combined_total }}
+                    {{ money(props.dashboard.accounts.combined_total, "EGP", locale) }}
                     {{ props.dashboard.accounts.combined_currency }}
                 </p>
             </section>
@@ -403,7 +412,7 @@ const varianceClass = (variance: string): string =>
                                 class="border-b border-slate-100 last:border-0"
                             >
                                 <td class="px-4 py-2">{{ day.date }}</td>
-                                <td class="px-4 py-2">{{ day.net_sales }}</td>
+                                <td class="px-4 py-2">{{ money(day.net_sales, "EGP", locale) }}</td>
                                 <td class="px-4 py-2">{{ day.invoice_count }}</td>
                             </tr>
                         </tbody>
@@ -431,7 +440,7 @@ const varianceClass = (variance: string): string =>
                                 class="border-b border-slate-100 last:border-0"
                             >
                                 <td class="px-4 py-2">{{ method.name_ar }}</td>
-                                <td class="px-4 py-2">{{ method.total }}</td>
+                                <td class="px-4 py-2">{{ money(method.total, "EGP", locale) }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -464,17 +473,19 @@ const varianceClass = (variance: string): string =>
                                 class="border-b border-slate-100 last:border-0"
                             >
                                 <td class="px-4 py-2">{{ flow.name_ar }}</td>
-                                <td class="px-4 py-2">{{ flow.inflows }}</td>
-                                <td class="px-4 py-2">{{ flow.outflows }}</td>
-                                <td class="px-4 py-2">{{ flow.net }}</td>
+                                <td class="px-4 py-2">{{ money(flow.inflows, "EGP", locale) }}</td>
+                                <td class="px-4 py-2">{{ money(flow.outflows, "EGP", locale) }}</td>
+                                <td class="px-4 py-2">{{ money(flow.net, "EGP", locale) }}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("dashboard.transfers_note") }}</p>
                 <p class="text-sm">
-                    {{ $t("dashboard.transfers_in") }}: {{ props.dashboard.transfers.in }} ·
-                    {{ $t("dashboard.transfers_out") }}: {{ props.dashboard.transfers.out }}
+                    {{ $t("dashboard.transfers_in") }}:
+                    {{ money(props.dashboard.transfers.in, "EGP", locale) }} ·
+                    {{ $t("dashboard.transfers_out") }}:
+                    {{ money(props.dashboard.transfers.out, "EGP", locale) }}
                 </p>
             </section>
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -502,7 +513,9 @@ const varianceClass = (variance: string): string =>
                             >
                                 <td class="px-4 py-2">{{ product.name_ar }}</td>
                                 <td class="px-4 py-2">{{ product.quantity }}</td>
-                                <td class="px-4 py-2">{{ product.revenue }}</td>
+                                <td class="px-4 py-2">
+                                    {{ money(product.revenue, "EGP", locale) }}
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -529,7 +542,7 @@ const varianceClass = (variance: string): string =>
                                 class="border-b border-slate-100 last:border-0"
                             >
                                 <td class="px-4 py-2">{{ row.name_ar }}</td>
-                                <td class="px-4 py-2">{{ row.revenue }}</td>
+                                <td class="px-4 py-2">{{ money(row.revenue, "EGP", locale) }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -562,9 +575,11 @@ const varianceClass = (variance: string): string =>
                                 class="border-b border-slate-100 last:border-0"
                             >
                                 <td class="px-4 py-2">{{ row.name_ar }}</td>
-                                <td class="px-4 py-2">{{ row.net_sales }}</td>
-                                <td class="px-4 py-2">{{ row.collections }}</td>
-                                <td class="px-4 py-2">{{ row.expenses }}</td>
+                                <td class="px-4 py-2">{{ money(row.net_sales, "EGP", locale) }}</td>
+                                <td class="px-4 py-2">
+                                    {{ money(row.collections, "EGP", locale) }}
+                                </td>
+                                <td class="px-4 py-2">{{ money(row.expenses, "EGP", locale) }}</td>
                             </tr>
                         </tbody>
                     </table>

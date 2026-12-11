@@ -2,8 +2,12 @@
 import { Link, router, useForm } from "@inertiajs/vue3";
 import { reactive, ref, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
 import Pagination from "../../../Components/Pagination.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import { usePage } from "@inertiajs/vue3";
+
+const locale = (usePage().props.locale as string) ?? "ar";
 
 // Customers list (F5.1): search + group/status
 // filters, paginated.
@@ -292,13 +296,16 @@ function applyBulk(): void {
                         {{ $t("parties.customer_blocked") }}
                     </span>
                     <span class="text-slate-600">
-                        {{ $t("parties.current_balance") }}: {{ customer.balance }}
+                        {{ $t("parties.current_balance") }}:
+                        {{ money(customer.balance, "EGP", locale) }}
                     </span>
                     <span class="text-slate-600">
-                        {{ $t("parties.customer_credit_limit") }}: {{ customer.credit_limit }}
+                        {{ $t("parties.customer_credit_limit") }}:
+                        {{ money(customer.credit_limit, "EGP", locale) }}
                     </span>
                     <span class="text-slate-600">
-                        {{ $t("parties.overdue_amount") }}: {{ customer.overdue }}
+                        {{ $t("parties.overdue_amount") }}:
+                        {{ money(customer.overdue, "EGP", locale) }}
                     </span>
                     <span v-if="customer.is_walk_in" class="text-slate-500">
                         ({{ $t("parties.walk_in_customer") }})

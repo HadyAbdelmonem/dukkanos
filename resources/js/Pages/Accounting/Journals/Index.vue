@@ -2,7 +2,10 @@
 import { Link, router, usePage } from "@inertiajs/vue3";
 import { computed, reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
 import Pagination from "../../../Components/Pagination.vue";
+
+const locale = (usePage().props.locale as string) ?? "ar";
 
 // Journal viewer (F4.7): filtered, paginated
 // list of entries with their totals.
@@ -223,8 +226,10 @@ function applyFilters(): void {
                     <span class="text-slate-500">
                         — {{ sourceLabel(entry.source_type) }} — {{ entry.period }} —
                         {{ entry.posted_at }} — {{ entry.currency }} —
-                        {{ $t("accounting.journal_total_debit") }} {{ entry.debit_total }} /
-                        {{ $t("accounting.journal_total_credit") }} {{ entry.credit_total }}
+                        {{ $t("accounting.journal_total_debit") }}
+                        {{ money(entry.debit_total, "EGP", locale) }} /
+                        {{ $t("accounting.journal_total_credit") }}
+                        {{ money(entry.credit_total, "EGP", locale) }}
                     </span>
                 </li>
             </ul>

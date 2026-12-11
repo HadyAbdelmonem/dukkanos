@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
+import { usePage } from "@inertiajs/vue3";
 import ListFilters from "../../../Components/ListFilters.vue";
 import Pagination from "../../../Components/Pagination.vue";
+
+const locale = (usePage().props.locale as string) ?? "ar";
 
 // Purchase invoices index (F7.1): supplier
 // and status filters, paginated list. The
@@ -124,8 +128,12 @@ const props = defineProps<{
                                 </span>
                             </td>
                             <td class="px-4 py-2">{{ invoice.created_at }}</td>
-                            <td class="px-4 py-2">{{ invoice.total_amount }}</td>
-                            <td class="px-4 py-2">{{ invoice.outstanding_amount }}</td>
+                            <td class="px-4 py-2">
+                                {{ money(invoice.total_amount, "EGP", locale) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                {{ money(invoice.outstanding_amount, "EGP", locale) }}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
