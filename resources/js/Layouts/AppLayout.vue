@@ -446,6 +446,14 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
                 item("parties/suppliers", "parties.suppliers", "parties.manage"),
                 item("parties/customer/aging", "business.nav_customer_aging", "parties.manage"),
                 item("parties/supplier/aging", "business.nav_supplier_aging", "parties.manage"),
+            ],
+        },
+        {
+            // HR is its own top-level group (owner, Dec 2026): a big
+            // section with the four screens underneath, like the
+            // customers group, instead of sitting inside it.
+            title: "business.nav_hr",
+            items: [
                 item("hr/employees", "hr.title", "parties.manage"),
                 item("hr/attendance", "hr.attendance", "parties.manage"),
                 item("hr/payroll", "hr.payroll", "parties.manage"),

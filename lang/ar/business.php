@@ -53,6 +53,7 @@ return [
     'nav_finance' => 'المالية',
     'nav_inventory' => 'المخزون',
     'nav_purchasing' => 'المشتريات',
+    'nav_hr' => 'الموارد البشرية',
     'nav_parties' => 'العملاء والموردون',
     'nav_finance_treasury' => 'المالية والخزينة',
     'nav_accounting' => 'المحاسبة',

@@ -53,6 +53,7 @@ return [
     'nav_finance' => 'Finance',
     'nav_inventory' => 'Inventory',
     'nav_purchasing' => 'Purchasing',
+    'nav_hr' => 'Human resources',
     'nav_parties' => 'Customers & suppliers',
     'nav_finance_treasury' => 'Finance & treasury',
     'nav_accounting' => 'Accounting',
