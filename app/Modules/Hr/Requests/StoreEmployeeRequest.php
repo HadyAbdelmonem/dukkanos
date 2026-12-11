@@ -14,6 +14,21 @@ class StoreEmployeeRequest extends FormRequest
         return true;
     }
 
+    /**
+     * A blank money or days field means zero here, not null: the
+     * columns are NOT NULL with a default of zero, and the form sends
+     * an empty input as null. Without this, creating an employee with
+     * التأمينات left empty failed on the insert.
+     */
+    protected function prepareForValidation(): void
+    {
+        foreach (['insurance_amount', 'leave_days_per_year', 'leave_days_per_month'] as $field) {
+            if (! $this->filled($field)) {
+                $this->merge([$field => 0]);
+            }
+        }
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
