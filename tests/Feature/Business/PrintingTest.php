@@ -239,7 +239,8 @@ test('a draft invoice has no receipt, and a cancelled invoice prints as cancelle
     $draft = prtDraftInvoice($business, $product, $piece, $warehouse, $customer);
 
     get("/businesses/{$business->getKey()}/sales/invoices/{$draft->getKey()}/receipt")
-        ->assertStatus(422);
+        ->assertRedirect("/businesses/{$business->getKey()}/sales/invoices/{$draft->getKey()}")
+        ->assertSessionHas('error', __('sales.receipt_draft_refused'));
 
     $invoice = prtPostedInvoice($business, $product, $piece, $warehouse, $customer, $cashbox, $instapay);
 

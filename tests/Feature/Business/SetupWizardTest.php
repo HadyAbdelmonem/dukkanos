@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
 use function Pest\Laravel\withSession;
 
 uses(RefreshDatabase::class);
@@ -155,4 +156,47 @@ it('still allows a second business through the normal create page', function () 
 it('requires login for the wizard', function () {
     get('/setup')->assertRedirect('/login');
     get('/setup/business')->assertRedirect('/login');
+});
+
+it('rejects a malformed fiscal_year_start in the wizard settings step with a 422, never a 500 (fix prompt v3, item 2)', function () {
+    actingAs2faUser();
+
+    post('/setup/business', ['name' => 'Al-Nour Electric', 'activity_preset' => 'electrical'])
+        ->assertRedirect('/setup/settings');
+
+    // No dash and an impossible date used to blow up the unguarded
+    // explode() in the closure rule with a 500.
+    foreach (['2026', '13-45'] as $bad) {
+        $response = postJson('/setup/settings', [
+            'currency' => 'EGP',
+            'timezone' => 'Africa/Cairo',
+            'fiscal_year_start' => $bad,
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors('fiscal_year_start');
+
+        // The regex rule also fails for '2026', so the business message
+        // is one of the field errors — assert it is present.
+        expect($response->json('errors.fiscal_year_start'))
+            ->toContain(__('business.invalid_fiscal_year_start'));
+    }
+
+    // An empty string: the required rule fails and the closure never
+    // runs, so the answer is still a 422 with an Arabic message.
+    $response = postJson('/setup/settings', [
+        'currency' => 'EGP',
+        'timezone' => 'Africa/Cairo',
+        'fiscal_year_start' => '',
+    ]);
+
+    $response->assertStatus(422)->assertJsonValidationErrors('fiscal_year_start');
+
+    $message = (string) $response->json('errors.fiscal_year_start.0');
+
+    expect($message)->not->toBe('')
+        ->and(preg_match('/\p{Arabic}/u', $message))->toBe(1);
+
+    // A valid value still advances the wizard.
+    post('/setup/settings', ['currency' => 'EGP', 'timezone' => 'Africa/Cairo', 'fiscal_year_start' => '01-01'])
+        ->assertRedirect('/setup/branch');
 });

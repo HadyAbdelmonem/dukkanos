@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 
 // Create an internal transfer (F5.8). The
 // money moves at dispatch, not here.
@@ -46,6 +47,8 @@ const sameAccount = computed(
 // Explained total (Batch C): amount + fee leaves the source.
 const totalWithFee = computed(() => (Number(form.amount) || 0) + (Number(form.fee_amount) || 0));
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -54,7 +57,7 @@ function submit(): void {
         branch_id: data.branch_id === "" ? null : Number(data.branch_id),
         transfer_date: data.transfer_date === "" ? null : data.transfer_date,
         notes: data.notes === "" ? null : data.notes,
-    })).post(`/businesses/${props.business.id}/internal-transfers`);
+    })).post(`/businesses/${props.business.id}/internal-transfers`, { onError: focusFirstError });
 }
 </script>
 
@@ -66,6 +69,7 @@ function submit(): void {
             </div>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="submit"
             >
@@ -135,7 +139,6 @@ function submit(): void {
                         type="number"
                         step="0.0001"
                         min="0"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <span v-if="form.errors.amount" class="mt-1 block text-sm text-red-600">

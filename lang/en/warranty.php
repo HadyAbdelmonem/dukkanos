@@ -51,6 +51,7 @@ return [
     'search_placeholder' => 'Search by card number, serial, customer or invoice…',
     'choose_invoice' => 'Choose the invoice',
     'choose_line' => 'Choose the invoice line',
+    'select_line_first' => 'Choose an invoice line first',
     'no_claims' => 'No claims yet.',
     'claim_status' => 'Claim status',
     'filed' => 'Filed',

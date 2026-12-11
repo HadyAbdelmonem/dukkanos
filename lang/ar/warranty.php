@@ -51,6 +51,7 @@ return [
     'search_placeholder' => 'ابحث برقم البطاقة أو التسلسلي أو العميل أو الفاتورة…',
     'choose_invoice' => 'اختر الفاتورة',
     'choose_line' => 'اختر سطر الفاتورة',
+    'select_line_first' => 'اختر بند الفاتورة أولاً',
     'no_claims' => 'لا توجد مطالبات بعد.',
     'claim_status' => 'حالة المطالبة',
     'filed' => 'مسجلة',

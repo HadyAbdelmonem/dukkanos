@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 
 // Create a cash account (F5.4): identity, type, scope, opening
 // balance, reconciliation and overdraft policies, assigned users.
@@ -50,6 +51,8 @@ function toggleMember(id: number): void {
     }
 }
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -58,7 +61,7 @@ function submit(): void {
         opening_balance: data.opening_balance === "" ? null : data.opening_balance,
         opening_date: data.opening_date === "" ? null : data.opening_date,
         allowed_methods: data.allowed_methods.length === 0 ? null : data.allowed_methods,
-    })).post(`/businesses/${props.business.id}/cash-accounts`);
+    })).post(`/businesses/${props.business.id}/cash-accounts`, { onError: focusFirstError });
 }
 </script>
 
@@ -68,6 +71,7 @@ function submit(): void {
             <h1 class="text-2xl font-bold">{{ $t("cash_accounts.create_account") }}</h1>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submit"
             >
@@ -80,7 +84,6 @@ function submit(): void {
                             id="name_ar"
                             v-model="form.name_ar"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <div v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
@@ -96,7 +99,6 @@ function submit(): void {
                             id="name_en"
                             v-model="form.name_en"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <div v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
@@ -111,7 +113,6 @@ function submit(): void {
                         <select
                             id="type"
                             v-model="form.type"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option v-for="type in props.types" :key="type" :value="type">
@@ -153,7 +154,6 @@ function submit(): void {
                         <select
                             id="currency"
                             v-model="form.currency"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option

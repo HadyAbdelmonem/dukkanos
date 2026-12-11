@@ -40,6 +40,14 @@ const props = defineProps<{
         }[];
     };
     canManage: boolean;
+    // Set only when the edit page refuses a posted receipt: the
+    // Arabic explanation plus the next-step links (a purchase
+    // return, or a stock adjustment) — never a bare 403.
+    editRefused?: {
+        message: string;
+        returnUrl: string;
+        adjustmentUrl: string;
+    } | null;
 }>();
 
 const actionForm = useForm({});
@@ -81,6 +89,27 @@ const labelsUrl = computed(() => {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <div
+                v-if="props.editRefused"
+                class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-4"
+            >
+                <p class="text-base font-semibold">{{ props.editRefused.message }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <a
+                        :href="props.editRefused.returnUrl"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("purchasing.create_return") }}
+                    </a>
+                    <a
+                        :href="props.editRefused.adjustmentUrl"
+                        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("stock.adjustment") }}
+                    </a>
+                </div>
+            </div>
+
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>

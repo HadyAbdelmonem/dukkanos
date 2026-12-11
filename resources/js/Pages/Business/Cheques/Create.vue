@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 
@@ -85,6 +86,8 @@ function removeAllocation(index: number) {
     allocations.value.splice(index, 1);
 }
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit() {
     form.transform((data) => ({
         direction: data.direction,
@@ -111,7 +114,7 @@ function submit() {
             .filter((row) => row.invoice_id !== "" && row.amount !== "")
             .map((row) => ({ invoice_id: Number(row.invoice_id), amount: row.amount })),
         notes: data.notes === "" ? null : data.notes,
-    })).post(`/businesses/${props.business.id}/cheques`);
+    })).post(`/businesses/${props.business.id}/cheques`, { onError: focusFirstError });
 }
 </script>
 
@@ -123,6 +126,7 @@ function submit() {
             </div>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submit"
             >
@@ -133,7 +137,6 @@ function submit() {
                     <select
                         id="direction"
                         v-model="form.direction"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
                         <option value="received">{{ $t("cheques.received") }}</option>
@@ -176,7 +179,6 @@ function submit() {
                         id="bank_name"
                         v-model="form.bank_name"
                         type="text"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <FieldError :message="form.errors.bank_name" />
@@ -190,7 +192,6 @@ function submit() {
                         id="cheque_number"
                         v-model="form.cheque_number"
                         type="text"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </div>
@@ -205,7 +206,6 @@ function submit() {
                         type="number"
                         step="0.01"
                         min="0.01"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </div>
@@ -218,7 +218,6 @@ function submit() {
                         id="received_at"
                         v-model="form.received_at"
                         type="date"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <FieldError :message="form.errors.received_at" />
@@ -232,7 +231,6 @@ function submit() {
                         id="issued_at"
                         v-model="form.issued_at"
                         type="date"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <FieldError :message="form.errors.issued_at" />
@@ -246,7 +244,6 @@ function submit() {
                         id="due_date"
                         v-model="form.due_date"
                         type="date"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <FieldError :message="form.errors.due_date" />
@@ -262,7 +259,6 @@ function submit() {
                     <select
                         id="issued_from_account_id"
                         v-model="form.issued_from_account_id"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
                         <option value="" disabled>—</option>

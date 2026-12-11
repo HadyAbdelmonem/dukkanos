@@ -223,19 +223,36 @@ final class PaymentsController extends Controller
             [
                 'payment_type' => $data['payment_type'],
                 'party_type' => $data['party_type'] ?? null,
-                'party_id' => $data['party_id'] ?? null,
-                'branch_id' => $data['branch_id'] ?? null,
+                // Boundary cast (v3 item 6): the `integer`
+                // rule accepts numeric strings without
+                // casting, so a form-encoded "1" must become
+                // an int before it reaches a typed (?int)
+                // parameter downstream.
+                'party_id' => ($data['party_id'] ?? null) !== null ? (int) $data['party_id'] : null,
+                'branch_id' => ($data['branch_id'] ?? null) !== null ? (int) $data['branch_id'] : null,
                 'payment_date' => $data['payment_date'] ?? null,
                 'total_amount' => (string) $data['total_amount'],
                 'currency' => $data['currency'] ?? null,
                 'notes' => $data['notes'] ?? null,
-                'refunds_payment_id' => $data['refunds_payment_id'] ?? null,
+                'refunds_payment_id' => ($data['refunds_payment_id'] ?? null) !== null ? (int) $data['refunds_payment_id'] : null,
             ],
-            $data['splits'],
-            $data['allocations'],
+            array_map(fn (array $split): array => [
+                'payment_method_id' => (int) $split['payment_method_id'],
+                'cash_account_id' => (int) $split['cash_account_id'],
+                'amount' => $split['amount'],
+                'external_reference' => $split['external_reference'] ?? null,
+            ], $data['splits']),
+            array_map(fn (array $allocation): array => [
+                'allocatable_type' => $allocation['allocatable_type'],
+                'allocatable_id' => is_numeric($allocation['allocatable_id']) ? (int) $allocation['allocatable_id'] : $allocation['allocatable_id'],
+                'allocated_amount' => $allocation['allocated_amount'],
+            ], $data['allocations']),
             $data['idempotency_key'],
             $request->user(),
-            $data['withholding'] ?? null,
+            isset($data['withholding']) ? [
+                'rule_id' => isset($data['withholding']['rule_id']) ? (int) $data['withholding']['rule_id'] : null,
+                'base_amount' => $data['withholding']['base_amount'] ?? null,
+            ] : null,
         );
 
         return redirect()

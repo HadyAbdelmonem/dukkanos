@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 
@@ -56,6 +57,8 @@ const projectOptions = computed(() =>
     })),
 );
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit() {
     form.transform((data) => ({
         gl_account_id: data.gl_account_id === "" ? null : Number(data.gl_account_id),
@@ -73,7 +76,10 @@ function submit() {
                   amount: data.pay_now.amount,
               }
             : null,
-    })).post(`/businesses/${props.business.id}/expenses`, { forceFormData: true });
+    })).post(`/businesses/${props.business.id}/expenses`, {
+        forceFormData: true,
+        onError: focusFirstError,
+    });
 }
 </script>
 
@@ -85,6 +91,7 @@ function submit() {
             </div>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                 @submit.prevent="submit"
             >
@@ -162,7 +169,6 @@ function submit() {
                             type="number"
                             step="0.0001"
                             min="0"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.total_amount" class="mt-1 text-xs text-red-600">
@@ -193,7 +199,6 @@ function submit() {
                             id="incurred_at"
                             v-model="form.incurred_at"
                             type="date"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.incurred_at" class="mt-1 text-xs text-red-600">
@@ -254,7 +259,6 @@ function submit() {
                             <select
                                 id="pay_account"
                                 v-model="form.pay_now.cash_account_id"
-                                required
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             >
                                 <option value="" disabled>—</option>
@@ -281,7 +285,6 @@ function submit() {
                                 type="number"
                                 step="0.0001"
                                 min="0"
-                                required
                                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                             />
                         </div>

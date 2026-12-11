@@ -28,7 +28,15 @@ final class UpdateBusinessSettingsRequest extends FormRequest
                     return;
                 }
 
-                [$month, $day] = explode('-', $value);
+                $parts = explode('-', $value);
+
+                if (count($parts) !== 2) {
+                    $fail(trans('business.invalid_fiscal_year_start'));
+
+                    return;
+                }
+
+                [$month, $day] = $parts;
 
                 if (! checkdate((int) $month, (int) $day, 2000)) {
                     $fail(trans('business.invalid_fiscal_year_start'));

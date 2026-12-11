@@ -47,7 +47,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * payment; same key + different payload →
  * HTTP 409.
  *
- * @param  array{payment_type: string, party_type?: string|null, party_id?: int|null, branch_id?: int|null, payment_date?: string|null, total_amount: string, currency?: string, notes?: string|null, refunds_payment_id?: int|null}  $data
+ * @param  array{payment_type: string, party_type?: string|null, party_id?: int|string|null, branch_id?: int|string|null, payment_date?: string|null, total_amount: string, currency?: string, notes?: string|null, refunds_payment_id?: int|string|null}  $data
  * @param  array<int, array{payment_method_id: int, cash_account_id: int, amount: string, external_reference?: string|null}>  $splits
  * @param  array<int, array{allocatable_type: string, allocatable_id: string|int, allocated_amount: string}>  $allocations
  */
@@ -60,6 +60,16 @@ final class RecordPaymentAction extends Action
         [$business, $data, $splits, $allocations, $idempotencyKey, $actor] = $args;
         $withholding = $args[6] ?? null;
         $businessId = (int) $business->getKey();
+
+        // Boundary normalisation (v3 item 6): form-encoded
+        // clients send ids as numeric strings ("1"), and the
+        // `integer` rule accepts them without casting — so the
+        // string used to reach guardParty(?int) and throw a
+        // TypeError 500. Cast every id up front (before the
+        // hash, so "1" and 1 share one idempotency hash); a
+        // non-numeric id is a validation error in Arabic,
+        // never a TypeError.
+        [$data, $splits, $allocations, $withholding] = $this->normaliseIds($data, $splits, $allocations, $withholding);
 
         $hash = self::requestHash($businessId, $data, $splits, $allocations, $withholding);
 
@@ -99,6 +109,72 @@ final class RecordPaymentAction extends Action
         }
 
         throw new HttpException(409, trans('payments.idempotency_conflict'));
+    }
+
+    /**
+     * Cast every id that reaches a typed (?int) parameter.
+     * Numeric strings become ints; a non-numeric id is a
+     * validation error (Arabic), never a TypeError 500.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $splits
+     * @param  array<int, array<string, mixed>>  $allocations
+     * @param  array<string, mixed>|null  $withholding
+     * @return array{0: array<string, mixed>, 1: array<int, array<string, mixed>>, 2: array<int, array<string, mixed>>, 3: array<string, mixed>|null}
+     */
+    private function normaliseIds(array $data, array $splits, array $allocations, ?array $withholding): array
+    {
+        $data['party_id'] = $this->intId($data['party_id'] ?? null, 'party_id', trans('payments.party'));
+        $data['branch_id'] = $this->intId($data['branch_id'] ?? null, 'branch_id', trans('payments.branch'));
+        $data['refunds_payment_id'] = $this->intId($data['refunds_payment_id'] ?? null, 'refunds_payment_id', trans('payments.payment'));
+
+        foreach ($splits as $index => $split) {
+            $splits[$index]['payment_method_id'] = $this->intId(
+                $split['payment_method_id'] ?? null,
+                'splits.'.$index.'.payment_method_id',
+                trans('payment_methods.method'),
+            );
+            $splits[$index]['cash_account_id'] = $this->intId(
+                $split['cash_account_id'] ?? null,
+                'splits.'.$index.'.cash_account_id',
+                trans('payments.account'),
+            );
+        }
+
+        foreach ($allocations as $index => $allocation) {
+            // The registry accepts string|int; normalise numeric
+            // strings so the hash and the guards see one shape.
+            // A non-numeric id simply resolves to no document
+            // (document_unknown) — it never reaches a typed param.
+            if (isset($allocation['allocatable_id']) && is_numeric($allocation['allocatable_id'])) {
+                $allocations[$index]['allocatable_id'] = (int) $allocation['allocatable_id'];
+            }
+        }
+
+        if ($withholding !== null && isset($withholding['rule_id'])) {
+            $withholding['rule_id'] = $this->intId($withholding['rule_id'], 'withholding.rule_id', trans('withholding.rules'));
+        }
+
+        return [$data, $splits, $allocations, $withholding];
+    }
+
+    private function intId(mixed $value, string $field, string $attributeLabel): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_int($value)) {
+            return $value;
+        }
+
+        if (filter_var($value, FILTER_VALIDATE_INT) !== false) {
+            return (int) $value;
+        }
+
+        throw ValidationException::withMessages([
+            $field => trans('validation.integer', ['attribute' => $attributeLabel]),
+        ]);
     }
 
     /**

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 
 // Create a product (F3.1).
 const props = defineProps<{
@@ -32,6 +33,8 @@ const form = useForm({
     sale_price: "" as string | number,
 });
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -39,7 +42,7 @@ function submit(): void {
         default_supplier_id: data.default_supplier_id === "" ? null : data.default_supplier_id,
         base_unit_id: data.base_unit_id === "" ? null : data.base_unit_id,
         sale_price: String(data.sale_price).trim() === "" ? null : String(data.sale_price).trim(),
-    })).post(`/businesses/${props.business.id}/products`);
+    })).post(`/businesses/${props.business.id}/products`, { onError: focusFirstError });
 }
 </script>
 
@@ -51,6 +54,7 @@ function submit(): void {
             </div>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submit"
             >
@@ -63,7 +67,6 @@ function submit(): void {
                             id="name_ar"
                             v-model="form.name_ar"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
@@ -91,7 +94,6 @@ function submit(): void {
                         <select
                             id="category_id"
                             v-model="form.category_id"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option value="" disabled>
@@ -135,7 +137,6 @@ function submit(): void {
                             id="sku"
                             v-model="form.sku"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.sku" class="mt-1 text-sm text-red-600">
@@ -222,7 +223,6 @@ function submit(): void {
                         <select
                             id="base_unit_id"
                             v-model="form.base_unit_id"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         >
                             <option value="" disabled>{{ $t("catalog.base_unit") }}</option>

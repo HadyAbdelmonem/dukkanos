@@ -255,6 +255,7 @@ return [
     'print_labels' => 'Print labels',
     'receipt_foreign' => 'The purchase receipt does not belong to this business.',
     'receipt_not_draft' => 'This receipt is not a draft.',
+    'receipt_posted_cannot_edit' => 'This receipt is posted and cannot be edited. To return the quantity, create a purchase return, or create a stock adjustment to correct the quantity.',
     'receipt_exceeds_ordered' => 'The received quantity exceeds the ordered quantity.',
     'receipt_not_ordered' => 'This product was not ordered on this order.',
     'order_not_receivable' => 'This order cannot be received in its current status.',

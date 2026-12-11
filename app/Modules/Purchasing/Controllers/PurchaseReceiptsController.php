@@ -170,7 +170,41 @@ final class PurchaseReceiptsController
         Gate::authorize('update', $receiptModel);
 
         if (! $receiptModel->isDraft()) {
-            abort(403, __('purchasing.receipt_not_draft'));
+            // A posted receipt cannot be edited — but this is a
+            // business rule, not a permission failure, so it must
+            // not look like a 403: render the receipt inside the
+            // app with an Arabic explanation and the next steps
+            // (a purchase return, or a stock adjustment) instead.
+            // A user who genuinely lacks the permission never
+            // reaches here: Gate::authorize above still 403s.
+            $receiptModel->load([
+                'order:id,document_number,supplier_id',
+                'order.supplier:id,name',
+                'invoice:id,document_number',
+                'warehouse:id,name',
+                'lines.product:id,name_ar,sku',
+                'lines.variant:id,name',
+                'lines.unit:id,name_ar',
+            ]);
+
+            $returnRoute = ['business' => $businessModel->getKey()];
+
+            if ($receiptModel->invoice !== null) {
+                $returnRoute['purchase_invoice_id'] = $receiptModel->invoice->getKey();
+            }
+
+            return Inertia::render('Business/Purchasing/ReceiptShow', [
+                'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+                'receipt' => $receiptModel,
+                'canManage' => Gate::allows('update', $receiptModel),
+                'editRefused' => [
+                    'message' => __('purchasing.receipt_posted_cannot_edit'),
+                    'returnUrl' => route('businesses.purchasing.returns.create', $returnRoute),
+                    'adjustmentUrl' => route('businesses.inventory.adjustments.create', [
+                        'business' => $businessModel->getKey(),
+                    ]),
+                ],
+            ]);
         }
 
         $receiptModel->load([

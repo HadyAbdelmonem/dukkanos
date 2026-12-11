@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 
 // Create a payment method (F5.5): identity, routing, reference
 // flags, split eligibility, branch restrictions.
@@ -38,6 +39,8 @@ function toggle(list: number[] | string[], value: number | string): void {
     }
 }
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -46,7 +49,7 @@ function submit(): void {
         default_account_id: data.default_account_id === "" ? null : Number(data.default_account_id),
         branch_ids: data.branch_ids.length === 0 ? null : data.branch_ids,
         allowed_account_ids: data.allowed_account_ids.length === 0 ? [] : data.allowed_account_ids,
-    })).post(`/businesses/${props.business.id}/payment-methods`);
+    })).post(`/businesses/${props.business.id}/payment-methods`, { onError: focusFirstError });
 }
 </script>
 
@@ -58,6 +61,7 @@ function submit(): void {
             </div>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submit"
             >
@@ -70,7 +74,6 @@ function submit(): void {
                             id="code"
                             v-model="form.code"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <div v-if="form.errors.code" class="mt-1 text-sm text-red-600">
@@ -86,7 +89,6 @@ function submit(): void {
                             id="name_ar"
                             v-model="form.name_ar"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <div v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
@@ -102,7 +104,6 @@ function submit(): void {
                             id="name_en"
                             v-model="form.name_en"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <div v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">

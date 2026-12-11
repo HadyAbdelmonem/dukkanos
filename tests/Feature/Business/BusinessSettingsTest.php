@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patch;
+use function Pest\Laravel\patchJson;
 
 uses(RefreshDatabase::class);
 
@@ -101,4 +102,29 @@ it('renders the settings edit page', function () {
             ->component('Business/Settings/Edit')
             ->where('business.id', $business->getKey())
             ->where('settings.currency', 'EGP'));
+});
+
+it('rejects a malformed fiscal_year_start with a 422, never a 500 (fix prompt v3, item 2)', function () {
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
+
+    $url = "/businesses/{$business->getKey()}/settings";
+
+    // No dash, an impossible date, and an empty string used to blow up
+    // the unguarded explode() in the closure rule with a 500.
+    foreach (['2026', '13-45', ''] as $bad) {
+        $response = patchJson($url, ['fiscal_year_start' => $bad]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors('fiscal_year_start');
+
+        // The regex rule also fails for these values, so the business
+        // message is one of the field errors — assert it is present.
+        expect($response->json('errors.fiscal_year_start'))
+            ->toContain(__('business.invalid_fiscal_year_start'));
+    }
+
+    // A valid value still saves.
+    patch($url, ['fiscal_year_start' => '01-01'])->assertRedirect();
+
+    expect($business->settings()->firstOrFail()->fiscal_year_start)->toBe('01-01');
 });

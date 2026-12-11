@@ -514,7 +514,7 @@ final class SalesInvoicesController
         return 'https://wa.me/'.$phone.'?text='.rawurlencode($text);
     }
 
-    public function receipt(int $business, int $invoice): View
+    public function receipt(int $business, int $invoice): View|RedirectResponse
     {
         $businessModel = self::accessibleBusiness($business);
 
@@ -522,9 +522,16 @@ final class SalesInvoicesController
 
         Gate::authorize('view', [SalesInvoice::class, $businessModel, $invoiceModel]);
 
-        // A draft has no payments and nothing to receipt.
+        // A draft has no payments and nothing to receipt: stay
+        // inside the app (back to the invoice with an Arabic flash
+        // error) instead of the raw abort page.
         if ($invoiceModel->isDraft()) {
-            abort(422, __('sales.receipt_draft_refused'));
+            return redirect()
+                ->route('businesses.sales.invoices.show', [
+                    'business' => $businessModel->getKey(),
+                    'invoice' => $invoiceModel->getKey(),
+                ])
+                ->with('error', __('sales.receipt_draft_refused'));
         }
 
         $invoiceModel->load([

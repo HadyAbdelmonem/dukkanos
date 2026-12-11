@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 
 // Create a supplier (F5.2): scalar fields
 // plus repeatable contacts and addresses.
@@ -54,6 +55,8 @@ function removeAddress(index: number): void {
     form.addresses.splice(index, 1);
 }
 
+const { focusFirstError } = useFocusFirstError();
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -64,7 +67,7 @@ function submit(): void {
                       .split(",")
                       .map((tag) => tag.trim())
                       .filter(Boolean),
-    })).post(`/businesses/${props.business.id}/parties/suppliers`);
+    })).post(`/businesses/${props.business.id}/parties/suppliers`, { onError: focusFirstError });
 }
 </script>
 
@@ -76,6 +79,7 @@ function submit(): void {
             </div>
 
             <form
+                novalidate
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submit"
             >
@@ -88,7 +92,6 @@ function submit(): void {
                             id="name"
                             v-model="form.name"
                             type="text"
-                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.name" class="mt-1 text-sm text-red-600">
@@ -261,7 +264,6 @@ function submit(): void {
                                 <input
                                     v-model="contact.name"
                                     type="text"
-                                    required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
                                 <p
@@ -290,7 +292,6 @@ function submit(): void {
                                 <input
                                     v-model="contact.phone"
                                     type="tel"
-                                    required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
                                 <p
@@ -366,7 +367,6 @@ function submit(): void {
                                 <input
                                     v-model="address.label"
                                     type="text"
-                                    required
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 />
                                 <p
