@@ -8,7 +8,10 @@ describe("format", () => {
         expect(formatDate(instant, "en")).toContain("2026");
         expect(formatDate(instant, "ar")).not.toBe(formatDate(instant, "en"));
         expect(formatNumber(1234567, "en")).toBe("1,234,567");
-        expect(formatNumber(1234567, "ar")).not.toBe("1,234,567");
+        // Owner's instruction (Dec 2026): every number is written with
+        // Western digits in both languages, so the Arabic locale keeps
+        // its date format but its figures match the English ones.
+        expect(formatNumber(1234567, "ar")).toBe("1,234,567");
     });
 
     it("formats EGP money from a decimal string in both locales", () => {
@@ -16,7 +19,7 @@ describe("format", () => {
         expect(en).toContain("1,250.50");
 
         const ar = formatMoney("1250.50", "EGP", "ar");
-        expect(ar).not.toBe(en);
+        expect(ar).toContain("1,250.50");
     });
 
     it("money() renders two decimals for EGP, never four", () => {

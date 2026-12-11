@@ -1,18 +1,118 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
-import { computed, ref, watch } from "vue";
-import { ChevronDown, Globe, LogOut, Menu } from "lucide-vue-next";
+import { computed, ref, watch, type Component } from "vue";
+import {
+    ArrowLeftRight,
+    ArrowRightLeft,
+    BadgeDollarSign,
+    Banknote,
+    BarChart3,
+    Barcode,
+    BellPlus,
+    BellRing,
+    Bookmark,
+    BookOpen,
+    Briefcase,
+    Building2,
+    Cable,
+    CalendarClock,
+    CalendarRange,
+    CheckCheck,
+    ChevronDown,
+    CircleDollarSign,
+    CircleHelp,
+    ClipboardCheck,
+    ClipboardList,
+    Container,
+    CreditCard,
+    DatabaseBackup,
+    FileCheck2,
+    FilePlus2,
+    FileText,
+    FolderKanban,
+    FolderTree,
+    GitCompare,
+    Globe,
+    Grid3x3,
+    HandCoins,
+    Handshake,
+    History,
+    Home,
+    Hourglass,
+    KeyRound,
+    Landmark,
+    Layers,
+    LayoutDashboard,
+    LifeBuoy,
+    Lightbulb,
+    Link2,
+    ListChecks,
+    Lock,
+    LogOut,
+    Mail,
+    Menu,
+    MinusCircle,
+    MonitorSmartphone,
+    Network,
+    Newspaper,
+    Package,
+    PackageCheck,
+    PackageOpen,
+    PackagePlus,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Paperclip,
+    PenLine,
+    Percent,
+    PieChart,
+    Plug,
+    Printer,
+    Receipt,
+    ReceiptText,
+    Repeat,
+    Rocket,
+    RotateCcw,
+    Ruler,
+    Scale,
+    ScrollText,
+    Search,
+    Settings,
+    Shield,
+    ShieldCheck,
+    ShoppingCart,
+    SlidersHorizontal,
+    Smartphone,
+    Stamp,
+    Store,
+    Tag,
+    Tags,
+    TrendingUp,
+    Truck,
+    Undo2,
+    Upload,
+    UserPlus,
+    Users,
+    Wallet,
+    Warehouse,
+    X,
+} from "lucide-vue-next";
 import Toast from "../components/ui/Toast.vue";
 import ConnectivityBanner from "../Components/ConnectivityBanner.vue";
+import ThemeToggle from "../Components/ThemeToggle.vue";
 import { useToast } from "../composables/useToast";
 
 // Application shell layout (F1.4). Sidebar navigation on the side
 // (right in RTL) with grouped, collapsible sections; the header keeps
-// only the menu toggle (mobile), the current business name and the
-// locale switcher. All spacing/direction uses Tailwind logical
-// properties (ms-/me-/ps-/pe-) so the layout mirrors in RTL.
-// F2.1: the header shows auth state (login link for guests; profile /
-// sessions / logout for users) and turns server flash messages into toasts.
+// the menu toggle (mobile), the current business and the account
+// controls (theme, locale, sign out). All spacing/direction uses
+// Tailwind logical properties (ms-/me-/ps-/pe-/start-/end-) so the
+// layout mirrors in RTL.
+//
+// Visual redesign (Dec 2026): fixed navy rail, quiet dense type, glass
+// header, one accent colour marking the current page. Every menu entry
+// carries an icon from one set (lucide), so the rail can fold down to
+// icons on a desk screen while a phone keeps plain words. The theme
+// comes from the token layer in resources/css/app.css.
 interface AuthUser {
     id: number;
     name: string;
@@ -68,9 +168,162 @@ function logout(): void {
 
 // Sidebar navigation: the menus live on the side, grouped and
 // collapsible, instead of one long row across the top (which overflowed
-// on narrow screens). On mobile the sidebar is hidden behind the menu
-// toggle; from md up it is always visible.
+// on narrow screens). On mobile the sidebar is a slide-over behind the
+// menu toggle; from md up it is always visible.
 const sidebarOpen = ref(false);
+
+// Desktop rail: icons + labels, or icons only. Remembered in a cookie
+// so the choice survives navigation and reloads (same mechanism as the
+// theme; nothing authoritative is stored, only the layout preference).
+const SIDEBAR_COOKIE = "dukkanos_sidebar";
+
+function readCollapsed(): boolean {
+    if (typeof document === "undefined") {
+        return false;
+    }
+    const match = document.cookie.split("; ").find((part) => part.startsWith(`${SIDEBAR_COOKIE}=`));
+    return match?.slice(SIDEBAR_COOKIE.length + 1) === "collapsed";
+}
+
+const collapsed = ref(readCollapsed());
+
+function toggleCollapsed(): void {
+    collapsed.value = !collapsed.value;
+    document.cookie = `${SIDEBAR_COOKIE}=${collapsed.value ? "collapsed" : "expanded"}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+}
+
+// One icon set for the whole menu: every entry maps to a lucide glyph,
+// and the map is keyed by the translation key so a renamed route keeps
+// its icon. Unknown keys fall back to a neutral mark rather than an
+// empty space.
+const ICONS: Record<string, Component> = {
+    "dashboard.title": LayoutDashboard,
+    "alerts.center_title": BellRing,
+    "digest.title": Newspaper,
+    "sales.pos": Store,
+    "sales.create": FilePlus2,
+    "sales.invoices": ReceiptText,
+    "sales.quotations": FileText,
+    "sales.orders": ClipboardList,
+    "business.nav_sales_returns": Undo2,
+    "warranty.warranties": ShieldCheck,
+    "collections.title": HandCoins,
+    "installments.title": CalendarClock,
+    "purchasing.create": ShoppingCart,
+    "purchasing.invoices": PackageCheck,
+    "purchasing.orders": ClipboardCheck,
+    "purchasing.receipts": PackageOpen,
+    "purchasing.returns": Undo2,
+    "purchasing.rma": RotateCcw,
+    "purchasing.price_comparison": Scale,
+    "purchasing.suggested_purchases": Lightbulb,
+    "landed_cost.title": Container,
+    "consignment.title": Handshake,
+    "warehouses.title": Warehouse,
+    "stock.transfers": ArrowLeftRight,
+    "stock.adjustments": SlidersHorizontal,
+    "stock.counts": ClipboardCheck,
+    "stock.reservations": Bookmark,
+    "stock.opening_stock": PackagePlus,
+    "stock.cost_adjustment": BadgeDollarSign,
+    "stock.reconciliation": GitCompare,
+    "stock.reports": BarChart3,
+    "catalog.products": Package,
+    "catalog.categories": FolderTree,
+    "catalog.brands": Tags,
+    "units.title": Ruler,
+    "pricing.title": Tag,
+    "pricing.bulk_title": Layers,
+    "catalog.import": Upload,
+    "catalog.cable_rolls": Cable,
+    "catalog.label_templates": Printer,
+    "catalog.scale_barcodes": Barcode,
+    "catalog.tax_rates": Percent,
+    "search.title": Search,
+    "parties.customers": Users,
+    "parties.suppliers": Truck,
+    "business.nav_customer_aging": Hourglass,
+    "business.nav_supplier_aging": Hourglass,
+    "cash_accounts.title": Wallet,
+    "cash_account_movements.title": Banknote,
+    "expenses.title": Receipt,
+    "expenses.recurring": Repeat,
+    "cheques.title": ScrollText,
+    "internal_transfers.title": ArrowRightLeft,
+    "custody.title": Briefcase,
+    "owner_transactions.title": HandCoins,
+    "payment_methods.title": CreditCard,
+    "payments.title": Banknote,
+    "day_close.title": Lock,
+    "fx.title": CircleDollarSign,
+    "fx.revaluations_title": TrendingUp,
+    "accounting.chart_of_accounts": Network,
+    "accounting.journal_list": BookOpen,
+    "accounting.journal_create": PenLine,
+    "accounting.opening_balances": Scale,
+    "accounting.accounting_periods": CalendarRange,
+    "reconciliation.page_title": GitCompare,
+    "accounting.account_mappings": Link2,
+    "accounting.posting_matrix": Grid3x3,
+    "fixed_assets.title": Landmark,
+    "vat_returns.title": Percent,
+    "business.nav_withholding_deductions": MinusCircle,
+    "business.nav_withholding_rules": ListChecks,
+    "business.nav_stamp_duty_assessments": Stamp,
+    "business.nav_stamp_duty_rules": Stamp,
+    "einvoice.title": FileCheck2,
+    "einvoice.connection": Plug,
+    "tax_reports.title": BarChart3,
+    "reports.library_title": BarChart3,
+    "collections.reports": PieChart,
+    "projects.title": FolderKanban,
+    "onboarding.setup_title": Rocket,
+    "business.edit_settings": Settings,
+    "business.branches": Store,
+    "mobile.title": Smartphone,
+    "members.members": UserPlus,
+    "roles.roles": Shield,
+    "approval.title": CheckCheck,
+    "audit.title": History,
+    "privacy.title": ShieldCheck,
+    "attachments.title": Paperclip,
+    "support.title": LifeBuoy,
+    "data_quality.title": ListChecks,
+    "backups.title": DatabaseBackup,
+    "alerts.rules_title": BellPlus,
+    "app.nav.home": Home,
+    "business.businesses": Building2,
+    "members.invites": Mail,
+    "onboarding.help_link": CircleHelp,
+    "auth.sessions": MonitorSmartphone,
+    "two_factor.manage_title": KeyRound,
+};
+
+// The collapsed rail shows one glyph per section; each section needs a
+// representative icon of its own (the first item's icon is a good
+// shorthand for what the section is about).
+const GROUP_ICONS: Record<string, Component> = {
+    "dashboard.title": LayoutDashboard,
+    "sales.title": ReceiptText,
+    "business.nav_purchasing": ShoppingCart,
+    "business.nav_inventory": Warehouse,
+    "catalog.catalog": Package,
+    "business.nav_parties": Users,
+    "business.nav_finance_treasury": Wallet,
+    "business.nav_accounting": BookOpen,
+    "business.nav_tax": Percent,
+    "business.nav_reports": BarChart3,
+    "projects.title": FolderKanban,
+    "business.settings": Settings,
+};
+
+function iconFor(key: string): Component {
+    return ICONS[key] ?? Grid3x3;
+}
+
+function groupIcon(key: string): Component {
+    return GROUP_ICONS[key] ?? Settings;
+}
 
 // The page URL is read defensively: the unit test mounts this layout
 // with a minimal usePage mock, and a missing url must not crash it.
@@ -363,6 +616,16 @@ function toggleGroup(key: string): void {
     openGroups.value[key] = !isGroupOpen(key);
 }
 
+// On the icon rail a section has no room for its links: clicking the
+// section icon unfolds the rail with that section open, which is the
+// shortest path from "I see the glyph" to "I see the page".
+function openFromRail(key: string): void {
+    openGroups.value[key] = true;
+    if (collapsed.value) {
+        toggleCollapsed();
+    }
+}
+
 function isActive(href: string, exact = false): boolean {
     const url = currentUrl.value.split("?")[0];
     if (href === "/") {
@@ -377,181 +640,348 @@ function isActive(href: string, exact = false): boolean {
     }
     return url === href || url.startsWith(`${href}/`);
 }
+
+// Closing the drawer on navigation: on phones the sidebar covers the
+// page, so it must get out of the way as soon as a link is used.
+watch(currentUrl, () => {
+    sidebarOpen.value = false;
+});
+
+const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).toUpperCase());
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col bg-canvas text-ink md:flex-row">
+    <div class="app-shell flex min-h-screen flex-col md:flex-row">
+        <!-- Mobile scrim behind the slide-over sidebar -->
+        <div
+            v-if="sidebarOpen"
+            class="fixed inset-0 z-30 bg-[var(--overlay)] md:hidden"
+            aria-hidden="true"
+            @click="sidebarOpen = false"
+        />
+
         <aside
-            :class="sidebarOpen ? 'flex' : 'hidden'"
-            class="max-h-[85vh] w-full shrink-0 flex-col overflow-y-auto border-b border-white/10 bg-ink text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:max-h-none md:w-64 md:self-start md:border-e md:border-b-0 md:border-white/10"
+            :class="[sidebarOpen ? 'flex' : 'hidden', collapsed ? 'md:w-16' : 'md:w-60']"
+            class="app-sidebar fixed inset-y-0 start-0 z-40 w-72 max-w-[85vw] shrink-0 flex-col overflow-y-auto border-e md:sticky md:top-0 md:z-auto md:flex md:h-screen md:max-w-none md:self-start"
         >
-            <div class="flex items-center justify-between px-4 py-3">
-                <a href="/" class="text-lg font-bold tracking-tight text-white" @click="sidebarOpen = false">
+            <!-- Desktop rail: fold control only. Phones keep the brand. -->
+            <div class="hidden justify-center py-3 md:flex" :class="collapsed ? '' : 'md:hidden'">
+                <button
+                    type="button"
+                    class="grid h-8 w-8 place-items-center rounded-lg text-[var(--sidebar-ink)] hover:bg-white/10"
+                    :title="$t('app.nav.expand_menu')"
+                    :aria-label="$t('app.nav.expand_menu')"
+                    @click="toggleCollapsed"
+                >
+                    <PanelLeftOpen class="h-4 w-4" />
+                </button>
+            </div>
+            <div
+                class="flex items-center justify-between gap-2 px-3 py-3.5"
+                :class="collapsed ? 'md:hidden' : ''"
+            >
+                <a
+                    href="/"
+                    class="flex items-center gap-2 text-[0.95rem] font-bold tracking-tight text-white"
+                    @click="sidebarOpen = false"
+                >
+                    <span
+                        class="grid h-7 w-7 place-items-center rounded-lg bg-[#63bce6] text-[0.8rem] font-extrabold text-[#0b1521]"
+                    >
+                        D
+                    </span>
                     {{ $t("app.name") }}
                 </a>
                 <button
                     type="button"
-                    class="rounded-lg border border-white/25 px-2 py-1 text-sm font-medium text-slate-200 hover:bg-white/10 md:hidden"
+                    class="hidden h-7 w-7 place-items-center rounded-lg text-[var(--sidebar-ink)] hover:bg-white/10 md:grid"
+                    :title="$t('app.nav.collapse_menu')"
+                    :aria-label="$t('app.nav.collapse_menu')"
+                    @click="toggleCollapsed"
+                >
+                    <PanelLeftClose class="h-4 w-4" />
+                </button>
+                <button
+                    type="button"
+                    class="grid h-7 w-7 place-items-center rounded-lg text-[var(--sidebar-ink)] hover:bg-white/10 md:hidden"
                     :aria-label="$t('app.actions.close')"
                     @click="sidebarOpen = false"
                 >
-                    ✕
+                    <X class="h-4 w-4" />
                 </button>
             </div>
 
-            <nav class="flex flex-col gap-5 px-3 pb-4">
+            <nav class="flex flex-1 flex-col gap-4 px-2 pb-4">
                 <div v-if="businessId !== null">
+                    <!-- Business name: full bar when open, one glyph on the rail. -->
                     <a
                         :href="`/businesses/${businessId}`"
-                        class="block rounded-xl px-3 py-2 text-base font-bold text-white hover:bg-white/10"
-                        :class="isActive(`/businesses/${businessId}`, true) ? 'bg-white/15' : ''"
+                        class="mb-2 flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-2 text-sm font-semibold text-white hover:bg-white/10"
+                        :class="collapsed ? 'md:hidden' : ''"
                         @click="sidebarOpen = false"
                     >
-                        {{ businessName ?? $t("business.businesses") }}
+                        <Building2 class="h-4 w-4 shrink-0 text-[#63bce6]" />
+                        <span class="truncate">{{
+                            businessName ?? $t("business.businesses")
+                        }}</span>
                     </a>
-                    <div v-for="group in businessGroups" :key="group.title" class="mt-2">
+                    <a
+                        :href="`/businesses/${businessId}`"
+                        class="mb-2 hidden justify-center rounded-lg bg-white/[0.06] py-2 text-white hover:bg-white/10 md:flex"
+                        :class="collapsed ? '' : 'md:hidden'"
+                        :title="businessName ?? $t('business.businesses')"
+                        :aria-label="businessName ?? $t('business.businesses')"
+                    >
+                        <Building2 class="h-4 w-4 text-[#63bce6]" />
+                    </a>
+
+                    <!-- Rail: one glyph per section. -->
+                    <div
+                        class="hidden flex-col gap-1 md:flex"
+                        :class="collapsed ? '' : 'md:hidden'"
+                    >
                         <button
+                            v-for="group in businessGroups"
+                            :key="`rail-${group.title}`"
                             type="button"
-                            class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-bold text-slate-100 hover:bg-white/10"
-                            :aria-expanded="isGroupOpen(group.title)"
-                            @click="toggleGroup(group.title)"
+                            class="relative grid h-9 w-full place-items-center rounded-lg text-[var(--sidebar-ink)] hover:bg-white/10 hover:text-white"
+                            :class="
+                                activeGroupTitle === group.title
+                                    ? 'bg-[var(--sidebar-active)] text-white'
+                                    : ''
+                            "
+                            :title="$t(group.title)"
+                            :aria-label="$t(group.title)"
+                            @click="openFromRail(group.title)"
                         >
-                            {{ $t(group.title) }}
-                            <ChevronDown
-                                class="h-4 w-4 shrink-0 text-brand-200 transition-transform"
-                                :class="isGroupOpen(group.title) ? '' : 'rotate-90'"
+                            <component :is="groupIcon(group.title)" class="h-4 w-4" />
+                            <span
+                                v-if="activeGroupTitle === group.title"
+                                class="absolute inset-y-1.5 start-0 w-0.5 rounded-full bg-[#63bce6]"
                             />
                         </button>
-                        <div v-show="isGroupOpen(group.title)" class="mt-1 flex flex-col">
-                            <a
-                                v-for="item in group.items"
-                                :key="item.href"
-                                :href="item.href"
-                                class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
-                                :class="isActive(item.href) ? 'bg-brand-600/25 font-semibold text-white' : ''"
-                                :aria-current="isActive(item.href) ? 'page' : undefined"
-                                @click="sidebarOpen = false"
+                    </div>
+
+                    <!-- Open rail: sections with their links. -->
+                    <div :class="collapsed ? 'md:hidden' : ''">
+                        <div v-for="group in businessGroups" :key="group.title" class="mt-1">
+                            <button
+                                type="button"
+                                class="app-sidebar-group"
+                                :aria-expanded="isGroupOpen(group.title)"
+                                @click="toggleGroup(group.title)"
                             >
-                                {{ $t(item.label) }}
-                            </a>
+                                <span class="flex min-w-0 items-center gap-2">
+                                    <component
+                                        :is="groupIcon(group.title)"
+                                        class="hidden h-3.5 w-3.5 shrink-0 text-[#63bce6] md:block"
+                                    />
+                                    <span class="truncate">{{ $t(group.title) }}</span>
+                                </span>
+                                <ChevronDown
+                                    class="h-3.5 w-3.5 shrink-0 transition-transform"
+                                    :class="isGroupOpen(group.title) ? '' : 'rotate-90'"
+                                />
+                            </button>
+                            <div v-show="isGroupOpen(group.title)" class="mt-0.5 flex flex-col">
+                                <a
+                                    v-for="item in group.items"
+                                    :key="item.href"
+                                    :href="item.href"
+                                    class="app-sidebar-link"
+                                    :aria-current="isActive(item.href) ? 'page' : undefined"
+                                    @click="sidebarOpen = false"
+                                >
+                                    <component
+                                        :is="iconFor(item.label)"
+                                        class="hidden h-3.5 w-3.5 shrink-0 md:block"
+                                    />
+                                    <span class="truncate">{{ $t(item.label) }}</span>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <div>
-                    <p class="px-3 text-xs font-bold tracking-wide text-brand-200/80 uppercase">
+                    <p
+                        class="px-2.5 pb-1 text-[0.68rem] font-bold tracking-wide text-[#8fa6bd] uppercase"
+                        :class="collapsed ? 'md:hidden' : ''"
+                    >
                         {{ $t("app.nav.general") }}
                     </p>
-                    <div class="mt-1 flex flex-col">
+                    <div
+                        class="mb-1 hidden h-px bg-white/10 md:block"
+                        :class="collapsed ? '' : 'md:hidden'"
+                        aria-hidden="true"
+                    />
+                    <div class="flex flex-col">
                         <template v-for="item in generalItems" :key="item.href">
                             <a
                                 v-if="item.href === '/' || item.href === '/help/manual' || user"
                                 :href="item.href"
-                                class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
-                                :class="
-                                    isActive(item.href, true) ? 'bg-brand-600/25 font-semibold text-white' : ''
-                                "
+                                class="app-sidebar-link"
+                                :class="collapsed ? 'justify-center' : ''"
+                                :aria-current="isActive(item.href, true) ? 'page' : undefined"
+                                :title="collapsed ? $t(item.label) : undefined"
                                 @click="sidebarOpen = false"
                             >
-                                {{ $t(item.label) }}
+                                <component
+                                    :is="iconFor(item.label)"
+                                    class="hidden h-3.5 w-3.5 shrink-0 md:block"
+                                />
+                                <span class="truncate" :class="collapsed ? 'md:hidden' : ''">
+                                    {{ $t(item.label) }}
+                                </span>
                             </a>
                         </template>
                     </div>
                 </div>
 
                 <div v-if="user">
-                    <p class="px-3 text-xs font-bold tracking-wide text-brand-200/80 uppercase">
+                    <p
+                        class="px-2.5 pb-1 text-[0.68rem] font-bold tracking-wide text-[#8fa6bd] uppercase"
+                        :class="collapsed ? 'md:hidden' : ''"
+                    >
                         {{ $t("app.nav.account") }}
                     </p>
-                    <div class="mt-1 flex flex-col">
+                    <div
+                        class="mb-1 hidden h-px bg-white/10 md:block"
+                        :class="collapsed ? '' : 'md:hidden'"
+                        aria-hidden="true"
+                    />
+                    <div class="flex flex-col">
                         <a
                             href="/profile"
-                            class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
-                            :class="isActive('/profile', true) ? 'bg-brand-600/25 font-semibold text-white' : ''"
+                            class="app-sidebar-link"
+                            :class="collapsed ? 'justify-center' : ''"
+                            :aria-current="isActive('/profile', true) ? 'page' : undefined"
+                            :title="collapsed ? user.name : undefined"
                             @click="sidebarOpen = false"
                         >
-                            {{ user.name }}
+                            <ShieldCheck class="hidden h-3.5 w-3.5 shrink-0 md:block" />
+                            <span class="truncate" :class="collapsed ? 'md:hidden' : ''">
+                                {{ user.name }}
+                            </span>
                         </a>
                         <a
                             v-for="item in accountItems"
                             :key="item.href"
                             :href="item.href"
-                            class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
-                            :class="isActive(item.href, true) ? 'bg-brand-600/25 font-semibold text-white' : ''"
+                            class="app-sidebar-link"
+                            :class="collapsed ? 'justify-center' : ''"
+                            :aria-current="isActive(item.href, true) ? 'page' : undefined"
+                            :title="collapsed ? $t(item.label) : undefined"
                             @click="sidebarOpen = false"
                         >
-                            {{ $t(item.label) }}
+                            <component
+                                :is="iconFor(item.label)"
+                                class="hidden h-3.5 w-3.5 shrink-0 md:block"
+                            />
+                            <span class="truncate" :class="collapsed ? 'md:hidden' : ''">
+                                {{ $t(item.label) }}
+                            </span>
                         </a>
-                        <button
-                            type="button"
-                            class="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-white/25 px-3 py-1.5 text-start text-sm font-medium text-slate-200 hover:bg-white/10"
-                            @click="logout"
-                        >
-                            <LogOut class="h-4 w-4" />
-                            {{ $t("auth.logout") }}
-                        </button>
                     </div>
                 </div>
 
                 <a
                     v-else
                     href="/login"
-                    class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/10"
+                    class="app-sidebar-link"
+                    :class="collapsed ? 'justify-center' : ''"
+                    :title="collapsed ? $t('auth.login') : undefined"
                     @click="sidebarOpen = false"
                 >
-                    {{ $t("auth.login") }}
+                    <span class="truncate" :class="collapsed ? 'md:hidden' : ''">
+                        {{ $t("auth.login") }}
+                    </span>
                 </a>
             </nav>
+
+            <div class="mt-auto border-t border-white/10 px-2 py-2">
+                <ThemeToggle variant="sidebar" :class="collapsed ? 'md:hidden' : ''" />
+                <div class="hidden justify-center md:flex" :class="collapsed ? '' : 'md:hidden'">
+                    <ThemeToggle variant="header" />
+                </div>
+                <button
+                    v-if="user"
+                    type="button"
+                    class="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--sidebar-ink)] hover:bg-white/10"
+                    :class="collapsed ? 'justify-center md:px-0' : ''"
+                    :title="$t('auth.logout')"
+                    @click="logout"
+                >
+                    <LogOut class="h-4 w-4 shrink-0" />
+                    <span :class="collapsed ? 'md:hidden' : ''">{{ $t("auth.logout") }}</span>
+                </button>
+            </div>
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col">
             <ConnectivityBanner />
             <div
                 v-if="sandboxBusiness"
-                class="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white"
+                class="border-b border-[var(--warn-line)] bg-[var(--warn-bg)] px-4 py-1.5 text-center text-xs font-semibold text-[var(--warn)]"
                 role="alert"
             >
                 {{ $t("onboarding.sandbox_banner") }}
             </div>
 
-            <header class="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
-                <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <div class="flex items-center gap-2">
+            <header class="app-header sticky top-0 z-20 border-b">
+                <div class="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+                    <div class="flex min-w-0 items-center gap-2">
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-surface-alt md:hidden"
+                            class="icon-btn md:hidden"
                             :aria-label="$t('app.nav.menu')"
                             @click="sidebarOpen = !sidebarOpen"
                         >
                             <Menu class="h-4 w-4" />
-                            {{ $t("app.nav.menu") }}
                         </button>
-                        <span class="text-sm font-medium text-ink-soft">
+                        <span class="text-ink truncate text-sm font-semibold">
                             {{ businessName ?? $t("app.name") }}
                         </span>
                     </div>
-                    <button
-                        type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-surface-alt"
-                        :aria-label="$t('app.actions.language')"
-                        @click="switchLocale"
-                    >
-                        <Globe class="h-4 w-4" />
-                        {{
-                            otherLocale === "ar"
-                                ? $t("app.actions.switch_to_arabic")
-                                : $t("app.actions.switch_to_english")
-                        }}
-                    </button>
+
+                    <div class="flex items-center gap-1.5">
+                        <ThemeToggle />
+                        <button
+                            type="button"
+                            class="icon-btn"
+                            :aria-label="$t('app.actions.language')"
+                            :title="$t('app.actions.language')"
+                            @click="switchLocale"
+                        >
+                            <Globe class="h-4 w-4" />
+                            <span class="hidden sm:inline">
+                                {{
+                                    otherLocale === "ar"
+                                        ? $t("app.actions.switch_to_arabic")
+                                        : $t("app.actions.switch_to_english")
+                                }}
+                            </span>
+                        </button>
+                        <button
+                            v-if="user"
+                            type="button"
+                            class="hidden h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--solid)] text-xs font-bold text-white sm:grid"
+                            :title="user.name"
+                            :aria-label="user.name"
+                            @click="logout"
+                        >
+                            {{ userInitial }}
+                        </button>
+                    </div>
                 </div>
             </header>
 
-            <main class="mx-auto w-full max-w-5xl flex-1 px-3 py-5 sm:px-4 sm:py-8">
+            <main class="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-5 sm:py-6">
                 <slot />
             </main>
 
-            <footer class="border-t border-line/70">
-                <p class="mx-auto max-w-5xl px-4 py-4 text-center text-sm text-ink-soft/80">
+            <footer class="app-footer border-line/70 border-t">
+                <p class="text-ink-muted mx-auto max-w-6xl px-4 py-4 text-center text-xs">
                     {{ $t("app.footer.tagline") }}
                 </p>
             </footer>

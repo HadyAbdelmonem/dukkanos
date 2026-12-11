@@ -26,22 +26,33 @@
 @source "../../storage/framework/views/*.php";
 
 /* ------------------------------------------------------------------
-   Design tokens (mobile-theme branch)
+   Design system (visual redesign, Dec 2026)
 
-   One place for colour and shape, so a page never invents its own
-   palette. `brand` is the deep teal-blue the app already used for
-   table headers (#1b7fb8), extended into a full ramp so hover, focus
-   and disabled states have somewhere to go. `canvas` is the tinted
-   page behind the white cards, `ink` the text colour, `line` the
-   hairline used on cards and tables, `surface-alt` the zebra fill.
-   Money colours are semantic and stay readable on white.
+   One token layer, two themes. Every colour the UI draws is a CSS
+   variable here: `:root` holds the light values, `.dark` overrides the
+   same names with the night-mode values. Nothing in a page hard-codes
+   a hex value, so flipping the class on <html> repaints the whole app
+   — including the screens nobody touched by hand.
+
+   The palette is deliberately narrow and finance-flavoured: deep navy
+   for structure (sidebar, primary actions, table heads), a single
+   teal-blue for accents and links, neutral greys for everything that
+   is not a signal, and three semantic families (green = money in /
+   posted, red = money out / rejected, amber = attention). Colour only
+   appears where it means something.
+
+   `dark` is a class variant (not the media query) because the user
+   picks the theme and it has to survive navigation and reloads.
    ------------------------------------------------------------------ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --font-sans:
         "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, Arial, ui-sans-serif,
         system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
         "Noto Color Emoji";
 
+    /* Brand ramp kept for the pages that name a step directly. */
     --color-brand-50: #eff8fb;
     --color-brand-100: #d8edf5;
     --color-brand-200: #b4dcea;
@@ -52,126 +63,291 @@
     --color-brand-700: #17607f;
     --color-brand-800: #164e66;
     --color-brand-900: #154156;
-    --color-brand: #1b7fb8;
-    --color-brand-ink: #14648f;
-    --color-brand-soft: #eef6fc;
 
-    --color-ink: #0f1b2d;
-    --color-ink-soft: #3d4c60;
-    --color-canvas: #eef2f8;
-    --color-surface-alt: #f6f9fc;
-    --color-line: #dbe2ec;
-    --color-line-strong: #c4d3e2;
+    --radius-card: 0.875rem;
+}
 
-    --color-money-in: #12805c;
-    --color-money-out: #b42318;
-    --color-money-warn: #b45309;
+/* Token-named utilities resolve to the live variables, so `bg-surface`
+   or `text-ink` flip with the theme instead of freezing one value. */
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-surface-alt: var(--surface-alt);
+    --color-surface-sunken: var(--surface-sunken);
+    --color-ink: var(--ink);
+    --color-ink-soft: var(--ink-soft);
+    --color-ink-muted: var(--ink-muted);
+    --color-ink-faint: var(--ink-faint);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-brand: var(--brand);
+    --color-brand-ink: var(--brand-ink);
+    --color-brand-soft: var(--brand-soft);
+    --color-solid: var(--solid);
+    --color-money-in: var(--in);
+    --color-money-out: var(--out);
+    --color-money-warn: var(--warn);
+}
 
-    --radius-card: 1rem;
-    --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 10px 24px -14px rgb(15 27 45 / 0.18);
-    --shadow-panel: 0 1px 2px rgb(15 27 45 / 0.06), 0 18px 40px -22px rgb(15 27 45 / 0.28);
+:root {
+    color-scheme: light;
+
+    --canvas: #f2f5f9;
+    --surface: #ffffff;
+    --surface-alt: #f7f9fc;
+    --surface-sunken: #edf1f7;
+    --field: #ffffff;
+
+    --ink: #0d1b2b;
+    --ink-soft: #37485d;
+    --ink-muted: #64768b;
+    --ink-faint: #93a2b4;
+
+    --line: #e3e9f1;
+    --line-strong: #cbd6e3;
+
+    --solid: #10304d;
+    --solid-hover: #0b2439;
+
+    --brand: #0d6f9e;
+    --brand-ink: #0b5c84;
+    --brand-strong: #0b5c84;
+    --brand-soft: #e9f3fa;
+    --brand-line: #bcdcee;
+
+    --in: #0b7350;
+    --in-solid: #0b7350;
+    --in-bg: #e8f6f0;
+    --in-line: #b6e2d0;
+
+    --out: #b3261e;
+    --out-solid: #b3261e;
+    --out-bg: #fdecea;
+    --out-line: #f3c3bf;
+
+    --warn: #96570a;
+    --warn-solid: #b45309;
+    --warn-bg: #fdf4e4;
+    --warn-line: #efd9ab;
+
+    --info: #0d6f9e;
+    --info-bg: #e9f3fa;
+    --info-line: #bcdcee;
+
+    --overlay: rgb(9 18 30 / 0.45);
+    --veil: rgb(15 27 45 / 0.05);
+    --glass: rgb(255 255 255 / 0.86);
+    --row-hover: #f6f9fd;
+
+    --sidebar: #0d2135;
+    --sidebar-ink: #c3d1e0;
+    --sidebar-ink-strong: #ffffff;
+    --sidebar-line: rgb(255 255 255 / 0.09);
+    --sidebar-hover: rgb(255 255 255 / 0.07);
+    --sidebar-active: rgb(77 176 224 / 0.16);
+
+    --shadow-card: 0 1px 2px rgb(13 27 43 / 0.04), 0 10px 22px -16px rgb(13 27 43 / 0.22);
+    --shadow-panel: 0 1px 2px rgb(13 27 43 / 0.06), 0 20px 44px -24px rgb(13 27 43 / 0.3);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --canvas: #0a1119;
+    --surface: #111b27;
+    --surface-alt: #16212e;
+    --surface-sunken: #0d1622;
+    --field: #0c1520;
+
+    --ink: #e8eef6;
+    --ink-soft: #b5c3d2;
+    --ink-muted: #8b9aab;
+    --ink-faint: #6d7c8d;
+
+    --line: #21303f;
+    --line-strong: #33465a;
+
+    --solid: #1b6a94;
+    --solid-hover: #2380b0;
+
+    --brand: #63bce6;
+    --brand-ink: #7cc9ee;
+    --brand-strong: #1b6a94;
+    --brand-soft: #12293a;
+    --brand-line: #1f4356;
+
+    --in: #4fd1a5;
+    --in-solid: #16805c;
+    --in-bg: #102a22;
+    --in-line: #1f4a3b;
+
+    --out: #ff938b;
+    --out-solid: #a32b23;
+    --out-bg: #2a1414;
+    --out-line: #4a2422;
+
+    --warn: #f0b862;
+    --warn-solid: #8a4a08;
+    --warn-bg: #2a2011;
+    --warn-line: #4a3a1c;
+
+    --info: #7cc6ec;
+    --info-bg: #10242f;
+    --info-line: #1f4356;
+
+    --overlay: rgb(2 6 12 / 0.66);
+    --veil: rgb(255 255 255 / 0.06);
+    --glass: rgb(10 17 25 / 0.86);
+    --row-hover: #15202d;
+
+    --sidebar: #0b1521;
+    --sidebar-ink: #a7b7c8;
+    --sidebar-ink-strong: #ffffff;
+    --sidebar-line: rgb(255 255 255 / 0.07);
+    --sidebar-hover: rgb(255 255 255 / 0.06);
+    --sidebar-active: rgb(99 188 230 / 0.16);
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 26px -18px rgb(0 0 0 / 0.7);
+    --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.45), 0 24px 48px -26px rgb(0 0 0 / 0.8);
 }
 
 @layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
     /* Tabular figures everywhere: in an accounting app every number
        sits in a column, and equal-width digits keep decimal points and
        thousands separators aligned down the column. */
     body {
         font-variant-numeric: tabular-nums;
-        background-color: var(--color-canvas);
+        background-color: var(--canvas);
         background-image:
-            radial-gradient(1200px 420px at 100% -8%, rgb(27 127 184 / 0.10), transparent 70%),
-            radial-gradient(900px 380px at -10% 0%, rgb(18 128 92 / 0.07), transparent 65%);
+            radial-gradient(1200px 420px at 100% -10%, rgb(27 127 184 / 0.07), transparent 70%),
+            radial-gradient(900px 380px at -10% 0%, rgb(18 128 92 / 0.05), transparent 65%);
         background-repeat: no-repeat;
-        color: var(--color-ink);
+        background-attachment: fixed;
+        color: var(--ink);
+        transition:
+            background-color 160ms ease,
+            color 160ms ease;
+    }
+
+    .dark body {
+        background-image:
+            radial-gradient(1100px 420px at 100% -12%, rgb(99 188 230 / 0.09), transparent 70%),
+            radial-gradient(900px 380px at -10% 0%, rgb(79 209 165 / 0.05), transparent 65%);
     }
 
     /* One visible focus treatment for keyboard users, brand coloured so
        it reads as part of the design rather than the browser default. */
     :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-        outline: 2px solid var(--color-brand-500);
+        outline: 2px solid var(--brand);
         outline-offset: 2px;
         border-radius: 0.5rem;
     }
 
     ::selection {
-        background: var(--color-brand-200);
-        color: var(--color-ink);
+        background: var(--brand-soft);
+        color: var(--ink);
     }
 
-    /* Numbers inside inputs stay tabular too, and Arabic labels keep
-       their natural line height on phones. */
-    input,
-    select,
-    textarea {
+    /* Form controls: one fill, one border, one radius for the whole
+       app. Pages set the geometry (width/padding/rounded) inline, so
+       only colour and height come from here — in dark mode an input
+       must sit slightly *below* its card, not glow white. */
+    :where(
+        input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+        select,
+        textarea
+    ) {
+        background-color: var(--field);
+        color: var(--ink);
+        border-color: var(--line-strong);
         font-variant-numeric: tabular-nums;
     }
 
+    :where(input, select, textarea)::placeholder {
+        color: var(--ink-faint);
+        opacity: 1;
+    }
+
+    :where(input, select, textarea):disabled {
+        background-color: var(--surface-sunken);
+        color: var(--ink-muted);
+    }
+
+    /* Native date/time pickers follow the theme. */
+    .dark
+        :where(
+            input[type="date"],
+            input[type="time"],
+            input[type="datetime-local"],
+            input[type="month"]
+        ) {
+        color-scheme: dark;
+    }
+
     @media (max-width: 767px) {
-        /* Phones: any table that is not explicitly rebuilt as cards gets
-           its own horizontal scroll instead of crushing its columns into
-           unreadable slivers. Wrapped tables (already inside an
-           overflow-x-auto div) are unaffected. */
-        table:not(.no-mobile-scroll) {
-            display: block;
-            max-width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        /* Cells stop wrapping word-by-word in a 40px column: the row
-           keeps readable columns and the table above swipes sideways
-           instead. */
-        table:not(.no-mobile-scroll) th,
-        table:not(.no-mobile-scroll) td {
-            white-space: nowrap;
-        }
-
-        /* Comfortable tap targets on the small screen. */
         button,
         a[role="button"] {
             touch-action: manipulation;
         }
     }
+
+    /* Printing (invoices, quotations, labels) always on white paper,
+       whatever the screen theme is. */
+    @media print {
+        body {
+            background: #fff !important;
+            color: #000 !important;
+        }
+
+        .app-sidebar,
+        .app-header,
+        .app-footer,
+        .no-print {
+            display: none !important;
+        }
+    }
 }
 
 @layer components {
-    /* The card every page already draws by hand: white panel, hairline,
-       soft lift. */
+    /* The card most pages draw by hand: surface, hairline, soft lift. */
     .card-surface {
-        background-color: #fff;
-        border: 1px solid var(--color-line);
+        background-color: var(--surface);
+        border: 1px solid var(--line);
         border-radius: var(--radius-card);
         box-shadow: var(--shadow-card);
     }
 
-    /* Section headers inside cards. */
     .card-title {
         font-size: 0.95rem;
         font-weight: 700;
-        color: var(--color-ink);
+        color: var(--ink);
     }
 
-    /* Primary action button (forms, dialogs, empty states). */
+    /* Primary action. Navy in light mode (it reads as "the serious
+       button"), brand blue in dark mode where navy would disappear. */
     .btn-primary {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 0.5rem;
-        border-radius: 0.75rem;
-        background-color: var(--color-brand-700);
-        padding: 0.625rem 1.1rem;
-        font-size: 0.9rem;
+        border-radius: 0.625rem;
+        background-color: var(--solid);
+        padding: 0.5rem 1rem;
+        font-size: 0.875rem;
         font-weight: 600;
         color: #fff;
-        box-shadow: 0 1px 2px rgb(15 27 45 / 0.12);
+        box-shadow: 0 1px 2px rgb(13 27 43 / 0.14);
         transition:
             background-color 120ms ease,
             transform 120ms ease;
     }
 
     .btn-primary:hover {
-        background-color: var(--color-brand-800);
+        background-color: var(--solid-hover);
     }
 
     .btn-primary:active {
@@ -179,51 +355,188 @@
     }
 
     .btn-primary:disabled {
-        background-color: var(--color-brand-200);
-        color: #fff;
+        opacity: 0.5;
         box-shadow: none;
     }
 
-    /* Secondary / neutral action. */
     .btn-ghost {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 0.4rem;
-        border-radius: 0.75rem;
-        border: 1px solid var(--color-line-strong);
-        background-color: #fff;
-        padding: 0.5rem 0.9rem;
+        border-radius: 0.625rem;
+        border: 1px solid var(--line-strong);
+        background-color: var(--surface);
+        padding: 0.45rem 0.85rem;
         font-size: 0.875rem;
         font-weight: 500;
-        color: var(--color-ink-soft);
-        transition: background-color 120ms ease;
+        color: var(--ink-soft);
+        transition:
+            background-color 120ms ease,
+            border-color 120ms ease;
     }
 
     .btn-ghost:hover {
-        background-color: var(--color-surface-alt);
+        background-color: var(--surface-alt);
+        color: var(--ink);
     }
 
-    /* Table header bar shared by list and document screens. */
+    .btn-danger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        border-radius: 0.625rem;
+        border: 1px solid var(--out-line);
+        background-color: var(--out-bg);
+        padding: 0.45rem 0.85rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--out);
+    }
+
+    /* Data tables: a quiet head, hairline rows, hover that hints at the
+       row without shouting. Pages keep their own markup. */
     .table-head {
-        background-color: var(--color-brand-700);
-        color: #fff;
+        background-color: var(--surface-alt);
+        color: var(--ink-muted);
     }
 
     /* The mobile line-item card used by the sales invoice / quotation /
        order forms: one row of a wide document table, rebuilt as a card
        on phones so nothing is crushed into a 30px column. */
     .line-card {
-        border: 1px solid var(--color-line);
-        border-radius: 0.9rem;
-        background-color: #fff;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background-color: var(--surface);
         box-shadow: var(--shadow-card);
         padding: 0.75rem 0.85rem;
     }
 
     .line-card--warning {
-        border-color: #fecaca;
-        background-color: #fff7f7;
+        border-color: var(--out-line);
+        background-color: var(--out-bg);
+    }
+
+    /* --- Application shell -------------------------------------- */
+    .app-shell {
+        background-color: var(--canvas);
+        color: var(--ink);
+    }
+
+    .app-sidebar {
+        background-color: var(--sidebar);
+        color: var(--sidebar-ink);
+        border-color: var(--sidebar-line);
+    }
+
+    .app-sidebar-link {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        border-radius: 0.5rem;
+        padding: 0.35rem 0.6rem;
+        font-size: 0.8125rem;
+        line-height: 1.5;
+        color: var(--sidebar-ink);
+        border-inline-start: 2px solid transparent;
+        transition:
+            background-color 120ms ease,
+            color 120ms ease;
+    }
+
+    .app-sidebar-link:hover {
+        background-color: var(--sidebar-hover);
+        color: var(--sidebar-ink-strong);
+    }
+
+    .app-sidebar-link[aria-current="page"] {
+        background-color: var(--sidebar-active);
+        border-inline-start-color: #63bce6;
+        color: var(--sidebar-ink-strong);
+        font-weight: 600;
+    }
+
+    .app-sidebar-group {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        border-radius: 0.5rem;
+        padding: 0.35rem 0.6rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: #8fa6bd;
+    }
+
+    .app-sidebar-group:hover {
+        background-color: var(--sidebar-hover);
+        color: var(--sidebar-ink-strong);
+    }
+
+    .app-header {
+        background-color: var(--glass);
+        border-color: var(--line);
+        backdrop-filter: saturate(1.4) blur(12px);
+    }
+
+    /* Small square icon button used in the header. */
+    .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        height: 2.25rem;
+        min-width: 2.25rem;
+        border-radius: 0.625rem;
+        border: 1px solid var(--line-strong);
+        background-color: var(--surface);
+        padding: 0 0.6rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--ink-soft);
+        transition:
+            background-color 120ms ease,
+            color 120ms ease;
+    }
+
+    .icon-btn:hover {
+        background-color: var(--surface-alt);
+        color: var(--ink);
+    }
+
+    /* Status pill shared by every document screen. */
+    .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        border-radius: 999px;
+        padding: 0.1rem 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        border: 1px solid transparent;
+    }
+
+    .stat-tile {
+        border: 1px solid var(--line);
+        border-radius: var(--radius-card);
+        background-color: var(--surface);
+        padding: 0.85rem 1rem;
+        box-shadow: var(--shadow-card);
+    }
+
+    .stat-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+    }
+
+    .stat-value {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--ink);
     }
 }
 
@@ -242,4 +555,328 @@ select:not([multiple]) {
     background-position: right 0.75rem center;
     background-size: 1rem 1rem;
     padding-right: 2.5rem;
+}
+
+.dark select:not([multiple]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238b9aab' stroke-width='1.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+/* ------------------------------------------------------------------
+   Palette bridge for the existing markup
+
+   The screens were written with Tailwind's raw palette (bg-white,
+   text-slate-500, border-slate-300, bg-emerald-100 ...). Rewriting
+   ~9,000 class usages by hand would risk far more than it fixes, so
+   those handful of names are re-pointed at the tokens above, once,
+   here. Unlayered rules beat Tailwind's layered utilities, so this
+   wins without !important and every screen follows the theme.
+   ------------------------------------------------------------------ */
+.bg-white {
+    background-color: var(--surface);
+}
+.bg-slate-50 {
+    background-color: var(--surface-alt);
+}
+.bg-slate-100 {
+    background-color: var(--surface-sunken);
+}
+.bg-slate-200 {
+    background-color: var(--line);
+}
+.bg-slate-800 {
+    background-color: var(--solid-hover);
+}
+.bg-slate-900 {
+    background-color: var(--solid);
+}
+.bg-white\/90,
+.bg-white\/95 {
+    background-color: var(--glass);
+}
+.bg-black\/40,
+.bg-slate-900\/50 {
+    background-color: var(--overlay);
+}
+.bg-black\/5 {
+    background-color: var(--veil);
+}
+
+.text-slate-900,
+.text-slate-800 {
+    color: var(--ink);
+}
+.text-slate-700,
+.text-slate-600 {
+    color: var(--ink-soft);
+}
+.text-slate-500 {
+    color: var(--ink-muted);
+}
+.text-slate-400 {
+    color: var(--ink-faint);
+}
+
+.border-slate-100,
+.border-slate-200 {
+    border-color: var(--line);
+}
+.border-slate-300,
+.border-slate-400 {
+    border-color: var(--line-strong);
+}
+.border-slate-900 {
+    border-color: var(--ink);
+}
+.divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--line);
+}
+
+/* Money and status colour families. */
+.text-red-600,
+.text-red-700,
+.text-red-800,
+.text-red-900 {
+    color: var(--out);
+}
+.bg-red-50,
+.bg-red-50\/60,
+.bg-red-100 {
+    background-color: var(--out-bg);
+}
+.border-red-200,
+.border-red-300 {
+    border-color: var(--out-line);
+}
+.bg-red-700 {
+    background-color: var(--out-solid);
+}
+
+.text-emerald-700,
+.text-emerald-800,
+.text-green-700,
+.text-green-800,
+.text-green-900 {
+    color: var(--in);
+}
+.bg-emerald-50,
+.bg-emerald-100,
+.bg-green-50,
+.bg-green-100 {
+    background-color: var(--in-bg);
+}
+.border-emerald-200,
+.border-emerald-300,
+.border-green-200 {
+    border-color: var(--in-line);
+}
+.bg-emerald-500,
+.bg-emerald-600,
+.bg-green-700 {
+    background-color: var(--in-solid);
+}
+
+.text-amber-600,
+.text-amber-700,
+.text-amber-800,
+.text-amber-900,
+.text-yellow-800 {
+    color: var(--warn);
+}
+.bg-amber-50,
+.bg-amber-100,
+.bg-yellow-100 {
+    background-color: var(--warn-bg);
+}
+.border-amber-200,
+.border-amber-300 {
+    border-color: var(--warn-line);
+}
+.bg-amber-500 {
+    background-color: var(--warn-solid);
+}
+
+.text-cyan-700,
+.text-cyan-800,
+.text-sky-700 {
+    color: var(--info);
+}
+.bg-cyan-50,
+.bg-cyan-100 {
+    background-color: var(--info-bg);
+}
+.border-cyan-200 {
+    border-color: var(--info-line);
+}
+
+.text-brand {
+    color: var(--brand-ink);
+}
+.bg-brand-soft {
+    background-color: var(--brand-soft);
+}
+.bg-brand-700 {
+    background-color: var(--brand-strong);
+}
+.bg-brand-600 {
+    background-color: var(--brand-strong);
+}
+.border-brand-600,
+.border-brand-700 {
+    border-color: var(--brand);
+}
+
+/* Interaction states — the same tokens, one variant deeper. */
+.hover\:bg-slate-50:hover,
+.hover\:bg-slate-50\/60:hover {
+    background-color: var(--row-hover);
+}
+.hover\:bg-slate-100:hover {
+    background-color: var(--surface-sunken);
+}
+.hover\:bg-slate-800:hover {
+    background-color: var(--solid-hover);
+}
+.hover\:bg-white:hover {
+    background-color: var(--surface);
+}
+.hover\:bg-red-50:hover {
+    background-color: var(--out-bg);
+}
+.hover\:bg-emerald-50:hover {
+    background-color: var(--in-bg);
+}
+.hover\:bg-amber-100:hover {
+    background-color: var(--warn-bg);
+}
+.hover\:bg-black\/5:hover {
+    background-color: var(--veil);
+}
+.hover\:text-slate-900:hover {
+    color: var(--ink);
+}
+
+.disabled\:bg-slate-50:disabled {
+    background-color: var(--surface-alt);
+}
+.disabled\:bg-slate-100:disabled {
+    background-color: var(--surface-sunken);
+}
+.disabled\:text-slate-500:disabled {
+    color: var(--ink-muted);
+}
+
+.focus\:border-cyan-600:focus {
+    border-color: var(--brand);
+}
+.focus\:ring-cyan-600:focus {
+    --tw-ring-color: var(--brand);
+}
+.ring-cyan-600 {
+    --tw-ring-color: var(--brand);
+}
+
+/* ------------------------------------------------------------------
+   Phones: no sideways scrolling, anywhere
+
+   The owner's rule (Dec 2026): every screen fits the phone width. A
+   data table is not allowed to swipe inside its own frame either — a
+   sideways swipe on a table is indistinguishable from a broken page,
+   and the columns that get pushed off screen are usually the amount
+   and the action. So on phones each table row becomes a card, with
+   its column heading printed beside the value (the labels come from
+   utils/mobileTables.ts). Unlayered so the page's own padding and
+   width utilities cannot fight it.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+    html,
+    body {
+        max-width: 100%;
+        overflow-x: clip;
+    }
+
+    /* Any long token (a code, an email, a URL) wraps instead of
+       pushing the layout wider than the screen. */
+    main {
+        overflow-wrap: break-word;
+    }
+
+    table[data-mobile-cards] {
+        display: block;
+        width: 100%;
+    }
+
+    table[data-mobile-cards] > thead {
+        display: none;
+    }
+
+    table[data-mobile-cards] > tbody {
+        display: block;
+    }
+
+    table[data-mobile-cards] > tbody > tr {
+        display: block;
+        margin-bottom: 0.55rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background-color: var(--surface);
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        width: auto;
+        max-width: none;
+        padding: 0.4rem 0.7rem;
+        border-bottom: 1px solid var(--line);
+        white-space: normal;
+        text-align: start;
+        font-size: 0.8125rem;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td:last-child {
+        border-bottom: 0;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td[data-label]:not([data-label=""])::before {
+        content: attr(data-label);
+        flex: 0 0 40%;
+        color: var(--ink-muted);
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td:empty {
+        display: none;
+    }
+
+    /* Totals rows and other full-width cells keep their own layout. */
+    table[data-mobile-cards] > tbody > tr > td[colspan] {
+        display: block;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td[colspan]::before {
+        content: none;
+    }
+
+    /* A toolbar or header action row wraps instead of pushing its last
+       button off the edge (the "أرشفة" button was being clipped). */
+    :where(.flex):where(.justify-between, .justify-end):not(.flex-nowrap) {
+        flex-wrap: wrap;
+    }
+
+    /* Buttons and links never force a row wider than the screen. */
+    :where(button, a[role="button"]) {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    /* Fixed minimum widths (pickers, POS search) collapse to fit. */
+    :where(.min-w-56, .min-w-48, .min-w-40) {
+        min-width: 0;
+    }
 }

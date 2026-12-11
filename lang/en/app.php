@@ -25,6 +25,8 @@ return [
     'none' => 'None',
 
     'nav' => [
+    'collapse_menu' => 'Collapse menu',
+    'expand_menu' => 'Expand menu',
         'home' => 'Home',
         'dashboard' => 'Dashboard',
         'general' => 'General',
@@ -67,6 +69,11 @@ return [
 
     'footer' => [
         'tagline' => 'One shop, one ledger.',
+    ],
+    'theme' => [
+        'dark' => 'Night mode',
+        'light' => 'Day mode',
+        'toggle' => 'Switch night mode',
     ],
     'print' => 'Print',
     'search_placeholder' => 'Search…',

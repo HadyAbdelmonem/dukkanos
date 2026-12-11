@@ -7,6 +7,10 @@
 // without cash_account.view_balances on that account.
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { money } from "../../../utils/format";
+import { usePage } from "@inertiajs/vue3";
+
+const locale = (usePage().props.locale as string) ?? "ar";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
@@ -235,12 +239,14 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.net_sales") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.sales.net_sales }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.sales.net_sales, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">
                         {{ $t("dashboard.accrual_basis") }} · {{ $t("dashboard.invoice_count") }}:
                         {{ props.dashboard.sales.invoice_count }} ·
                         {{ $t("dashboard.average_invoice") }}:
-                        {{ props.dashboard.sales.average_invoice }}
+                        {{ money(props.dashboard.sales.average_invoice, "EGP", locale) }}
                     </div>
                 </a>
                 <a
@@ -248,7 +254,9 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.collections") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.collections.total }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.collections.total, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">{{ $t("dashboard.cash_basis") }}</div>
                 </a>
                 <a
@@ -256,7 +264,9 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.receivables") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.receivables }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.receivables, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">{{ $t("dashboard.as_of_now") }}</div>
                 </a>
                 <a
@@ -264,7 +274,9 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.payables") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.payables }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.payables, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">{{ $t("dashboard.as_of_now") }}</div>
                 </a>
                 <a
@@ -272,7 +284,9 @@ const varianceClass = (variance: string): string =>
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50"
                 >
                     <div class="text-sm text-slate-500">{{ $t("dashboard.expenses") }}</div>
-                    <div class="text-lg font-bold">{{ props.dashboard.expenses }}</div>
+                    <div class="text-lg font-bold">
+                        {{ money(props.dashboard.expenses, "EGP", locale) }}
+                    </div>
                     <div class="text-xs text-slate-500">{{ $t("dashboard.accrual_basis") }}</div>
                 </a>
                 <div

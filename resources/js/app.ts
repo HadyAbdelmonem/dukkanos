@@ -3,8 +3,12 @@ import { createInertiaApp } from "@inertiajs/vue3";
 import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import { i18nVue } from "laravel-vue-i18n";
 import "../css/app.css";
+import { initMobileTables } from "./utils/mobileTables";
 
 const appName = import.meta.env.VITE_APP_NAME ?? "DukkanOS";
+
+// Phone layout for every data table (see utils/mobileTables.ts).
+initMobileTables();
 
 createInertiaApp({
     title: (title) => (title ? `${title} — ${appName}` : appName),

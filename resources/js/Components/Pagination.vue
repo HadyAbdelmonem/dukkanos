@@ -24,11 +24,11 @@ function label(raw: string): string {
             <Link
                 v-if="link.url !== null"
                 :href="link.url"
-                class="rounded-lg border px-3 py-1.5 text-sm font-medium"
+                class="rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors"
                 :class="
                     link.active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+                        ? 'bg-solid border-solid text-white'
+                        : 'border-line-strong bg-surface text-ink-soft hover:bg-surface-alt'
                 "
                 :aria-current="link.active ? 'page' : undefined"
             >
@@ -36,7 +36,7 @@ function label(raw: string): string {
             </Link>
             <span
                 v-else
-                class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-400"
+                class="border-line text-ink-faint rounded-lg border px-3 py-1.5 text-sm font-medium"
                 aria-disabled="true"
             >
                 {{ label(link.label) }}

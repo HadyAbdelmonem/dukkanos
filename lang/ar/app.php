@@ -25,6 +25,8 @@ return [
     'none' => 'بدون',
 
     'nav' => [
+    'collapse_menu' => 'تصغير القائمة',
+    'expand_menu' => 'توسيع القائمة',
         'home' => 'الرئيسية',
         'dashboard' => 'لوحة التحكم',
         'general' => 'عام',
@@ -67,6 +69,11 @@ return [
 
     'footer' => [
         'tagline' => 'محل واحد، دفتر واحد.',
+    ],
+    'theme' => [
+        'dark' => 'الوضع الليلي',
+        'light' => 'الوضع النهاري',
+        'toggle' => 'تبديل الوضع الليلي',
     ],
     'print' => 'طباعة',
     'search_placeholder' => 'ابحث…',

@@ -5,9 +5,9 @@ import { useToast } from "../../composables/useToast";
 const { toasts, dismiss } = useToast();
 
 const typeClasses: Record<string, string> = {
-    success: "border-green-200 bg-green-50 text-green-900",
-    error: "border-red-200 bg-red-50 text-red-900",
-    info: "border-slate-200 bg-white text-slate-900",
+    success: "border-[var(--in-line)] bg-[var(--in-bg)] text-[var(--in)]",
+    error: "border-[var(--out-line)] bg-[var(--out-bg)] text-[var(--out)]",
+    info: "border-line bg-surface text-ink",
 };
 </script>
 
@@ -19,7 +19,7 @@ const typeClasses: Record<string, string> = {
             :key="toast.id"
             role="status"
             :class="[
-                'pointer-events-auto flex items-start justify-between gap-3 rounded-lg border px-4 py-3 shadow-lg',
+                'pointer-events-auto flex items-start justify-between gap-3 rounded-lg border px-4 py-3 shadow-[var(--shadow-panel)]',
                 typeClasses[toast.type],
             ]"
         >
