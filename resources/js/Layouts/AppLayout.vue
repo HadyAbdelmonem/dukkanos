@@ -590,37 +590,38 @@ const activeGroupTitle = computed<string | null>(() => {
     );
 });
 
-// Collapsible groups. Open state is in-memory only (E1.9: no browser
-// storage APIs anywhere in the frontend); by default the dashboard and
-// sales groups are open, plus whichever group contains the current page
-// (forced open on navigation, still foldable afterwards).
-const DEFAULT_OPEN_GROUPS = ["dashboard.title", "sales.title"];
-
-const openGroups = ref<Record<string, boolean>>({});
+// Sidebar groups behave as an accordion: exactly one section is open at
+// a time, so the menu never turns into a wall of links (the owner's
+// call, Dec 2026). Opening a section closes the previous one, and
+// navigating to a page re-anchors the open section on that page's own
+// section — the previous one does not stay open behind it. The open
+// section is in-memory only (E1.9: no browser storage APIs anywhere in
+// the frontend).
+const openGroup = ref<string | null>(null);
 
 watch(
     activeGroupTitle,
     (title) => {
-        if (title !== null) {
-            openGroups.value[title] = true;
-        }
+        // Re-anchor on navigation; no active section means every section
+        // is closed rather than the last one lingering.
+        openGroup.value = title;
     },
     { immediate: true },
 );
 
 function isGroupOpen(key: string): boolean {
-    return openGroups.value[key] ?? DEFAULT_OPEN_GROUPS.includes(key);
+    return openGroup.value === key;
 }
 
 function toggleGroup(key: string): void {
-    openGroups.value[key] = !isGroupOpen(key);
+    openGroup.value = isGroupOpen(key) ? null : key;
 }
 
 // On the icon rail a section has no room for its links: clicking the
 // section icon unfolds the rail with that section open, which is the
 // shortest path from "I see the glyph" to "I see the page".
 function openFromRail(key: string): void {
-    openGroups.value[key] = true;
+    openGroup.value = key;
     if (collapsed.value) {
         toggleCollapsed();
     }
