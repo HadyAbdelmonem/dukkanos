@@ -39,6 +39,7 @@ import {
     History,
     Home,
     Hourglass,
+    IdCard,
     KeyRound,
     Landmark,
     Layers,
@@ -244,6 +245,7 @@ const ICONS: Record<string, Component> = {
     "parties.suppliers": Truck,
     "business.nav_customer_aging": Hourglass,
     "business.nav_supplier_aging": Hourglass,
+    "hr.title": IdCard,
     "cash_accounts.title": Wallet,
     "cash_account_movements.title": Banknote,
     "expenses.title": Receipt,
@@ -441,6 +443,7 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
                 item("parties/suppliers", "parties.suppliers", "parties.manage"),
                 item("parties/customer/aging", "business.nav_customer_aging", "parties.manage"),
                 item("parties/supplier/aging", "business.nav_supplier_aging", "parties.manage"),
+                item("hr/employees", "hr.title", "parties.manage"),
             ],
         },
         {

@@ -62,6 +62,10 @@ require __DIR__.'/../app/Modules/Accounting/Routes/web.php';
 // They live in the module (app/Modules/Parties/Routes/web.php).
 require __DIR__.'/../app/Modules/Parties/Routes/web.php';
 
+// Employees (HR, Dec 2026). They live in the module
+// (app/Modules/Hr/Routes/web.php).
+require __DIR__.'/../app/Modules/Hr/Routes/web.php';
+
 // Payment methods routes (F5.5).
 // They live in the module (app/Modules/Payments/Routes/web.php).
 require __DIR__.'/../app/Modules/Payments/Routes/web.php';
