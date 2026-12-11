@@ -265,7 +265,7 @@ watch(
                             <dt class="text-slate-500">{{ $t("cash_accounts.period_inflows") }}</dt>
                             <dd class="font-medium text-slate-900">
                                 <span v-if="account.period_inflows !== null">
-                                    {{ account.period_inflows }} {{ account.currency }}
+                                    {{ money(account.period_inflows, account.currency, locale) }}
                                 </span>
                                 <span v-else class="text-slate-400">—</span>
                             </dd>
@@ -276,7 +276,7 @@ watch(
                             </dt>
                             <dd class="font-medium text-slate-900">
                                 <span v-if="account.period_outflows !== null">
-                                    {{ account.period_outflows }} {{ account.currency }}
+                                    {{ money(account.period_outflows, account.currency, locale) }}
                                 </span>
                                 <span v-else class="text-slate-400">—</span>
                             </dd>
