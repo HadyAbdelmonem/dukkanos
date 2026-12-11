@@ -87,3 +87,18 @@ export function money(
         maximumFractionDigits: 2,
     }).format(Number(value));
 }
+
+/**
+ * A stored decimal ("6000.0000") as the plain number an input shows
+ * ("6000"). Money is two decimals on screen everywhere; an input is
+ * the raw value the owner edits, so it carries no trailing zeros.
+ */
+export function trimMoney(value: string | number | null | undefined): string {
+    if (value === null || value === undefined || value === "") {
+        return "";
+    }
+
+    const number = Number(value);
+
+    return Number.isNaN(number) ? "" : String(number);
+}

@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import FieldError from "../FieldError.vue";
+import { trimMoney } from "../../utils/format";
 
 // One form for create and edit (HR, Dec 2026): same fields, same
 // validation, so the two screens can never drift apart.
@@ -38,10 +39,8 @@ const form = useForm({
     job_title: props.employee?.job_title ?? "",
     hire_date: props.employee?.hire_date ?? new Date().toISOString().slice(0, 10),
     end_date: props.employee?.end_date ?? "",
-    salary: props.employee?.salary ? String(Number(props.employee.salary)) : "0",
-    insurance_amount: props.employee?.insurance_amount
-        ? String(Number(props.employee.insurance_amount))
-        : "",
+    salary: trimMoney(props.employee?.salary) || "0",
+    insurance_amount: trimMoney(props.employee?.insurance_amount),
     leave_days_per_year: props.employee?.leave_days_per_year ?? "",
     status: props.employee?.status ?? "active",
     termination_reason: props.employee?.termination_reason ?? "",
