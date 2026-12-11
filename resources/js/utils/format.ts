@@ -7,8 +7,14 @@
 
 export const BUSINESS_TIMEZONE = "Africa/Cairo";
 
+// One numeral system app-wide (owner's call, Dec 2026): Western digits
+// (0-9) with "." as the decimal separator, in both languages. Arabic
+// formatting still drives the currency placement, grouping and month
+// names, but `-u-nu-latn` forces the Latin numbering system, so money,
+// quantities, dates and times no longer render ٤٨٫٧٨ next to a plain
+// 148 in the same row.
 function bcp47(locale: string): string {
-    return locale === "ar" ? "ar-EG" : "en-GB";
+    return locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
 }
 
 export function formatDateTime(

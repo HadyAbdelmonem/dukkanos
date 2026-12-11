@@ -38,7 +38,8 @@ export function quantity(value: string | number | null | undefined): string {
     if (value === null || value === undefined || value === "") {
         return "—";
     }
-    return new Intl.NumberFormat(salesLocale() === "ar" ? "ar-EG" : "en-GB", {
+    // Western digits in both languages (see utils/format.ts bcp47).
+    return new Intl.NumberFormat(salesLocale() === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
         maximumFractionDigits: 3,
     }).format(Number(value));
 }
