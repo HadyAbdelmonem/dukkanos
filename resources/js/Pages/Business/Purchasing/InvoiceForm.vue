@@ -284,7 +284,7 @@ function lineError(index: number, field: string): string | undefined {
 }
 
 const inputClass =
-    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#1b7fb8] focus:outline-none focus:ring-1 focus:ring-[#1b7fb8]";
+    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none focus:ring-1 focus:ring-brand-700";
 const labelClass = "flex flex-col gap-1 text-sm font-medium text-slate-700";
 const cellLabelClass = "mb-1 block text-xs font-semibold text-slate-600";
 
@@ -837,7 +837,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 bg-[#eef1f6] p-4">
+        <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 bg-surface-alt p-4">
             <!-- Sticky bar -->
             <div
                 class="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
@@ -903,12 +903,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         </label>
                         <ul
                             v-if="supplierOpen && filteredSuppliers.length > 0"
-                            class="absolute z-30 mt-1 w-full rounded-lg border border-[#c4dff2] bg-white shadow-lg"
+                            class="absolute z-30 mt-1 w-full rounded-lg border border-brand-200 bg-white shadow-lg"
                         >
                             <li v-for="supplier in filteredSuppliers" :key="supplier.id">
                                 <button
                                     type="button"
-                                    class="flex w-full items-center justify-between px-3 py-2 text-start text-sm hover:bg-[#eef6fc]"
+                                    class="flex w-full items-center justify-between px-3 py-2 text-start text-sm hover:bg-brand-soft"
                                     @mousedown.prevent="pickSupplier(supplier)"
                                 >
                                     <span class="font-medium">{{ supplier.name }}</span>
@@ -924,7 +924,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         </p>
                         <button
                             type="button"
-                            class="mt-2 text-sm font-medium text-[#1b7fb8] hover:underline"
+                            class="mt-2 text-sm font-medium text-brand-700 hover:underline"
                             @click="quickAddOpen = true"
                         >
                             {{ $t("purchasing.new_supplier") }}
@@ -932,7 +932,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                     </div>
                     <div
                         v-if="selectedSupplier !== null"
-                        class="mt-3 flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-[#f7fafc] px-3 py-2 text-sm text-slate-700"
+                        class="mt-3 flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-surface-alt px-3 py-2 text-sm text-slate-700"
                     >
                         <span v-if="selectedSupplier.code">
                             {{ selectedSupplier.code }}
@@ -1069,7 +1069,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         {{ $t("purchasing.shortcuts_hint") }}
                     </span>
                 </div>
-                <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+                <section class="card-surface px-4 py-4">
                     <h2 class="mb-3 text-base font-bold">{{ $t("purchasing.add_item") }}</h2>
                     <p
                         v-if="editingIndex !== null"
@@ -1112,12 +1112,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     />
                                     <ul
                                         v-if="searchOpen && searchResults.length > 0"
-                                        class="absolute z-30 mt-1 w-full min-w-64 rounded-lg border border-[#c4dff2] bg-white shadow-lg"
+                                        class="absolute z-30 mt-1 w-full min-w-64 rounded-lg border border-brand-200 bg-white shadow-lg"
                                     >
                                         <li v-for="product in searchResults" :key="product.id">
                                             <button
                                                 type="button"
-                                                class="w-full px-3 py-2 text-start text-sm hover:bg-[#eef6fc]"
+                                                class="w-full px-3 py-2 text-start text-sm hover:bg-brand-soft"
                                                 @mousedown.prevent="pickProduct(product)"
                                             >
                                                 <span class="font-medium">
@@ -1230,7 +1230,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         class="px-3 py-2 text-sm"
                                         :class="
                                             entry.adjustment_direction === 'discount'
-                                                ? 'bg-[#15803d] font-semibold text-white'
+                                                ? 'bg-money-in font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         @click="entry.adjustment_direction = 'discount'"
@@ -1242,7 +1242,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         class="px-3 py-2 text-sm"
                                         :class="
                                             entry.adjustment_direction === 'addition'
-                                                ? 'bg-[#b45309] font-semibold text-white'
+                                                ? 'bg-money-warn font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         @click="entry.adjustment_direction = 'addition'"
@@ -1272,7 +1272,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 entry.discount_type === 'percent'
-                                                    ? 'bg-[#16202e] font-semibold text-white'
+                                                    ? 'bg-ink font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_percent')"
@@ -1285,7 +1285,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 entry.discount_type === 'amount'
-                                                    ? 'bg-[#16202e] font-semibold text-white'
+                                                    ? 'bg-ink font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_amount')"
@@ -1311,7 +1311,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     {{ $t("purchasing.line_total") }}
                                 </span>
                                 <span
-                                    class="block rounded-lg bg-[#eef6fc] px-3 py-2 text-base font-bold text-[#14648f]"
+                                    class="block rounded-lg bg-brand-soft px-3 py-2 text-base font-bold text-brand-ink"
                                 >
                                     {{
                                         entry.product_id !== 0
@@ -1324,7 +1324,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 <span :class="cellLabelClass">&nbsp;</span>
                                 <button
                                     type="button"
-                                    class="rounded-lg bg-[#1b7fb8] px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-[#14648f]"
+                                    class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-ink"
                                     @click="commitEntry()"
                                 >
                                     {{ $t("purchasing.add_to_invoice") }}
@@ -1339,7 +1339,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         <!-- Entry sub-row: variant / price intelligence -->
                         <div
                             v-if="variantsFor(entry.product_id).length > 0 || intelligence !== null"
-                            class="mt-2 flex flex-wrap items-end gap-3 border-t border-[#c4dff2] pt-2"
+                            class="mt-2 flex flex-wrap items-end gap-3 border-t border-brand-200 pt-2"
                         >
                             <label
                                 v-if="variantsFor(entry.product_id).length > 0"
@@ -1388,20 +1388,20 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                 </section>
 
                 <!-- Table card -->
-                <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+                <section class="card-surface px-4 py-4">
                     <h3 class="mb-2 text-sm font-bold">{{ $t("purchasing.invoice_items") }}</h3>
                     <p
                         v-if="form.lines.length === 0"
-                        class="rounded-lg border border-dashed border-[#dbe2ec] bg-[#f7fafc] px-3 py-4 text-center text-sm text-slate-500"
+                        class="rounded-lg border border-dashed border-line bg-surface-alt px-3 py-4 text-center text-sm text-slate-500"
                     >
                         {{ $t("purchasing.invoice_items_empty") }}
                     </p>
                     <table
                         v-else
-                        class="w-full table-fixed border-collapse border border-[#dbe2ec] text-sm"
+                        class="w-full table-fixed border-collapse border border-line text-sm"
                     >
                         <thead>
-                            <tr class="bg-[#1b7fb8] text-white">
+                            <tr class="bg-brand-700 text-white">
                                 <th class="w-[9%] px-2 py-2.5 text-start font-bold">
                                     {{ $t("purchasing.actions") }}
                                 </th>
@@ -1439,14 +1439,14 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                             <tr
                                 v-for="(line, index) in form.lines"
                                 :key="line._uid"
-                                class="border-b border-[#dbe2ec] align-top"
-                                :class="index % 2 === 1 ? 'bg-[#f7fafc]' : 'bg-white'"
+                                class="border-b border-line align-top"
+                                :class="index % 2 === 1 ? 'bg-surface-alt' : 'bg-white'"
                             >
                                 <td class="px-2 py-2">
                                     <div class="flex gap-1">
                                         <button
                                             type="button"
-                                            class="rounded border border-[#dbe2ec] p-1.5 text-[#1b7fb8] hover:bg-[#eef6fc]"
+                                            class="rounded border border-line p-1.5 text-brand-700 hover:bg-brand-soft"
                                             :title="$t('purchasing.edit_line')"
                                             :aria-label="$t('purchasing.edit_line')"
                                             @click="editRow(index)"
@@ -1455,7 +1455,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded border border-red-200 p-1.5 text-[#c81e1e] hover:bg-red-50"
+                                            class="rounded border border-red-200 p-1.5 text-money-out hover:bg-red-50"
                                             :title="$t('purchasing.delete_line')"
                                             :aria-label="$t('purchasing.delete_line')"
                                             @click="deleteRow(index)"
@@ -1506,8 +1506,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     class="px-2 py-2 break-words"
                                     :class="
                                         line.adjustment_direction === 'addition'
-                                            ? 'font-medium text-[#b45309]'
-                                            : 'text-[#15803d]'
+                                            ? 'font-medium text-money-warn'
+                                            : 'text-money-in'
                                     "
                                 >
                                     {{
@@ -1529,7 +1529,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 <td class="px-2 py-2 break-words">
                                     {{ money(preview?.lines[index]?.tax_amount, form.currency) }}
                                 </td>
-                                <td class="px-2 py-2 font-bold break-words text-[#14648f]">
+                                <td class="px-2 py-2 font-bold break-words text-brand-ink">
                                     {{
                                         money(
                                             preview?.lines[index]?.line_total ??
@@ -1544,7 +1544,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                 </section>
 
                 <!-- Totals card -->
-                <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+                <section class="card-surface px-4 py-4">
                     <dl class="flex flex-col gap-2 text-sm">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <dt class="text-slate-600">
@@ -1566,7 +1566,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         class="px-2 text-sm"
                                         :class="
                                             form.invoice_adjustment_direction === 'discount'
-                                                ? 'bg-[#15803d] font-semibold text-white'
+                                                ? 'bg-money-in font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         @click="form.invoice_adjustment_direction = 'discount'"
@@ -1578,7 +1578,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                         class="px-2 text-sm"
                                         :class="
                                             form.invoice_adjustment_direction === 'addition'
-                                                ? 'bg-[#b45309] font-semibold text-white'
+                                                ? 'bg-money-warn font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         @click="form.invoice_adjustment_direction = 'addition'"
@@ -1602,7 +1602,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 form.discount_type === 'percent'
-                                                    ? 'bg-[#16202e] font-semibold text-white'
+                                                    ? 'bg-ink font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_percent')"
@@ -1615,7 +1615,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                             class="px-2 text-sm"
                                             :class="
                                                 form.discount_type === 'amount'
-                                                    ? 'bg-[#16202e] font-semibold text-white'
+                                                    ? 'bg-ink font-semibold text-white'
                                                     : 'bg-white text-slate-600 hover:bg-slate-50'
                                             "
                                             :aria-label="$t('sales.discount_type_amount')"
@@ -1639,7 +1639,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                     </div>
                     <div class="mt-3 flex flex-col gap-2">
                         <div
-                            class="flex items-center justify-between rounded-lg bg-[#e8890c] px-4 py-2.5 font-bold text-white"
+                            class="flex items-center justify-between rounded-lg bg-amber-500 px-4 py-2.5 font-bold text-white"
                         >
                             <span>{{ $t("purchasing.invoice_gross_total") }}</span>
                             <strong class="text-lg">
@@ -1647,7 +1647,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                             </strong>
                         </div>
                         <div
-                            class="flex items-center justify-between rounded-lg bg-[#1b7fb8] px-4 py-2.5 font-bold text-white"
+                            class="flex items-center justify-between rounded-lg bg-brand-700 px-4 py-2.5 font-bold text-white"
                         >
                             <span>{{ $t("purchasing.invoice_net_total") }}</span>
                             <strong class="text-lg">

@@ -272,10 +272,10 @@ function confirmPending(): void {
                 "
             />
 
-            <div class="rounded-xl border border-[#c4dff2] bg-white">
+            <div class="rounded-xl border border-brand-200 bg-white">
                 <table class="w-full table-fixed border-collapse text-sm">
                     <thead>
-                        <tr class="bg-[#1b7fb8] text-white">
+                        <tr class="bg-brand-700 text-white">
                             <th class="px-4 py-2 text-start font-bold break-words">
                                 {{ $t("sales.product") }}
                             </th>

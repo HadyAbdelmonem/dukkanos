@@ -380,18 +380,18 @@ function isActive(href: string, exact = false): boolean {
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900 md:flex-row">
+    <div class="flex min-h-screen flex-col bg-canvas text-ink md:flex-row">
         <aside
             :class="sidebarOpen ? 'flex' : 'hidden'"
-            class="max-h-[85vh] w-full shrink-0 flex-col overflow-y-auto border-b border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen md:max-h-none md:w-64 md:self-start md:border-e md:border-b-0"
+            class="max-h-[85vh] w-full shrink-0 flex-col overflow-y-auto border-b border-white/10 bg-ink text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:max-h-none md:w-64 md:self-start md:border-e md:border-b-0 md:border-white/10"
         >
             <div class="flex items-center justify-between px-4 py-3">
-                <a href="/" class="text-lg font-bold tracking-tight" @click="sidebarOpen = false">
+                <a href="/" class="text-lg font-bold tracking-tight text-white" @click="sidebarOpen = false">
                     {{ $t("app.name") }}
                 </a>
                 <button
                     type="button"
-                    class="rounded-lg border border-slate-300 px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden"
+                    class="rounded-lg border border-white/25 px-2 py-1 text-sm font-medium text-slate-200 hover:bg-white/10 md:hidden"
                     :aria-label="$t('app.actions.close')"
                     @click="sidebarOpen = false"
                 >
@@ -403,8 +403,8 @@ function isActive(href: string, exact = false): boolean {
                 <div v-if="businessId !== null">
                     <a
                         :href="`/businesses/${businessId}`"
-                        class="block rounded-lg px-3 py-2 text-base font-bold text-slate-900 hover:bg-slate-50"
-                        :class="isActive(`/businesses/${businessId}`, true) ? 'bg-slate-100' : ''"
+                        class="block rounded-xl px-3 py-2 text-base font-bold text-white hover:bg-white/10"
+                        :class="isActive(`/businesses/${businessId}`, true) ? 'bg-white/15' : ''"
                         @click="sidebarOpen = false"
                     >
                         {{ businessName ?? $t("business.businesses") }}
@@ -412,13 +412,13 @@ function isActive(href: string, exact = false): boolean {
                     <div v-for="group in businessGroups" :key="group.title" class="mt-2">
                         <button
                             type="button"
-                            class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50"
+                            class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-bold text-slate-100 hover:bg-white/10"
                             :aria-expanded="isGroupOpen(group.title)"
                             @click="toggleGroup(group.title)"
                         >
                             {{ $t(group.title) }}
                             <ChevronDown
-                                class="h-4 w-4 shrink-0 text-slate-500 transition-transform"
+                                class="h-4 w-4 shrink-0 text-brand-200 transition-transform"
                                 :class="isGroupOpen(group.title) ? '' : 'rotate-90'"
                             />
                         </button>
@@ -427,8 +427,8 @@ function isActive(href: string, exact = false): boolean {
                                 v-for="item in group.items"
                                 :key="item.href"
                                 :href="item.href"
-                                class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                                :class="isActive(item.href) ? 'bg-slate-100 font-semibold' : ''"
+                                class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
+                                :class="isActive(item.href) ? 'bg-brand-600/25 font-semibold text-white' : ''"
                                 :aria-current="isActive(item.href) ? 'page' : undefined"
                                 @click="sidebarOpen = false"
                             >
@@ -439,7 +439,7 @@ function isActive(href: string, exact = false): boolean {
                 </div>
 
                 <div>
-                    <p class="px-3 text-xs font-bold tracking-wide text-slate-500 uppercase">
+                    <p class="px-3 text-xs font-bold tracking-wide text-brand-200/80 uppercase">
                         {{ $t("app.nav.general") }}
                     </p>
                     <div class="mt-1 flex flex-col">
@@ -447,9 +447,9 @@ function isActive(href: string, exact = false): boolean {
                             <a
                                 v-if="item.href === '/' || item.href === '/help/manual' || user"
                                 :href="item.href"
-                                class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                                class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
                                 :class="
-                                    isActive(item.href, true) ? 'bg-slate-100 font-semibold' : ''
+                                    isActive(item.href, true) ? 'bg-brand-600/25 font-semibold text-white' : ''
                                 "
                                 @click="sidebarOpen = false"
                             >
@@ -460,14 +460,14 @@ function isActive(href: string, exact = false): boolean {
                 </div>
 
                 <div v-if="user">
-                    <p class="px-3 text-xs font-bold tracking-wide text-slate-500 uppercase">
+                    <p class="px-3 text-xs font-bold tracking-wide text-brand-200/80 uppercase">
                         {{ $t("app.nav.account") }}
                     </p>
                     <div class="mt-1 flex flex-col">
                         <a
                             href="/profile"
-                            class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                            :class="isActive('/profile', true) ? 'bg-slate-100 font-semibold' : ''"
+                            class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
+                            :class="isActive('/profile', true) ? 'bg-brand-600/25 font-semibold text-white' : ''"
                             @click="sidebarOpen = false"
                         >
                             {{ user.name }}
@@ -476,15 +476,15 @@ function isActive(href: string, exact = false): boolean {
                             v-for="item in accountItems"
                             :key="item.href"
                             :href="item.href"
-                            class="rounded-lg px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                            :class="isActive(item.href, true) ? 'bg-slate-100 font-semibold' : ''"
+                            class="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
+                            :class="isActive(item.href, true) ? 'bg-brand-600/25 font-semibold text-white' : ''"
                             @click="sidebarOpen = false"
                         >
                             {{ $t(item.label) }}
                         </a>
                         <button
                             type="button"
-                            class="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-start text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            class="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-white/25 px-3 py-1.5 text-start text-sm font-medium text-slate-200 hover:bg-white/10"
                             @click="logout"
                         >
                             <LogOut class="h-4 w-4" />
@@ -496,7 +496,7 @@ function isActive(href: string, exact = false): boolean {
                 <a
                     v-else
                     href="/login"
-                    class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/10"
                     @click="sidebarOpen = false"
                 >
                     {{ $t("auth.login") }}
@@ -514,25 +514,25 @@ function isActive(href: string, exact = false): boolean {
                 {{ $t("onboarding.sandbox_banner") }}
             </div>
 
-            <header class="border-b border-slate-200 bg-white">
+            <header class="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
                 <div class="flex items-center justify-between gap-4 px-4 py-3">
                     <div class="flex items-center gap-2">
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-surface-alt md:hidden"
                             :aria-label="$t('app.nav.menu')"
                             @click="sidebarOpen = !sidebarOpen"
                         >
                             <Menu class="h-4 w-4" />
                             {{ $t("app.nav.menu") }}
                         </button>
-                        <span class="text-sm font-medium text-slate-500">
+                        <span class="text-sm font-medium text-ink-soft">
                             {{ businessName ?? $t("app.name") }}
                         </span>
                     </div>
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-surface-alt"
                         :aria-label="$t('app.actions.language')"
                         @click="switchLocale"
                     >
@@ -546,12 +546,12 @@ function isActive(href: string, exact = false): boolean {
                 </div>
             </header>
 
-            <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+            <main class="mx-auto w-full max-w-5xl flex-1 px-3 py-5 sm:px-4 sm:py-8">
                 <slot />
             </main>
 
-            <footer class="border-t border-slate-200 bg-white">
-                <p class="mx-auto max-w-5xl px-4 py-4 text-center text-sm text-slate-500">
+            <footer class="border-t border-line/70">
+                <p class="mx-auto max-w-5xl px-4 py-4 text-center text-sm text-ink-soft/80">
                     {{ $t("app.footer.tagline") }}
                 </p>
             </footer>

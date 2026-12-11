@@ -110,7 +110,7 @@ function accountName(id: number): string {
                 class="rounded-lg border px-3 py-2 text-sm font-medium"
                 :class="
                     entry.payment_method_id === method.id
-                        ? 'border-[#1b7fb8] bg-[#1b7fb8] text-white'
+                        ? 'border-brand-700 bg-brand-700 text-white'
                         : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                 "
                 @click="pickMethod(method)"
@@ -161,7 +161,7 @@ function accountName(id: number): string {
             <div class="flex items-end">
                 <button
                     type="button"
-                    class="w-full rounded-lg bg-[#1b7fb8] px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+                    class="w-full rounded-lg bg-brand-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
                     :disabled="props.remaining <= 0 || entryAmount <= 0"
                     @click="addSplit"
                 >

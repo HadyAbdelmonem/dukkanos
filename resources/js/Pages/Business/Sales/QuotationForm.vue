@@ -283,7 +283,7 @@ function lineError(index: number, field: string): string | undefined {
 }
 
 const inputClass =
-    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#1b7fb8] focus:outline-none focus:ring-1 focus:ring-[#1b7fb8]";
+    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none focus:ring-1 focus:ring-brand-700";
 const labelClass = "flex flex-col gap-1 text-sm font-medium text-slate-700";
 const cellLabelClass = "mb-1 block text-xs font-semibold text-slate-600";
 
@@ -792,12 +792,12 @@ void fetchPreview();
 <template>
     <AppLayout>
         <form
-            class="mx-auto flex max-w-7xl flex-col gap-4 bg-[#eef1f6] p-4"
+            class="mx-auto flex max-w-7xl flex-col gap-4 bg-surface-alt p-4"
             @submit.prevent="void submit()"
         >
             <!-- Sticky action bar: title, status, grand total, save. -->
             <div
-                class="sticky top-0 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-[#c4dff2] bg-white/95 px-4 py-3 shadow-sm backdrop-blur"
+                class="sticky top-0 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur"
             >
                 <h1 class="text-xl font-bold">
                     {{
@@ -823,14 +823,14 @@ void fetchPreview();
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="rounded-lg bg-[#1b7fb8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14648f] disabled:opacity-50"
+                    class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-ink disabled:opacity-50"
                 >
                     {{ $t("sales_pages.save_quotation") }}
                 </button>
             </div>
 
             <p
-                class="rounded-xl border border-[#c4dff2] bg-[#eef6fc] px-4 py-2 text-sm text-[#14648f]"
+                class="rounded-xl border border-brand-200 bg-brand-soft px-4 py-2 text-sm text-brand-ink"
             >
                 {{ $t("sales_pages.quotation_no_stock_note") }}
             </p>
@@ -857,12 +857,12 @@ void fetchPreview();
                             />
                             <ul
                                 v-if="customerOpen && filteredCustomers.length > 0"
-                                class="absolute z-20 mt-1 w-full rounded-lg border border-[#c4dff2] bg-white shadow-lg"
+                                class="absolute z-20 mt-1 w-full rounded-lg border border-brand-200 bg-white shadow-lg"
                             >
                                 <li v-for="customer in filteredCustomers" :key="customer.id">
                                     <button
                                         type="button"
-                                        class="w-full px-3 py-2 text-start text-sm hover:bg-[#eef6fc]"
+                                        class="w-full px-3 py-2 text-start text-sm hover:bg-brand-soft"
                                         @mousedown.prevent="selectCustomer(customer)"
                                     >
                                         {{ customer.name }}
@@ -988,7 +988,7 @@ void fetchPreview();
                     }}
                 </span>
             </div>
-            <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+            <section class="card-surface px-4 py-4">
                 <h2 class="mb-3 text-base font-bold">{{ $t("sales.add_item") }}</h2>
                 <p v-if="fieldError('lines')" class="mb-2 text-sm text-red-700" role="alert">
                     {{ fieldError("lines") }}
@@ -1038,7 +1038,7 @@ void fetchPreview();
                                         lineSearchOpen[entry._uid] &&
                                         (lineResults[entry._uid] ?? []).length > 0
                                     "
-                                    class="absolute z-30 mt-1 w-full min-w-64 rounded-lg border border-[#c4dff2] bg-white shadow-lg"
+                                    class="absolute z-30 mt-1 w-full min-w-64 rounded-lg border border-brand-200 bg-white shadow-lg"
                                 >
                                     <li
                                         v-for="product in lineResults[entry._uid]"
@@ -1046,7 +1046,7 @@ void fetchPreview();
                                     >
                                         <button
                                             type="button"
-                                            class="w-full px-3 py-2 text-start text-sm hover:bg-[#eef6fc]"
+                                            class="w-full px-3 py-2 text-start text-sm hover:bg-brand-soft"
                                             @mousedown.prevent="selectLineProduct(entry, product)"
                                         >
                                             <span class="font-medium">{{ product.name_ar }}</span>
@@ -1157,7 +1157,7 @@ void fetchPreview();
                                     class="px-3 py-2 text-sm"
                                     :class="
                                         entry.adjustment_direction === 'discount'
-                                            ? 'bg-[#15803d] font-semibold text-white'
+                                            ? 'bg-money-in font-semibold text-white'
                                             : 'bg-white text-slate-600 hover:bg-slate-50'
                                     "
                                     @click="entry.adjustment_direction = 'discount'"
@@ -1169,7 +1169,7 @@ void fetchPreview();
                                     class="px-3 py-2 text-sm"
                                     :class="
                                         entry.adjustment_direction === 'addition'
-                                            ? 'bg-[#b45309] font-semibold text-white'
+                                            ? 'bg-money-warn font-semibold text-white'
                                             : 'bg-white text-slate-600 hover:bg-slate-50'
                                     "
                                     @click="entry.adjustment_direction = 'addition'"
@@ -1197,7 +1197,7 @@ void fetchPreview();
                                         class="px-2 text-sm"
                                         :class="
                                             entry.discount_type === 'percent'
-                                                ? 'bg-[#16202e] font-semibold text-white'
+                                                ? 'bg-ink font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         :aria-label="$t('sales.discount_type_percent')"
@@ -1210,7 +1210,7 @@ void fetchPreview();
                                         class="px-2 text-sm"
                                         :class="
                                             entry.discount_type === 'amount'
-                                                ? 'bg-[#16202e] font-semibold text-white'
+                                                ? 'bg-ink font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         :aria-label="$t('sales.discount_type_amount')"
@@ -1232,7 +1232,7 @@ void fetchPreview();
                         <div>
                             <span :class="cellLabelClass">{{ $t("sales.line_total") }}</span>
                             <span
-                                class="block rounded-lg bg-[#eef6fc] px-3 py-2 text-base font-bold text-[#14648f]"
+                                class="block rounded-lg bg-brand-soft px-3 py-2 text-base font-bold text-brand-ink"
                             >
                                 {{ entry.product_id !== 0 ? money(String(entryLineTotal)) : "—" }}
                             </span>
@@ -1241,7 +1241,7 @@ void fetchPreview();
                             <span :class="cellLabelClass">&nbsp;</span>
                             <button
                                 type="button"
-                                class="rounded-lg bg-[#1b7fb8] px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-[#14648f]"
+                                class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-ink"
                                 @click="commitEntry()"
                             >
                                 {{ $t("sales.add_to_invoice") }}
@@ -1256,7 +1256,7 @@ void fetchPreview();
                     <!-- Entry sub-row: variant -->
                     <div
                         v-if="variantsFor(entry.product_id).length > 0"
-                        class="mt-2 flex flex-wrap items-end gap-3 border-t border-[#c4dff2] pt-2"
+                        class="mt-2 flex flex-wrap items-end gap-3 border-t border-brand-200 pt-2"
                     >
                         <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">
                             {{ $t("sales.variant") }}
@@ -1280,20 +1280,20 @@ void fetchPreview();
             </section>
 
             <!-- Table card -->
-            <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+            <section class="card-surface px-4 py-4">
                 <h3 class="mb-2 text-sm font-bold">{{ $t("sales.quotation_items") }}</h3>
                 <p
                     v-if="form.lines.length === 0"
-                    class="rounded-lg border border-dashed border-[#dbe2ec] bg-[#f7fafc] px-3 py-4 text-center text-sm text-slate-500"
+                    class="rounded-lg border border-dashed border-line bg-surface-alt px-3 py-4 text-center text-sm text-slate-500"
                 >
                     {{ $t("sales.quotation_items_empty") }}
                 </p>
                 <table
                     v-else
-                    class="w-full table-fixed border-collapse border border-[#dbe2ec] text-sm"
+                    class="w-full table-fixed border-collapse border border-line text-sm"
                 >
                     <thead>
-                        <tr class="bg-[#1b7fb8] text-white">
+                        <tr class="bg-brand-700 text-white">
                             <th class="w-[9%] px-2 py-2.5 text-start font-bold">
                                 {{ $t("sales.actions") }}
                             </th>
@@ -1331,14 +1331,14 @@ void fetchPreview();
                         <tr
                             v-for="(line, index) in form.lines"
                             :key="line._uid"
-                            class="border-b border-[#dbe2ec] align-top"
-                            :class="index % 2 === 1 ? 'bg-[#f7fafc]' : 'bg-white'"
+                            class="border-b border-line align-top"
+                            :class="index % 2 === 1 ? 'bg-surface-alt' : 'bg-white'"
                         >
                             <td class="px-2 py-2">
                                 <div class="flex gap-1">
                                     <button
                                         type="button"
-                                        class="rounded border border-[#dbe2ec] p-1.5 text-[#1b7fb8] hover:bg-[#eef6fc]"
+                                        class="rounded border border-line p-1.5 text-brand-700 hover:bg-brand-soft"
                                         :title="$t('sales.edit_line')"
                                         :aria-label="$t('sales.edit_line')"
                                         @click="editRow(index)"
@@ -1347,7 +1347,7 @@ void fetchPreview();
                                     </button>
                                     <button
                                         type="button"
-                                        class="rounded border border-red-200 p-1.5 text-[#d92d20] hover:bg-red-50"
+                                        class="rounded border border-red-200 p-1.5 text-money-out hover:bg-red-50"
                                         :title="$t('sales.delete_line')"
                                         :aria-label="$t('sales.delete_line')"
                                         @click="deleteRow(index)"
@@ -1391,8 +1391,8 @@ void fetchPreview();
                                 class="px-2 py-2 break-words"
                                 :class="
                                     line.adjustment_direction === 'addition'
-                                        ? 'font-medium text-[#b45309]'
-                                        : 'text-[#15803d]'
+                                        ? 'font-medium text-money-warn'
+                                        : 'text-money-in'
                                 "
                             >
                                 {{ signedMoney(preview?.lines[index]?.line_discount) }}
@@ -1409,7 +1409,7 @@ void fetchPreview();
                             <td class="px-2 py-2 break-words">
                                 {{ money(preview?.lines[index]?.tax) }}
                             </td>
-                            <td class="px-2 py-2 font-bold break-words text-[#14648f]">
+                            <td class="px-2 py-2 font-bold break-words text-brand-ink">
                                 {{ money(preview?.lines[index]?.line_total) }}
                             </td>
                         </tr>
@@ -1418,7 +1418,7 @@ void fetchPreview();
             </section>
 
             <!-- Totals card: no paid/balance — a quotation collects no payment. -->
-            <section class="rounded-[14px] border border-[#dbe2ec] bg-white px-4 py-4">
+            <section class="card-surface px-4 py-4">
                 <dl class="flex flex-col gap-2 text-sm">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <dt class="text-slate-600">
@@ -1436,7 +1436,7 @@ void fetchPreview();
                                     class="px-2 text-sm"
                                     :class="
                                         form.invoice_adjustment_direction === 'discount'
-                                            ? 'bg-[#15803d] font-semibold text-white'
+                                            ? 'bg-money-in font-semibold text-white'
                                             : 'bg-white text-slate-600 hover:bg-slate-50'
                                     "
                                     @click="form.invoice_adjustment_direction = 'discount'"
@@ -1448,7 +1448,7 @@ void fetchPreview();
                                     class="px-2 text-sm"
                                     :class="
                                         form.invoice_adjustment_direction === 'addition'
-                                            ? 'bg-[#b45309] font-semibold text-white'
+                                            ? 'bg-money-warn font-semibold text-white'
                                             : 'bg-white text-slate-600 hover:bg-slate-50'
                                     "
                                     @click="form.invoice_adjustment_direction = 'addition'"
@@ -1472,7 +1472,7 @@ void fetchPreview();
                                         class="px-2 text-sm"
                                         :class="
                                             form.invoice_discount_type === 'percent'
-                                                ? 'bg-[#16202e] font-semibold text-white'
+                                                ? 'bg-ink font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         :aria-label="$t('sales.discount_type_percent')"
@@ -1485,7 +1485,7 @@ void fetchPreview();
                                         class="px-2 text-sm"
                                         :class="
                                             form.invoice_discount_type === 'amount'
-                                                ? 'bg-[#16202e] font-semibold text-white'
+                                                ? 'bg-ink font-semibold text-white'
                                                 : 'bg-white text-slate-600 hover:bg-slate-50'
                                         "
                                         :aria-label="$t('sales.discount_type_amount')"
@@ -1518,13 +1518,13 @@ void fetchPreview();
                 </div>
                 <div class="mt-3 flex flex-col gap-2">
                     <div
-                        class="flex items-center justify-between rounded-lg bg-[#e8890c] px-4 py-2.5 font-bold text-white"
+                        class="flex items-center justify-between rounded-lg bg-amber-500 px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.quotation_gross_total") }}</span>
                         <strong class="text-lg">{{ money(preview?.gross_total) }}</strong>
                     </div>
                     <div
-                        class="flex items-center justify-between rounded-lg bg-[#1b7fb8] px-4 py-2.5 font-bold text-white"
+                        class="flex items-center justify-between rounded-lg bg-brand-700 px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.quotation_net_total") }}</span>
                         <strong class="text-lg">{{ money(preview?.total) }}</strong>
