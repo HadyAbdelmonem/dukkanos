@@ -1,0 +1,277 @@
+<script setup lang="ts">
+import { router } from "@inertiajs/vue3";
+import { computed, ref } from "vue";
+import AppLayout from "../../../Layouts/AppLayout.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
+import { money } from "../../../utils/format";
+
+// One payroll month (HR, Dec 2026): the payslip of every employee, the
+// absence days the owner can still correct while the run is a draft,
+// and the close action that posts the money to the statements.
+interface PayslipRow {
+    id: number;
+    employee_id: number;
+    name: string | null;
+    code: string | null;
+    job_title: string | null;
+    basic: string;
+    bonuses: string;
+    advances: string;
+    deductions: string;
+    absence_days: string;
+    absence_deduction: string;
+    gross: string;
+    insurance_employee: string;
+    insurance_employer: string;
+    tax: string;
+    net: string;
+}
+
+const props = defineProps<{
+    business: { id: number; name: string };
+    run: {
+        id: number;
+        period: string;
+        status: string;
+        employees_count: number;
+        gross_total: string;
+        insurance_total: string;
+        employer_insurance_total: string;
+        tax_total: string;
+        net_total: string;
+        closed_at: string | null;
+    };
+    payslips: PayslipRow[];
+    alreadyPaidEmployeeIds: number[];
+    rates: { employee: number; employer: number; min_wage: number; max_wage: number };
+    locale: string;
+}>();
+
+const absence = ref<Record<number, string>>(
+    Object.fromEntries(props.payslips.map((slip) => [slip.id, String(Number(slip.absence_days))])),
+);
+
+const busy = ref<number | null>(null);
+const closed = props.run.status === "closed";
+
+// An employee who already has a hand-entered salary payment for this
+// month would be paid twice when the run closes.
+const doublePaid = computed(() =>
+    props.payslips.filter((slip) => props.alreadyPaidEmployeeIds.includes(slip.employee_id)),
+);
+
+function monthLabel(period: string): string {
+    const [year, month] = period.split("-").map(Number);
+
+    return new Intl.DateTimeFormat(props.locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+    }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+function saveAbsence(slip: PayslipRow): void {
+    busy.value = slip.id;
+    router.patch(
+        `/businesses/${props.business.id}/hr/payroll/${props.run.id}/payslips/${slip.id}`,
+        { absence_days: absence.value[slip.id] || "0" },
+        { preserveScroll: true, onFinish: () => (busy.value = null) },
+    );
+}
+
+function close(): void {
+    if (!window.confirm(props.$t("hr.close_confirm") as string)) {
+        return;
+    }
+
+    router.post(`/businesses/${props.business.id}/hr/payroll/${props.run.id}/close`);
+}
+
+function destroy(): void {
+    if (!window.confirm(props.$t("hr.confirm_delete_run") as string)) {
+        return;
+    }
+
+    router.delete(`/businesses/${props.business.id}/hr/payroll/${props.run.id}`);
+}
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex w-full max-w-6xl flex-col gap-4">
+            <div class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                <div>
+                    <h1 class="text-ink text-xl font-bold sm:text-2xl">
+                        {{ $t("hr.payroll") }} — {{ monthLabel(run.period) }}
+                    </h1>
+                    <p class="text-ink-muted mt-1 text-sm">
+                        {{ run.employees_count }} {{ $t("hr.employee") }} ·
+                        {{ run.status === "closed" ? $t("hr.closed") : $t("hr.draft") }}
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a
+                        :href="`/businesses/${business.id}/hr/payroll/${run.id}/pdf`"
+                        class="btn-ghost"
+                    >
+                        {{ $t("hr.download_pdf") }}
+                    </a>
+                    <button v-if="!closed" type="button" class="btn-primary" @click="close">
+                        {{ $t("hr.close_run") }}
+                    </button>
+                    <button
+                        v-if="!closed"
+                        type="button"
+                        class="btn-ghost text-[var(--out)]"
+                        @click="destroy"
+                    >
+                        {{ $t("hr.delete") }}
+                    </button>
+                    <a :href="`/businesses/${business.id}/hr/payroll`" class="btn-ghost">
+                        {{ $t("app.actions.back") }}
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div class="stat-tile">
+                    <div class="stat-label">{{ $t("hr.gross") }}</div>
+                    <div class="stat-value">{{ money(run.gross_total, "EGP", locale) }}</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">{{ $t("hr.insurance_employee") }}</div>
+                    <div class="stat-value">{{ money(run.insurance_total, "EGP", locale) }}</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">{{ $t("hr.tax") }}</div>
+                    <div class="stat-value">{{ money(run.tax_total, "EGP", locale) }}</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">{{ $t("hr.net_total") }}</div>
+                    <div class="stat-value">{{ money(run.net_total, "EGP", locale) }}</div>
+                </div>
+            </div>
+
+            <div class="border-line bg-surface rounded-xl border px-4 py-3 text-sm">
+                <span class="text-ink-muted">{{ $t("hr.insurance_employer") }}: </span>
+                <span class="font-semibold">
+                    {{ money(run.employer_insurance_total, "EGP", locale) }}
+                </span>
+                <p class="text-ink-muted mt-1 text-xs">{{ $t("hr.payroll_rates_hint") }}</p>
+            </div>
+
+            <div
+                v-if="!closed && doublePaid.length > 0"
+                class="rounded-xl border border-[var(--out)]/40 bg-[var(--out)]/5 px-4 py-3 text-sm"
+            >
+                <p class="font-semibold text-[var(--out)]">{{ $t("hr.double_payment_title") }}</p>
+                <p class="text-ink-soft mt-1 text-xs">
+                    {{ $t("hr.double_payment_hint") }}
+                    {{ doublePaid.map((slip) => slip.name).join("، ") }}
+                </p>
+            </div>
+
+            <EmptyState v-if="payslips.length === 0" :title="$t('hr.payroll_empty')" />
+
+            <div v-else class="border-line bg-surface overflow-hidden rounded-xl border">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-surface-alt text-start">
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.name") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.basic") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.bonuses") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.absence_days") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.advances_and_deductions") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.insurance_employee") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.tax") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                {{ $t("hr.net") }}
+                            </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="slip in payslips" :key="slip.id" class="border-line border-t">
+                            <td class="px-3 py-2">
+                                <a
+                                    :href="`/businesses/${business.id}/hr/employees/${slip.employee_id}`"
+                                    class="text-brand-ink font-semibold hover:underline"
+                                >
+                                    {{ slip.name }}
+                                </a>
+                                <div class="text-ink-muted text-xs">
+                                    {{ slip.code }}
+                                    <span v-if="slip.job_title"> · {{ slip.job_title }}</span>
+                                </div>
+                            </td>
+                            <td class="px-3 py-2">{{ money(slip.basic, "EGP", locale) }}</td>
+                            <td class="px-3 py-2">{{ money(slip.bonuses, "EGP", locale) }}</td>
+                            <td class="px-3 py-2">
+                                <div class="flex items-center gap-1">
+                                    <input
+                                        v-model="absence[slip.id]"
+                                        type="number"
+                                        min="0"
+                                        max="31"
+                                        step="0.5"
+                                        :disabled="closed"
+                                        class="w-16 rounded-lg border px-2 py-1 text-sm"
+                                    />
+                                    <button
+                                        v-if="!closed"
+                                        type="button"
+                                        class="text-brand-ink text-xs font-semibold hover:underline"
+                                        :disabled="busy === slip.id"
+                                        @click="saveAbsence(slip)"
+                                    >
+                                        {{ $t("hr.save") }}
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="px-3 py-2">
+                                {{
+                                    money(
+                                        Number(slip.advances) +
+                                            Number(slip.deductions) +
+                                            Number(slip.absence_deduction),
+                                        "EGP",
+                                        locale,
+                                    )
+                                }}
+                            </td>
+                            <td class="px-3 py-2">
+                                {{ money(slip.insurance_employee, "EGP", locale) }}
+                            </td>
+                            <td class="px-3 py-2">{{ money(slip.tax, "EGP", locale) }}</td>
+                            <td class="px-3 py-2 font-semibold">
+                                {{ money(slip.net, "EGP", locale) }}
+                            </td>
+                            <td class="px-3 py-2">
+                                <a
+                                    :href="`/businesses/${business.id}/hr/payslips/${slip.id}/pdf`"
+                                    class="text-brand-ink text-xs font-semibold hover:underline"
+                                >
+                                    {{ $t("hr.payslip") }}
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </AppLayout>
+</template>

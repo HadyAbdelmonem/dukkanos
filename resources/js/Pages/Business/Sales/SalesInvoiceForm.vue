@@ -1080,6 +1080,18 @@ const partialValid = computed(
 // without a product/unit cannot be priced, so
 // the preview waits for one.
 const preview = ref<Preview | null>(null);
+
+// A brand-new invoice has nothing to price yet, so the preview stays
+// null and every total used to render as a dash. On an empty invoice
+// the honest number is zero; a dash is kept only for a real preview
+// that has not come back yet.
+function previewMoney(value: string | number | null | undefined): string {
+    if (preview.value === null) {
+        return form.lines.length === 0 ? money("0") : "—";
+    }
+
+    return money(value ?? null);
+}
 const previewError = ref<string | null>(null);
 const previewErrorText = ref<string | null>(null);
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1331,14 +1343,14 @@ void fetchPreview();
 <template>
     <AppLayout>
         <form
-            class="mx-auto flex max-w-7xl flex-col gap-4 bg-surface-alt p-4"
+            class="mx-auto flex max-w-7xl flex-col gap-4 bg-surface-alt p-4 pb-44 md:pb-4"
             @submit.prevent="submit('draft')"
         >
             <!-- Sticky action bar: title, draft badge, grand total, actions. -->
             <div
-                class="sticky top-0 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur"
+                class="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_16px_rgba(15,23,42,0.12)] md:sticky md:inset-auto md:top-14 md:z-10 md:rounded-xl md:border md:px-4 md:py-3 md:pb-3 md:shadow-sm"
             >
-                <h1 class="text-xl font-bold">
+                <h1 class="text-base font-bold md:text-xl">
                     {{
                         props.invoice !== null ? $t("sales.edit_invoice_title") : $t("sales.create")
                     }}
@@ -1355,12 +1367,12 @@ void fetchPreview();
                 >
                     {{ props.invoice.document_number }}
                 </span>
-                <span class="ms-auto text-base font-bold">
-                    {{ $t("sales.grand_total") }}: {{ money(preview?.total) }}
+                <span class="ms-auto text-sm font-bold md:text-base">
+                    {{ $t("sales.grand_total") }}: {{ previewMoney(preview?.total) }}
                 </span>
                 <button
                     type="button"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    class="rounded-lg border border-slate-300 flex-1 px-2 py-1.5 text-xs font-medium md:flex-none md:px-4 md:py-2 md:text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                     :disabled="form.processing"
                     @click="submit('draft')"
                 >
@@ -1368,7 +1380,7 @@ void fetchPreview();
                 </button>
                 <button
                     type="button"
-                    class="rounded-lg border border-slate-900 px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50 disabled:opacity-50"
+                    class="rounded-lg border border-slate-900 flex-1 px-2 py-1.5 text-xs font-medium md:flex-none md:px-4 md:py-2 md:text-sm text-slate-900 hover:bg-slate-50 disabled:opacity-50"
                     :disabled="form.processing"
                     @click="submit('post')"
                 >
@@ -1376,7 +1388,7 @@ void fetchPreview();
                 </button>
                 <button
                     type="button"
-                    class="flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    class="flex items-center gap-1.5 rounded-lg bg-slate-900 flex-1 px-2 py-1.5 text-xs font-medium md:flex-none md:px-4 md:py-2 md:text-sm text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="form.processing"
                     @click="submit('post', true)"
                 >
@@ -2205,7 +2217,7 @@ void fetchPreview();
                         </dt>
                         <dd class="flex items-center gap-2">
                             <span class="text-slate-600">
-                                {{ signedMoney(preview?.invoice_discount_total) }}
+                                {{ preview !== null ? signedMoney(preview.invoice_discount_total) : "0.00" }}
                             </span>
                             <span
                                 class="flex shrink-0 overflow-hidden rounded-lg border border-slate-300"
@@ -2292,7 +2304,7 @@ void fetchPreview();
                 <div class="mt-3 flex flex-wrap gap-4 text-sm">
                     <span>
                         {{ $t("sales.paid") }}:
-                        <strong>{{ preview !== null ? money(String(paidNumber)) : "—" }}</strong>
+                        <strong>{{ previewMoney(paidNumber) }}</strong>
                     </span>
                     <span>
                         {{ $t("sales.pieces_count") }}:
@@ -2304,28 +2316,28 @@ void fetchPreview();
                         class="flex items-center justify-between rounded-lg bg-amber-500 px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.invoice_gross_total") }}</span>
-                        <strong class="text-lg">{{ money(preview?.gross_total) }}</strong>
+                        <strong class="text-lg">{{ previewMoney(preview?.gross_total) }}</strong>
                     </div>
                     <div
                         class="flex items-center justify-between rounded-lg bg-brand-700 px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.invoice_net_total") }}</span>
-                        <strong class="text-lg">{{ money(preview?.total) }}</strong>
+                        <strong class="text-lg">{{ previewMoney(preview?.total) }}</strong>
                     </div>
                     <div
                         class="flex items-center justify-between rounded-lg bg-money-out px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.balance_due") }}</span>
                         <strong class="text-lg">
-                            {{ preview !== null ? money(String(remainingBalance)) : "—" }}
+                            {{ previewMoney(remainingBalance) }}
                         </strong>
                     </div>
                 </div>
                 <p class="mt-2 text-xs text-slate-500">
                     {{ $t("sales.items_adjustment_total") }}:
-                    {{ signedMoney(preview?.line_discount_total) }} · {{ $t("sales.vat") }}:
-                    {{ money(preview?.tax_total) }} · {{ $t("sales.net_before_tax") }}:
-                    {{ money(preview?.net_total) }}
+                    {{ preview !== null ? signedMoney(preview.line_discount_total) : "0.00" }} · {{ $t("sales.vat") }}:
+                    {{ previewMoney(preview?.tax_total) }} · {{ $t("sales.net_before_tax") }}:
+                    {{ previewMoney(preview?.net_total) }}
                 </p>
                 <p v-if="previewErrorText" class="mt-2 text-sm text-red-700" role="alert">
                     {{ previewErrorText }}
@@ -2481,36 +2493,36 @@ void fetchPreview();
                     <dl class="flex flex-col gap-1.5 text-sm">
                         <div class="flex items-center justify-between">
                             <dt class="text-slate-600">{{ $t("sales.gross_before_discount") }}</dt>
-                            <dd>{{ money(preview?.gross_total) }}</dd>
+                            <dd>{{ previewMoney(preview?.gross_total) }}</dd>
                         </div>
                         <div class="flex items-center justify-between">
                             <dt class="text-slate-600">{{ $t("sales.line_discounts_total") }}</dt>
-                            <dd>{{ signedMoney(preview?.line_discount_total) }}</dd>
+                            <dd>{{ preview !== null ? signedMoney(preview.line_discount_total) : "0.00" }}</dd>
                         </div>
                         <div class="flex items-center justify-between">
                             <dt class="text-slate-600">{{ $t("sales.net_before_tax") }}</dt>
-                            <dd>{{ money(preview?.net_total) }}</dd>
+                            <dd>{{ previewMoney(preview?.net_total) }}</dd>
                         </div>
                         <div class="flex items-center justify-between">
                             <dt class="text-slate-600">{{ $t("sales.vat") }}</dt>
-                            <dd>{{ money(preview?.tax_total) }}</dd>
+                            <dd>{{ previewMoney(preview?.tax_total) }}</dd>
                         </div>
                         <div
                             class="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-bold"
                         >
                             <dt>{{ $t("sales.grand_total") }}</dt>
-                            <dd>{{ money(preview?.total) }}</dd>
+                            <dd>{{ previewMoney(preview?.total) }}</dd>
                         </div>
                         <div class="flex items-center justify-between">
                             <dt class="text-slate-600">{{ $t("sales.paid") }}</dt>
-                            <dd>{{ preview !== null ? money(String(paidNumber)) : "—" }}</dd>
+                            <dd>{{ previewMoney(paidNumber) }}</dd>
                         </div>
                         <div
                             class="flex items-center justify-between font-semibold"
                             :class="remainingBalance > 0 ? 'text-red-700' : 'text-emerald-700'"
                         >
                             <dt>{{ $t("sales.balance_due") }}</dt>
-                            <dd>{{ preview !== null ? money(String(remainingBalance)) : "—" }}</dd>
+                            <dd>{{ previewMoney(remainingBalance) }}</dd>
                         </div>
                     </dl>
                 </section>

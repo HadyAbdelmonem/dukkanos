@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Hr\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * One employee's pay for one month (HR, Dec 2026).
+ *
+ * gross  = basic + bonuses − absence deduction
+ * net    = gross − advances − deductions − insurance (employee share) − tax
+ *
+ * The employer's insurance share is shown for the owner's cost picture
+ * but never comes out of the employee's pay.
+ */
+final class Payslip extends Model
+{
+    protected $fillable = [
+        'business_id',
+        'payroll_run_id',
+        'employee_id',
+        'period',
+        'basic',
+        'bonuses',
+        'advances',
+        'deductions',
+        'absence_days',
+        'absence_deduction',
+        'gross',
+        'insurance_employee',
+        'insurance_employer',
+        'tax',
+        'net',
+        'notes',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'basic' => 'decimal:4',
+            'bonuses' => 'decimal:4',
+            'advances' => 'decimal:4',
+            'deductions' => 'decimal:4',
+            'absence_days' => 'decimal:2',
+            'absence_deduction' => 'decimal:4',
+            'gross' => 'decimal:4',
+            'insurance_employee' => 'decimal:4',
+            'insurance_employer' => 'decimal:4',
+            'tax' => 'decimal:4',
+            'net' => 'decimal:4',
+        ];
+    }
+
+    /** @return BelongsTo<PayrollRun, $this> */
+    public function run(): BelongsTo
+    {
+        return $this->belongsTo(PayrollRun::class, 'payroll_run_id');
+    }
+
+    /** @return BelongsTo<Employee, $this> */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
+    }
+}

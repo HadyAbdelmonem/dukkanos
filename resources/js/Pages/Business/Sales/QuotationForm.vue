@@ -648,6 +648,16 @@ function onCustomerBlur(): void {
 // --- Pricing preview (display only) -----------------------------------
 
 const preview = ref<Preview | null>(null);
+
+// An empty quotation has nothing to price, so the preview stays null
+// and every total used to read as a dash; zero is the honest number.
+function previewMoney(value: string | number | null | undefined): string {
+    if (preview.value === null) {
+        return form.lines.length === 0 ? money("0") : "—";
+    }
+
+    return money(value ?? null);
+}
 const previewError = ref<string | null>(null);
 const previewErrorText = ref<string | null>(null);
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -792,14 +802,14 @@ void fetchPreview();
 <template>
     <AppLayout>
         <form
-            class="mx-auto flex max-w-7xl flex-col gap-4 bg-surface-alt p-4"
+            class="mx-auto flex max-w-7xl flex-col gap-4 bg-surface-alt p-4 pb-44 md:pb-4"
             @submit.prevent="void submit()"
         >
             <!-- Sticky action bar: title, status, grand total, save. -->
             <div
-                class="sticky top-0 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur"
+                class="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_16px_rgba(15,23,42,0.12)] md:sticky md:inset-auto md:top-14 md:z-10 md:rounded-xl md:border md:px-4 md:py-3 md:pb-3 md:shadow-sm"
             >
-                <h1 class="text-xl font-bold">
+                <h1 class="text-base font-bold md:text-xl">
                     {{
                         props.quotation !== null
                             ? $t("sales_pages.edit_quotation")
@@ -817,8 +827,8 @@ void fetchPreview();
                 >
                     {{ props.quotation.document_number }}
                 </span>
-                <span class="ms-auto text-base font-bold">
-                    {{ $t("sales.grand_total") }}: {{ money(preview?.total) }}
+                <span class="ms-auto text-sm font-bold md:text-base">
+                    {{ $t("sales.grand_total") }}: {{ previewMoney(preview?.total) }}
                 </span>
                 <button
                     type="submit"
@@ -1517,7 +1527,7 @@ void fetchPreview();
                         </dt>
                         <dd class="flex items-center gap-2">
                             <span class="text-slate-600">
-                                {{ signedMoney(preview?.invoice_discount_total) }}
+                                {{ preview !== null ? signedMoney(preview.invoice_discount_total) : "0.00" }}
                             </span>
                             <span
                                 class="flex shrink-0 overflow-hidden rounded-lg border border-slate-300"
@@ -1612,20 +1622,20 @@ void fetchPreview();
                         class="flex items-center justify-between rounded-lg bg-amber-500 px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.quotation_gross_total") }}</span>
-                        <strong class="text-lg">{{ money(preview?.gross_total) }}</strong>
+                        <strong class="text-lg">{{ previewMoney(preview?.gross_total) }}</strong>
                     </div>
                     <div
                         class="flex items-center justify-between rounded-lg bg-brand-700 px-4 py-2.5 font-bold text-white"
                     >
                         <span>{{ $t("sales.quotation_net_total") }}</span>
-                        <strong class="text-lg">{{ money(preview?.total) }}</strong>
+                        <strong class="text-lg">{{ previewMoney(preview?.total) }}</strong>
                     </div>
                 </div>
                 <p class="mt-2 text-xs text-slate-500">
                     {{ $t("sales.items_adjustment_total") }}:
-                    {{ signedMoney(preview?.line_discount_total) }} · {{ $t("sales.vat") }}:
-                    {{ money(preview?.tax_total) }} · {{ $t("sales.net_before_tax") }}:
-                    {{ money(preview?.net_total) }}
+                    {{ preview !== null ? signedMoney(preview.line_discount_total) : "0.00" }} · {{ $t("sales.vat") }}:
+                    {{ previewMoney(preview?.tax_total) }} · {{ $t("sales.net_before_tax") }}:
+                    {{ previewMoney(preview?.net_total) }}
                 </p>
                 <p v-if="previewErrorText" class="mt-2 text-sm text-red-700" role="alert">
                     {{ previewErrorText }}

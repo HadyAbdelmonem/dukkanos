@@ -14,15 +14,16 @@ use Illuminate\Support\Collection;
  *
  * The shop owes the employee a salary for every month from the hire
  * month up to the current month, plus any bonuses. Everything the
- * employee has taken — advances, deductions and salary payments —
- * reduces that. The difference is the standing: positive means the
- * shop still owes him, negative means he has taken more than he earned
- * so far (a carry the next month absorbs).
+ * employee has taken — advances, deductions, salary payments and the
+ * insurance and tax a closed payroll run withheld — reduces that. The
+ * difference is the standing: positive means the shop still owes him,
+ * negative means he has taken more than he earned so far (a carry the
+ * next month absorbs).
  *
- * The accrual is by calendar month, not by a payroll run: the app has
- * no payroll posting yet, so the month view shows what is *calculated*
- * rather than what has been *posted*. This is the one judgement call in
- * the feature and it is stated in the UI.
+ * The accrual is by calendar month, not by a payroll run: the month
+ * view shows what is *calculated* rather than what has been *posted*.
+ * This is the one judgement call in the feature and it is stated in
+ * the UI.
  */
 final class EmployeeLedger
 {
@@ -34,7 +35,8 @@ final class EmployeeLedger
 
         $totals = $this->totals($employee);
         $accrued = $salary * $months + $totals['bonus'];
-        $taken = $totals['advance'] + $totals['deduction'] + $totals['payment'];
+        $taken = $totals['advance'] + $totals['deduction'] + $totals['payment']
+            + $totals['insurance'] + $totals['tax'];
 
         return [
             'accrued' => round($accrued, 2),
@@ -44,7 +46,7 @@ final class EmployeeLedger
         ];
     }
 
-    /** @return array{advance: float, deduction: float, bonus: float, payment: float} */
+    /** @return array{advance: float, deduction: float, bonus: float, payment: float, insurance: float, tax: float} */
     public function totals(Employee $employee): array
     {
         $rows = $employee->transactions()
@@ -57,6 +59,8 @@ final class EmployeeLedger
             'deduction' => round((float) ($rows[EmployeeTransaction::TYPE_DEDUCTION] ?? 0), 2),
             'bonus' => round((float) ($rows[EmployeeTransaction::TYPE_BONUS] ?? 0), 2),
             'payment' => round((float) ($rows[EmployeeTransaction::TYPE_PAYMENT] ?? 0), 2),
+            'insurance' => round((float) ($rows[EmployeeTransaction::TYPE_INSURANCE] ?? 0), 2),
+            'tax' => round((float) ($rows[EmployeeTransaction::TYPE_TAX] ?? 0), 2),
         ];
     }
 
@@ -94,7 +98,11 @@ final class EmployeeLedger
                 $sum = fn (string $type): float => round((float) $rows->where('type', $type)->sum('amount'), 2);
 
                 $bonus = $sum(EmployeeTransaction::TYPE_BONUS);
-                $taken = $sum(EmployeeTransaction::TYPE_ADVANCE) + $sum(EmployeeTransaction::TYPE_DEDUCTION) + $sum(EmployeeTransaction::TYPE_PAYMENT);
+                $taken = $sum(EmployeeTransaction::TYPE_ADVANCE)
+                    + $sum(EmployeeTransaction::TYPE_DEDUCTION)
+                    + $sum(EmployeeTransaction::TYPE_PAYMENT)
+                    + $sum(EmployeeTransaction::TYPE_INSURANCE)
+                    + $sum(EmployeeTransaction::TYPE_TAX);
 
                 return [
                     'period' => $period,
@@ -103,6 +111,8 @@ final class EmployeeLedger
                     'advance' => $sum(EmployeeTransaction::TYPE_ADVANCE),
                     'deduction' => $sum(EmployeeTransaction::TYPE_DEDUCTION),
                     'payment' => $sum(EmployeeTransaction::TYPE_PAYMENT),
+                    'insurance' => $sum(EmployeeTransaction::TYPE_INSURANCE),
+                    'tax' => $sum(EmployeeTransaction::TYPE_TAX),
                     'taken' => $taken,
                     'remaining' => round($salary + $bonus - $taken, 2),
                 ];

@@ -6,18 +6,23 @@ namespace App\Modules\Hr\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\EmployeeTransaction;
+use App\Modules\Hr\Models\Payslip;
 use App\Modules\Hr\Requests\StoreEmployeeRequest;
 use App\Modules\Hr\Requests\StoreEmployeeTransactionRequest;
 use App\Modules\Hr\Requests\UpdateEmployeeRequest;
 use App\Modules\Hr\Services\EmployeeLedger;
+use App\Modules\Hr\Services\EndOfService;
+use App\Modules\Hr\Services\LeaveBalance;
 use App\Modules\Identity\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Employees (HR, Dec 2026): the employee record, the money movements on
@@ -121,8 +126,14 @@ final class EmployeesController extends Controller
             ->with('success', trans('hr.created'));
     }
 
-    public function show(int $business, int $employee, Request $request, EmployeeLedger $ledger): Response
-    {
+    public function show(
+        int $business,
+        int $employee,
+        Request $request,
+        EmployeeLedger $ledger,
+        LeaveBalance $leave,
+        EndOfService $endOfService,
+    ): Response {
         $business = $this->accessibleBusiness($business);
         $this->authorizeManage($request, $business);
 
@@ -141,7 +152,13 @@ final class EmployeesController extends Controller
                 'transaction_date' => $row->transaction_date->toDateString(),
                 'amount' => (string) $row->amount,
                 'notes' => $row->notes,
+                // Lines written by a payroll run belong to that run; they
+                // are not deleted one by one from the statement.
+                'locked' => $row->payroll_run_id !== null,
             ]);
+
+        $standing = $ledger->standing($record);
+        $leaveSummary = $leave->summary($record);
 
         return Inertia::render('Hr/Employees/Show', [
             'business' => ['id' => (int) $business->getKey(), 'name' => $business->name],
@@ -154,16 +171,64 @@ final class EmployeesController extends Controller
                 'address' => $record->address,
                 'job_title' => $record->job_title,
                 'hire_date' => $record->hire_date?->toDateString(),
+                'end_date' => $record->end_date?->toDateString(),
                 'salary' => (string) $record->salary,
                 'status' => $record->status,
+                'termination_reason' => $record->termination_reason,
+                'gratuity_eligible' => (bool) $record->gratuity_eligible,
                 'notes' => $record->notes,
             ],
-            'standing' => $ledger->standing($record),
+            'standing' => $standing,
             'totals' => $ledger->totals($record),
             'months' => $ledger->months($record),
             'transactions' => $transactions,
-            'types' => EmployeeTransaction::TYPES,
+            'types' => EmployeeTransaction::MANUAL_TYPES,
+            'leave' => $leaveSummary,
+            'payslips' => $record->payslips()->with('run')->limit(12)->get()->map(
+                fn (Payslip $slip): array => [
+                    'id' => (int) $slip->getKey(),
+                    'period' => $slip->period,
+                    'gross' => (string) $slip->gross,
+                    'insurance_employee' => (string) $slip->insurance_employee,
+                    'tax' => (string) $slip->tax,
+                    'net' => (string) $slip->net,
+                    'run_status' => $slip->run?->status,
+                    'run_id' => (int) $slip->payroll_run_id,
+                ]
+            ),
+            'settlement' => $endOfService->settlement($record, $standing, $leaveSummary),
         ]);
+    }
+
+    public function statementPdf(int $business, int $employee, Request $request, EmployeeLedger $ledger, LeaveBalance $leave, DocumentPdfService $pdf): BinaryFileResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $this->authorizeManage($request, $business);
+
+        $record = Employee::query()
+            ->where('business_id', $business->getKey())
+            ->findOrFail($employee);
+
+        $html = view('pdf.employee-statement', [
+            'business' => $business,
+            'employee' => $record,
+            'standing' => $ledger->standing($record),
+            'totals' => $ledger->totals($record),
+            'months' => $ledger->months($record),
+            'leave' => $leave->summary($record),
+            'transactions' => $record->transactions()
+                ->orderByDesc('transaction_date')
+                ->orderByDesc('id')
+                ->limit(200)
+                ->get(),
+            'money' => fn ($value): string => number_format((float) $value, 2, '.', ','),
+        ])->render();
+
+        $file = $pdf->render($html);
+
+        return response()
+            ->download($file, 'statement-'.($record->code ?? 'employee').'.pdf')
+            ->deleteFileAfterSend(true);
     }
 
     public function edit(int $business, int $employee, Request $request): Response
@@ -185,8 +250,11 @@ final class EmployeesController extends Controller
                 'address' => $record->address,
                 'job_title' => $record->job_title,
                 'hire_date' => $record->hire_date?->toDateString(),
+                'end_date' => $record->end_date?->toDateString(),
                 'salary' => (string) $record->salary,
                 'status' => $record->status,
+                'termination_reason' => $record->termination_reason,
+                'gratuity_eligible' => (bool) $record->gratuity_eligible,
                 'notes' => $record->notes,
             ],
         ]);

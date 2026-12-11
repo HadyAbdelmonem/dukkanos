@@ -27,9 +27,12 @@ final class Employee extends Model
         'address',
         'job_title',
         'hire_date',
+        'end_date',
         'salary',
         'salary_cycle',
         'status',
+        'termination_reason',
+        'gratuity_eligible',
         'notes',
     ];
 
@@ -38,7 +41,9 @@ final class Employee extends Model
     {
         return [
             'hire_date' => 'date',
+            'end_date' => 'date',
             'salary' => 'decimal:4',
+            'gratuity_eligible' => 'boolean',
         ];
     }
 
@@ -46,5 +51,17 @@ final class Employee extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(EmployeeTransaction::class);
+    }
+
+    /** @return HasMany<LeaveRequest, $this> */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    /** @return HasMany<Payslip, $this> */
+    public function payslips(): HasMany
+    {
+        return $this->hasMany(Payslip::class)->orderByDesc('period');
     }
 }

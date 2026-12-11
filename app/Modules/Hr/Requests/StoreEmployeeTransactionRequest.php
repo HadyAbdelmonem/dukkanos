@@ -19,7 +19,8 @@ final class StoreEmployeeTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => ['required', Rule::in(EmployeeTransaction::TYPES)],
+            // insurance and tax belong to a payroll run, never to a hand entry.
+            'type' => ['required', Rule::in(EmployeeTransaction::MANUAL_TYPES)],
             'transaction_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'notes' => ['nullable', 'string', 'max:500'],

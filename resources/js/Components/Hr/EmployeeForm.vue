@@ -13,8 +13,11 @@ interface EmployeePayload {
     address: string | null;
     job_title: string | null;
     hire_date: string | null;
+    end_date: string | null;
     salary: string;
     status: string;
+    termination_reason: string | null;
+    gratuity_eligible: boolean;
     notes: string | null;
 }
 
@@ -32,8 +35,11 @@ const form = useForm({
     address: props.employee?.address ?? "",
     job_title: props.employee?.job_title ?? "",
     hire_date: props.employee?.hire_date ?? new Date().toISOString().slice(0, 10),
+    end_date: props.employee?.end_date ?? "",
     salary: props.employee?.salary ?? "0",
     status: props.employee?.status ?? "active",
+    termination_reason: props.employee?.termination_reason ?? "",
+    gratuity_eligible: props.employee?.gratuity_eligible ?? false,
     notes: props.employee?.notes ?? "",
 });
 
@@ -121,6 +127,28 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                         <option value="inactive">{{ $t("hr.inactive") }}</option>
                     </select>
                     <FieldError :message="form.errors.status" />
+                </label>
+            </div>
+
+            <div class="border-line mt-4 grid gap-3 border-t pt-3 sm:grid-cols-2">
+                <label class="text-ink-soft text-sm font-medium">
+                    {{ $t("hr.end_date") }}
+                    <input v-model="form.end_date" type="date" :class="inputClass" />
+                    <FieldError :message="form.errors.end_date" />
+                </label>
+                <label class="text-ink-soft text-sm font-medium">
+                    {{ $t("hr.termination_reason") }}
+                    <input v-model="form.termination_reason" type="text" :class="inputClass" />
+                    <FieldError :message="form.errors.termination_reason" />
+                </label>
+                <label class="text-ink-soft flex items-start gap-2 text-sm font-medium sm:col-span-2">
+                    <input v-model="form.gratuity_eligible" type="checkbox" class="mt-1" />
+                    <span>
+                        {{ $t("hr.gratuity_eligible") }}
+                        <span class="text-ink-muted mt-1 block text-xs font-normal">
+                            {{ $t("hr.gratuity_hint") }}
+                        </span>
+                    </span>
                 </label>
             </div>
 

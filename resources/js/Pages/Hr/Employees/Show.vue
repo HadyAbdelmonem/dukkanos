@@ -18,9 +18,42 @@ interface EmployeeRecord {
     address: string | null;
     job_title: string | null;
     hire_date: string | null;
+    end_date: string | null;
     salary: string;
     status: string;
+    termination_reason: string | null;
+    gratuity_eligible: boolean;
     notes: string | null;
+}
+
+interface LeaveSummary {
+    entitlement: number;
+    used: number;
+    pending: number;
+    remaining: number;
+    years: number;
+}
+
+interface PayslipRow {
+    id: number;
+    period: string;
+    gross: string;
+    insurance_employee: string;
+    tax: string;
+    net: string;
+    run_status: string | null;
+    run_id: number;
+}
+
+interface Settlement {
+    service_years: number;
+    balance: number;
+    leave_days: number;
+    daily_wage: number;
+    leave_pay: number;
+    gratuity_eligible: boolean;
+    gratuity: number;
+    total: number;
 }
 
 interface Movement {
@@ -29,6 +62,7 @@ interface Movement {
     transaction_date: string;
     amount: string;
     notes: string | null;
+    locked: boolean;
 }
 
 interface MonthRow {
@@ -50,6 +84,9 @@ const props = defineProps<{
     months: MonthRow[];
     transactions: Movement[];
     types: string[];
+    leave: LeaveSummary;
+    payslips: PayslipRow[];
+    settlement: Settlement;
     locale: string;
 }>();
 
@@ -86,6 +123,8 @@ function useTypeLabel(type: string): string {
         deduction: "hr.type_deduction",
         bonus: "hr.type_bonus",
         payment: "hr.type_payment",
+        insurance: "hr.type_insurance",
+        tax: "hr.type_tax",
     };
     return map[type] ?? type;
 }
@@ -121,6 +160,12 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    <a
+                        :href="`/businesses/${business.id}/hr/employees/${employee.id}/statement.pdf`"
+                        class="btn-ghost"
+                    >
+                        {{ $t("hr.statement_pdf") }}
+                    </a>
                     <a
                         :href="`/businesses/${business.id}/hr/employees/${employee.id}/edit`"
                         class="btn-ghost"
@@ -256,6 +301,129 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
             </div>
 
             <section class="border-line bg-surface rounded-xl border px-4 py-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="card-title">{{ $t("hr.leave_balance_title") }}</h2>
+                    <a :href="`/businesses/${business.id}/hr/leaves`" class="btn-ghost">
+                        {{ $t("hr.leaves") }}
+                    </a>
+                </div>
+                <dl class="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.leave_entitlement") }}</dt>
+                        <dd class="font-semibold">{{ leave.entitlement }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.leave_used") }}</dt>
+                        <dd class="font-semibold">{{ leave.used }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.status_pending") }}</dt>
+                        <dd class="font-semibold">{{ leave.pending }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.leave_remaining") }}</dt>
+                        <dd class="font-semibold text-[var(--in)]">{{ leave.remaining }}</dd>
+                    </div>
+                </dl>
+                <p class="text-ink-muted mt-2 text-xs">{{ $t("hr.leave_hint") }}</p>
+            </section>
+
+            <section class="border-line bg-surface rounded-xl border px-4 py-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="card-title">{{ $t("hr.payslip_history") }}</h2>
+                    <a :href="`/businesses/${business.id}/hr/payroll`" class="btn-ghost">
+                        {{ $t("hr.payroll") }}
+                    </a>
+                </div>
+                <EmptyState
+                    v-if="payslips.length === 0"
+                    class="mt-3"
+                    :title="$t('hr.payroll_empty')"
+                />
+                <div v-else class="border-line mt-3 overflow-hidden rounded-lg border">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-surface-alt text-start">
+                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                    {{ $t("hr.period") }}
+                                </th>
+                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                    {{ $t("hr.gross") }}
+                                </th>
+                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                    {{ $t("hr.insurance_employee") }}
+                                </th>
+                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                    {{ $t("hr.tax") }}
+                                </th>
+                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                    {{ $t("hr.net") }}
+                                </th>
+                                <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="slip in payslips" :key="slip.id" class="border-line border-t">
+                                <td class="px-3 py-2 font-medium">{{ monthLabel(slip.period) }}</td>
+                                <td class="px-3 py-2">{{ money(slip.gross, "EGP", locale) }}</td>
+                                <td class="px-3 py-2">
+                                    {{ money(slip.insurance_employee, "EGP", locale) }}
+                                </td>
+                                <td class="px-3 py-2">{{ money(slip.tax, "EGP", locale) }}</td>
+                                <td class="px-3 py-2 font-semibold">
+                                    {{ money(slip.net, "EGP", locale) }}
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a
+                                        :href="`/businesses/${business.id}/hr/payslips/${slip.id}/pdf`"
+                                        class="text-brand-ink text-xs font-semibold hover:underline"
+                                    >
+                                        {{ $t("hr.download_pdf") }}
+                                    </a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section
+                v-if="employee.end_date"
+                class="border-line bg-surface rounded-xl border px-4 py-4"
+            >
+                <h2 class="card-title">{{ $t("hr.settlement") }}</h2>
+                <dl class="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-3">
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.service_years") }}</dt>
+                        <dd class="font-semibold">{{ settlement.service_years }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.balance") }}</dt>
+                        <dd class="font-semibold">{{ money(settlement.balance, "EGP", locale) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">
+                            {{ $t("hr.leave_pay") }} ({{ settlement.leave_days }})
+                        </dt>
+                        <dd class="font-semibold">{{ money(settlement.leave_pay, "EGP", locale) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.gratuity") }}</dt>
+                        <dd class="font-semibold">
+                            {{ money(settlement.gratuity, "EGP", locale) }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">{{ $t("hr.total_due") }}</dt>
+                        <dd class="font-bold text-[var(--in)]">
+                            {{ money(settlement.total, "EGP", locale) }}
+                        </dd>
+                    </div>
+                </dl>
+                <p class="text-ink-muted mt-2 text-xs">{{ $t("hr.settlement_hint") }}</p>
+            </section>
+
+            <section class="border-line bg-surface rounded-xl border px-4 py-4">
                 <h2 class="card-title">{{ $t("hr.monthly_view") }}</h2>
                 <div v-if="months.length === 0" class="text-ink-muted mt-3 text-sm">
                     {{ $t("hr.no_movements") }}
@@ -355,7 +523,14 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                                 </td>
                                 <td class="text-ink-soft px-3 py-2">{{ movement.notes ?? "—" }}</td>
                                 <td class="px-3 py-2">
+                                    <span
+                                        v-if="movement.locked"
+                                        class="text-ink-muted text-xs"
+                                    >
+                                        {{ $t("hr.from_payroll") }}
+                                    </span>
                                     <button
+                                        v-else
                                         type="button"
                                         class="text-xs font-semibold text-[var(--out)] hover:underline"
                                         :disabled="deleting === movement.id"

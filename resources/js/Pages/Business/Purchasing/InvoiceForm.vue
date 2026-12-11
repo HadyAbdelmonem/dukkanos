@@ -837,12 +837,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 
 <template>
     <AppLayout>
-        <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 bg-surface-alt p-4">
+        <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 bg-surface-alt p-4 pb-44 md:pb-4">
             <!-- Sticky bar -->
             <div
-                class="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+                class="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_16px_rgba(15,23,42,0.12)] md:sticky md:inset-auto md:top-14 md:z-10 md:rounded-xl md:border md:px-4 md:py-3 md:pb-3 md:shadow-sm"
             >
-                <h1 class="text-xl font-bold">
+                <h1 class="text-base font-bold md:text-xl">
                     {{ props.invoice !== null ? $t("purchasing.edit") : $t("purchasing.create") }}
                 </h1>
                 <span
@@ -851,13 +851,13 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                 >
                     {{ props.invoice.document_number }} · {{ $t("purchasing.draft") }}
                 </span>
-                <span class="ms-auto text-lg font-bold">
+                <span class="ms-auto text-sm font-bold md:text-lg">
                     {{ $t("purchasing.total_amount") }}:
                     {{ money(grandTotal.toFixed(2), form.currency) }}
                 </span>
                 <button
                     type="button"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    class="rounded-lg border border-slate-300 flex-1 px-2 py-1.5 text-xs font-medium md:flex-none md:px-4 md:py-2 md:text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                     :disabled="form.processing"
                     @click="submit(false)"
                 >
@@ -865,7 +865,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                 </button>
                 <button
                     type="button"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    class="rounded-lg bg-slate-900 flex-1 px-2 py-1.5 text-xs font-medium md:flex-none md:px-4 md:py-2 md:text-sm text-white hover:bg-slate-800 disabled:opacity-50"
                     :disabled="form.processing"
                     @click="submit(true)"
                 >
