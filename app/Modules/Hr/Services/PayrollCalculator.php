@@ -17,8 +17,15 @@ use Carbon\CarbonImmutable;
  * exist. The only figures this class still calculates are the ones that
  * are arithmetic on what he entered:
  *
- *   gross = basic + bonuses − absence deduction
- *   net   = gross − advances − deductions − insurance − tax
+ *   gross = basic + bonuses − absence deduction + unused leave days
+ *   net   = gross − advances − deductions − insurance − tax − days
+ *           beyond the monthly leave allowance
+ *
+ * The leave allowance is the one figure the owner asked to have worked
+ * out for him: the employee may be absent N days a month, unused days
+ * come back at salary ÷ the days of that month, and days beyond N are
+ * taken at the same rate. When the allowance is zero, nothing is
+ * worked out and his typed deduction stands alone.
  *
  * The statutory figures (11% on the insurable wage, the Law 7/2024
  * bands, a day at basic ÷ 30) are offered as a hint beside each field
@@ -57,7 +64,15 @@ final class PayrollCalculator
         $insurance = round((float) ($entry['insurance'] ?? $employee->insurance_amount ?? 0), 2);
         $tax = round((float) ($entry['tax'] ?? 0), 2);
 
-        $gross = round($basic + $bonuses - $absenceDeduction, 2);
+        // Monthly leave allowance (owner's rule, Dec 2026).
+        $daysInMonth = (float) $from->daysInMonth;
+        $dayRate = $daysInMonth > 0 ? round($basic / $daysInMonth, 4) : 0.0;
+        $allowanceDays = round((float) ($employee->leave_days_per_month ?? 0), 2);
+        $allowanceAdjustment = $allowanceDays > 0
+            ? round(($allowanceDays - $absenceDays) * $dayRate, 2)
+            : 0.0;
+
+        $gross = round($basic + $bonuses - $absenceDeduction + max($allowanceAdjustment, 0), 2);
 
         return [
             'period' => $period,
@@ -67,11 +82,14 @@ final class PayrollCalculator
             'deductions' => $deductions,
             'absence_days' => $absenceDays,
             'absence_deduction' => $absenceDeduction,
+            'allowance_days' => $allowanceDays,
+            'day_rate' => $dayRate,
+            'allowance_adjustment' => $allowanceAdjustment,
             'gross' => $gross,
             'insurance_employee' => $insurance,
             'insurance_employer' => 0,
             'tax' => $tax,
-            'net' => round($gross - $advances - $deductions - $insurance - $tax, 2),
+            'net' => round($gross - $advances - $deductions - $insurance - $tax + min($allowanceAdjustment, 0), 2),
         ];
     }
 
@@ -130,10 +148,19 @@ final class PayrollCalculator
         return round(min(max($basic, $min), $max), 2);
     }
 
-    /** One day's pay, shown beside the absence field as a hint. */
-    public function dailyWage(float $basic): float
+    /**
+     * One day's pay, shown beside the absence field. With a period it
+     * uses that month's own day count, the same base the leave
+     * allowance is worked out on, so the screen never shows two
+     * different day rates.
+     */
+    public function dailyWage(float $basic, ?string $period = null): float
     {
-        return round($basic / (float) config('hr.leave.days_per_month'), 2);
+        $days = $period !== null
+            ? (float) CarbonImmutable::createFromFormat('Y-m', $period)->daysInMonth
+            : (float) config('hr.leave.days_per_month');
+
+        return $days > 0 ? round($basic / $days, 2) : 0.0;
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */

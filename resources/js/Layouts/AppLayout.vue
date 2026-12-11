@@ -447,6 +447,7 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
                 item("parties/customer/aging", "business.nav_customer_aging", "parties.manage"),
                 item("parties/supplier/aging", "business.nav_supplier_aging", "parties.manage"),
                 item("hr/employees", "hr.title", "parties.manage"),
+                item("hr/attendance", "hr.attendance", "parties.manage"),
                 item("hr/payroll", "hr.payroll", "parties.manage"),
                 item("hr/leaves", "hr.leaves", "parties.manage"),
             ],

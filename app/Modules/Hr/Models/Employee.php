@@ -31,6 +31,7 @@ final class Employee extends Model
         'salary',
         'insurance_amount',
         'leave_days_per_year',
+        'leave_days_per_month',
         'salary_cycle',
         'status',
         'termination_reason',

@@ -38,6 +38,17 @@
                     <td>− {{ $money($slip->absence_deduction) }} ج.م.</td>
                 </tr>
             @endif
+            @if ((float) $slip->allowance_adjustment > 0)
+                <tr>
+                    <td>
+                        بدل أيام إجازة غير مستخدمة
+                        ({{ rtrim(rtrim((string) $slip->allowance_days, '0'), '.') }} مسموحة −
+                        {{ rtrim(rtrim((string) $slip->absence_days, '0'), '.') }} غياب) ×
+                        {{ $money($slip->day_rate) }}
+                    </td>
+                    <td>+ {{ $money($slip->allowance_adjustment) }} ج.م.</td>
+                </tr>
+            @endif
             <tr class="total"><td>الإجمالي</td><td>{{ $money($slip->gross) }} ج.م.</td></tr>
         </table>
 
@@ -46,6 +57,17 @@
             <tr><td>سلف وخصومات الشهر</td><td>− {{ $money((float) $slip->advances + (float) $slip->deductions) }} ج.م.</td></tr>
             <tr><td>تأمينات اجتماعية</td><td>− {{ $money($slip->insurance_employee) }} ج.م.</td></tr>
             <tr><td>ضريبة كسب العمل</td><td>− {{ $money($slip->tax) }} ج.م.</td></tr>
+            @if ((float) $slip->allowance_adjustment < 0)
+                <tr>
+                    <td>
+                        أيام فوق الإجازة المسموحة
+                        ({{ rtrim(rtrim((string) $slip->absence_days, '0'), '.') }} غياب −
+                        {{ rtrim(rtrim((string) $slip->allowance_days, '0'), '.') }} مسموحة) ×
+                        {{ $money($slip->day_rate) }}
+                    </td>
+                    <td>− {{ $money(abs((float) $slip->allowance_adjustment)) }} ج.م.</td>
+                </tr>
+            @endif
             <tr class="total net"><td>الصافي المستحق للصرف</td><td>{{ $money($slip->net) }} ج.م.</td></tr>
         </table>
 

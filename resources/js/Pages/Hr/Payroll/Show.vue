@@ -20,9 +20,14 @@ interface PayslipRow {
     deductions: string;
     absence_days: string;
     absence_deduction: string;
+    allowance_days: string;
+    day_rate: string;
+    allowance_adjustment: string;
+    days_in_month: number;
     suggested_insurance: number;
     suggested_tax: number;
     daily_wage: number;
+    attendance_absent_days: number;
     gross: string;
     insurance_employee: string;
     insurance_employer: string;
@@ -221,6 +226,7 @@ function destroy(): void {
                             <th class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.net") }}
                             </th>
+                            <th class="text-ink-muted px-3 py-2 text-start font-medium">{{ $t("hr.net") }}</th>
                             <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
                         </tr>
                     </thead>
@@ -252,6 +258,30 @@ function destroy(): void {
                                 />
                                 <div class="text-ink-muted mt-1 text-xs">
                                     {{ $t("hr.daily_wage") }}: {{ money(slip.daily_wage, "EGP", locale) }}
+                                </div>
+                                <div v-if="slip.attendance_absent_days > 0" class="text-ink-muted mt-1 text-xs">
+                                    {{ $t("hr.attendance_absent_hint") }} {{ slip.attendance_absent_days }}
+                                </div>
+                                <div v-if="Number(slip.allowance_days) > 0" class="text-ink-muted mt-1 text-xs">
+                                    {{ $t("hr.allowance_days_label") }}: {{ Number(slip.allowance_days) }} ·
+                                    {{ $t("hr.day") }}: {{ money(slip.day_rate, "EGP", locale) }}
+                                    <span
+                                        v-if="Number(slip.allowance_adjustment) !== 0"
+                                        class="font-semibold"
+                                        :class="
+                                            Number(slip.allowance_adjustment) > 0
+                                                ? 'text-[var(--in)]'
+                                                : 'text-[var(--out)]'
+                                        "
+                                    >
+                                        ·
+                                        {{
+                                            Number(slip.allowance_adjustment) > 0
+                                                ? $t("hr.allowance_bonus")
+                                                : $t("hr.allowance_deduction")
+                                        }}
+                                        {{ money(Math.abs(Number(slip.allowance_adjustment)), "EGP", locale) }}
+                                    </span>
                                 </div>
                             </td>
                             <td class="px-3 py-2">
@@ -298,12 +328,23 @@ function destroy(): void {
                                 {{ money(slip.net, "EGP", locale) }}
                             </td>
                             <td class="px-3 py-2">
-                                <a
-                                    :href="`/businesses/${business.id}/hr/payslips/${slip.id}/pdf`"
-                                    class="text-brand-ink text-xs font-semibold hover:underline"
-                                >
-                                    {{ $t("hr.payslip") }}
-                                </a>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button
+                                        v-if="!closed"
+                                        type="button"
+                                        class="btn-ghost !py-1 text-xs"
+                                        :disabled="busy === slip.id"
+                                        @click="saveSlip(slip)"
+                                    >
+                                        {{ busy === slip.id ? $t("hr.saving") : $t("hr.save_row") }}
+                                    </button>
+                                    <a
+                                        :href="`/businesses/${business.id}/hr/payslips/${slip.id}/pdf`"
+                                        class="text-brand-ink text-xs font-semibold hover:underline"
+                                    >
+                                        {{ $t("hr.payslip") }}
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

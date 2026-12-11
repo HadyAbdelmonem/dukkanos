@@ -9,6 +9,7 @@ use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Hr\Models\Employee;
+use App\Modules\Hr\Models\AttendanceRecord;
 use App\Modules\Hr\Models\EmployeeTransaction;
 use App\Modules\Hr\Models\PayrollRun;
 use App\Modules\Hr\Models\Payslip;
@@ -62,7 +63,7 @@ final class PayrollController extends Controller
         return Inertia::render('Hr/Payroll/Index', [
             'business' => ['id' => (int) $business->getKey(), 'name' => $business->name],
             'runs' => $runs,
-            'defaultPeriod' => CarbonImmutable::now()->format('Y-m'),
+            'defaultPeriod' => CarbonImmutable::now($business->timezone ?: (string) config('app.timezone'))->format('Y-m'),
             'activeEmployees' => (int) Employee::query()
                 ->where('business_id', $business->getKey())
                 ->where('status', Employee::STATUS_ACTIVE)
@@ -137,6 +138,17 @@ final class PayrollController extends Controller
             ->where('business_id', $business->getKey())
             ->findOrFail($run);
 
+        // Absent days recorded on the attendance sheet for this month,
+        // shown beside the absence field as a hint only.
+        $monthStart = CarbonImmutable::parse($record->period.'-01');
+        $attendanceAbsences = AttendanceRecord::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', AttendanceRecord::STATUS_ABSENT)
+            ->whereBetween('date', [$monthStart->toDateString(), $monthStart->endOfMonth()->toDateString()])
+            ->selectRaw('employee_id, count(*) as total')
+            ->groupBy('employee_id')
+            ->pluck('total', 'employee_id');
+
         $payslips = $record->payslips()
             ->with('employee')
             ->get()
@@ -152,6 +164,10 @@ final class PayrollController extends Controller
                 'deductions' => (string) $slip->deductions,
                 'absence_days' => (string) $slip->absence_days,
                 'absence_deduction' => (string) $slip->absence_deduction,
+                'allowance_days' => (string) $slip->allowance_days,
+                'day_rate' => (string) $slip->day_rate,
+                'allowance_adjustment' => (string) $slip->allowance_adjustment,
+                'days_in_month' => CarbonImmutable::createFromFormat('Y-m', $record->period)->daysInMonth,
                 'gross' => (string) $slip->gross,
                 'insurance_employee' => (string) $slip->insurance_employee,
                 'tax' => (string) $slip->tax,
@@ -160,7 +176,8 @@ final class PayrollController extends Controller
                 // owner types the numbers that are actually used.
                 'suggested_insurance' => $calculator->suggestedInsurance((float) $slip->basic),
                 'suggested_tax' => $calculator->suggestedTax((float) $slip->basic),
-                'daily_wage' => $calculator->dailyWage((float) $slip->basic),
+                'daily_wage' => $calculator->dailyWage((float) $slip->basic, $record->period),
+                'attendance_absent_days' => (int) ($attendanceAbsences[(int) $slip->employee_id] ?? 0),
             ]);
 
         // A payment already entered by hand for the same month would be

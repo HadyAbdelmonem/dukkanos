@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Hr\Controllers\AttendanceController;
 use App\Modules\Hr\Controllers\EmployeesController;
 use App\Modules\Hr\Controllers\LeavesController;
 use App\Modules\Hr\Controllers\PayrollController;
@@ -61,6 +62,12 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/hr/payslips/{payslip}/pdf', [PayrollController::class, 'payslipPdf'])
         ->whereNumber('payslip')
         ->name('businesses.hr.payslips.pdf');
+
+    // Attendance: one day at a time, marked by the owner.
+    Route::get('/businesses/{business}/hr/attendance', [AttendanceController::class, 'index'])
+        ->name('businesses.hr.attendance.index');
+    Route::post('/businesses/{business}/hr/attendance', [AttendanceController::class, 'save'])
+        ->name('businesses.hr.attendance.save');
 
     // Leave requests and balances.
     Route::get('/businesses/{business}/hr/leaves', [LeavesController::class, 'index'])

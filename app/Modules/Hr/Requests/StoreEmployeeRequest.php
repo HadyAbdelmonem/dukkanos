@@ -7,7 +7,7 @@ namespace App\Modules\Hr\Requests;
 use App\Modules\Hr\Models\Employee;
 use Illuminate\Foundation\Http\FormRequest;
 
-final class StoreEmployeeRequest extends FormRequest
+class StoreEmployeeRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -30,6 +30,7 @@ final class StoreEmployeeRequest extends FormRequest
             'salary' => ['required', 'numeric', 'min:0'],
             'insurance_amount' => ['nullable', 'numeric', 'min:0'],
             'leave_days_per_year' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'leave_days_per_month' => ['nullable', 'integer', 'min:0', 'max:31'],
             'status' => ['nullable', 'string', 'in:'.Employee::STATUS_ACTIVE.','.Employee::STATUS_INACTIVE],
             'notes' => ['nullable', 'string'],
         ];

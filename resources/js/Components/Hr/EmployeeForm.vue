@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import FieldError from "../FieldError.vue";
 import { trimMoney } from "../../utils/format";
@@ -18,6 +18,7 @@ interface EmployeePayload {
     salary: string;
     insurance_amount: string | null;
     leave_days_per_year: number | null;
+    leave_days_per_month: number | null;
     status: string;
     termination_reason: string | null;
     gratuity_eligible: boolean;
@@ -42,28 +43,43 @@ const form = useForm({
     salary: trimMoney(props.employee?.salary) || "0",
     insurance_amount: trimMoney(props.employee?.insurance_amount),
     leave_days_per_year: props.employee?.leave_days_per_year ?? "",
+    leave_days_per_month: props.employee?.leave_days_per_month ?? "",
     status: props.employee?.status ?? "active",
     termination_reason: props.employee?.termination_reason ?? "",
     gratuity_eligible: props.employee?.gratuity_eligible ?? false,
     notes: props.employee?.notes ?? "",
 });
 
+const formEl = ref<HTMLElement | null>(null);
+
 function submit(): void {
     if (isEdit.value && props.employee) {
         form.put(`/businesses/${props.business.id}/hr/employees/${props.employee.id}`, {
             preserveScroll: true,
+            onError: () => formEl.value?.scrollIntoView({ behavior: "smooth", block: "start" }),
         });
         return;
     }
 
-    form.post(`/businesses/${props.business.id}/hr/employees`);
+    form.post(`/businesses/${props.business.id}/hr/employees`, {
+        onError: () => formEl.value?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    });
 }
 
 const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
 </script>
 
 <template>
-    <form class="flex flex-col gap-4" @submit.prevent="submit">
+    <form ref="formEl" class="flex flex-col gap-4" @submit.prevent="submit">
+        <div
+            v-if="form.hasErrors"
+            class="rounded-xl border border-[var(--out)] bg-[var(--out)]/10 px-4 py-3 text-sm"
+        >
+            <p class="text-[var(--out)] font-semibold">{{ $t("hr.save_failed") }}</p>
+            <ul class="text-[var(--out)] mt-1 list-inside list-disc">
+                <li v-for="(message, field) in form.errors" :key="field">{{ message }}</li>
+            </ul>
+        </div>
         <div class="border-line bg-surface rounded-xl border px-4 py-4">
             <h2 class="card-title">{{ $t("hr.personal_data") }}</h2>
 
@@ -155,6 +171,22 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                         {{ $t("hr.leave_days_hint") }}
                     </span>
                     <FieldError :message="form.errors.leave_days_per_year" />
+                </label>
+                <label class="text-ink-soft text-sm font-medium">
+                    {{ $t("hr.leave_days_per_month") }}
+                    <input
+                        v-model="form.leave_days_per_month"
+                        type="number"
+                        min="0"
+                        max="31"
+                        step="1"
+                        inputmode="numeric"
+                        :class="inputClass"
+                    />
+                    <span class="text-ink-muted mt-1 block text-xs font-normal">
+                        {{ $t("hr.leave_days_per_month_hint") }}
+                    </span>
+                    <FieldError :message="form.errors.leave_days_per_month" />
                 </label>
                 <label class="text-ink-soft text-sm font-medium">
                     {{ $t("hr.status") }}

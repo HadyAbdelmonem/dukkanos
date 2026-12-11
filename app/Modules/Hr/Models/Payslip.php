@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One employee's pay for one month (HR, Dec 2026).
  *
- * gross  = basic + bonuses − absence deduction
+ * gross  = basic + bonuses − absence deduction + unused leave allowance
  * net    = gross − advances − deductions − insurance (employee share) − tax
+ *          − leave days beyond the monthly allowance
  *
  * The employer's insurance share is shown for the owner's cost picture
  * but never comes out of the employee's pay.
@@ -29,6 +30,9 @@ final class Payslip extends Model
         'deductions',
         'absence_days',
         'absence_deduction',
+        'allowance_days',
+        'day_rate',
+        'allowance_adjustment',
         'gross',
         'insurance_employee',
         'insurance_employer',
@@ -47,6 +51,9 @@ final class Payslip extends Model
             'deductions' => 'decimal:4',
             'absence_days' => 'decimal:2',
             'absence_deduction' => 'decimal:4',
+            'allowance_days' => 'decimal:2',
+            'day_rate' => 'decimal:4',
+            'allowance_adjustment' => 'decimal:4',
             'gross' => 'decimal:4',
             'insurance_employee' => 'decimal:4',
             'insurance_employer' => 'decimal:4',
