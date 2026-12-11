@@ -44,14 +44,14 @@
         <table>
             <tr><th colspan="2">الاستقطاعات</th></tr>
             <tr><td>سلف وخصومات الشهر</td><td>− {{ $money((float) $slip->advances + (float) $slip->deductions) }} ج.م.</td></tr>
-            <tr><td>تأمينات اجتماعية (11% من أجر الاشتراك)</td><td>− {{ $money($slip->insurance_employee) }} ج.م.</td></tr>
+            <tr><td>تأمينات اجتماعية</td><td>− {{ $money($slip->insurance_employee) }} ج.م.</td></tr>
             <tr><td>ضريبة كسب العمل</td><td>− {{ $money($slip->tax) }} ج.م.</td></tr>
             <tr class="total net"><td>الصافي المستحق للصرف</td><td>{{ $money($slip->net) }} ج.م.</td></tr>
         </table>
 
         <table>
             <tr><th colspan="2">على حساب صاحب العمل</th></tr>
-            <tr><td>حصة المنشأة في التأمينات (18.75%)</td><td>{{ $money($slip->insurance_employer) }} ج.م.</td></tr>
+            <tr><td>حصة المنشأة في التأمينات</td><td>{{ $money($slip->insurance_employer) }} ج.م.</td></tr>
         </table>
 
         @if ($slip->notes)
@@ -59,7 +59,7 @@
         @endif
 
         <div class="foot">
-            التأمينات تُحسب على أجر الاشتراك بين 2,700 و16,700 ج.م. (قانون 148 لسنة 2019)، والضريبة على شرائح قانون 7 لسنة 2024.
+            كل المبالغ في القسيمة مُدخلة يدويًا من صاحب العمل. الصفر يعني عدم تطبيق البند.
             حالة المسير: {{ $run?->status === 'closed' ? 'مغلق ومرحّل على كشف الحساب' : 'مسودة غير مرحّلة' }}.
         </div>
     </body>

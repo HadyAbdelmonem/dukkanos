@@ -128,7 +128,7 @@ final class PayrollController extends Controller
             ->with('success', trans('hr.payroll_created'));
     }
 
-    public function show(int $business, int $run, Request $request): Response
+    public function show(int $business, int $run, Request $request, PayrollCalculator $calculator): Response
     {
         $business = $this->accessibleBusiness($business);
         $this->authorizeManage($request, $business);
@@ -154,9 +154,13 @@ final class PayrollController extends Controller
                 'absence_deduction' => (string) $slip->absence_deduction,
                 'gross' => (string) $slip->gross,
                 'insurance_employee' => (string) $slip->insurance_employee,
-                'insurance_employer' => (string) $slip->insurance_employer,
                 'tax' => (string) $slip->tax,
                 'net' => (string) $slip->net,
+                // Reference figures only, shown beside the inputs; the
+                // owner types the numbers that are actually used.
+                'suggested_insurance' => $calculator->suggestedInsurance((float) $slip->basic),
+                'suggested_tax' => $calculator->suggestedTax((float) $slip->basic),
+                'daily_wage' => $calculator->dailyWage((float) $slip->basic),
             ]);
 
         // A payment already entered by hand for the same month would be
@@ -216,12 +220,20 @@ final class PayrollController extends Controller
             ->findOrFail($payslip);
 
         $data = $request->validate([
-            'absence_days' => ['required', 'numeric', 'min:0', 'max:31'],
-        ], [], ['absence_days' => trans('hr.absence_days')]);
+            'absence_days' => ['nullable', 'numeric', 'min:0', 'max:31'],
+            'absence_deduction' => ['nullable', 'numeric', 'min:0'],
+            'insurance' => ['nullable', 'numeric', 'min:0'],
+            'tax' => ['nullable', 'numeric', 'min:0'],
+        ]);
 
         $employee = $slip->employee;
 
-        $values = $calculator->compute($employee, $record->period, (float) $data['absence_days']);
+        $values = $calculator->compute($employee, $record->period, [
+            'absence_days' => (float) ($data['absence_days'] ?? 0),
+            'absence_deduction' => (float) ($data['absence_deduction'] ?? 0),
+            'insurance' => (float) ($data['insurance'] ?? 0),
+            'tax' => (float) ($data['tax'] ?? 0),
+        ]);
 
         $slip->update($values);
         $this->recalculateTotals($record);

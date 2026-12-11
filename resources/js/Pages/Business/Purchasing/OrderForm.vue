@@ -781,7 +781,7 @@ function submit(): void {
                         </span>
                     </div>
                     <dl class="flex flex-col gap-2 text-sm">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt>{{ $t("purchasing.lines_subtotal") }}</dt>
                             <dd>{{ money(linesSubtotal.toFixed(2), form.currency) }}</dd>
                         </div>

@@ -173,6 +173,8 @@ final class EmployeesController extends Controller
                 'hire_date' => $record->hire_date?->toDateString(),
                 'end_date' => $record->end_date?->toDateString(),
                 'salary' => (string) $record->salary,
+                'insurance_amount' => (string) $record->insurance_amount,
+                'leave_days_per_year' => (int) $record->leave_days_per_year,
                 'status' => $record->status,
                 'termination_reason' => $record->termination_reason,
                 'gratuity_eligible' => (bool) $record->gratuity_eligible,
@@ -184,6 +186,9 @@ final class EmployeesController extends Controller
             'transactions' => $transactions,
             'types' => EmployeeTransaction::MANUAL_TYPES,
             'leave' => $leaveSummary,
+            'suggested_leave_days' => $leave->suggestedDays($record),
+            'suggested_insurance' => app(\App\Modules\Hr\Services\PayrollCalculator::class)
+                ->suggestedInsurance((float) $record->salary),
             'payslips' => $record->payslips()->with('run')->limit(12)->get()->map(
                 fn (Payslip $slip): array => [
                     'id' => (int) $slip->getKey(),
@@ -252,6 +257,8 @@ final class EmployeesController extends Controller
                 'hire_date' => $record->hire_date?->toDateString(),
                 'end_date' => $record->end_date?->toDateString(),
                 'salary' => (string) $record->salary,
+                'insurance_amount' => (string) $record->insurance_amount,
+                'leave_days_per_year' => (int) $record->leave_days_per_year,
                 'status' => $record->status,
                 'termination_reason' => $record->termination_reason,
                 'gratuity_eligible' => (bool) $record->gratuity_eligible,

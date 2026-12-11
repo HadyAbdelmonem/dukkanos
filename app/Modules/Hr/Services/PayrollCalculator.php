@@ -11,16 +11,27 @@ use Carbon\CarbonImmutable;
 /**
  * The payslip maths (HR, Dec 2026).
  *
- * One place that knows the Egyptian numbers: the social-insurance
- * shares on the insurable wage (Law 148/2019, with the 2026 floor and
- * ceiling), the payroll income tax bands (Law 91/2005 as amended by
- * Law 7/2024) and a day of absence at a 30-day month. Every figure the
- * UI shows comes from here, so the screen and the PDF cannot disagree.
+ * The owner's rule: nothing is assumed and nothing is applied on its
+ * own. Every amount on a payslip is a number he typed — insurance,
+ * tax, absence deduction — and zero means the line simply does not
+ * exist. The only figures this class still calculates are the ones that
+ * are arithmetic on what he entered:
+ *
+ *   gross = basic + bonuses − absence deduction
+ *   net   = gross − advances − deductions − insurance − tax
+ *
+ * The statutory figures (11% on the insurable wage, the Law 7/2024
+ * bands, a day at basic ÷ 30) are offered as a hint beside each field
+ * through suggested*() and are never written into a payslip by
+ * themselves.
  */
 final class PayrollCalculator
 {
-    /** @return array<string, mixed> */
-    public function compute(Employee $employee, string $period, float $absenceDays = 0.0): array
+    /**
+     * @param  array{absence_days?: float, absence_deduction?: float|null, insurance?: float|null, tax?: float|null}  $entry
+     * @return array<string, mixed>
+     */
+    public function compute(Employee $employee, string $period, array $entry = []): array
     {
         $basic = round((float) $employee->salary, 2);
 
@@ -37,11 +48,16 @@ final class PayrollCalculator
         $advances = $sum(EmployeeTransaction::TYPE_ADVANCE);
         $deductions = $sum(EmployeeTransaction::TYPE_DEDUCTION);
 
-        $absenceDeduction = $this->absenceDeduction($basic, $absenceDays);
-        $gross = round($basic + $bonuses - $absenceDeduction, 2);
+        $absenceDays = round((float) ($entry['absence_days'] ?? 0), 2);
+        $absenceDeduction = round((float) ($entry['absence_deduction'] ?? 0), 2);
 
-        $insurance = $this->insurance($basic);
-        $tax = $this->monthlyTax($basic, $insurance['employee']);
+        // Insurance and tax come from the owner. When a payslip is first
+        // created the employee's own insurance figure is carried over
+        // (he typed it on the employee record); tax starts at zero.
+        $insurance = round((float) ($entry['insurance'] ?? $employee->insurance_amount ?? 0), 2);
+        $tax = round((float) ($entry['tax'] ?? 0), 2);
+
+        $gross = round($basic + $bonuses - $absenceDeduction, 2);
 
         return [
             'period' => $period,
@@ -49,41 +65,26 @@ final class PayrollCalculator
             'bonuses' => $bonuses,
             'advances' => $advances,
             'deductions' => $deductions,
-            'absence_days' => round($absenceDays, 2),
+            'absence_days' => $absenceDays,
             'absence_deduction' => $absenceDeduction,
             'gross' => $gross,
-            'insurance_employee' => $insurance['employee'],
-            'insurance_employer' => $insurance['employer'],
+            'insurance_employee' => $insurance,
+            'insurance_employer' => 0,
             'tax' => $tax,
-            'net' => round($gross - $advances - $deductions - $insurance['employee'] - $tax, 2),
+            'net' => round($gross - $advances - $deductions - $insurance - $tax, 2),
         ];
     }
 
-    /** The wage the insurance is actually charged on, inside the legal floor and ceiling. */
-    public function insurableWage(float $basic): float
+    /** A hint only: what 11% of the insurable wage would come to. */
+    public function suggestedInsurance(float $basic): float
     {
-        $min = (float) config('hr.insurance.min_wage');
-        $max = (float) config('hr.insurance.max_wage');
-
-        return round(min(max($basic, $min), $max), 2);
+        return round($this->insurableWage($basic) * (float) config('hr.insurance.employee_rate'), 2);
     }
 
-    /** @return array{employee: float, employer: float, wage: float} */
-    public function insurance(float $basic): array
+    /** A hint only: what the Law 7/2024 bands would come to for this salary. */
+    public function suggestedTax(float $basic, ?float $insuranceEmployee = null): float
     {
-        $wage = $this->insurableWage($basic);
-
-        return [
-            'wage' => $wage,
-            'employee' => round($wage * (float) config('hr.insurance.employee_rate'), 2),
-            'employer' => round($wage * (float) config('hr.insurance.employer_rate'), 2),
-        ];
-    }
-
-    /** Monthly payroll tax: the yearly bands applied to the yearly wage, then split by 12. */
-    public function monthlyTax(float $basic, ?float $insuranceEmployee = null): float
-    {
-        $insuranceEmployee ??= $this->insurance($basic)['employee'];
+        $insuranceEmployee ??= $this->suggestedInsurance($basic);
 
         $annual = max(0.0, ($basic - $insuranceEmployee) * 12 - (float) config('hr.tax.personal_exemption'));
 
@@ -121,17 +122,15 @@ final class PayrollCalculator
         return round($tax / 12, 2);
     }
 
-    public function absenceDeduction(float $basic, float $days): float
+    public function insurableWage(float $basic): float
     {
-        if ($days <= 0) {
-            return 0.0;
-        }
+        $min = (float) config('hr.insurance.min_wage');
+        $max = (float) config('hr.insurance.max_wage');
 
-        $perDay = $basic / (float) config('hr.leave.days_per_month');
-
-        return round($perDay * $days, 2);
+        return round(min(max($basic, $min), $max), 2);
     }
 
+    /** One day's pay, shown beside the absence field as a hint. */
     public function dailyWage(float $basic): float
     {
         return round($basic / (float) config('hr.leave.days_per_month'), 2);

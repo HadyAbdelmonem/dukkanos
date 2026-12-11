@@ -29,6 +29,8 @@ final class Employee extends Model
         'hire_date',
         'end_date',
         'salary',
+        'insurance_amount',
+        'leave_days_per_year',
         'salary_cycle',
         'status',
         'termination_reason',
@@ -43,6 +45,8 @@ final class Employee extends Model
             'hire_date' => 'date',
             'end_date' => 'date',
             'salary' => 'decimal:4',
+            'insurance_amount' => 'decimal:4',
+            'leave_days_per_year' => 'integer',
             'gratuity_eligible' => 'boolean',
         ];
     }

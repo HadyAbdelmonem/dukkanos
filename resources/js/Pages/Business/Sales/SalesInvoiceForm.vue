@@ -1761,7 +1761,7 @@ void fetchPreview();
                             <span :class="cellLabelClass">
                                 {{ $t("sales.discount_or_addition") }}
                             </span>
-                            <div class="flex overflow-hidden rounded-lg border border-slate-300">
+                            <div class="flex flex-wrap overflow-hidden rounded-lg border border-slate-300">
                                 <button
                                     type="button"
                                     class="px-3 py-2 text-sm"
@@ -2354,17 +2354,17 @@ void fetchPreview();
             </section>
 
             <!-- Totals + payment side by side (totals at the visual end in RTL). -->
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="grid min-w-0 gap-4 lg:grid-cols-2">
                 <!-- Payment panel -->
-                <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <section class="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <h2 class="mb-3 text-base font-semibold">{{ $t("sales.payment_type") }}</h2>
                     <div
-                        class="flex overflow-hidden rounded-lg border border-slate-300"
+                        class="flex flex-wrap overflow-hidden rounded-lg border border-slate-300"
                         role="group"
                     >
                         <button
                             type="button"
-                            class="flex-1 px-3 py-2 text-sm font-medium"
+                            class="min-w-0 flex-1 px-3 py-2 text-sm font-medium"
                             :class="
                                 form.payment_type === 'cash'
                                     ? 'bg-slate-900 text-white'
@@ -2376,7 +2376,7 @@ void fetchPreview();
                         </button>
                         <button
                             type="button"
-                            class="flex-1 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                            class="min-w-0 flex-1 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
                             :class="
                                 form.payment_type === 'partial'
                                     ? 'bg-slate-900 text-white'
@@ -2389,7 +2389,7 @@ void fetchPreview();
                         </button>
                         <button
                             type="button"
-                            class="flex-1 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                            class="min-w-0 flex-1 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
                             :class="
                                 form.payment_type === 'credit'
                                     ? 'bg-slate-900 text-white'
@@ -2411,7 +2411,7 @@ void fetchPreview();
                         {{ $t("sales.payment_cash_note") }}
                     </p>
 
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
                         <label v-if="form.payment_type === 'partial'" :class="labelClass">
                             {{ $t("sales.paid_amount") }}
                             <input
@@ -2489,21 +2489,21 @@ void fetchPreview();
                 </section>
 
                 <!-- Totals stack -->
-                <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <section class="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <dl class="flex flex-col gap-1.5 text-sm">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt class="text-slate-600">{{ $t("sales.gross_before_discount") }}</dt>
                             <dd>{{ previewMoney(preview?.gross_total) }}</dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt class="text-slate-600">{{ $t("sales.line_discounts_total") }}</dt>
                             <dd>{{ preview !== null ? signedMoney(preview.line_discount_total) : "0.00" }}</dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt class="text-slate-600">{{ $t("sales.net_before_tax") }}</dt>
                             <dd>{{ previewMoney(preview?.net_total) }}</dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt class="text-slate-600">{{ $t("sales.vat") }}</dt>
                             <dd>{{ previewMoney(preview?.tax_total) }}</dd>
                         </div>
@@ -2513,7 +2513,7 @@ void fetchPreview();
                             <dt>{{ $t("sales.grand_total") }}</dt>
                             <dd>{{ previewMoney(preview?.total) }}</dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt class="text-slate-600">{{ $t("sales.paid") }}</dt>
                             <dd>{{ previewMoney(paidNumber) }}</dd>
                         </div>

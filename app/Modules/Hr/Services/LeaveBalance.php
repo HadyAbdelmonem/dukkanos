@@ -11,19 +11,21 @@ use Carbon\CarbonImmutable;
 /**
  * Leave balances (HR, Dec 2026).
  *
- * The yearly entitlement follows Labor Law 14/2025, article 124:
- * 15 days in the first year of service, 21 from the second year, and
- * 30 once ten years are completed. The law also raises the entitlement
- * to 30 for anyone over 50 and to 45 for persons with disabilities;
- * the employee record does not hold a birth date or a disability
- * status yet, so those two tiers are not applied here and the screen
- * says so.
+ * The owner's rule: the yearly allowance is a number he enters per
+ * employee, never derived. Labor Law 14/2025 (article 124: 15 days in
+ * the first year, 21 from the second, 30 after ten) is only shown
+ * beside the field as a reference, through suggestedDays().
  */
 final class LeaveBalance
 {
     public function entitlement(Employee $employee, ?int $year = null): int
     {
-        $year ??= (int) CarbonImmutable::now()->year;
+        return (int) ($employee->leave_days_per_year ?? 0);
+    }
+
+    /** A hint only: the days the Labor Law would give at this service length. */
+    public function suggestedDays(Employee $employee, ?int $year = null): int
+    {
         $years = $this->completedYears($employee, $year);
 
         if ($years >= 10) {

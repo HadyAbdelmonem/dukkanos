@@ -1223,7 +1223,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                     {{ $t("purchasing.discount_or_addition") }}
                                 </span>
                                 <div
-                                    class="flex overflow-hidden rounded-lg border border-slate-300"
+                                    class="flex flex-wrap overflow-hidden rounded-lg border border-slate-300"
                                 >
                                     <button
                                         type="button"
@@ -1772,23 +1772,23 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         </label>
                     </div>
                     <dl class="flex flex-col gap-2 text-sm">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt>{{ $t("purchasing.gross_before_discount") }}</dt>
                             <dd>
                                 {{ preview !== null ? money(preview.gross, form.currency) : "—" }}
                             </dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt>{{ $t("purchasing.line_discounts_total") }}</dt>
                             <dd>
                                 {{ preview !== null ? signedMoney(preview.line_discounts) : "—" }}
                             </dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt>{{ $t("purchasing.freight_amount") }}</dt>
                             <dd>{{ money(form.freight_amount || "0", form.currency) }}</dd>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2">
                             <dt>{{ $t("purchasing.tax_total") }}</dt>
                             <dd>
                                 {{

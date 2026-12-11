@@ -37,9 +37,9 @@ function isHiddenOnPhone(table: HTMLTableElement): boolean {
 }
 
 function readLabels(table: LabelledTable): string[] {
-    if (table.__labels) {
-        return table.__labels;
-    }
+    // Labels are re-read on every pass, not cached: the i18n bundle
+    // arrives after the first render, so a cached label could keep a
+    // raw translation key ("hr.name") on a card forever.
     const headers = Array.from(table.querySelectorAll("thead th"));
     const labels = headers.map((th) => (th.textContent ?? "").replace(/\s+/g, " ").trim());
     table.__labels = labels;
@@ -62,11 +62,10 @@ function stampTable(table: LabelledTable): void {
             (cell): cell is HTMLTableCellElement => cell.tagName === "TD",
         );
         cells.forEach((cell, index) => {
-            if (cell.hasAttribute("data-label")) {
-                return;
-            }
             const label = cell.hasAttribute("colspan") ? "" : (labels[index] ?? "");
-            cell.setAttribute("data-label", label);
+            if (cell.getAttribute("data-label") !== label) {
+                cell.setAttribute("data-label", label);
+            }
         });
     }
 
@@ -113,6 +112,11 @@ export function initMobileTables(): void {
         observer.observe(document.body, { childList: true, subtree: true });
 
         window.addEventListener("resize", schedule);
+
+        // The translations arrive after the first paint; restamp once
+        // they are in so no card keeps a raw key as its label.
+        window.setTimeout(schedule, 400);
+        window.setTimeout(schedule, 1200);
     };
 
     if (document.readyState === "loading") {

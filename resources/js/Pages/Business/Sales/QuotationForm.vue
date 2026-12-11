@@ -1161,7 +1161,7 @@ void fetchPreview();
                             <span :class="cellLabelClass">
                                 {{ $t("sales.discount_or_addition") }}
                             </span>
-                            <div class="flex overflow-hidden rounded-lg border border-slate-300">
+                            <div class="flex flex-wrap overflow-hidden rounded-lg border border-slate-300">
                                 <button
                                     type="button"
                                     class="px-3 py-2 text-sm"
@@ -1659,7 +1659,7 @@ void fetchPreview();
             </section>
 
             <!-- Terms + notes beside the explained totals (adjustment lives in the totals card). -->
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="grid min-w-0 gap-4 lg:grid-cols-2">
                 <section
                     class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 >

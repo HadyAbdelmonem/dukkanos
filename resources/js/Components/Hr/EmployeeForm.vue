@@ -15,6 +15,8 @@ interface EmployeePayload {
     hire_date: string | null;
     end_date: string | null;
     salary: string;
+    insurance_amount: string | null;
+    leave_days_per_year: number | null;
     status: string;
     termination_reason: string | null;
     gratuity_eligible: boolean;
@@ -36,7 +38,11 @@ const form = useForm({
     job_title: props.employee?.job_title ?? "",
     hire_date: props.employee?.hire_date ?? new Date().toISOString().slice(0, 10),
     end_date: props.employee?.end_date ?? "",
-    salary: props.employee?.salary ?? "0",
+    salary: props.employee?.salary ? String(Number(props.employee.salary)) : "0",
+    insurance_amount: props.employee?.insurance_amount
+        ? String(Number(props.employee.insurance_amount))
+        : "",
+    leave_days_per_year: props.employee?.leave_days_per_year ?? "",
     status: props.employee?.status ?? "active",
     termination_reason: props.employee?.termination_reason ?? "",
     gratuity_eligible: props.employee?.gratuity_eligible ?? false,
@@ -119,6 +125,37 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                         {{ $t("hr.salary_hint") }}
                     </span>
                     <FieldError :message="form.errors.salary" />
+                </label>
+                <label class="text-ink-soft text-sm font-medium">
+                    {{ $t("hr.insurance_amount") }}
+                    <input
+                        v-model="form.insurance_amount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputmode="decimal"
+                        :class="inputClass"
+                    />
+                    <span class="text-ink-muted mt-1 block text-xs font-normal">
+                        {{ $t("hr.insurance_amount_hint") }}
+                    </span>
+                    <FieldError :message="form.errors.insurance_amount" />
+                </label>
+                <label class="text-ink-soft text-sm font-medium">
+                    {{ $t("hr.leave_days_per_year") }}
+                    <input
+                        v-model="form.leave_days_per_year"
+                        type="number"
+                        min="0"
+                        max="365"
+                        step="1"
+                        inputmode="numeric"
+                        :class="inputClass"
+                    />
+                    <span class="text-ink-muted mt-1 block text-xs font-normal">
+                        {{ $t("hr.leave_days_hint") }}
+                    </span>
+                    <FieldError :message="form.errors.leave_days_per_year" />
                 </label>
                 <label class="text-ink-soft text-sm font-medium">
                     {{ $t("hr.status") }}

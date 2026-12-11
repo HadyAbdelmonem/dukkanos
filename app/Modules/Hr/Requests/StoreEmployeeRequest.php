@@ -28,6 +28,8 @@ final class StoreEmployeeRequest extends FormRequest
             'termination_reason' => ['nullable', 'string', 'max:255'],
             'gratuity_eligible' => ['nullable', 'boolean'],
             'salary' => ['required', 'numeric', 'min:0'],
+            'insurance_amount' => ['nullable', 'numeric', 'min:0'],
+            'leave_days_per_year' => ['nullable', 'integer', 'min:0', 'max:365'],
             'status' => ['nullable', 'string', 'in:'.Employee::STATUS_ACTIVE.','.Employee::STATUS_INACTIVE],
             'notes' => ['nullable', 'string'],
         ];

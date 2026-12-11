@@ -101,8 +101,8 @@ function accountName(id: number): string {
 </script>
 
 <template>
-    <div>
-        <div class="flex flex-wrap gap-2" role="group">
+    <div class="min-w-0">
+        <div class="flex min-w-0 flex-wrap gap-2" role="group">
             <button
                 v-for="method in props.paymentMethods"
                 :key="method.id"
@@ -118,7 +118,7 @@ function accountName(id: number): string {
                 {{ method.name }}
             </button>
         </div>
-        <div class="mt-3 grid gap-3 sm:grid-cols-3">
+        <div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-3">
             <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">
                 {{ $t("sales.cash_account") }}
                 <select
