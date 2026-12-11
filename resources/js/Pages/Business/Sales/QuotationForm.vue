@@ -1009,8 +1009,8 @@ void fetchPreview();
 
                 <!-- Entry panel -->
                 <div @keydown.enter.prevent="commitEntry()">
-                    <div class="grid items-start gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
-                        <div>
+                    <div class="grid grid-cols-2 items-start gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+                        <div class="col-span-2 md:col-span-1">
                             <span :class="cellLabelClass">{{ $t("sales.item") }}</span>
                             <div class="relative">
                                 <Search
@@ -1146,7 +1146,7 @@ void fetchPreview();
                             </p>
                         </div>
                     </div>
-                    <div class="mt-3 grid items-start gap-3 md:grid-cols-[auto_1fr_1fr_1fr_auto]">
+                    <div class="mt-3 grid grid-cols-2 items-start gap-3 md:grid-cols-[auto_1fr_1fr_1fr_auto]">
                         <div>
                             <span :class="cellLabelClass">
                                 {{ $t("sales.discount_or_addition") }}
@@ -1241,7 +1241,7 @@ void fetchPreview();
                             <span :class="cellLabelClass">&nbsp;</span>
                             <button
                                 type="button"
-                                class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-ink"
+                                class="w-full rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-ink md:w-auto md:py-2"
                                 @click="commitEntry()"
                             >
                                 {{ $t("sales.add_to_invoice") }}
@@ -1288,9 +1288,10 @@ void fetchPreview();
                 >
                     {{ $t("sales.quotation_items_empty") }}
                 </p>
+
+                <div v-if="form.lines.length > 0" class="hidden md:block">
                 <table
-                    v-else
-                    class="w-full table-fixed border-collapse border border-line text-sm"
+                    class="w-full table-fixed border-collapse border border-line text-sm no-mobile-scroll"
                 >
                     <thead>
                         <tr class="bg-brand-700 text-white">
@@ -1415,6 +1416,96 @@ void fetchPreview();
                         </tr>
                     </tbody>
                 </table>
+                </div>
+                <!-- Phones: the same committed lines as cards (the 11-column
+                     table-fixed layout cannot fit 390px). -->
+                <div v-if="form.lines.length > 0" class="space-y-2 md:hidden">
+                    <article
+                        v-for="(line, index) in form.lines"
+                        :key="`m-${line._uid}`"
+                        class="line-card"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-ink">
+                                    {{ line.product_name || productName(line.product_id) }}
+                                </p>
+                                <p class="mt-0.5 text-xs text-ink-soft" dir="ltr">
+                                    {{ line.sku || "—" }}
+                                </p>
+                            </div>
+                            <span
+                                class="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-700"
+                            >
+                                #{{ index + 1 }}
+                            </span>
+                        </div>
+                        <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="text-ink-soft">{{ $t("sales.quantity") }}</dt>
+                                <dd class="font-semibold">{{ qtyText(line.unit_quantity) }}</dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="text-ink-soft">{{ $t("sales.unit_price") }}</dt>
+                                <dd class="font-semibold">
+                                    {{ money(preview?.lines[index]?.unit_price ?? line.lookup_price) }}
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="text-ink-soft">{{ $t("sales.line_adjustment") }}</dt>
+                                <dd
+                                    class="font-semibold"
+                                    :class="
+                                        line.adjustment_direction === 'addition'
+                                            ? 'text-money-warn'
+                                            : 'text-money-in'
+                                    "
+                                >
+                                    {{ signedMoney(preview?.lines[index]?.line_discount) }}
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="text-ink-soft">{{ $t("sales.tax") }}</dt>
+                                <dd class="font-semibold">{{ money(preview?.lines[index]?.tax) }}</dd>
+                            </div>
+                        </dl>
+                        <div
+                            class="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2"
+                        >
+                            <p class="text-xs text-ink-soft">
+                                {{ $t("sales.line_final") }}
+                                <span class="ms-1 text-base font-bold text-brand-ink">
+                                    {{ money(preview?.lines[index]?.line_total) }}
+                                </span>
+                            </p>
+                            <div class="flex gap-1.5">
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-line p-2 text-brand-700 hover:bg-brand-soft"
+                                    :aria-label="$t('sales.edit_line')"
+                                    @click="editRow(index)"
+                                >
+                                    <Pencil class="h-4 w-4" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-red-200 p-2 text-money-out hover:bg-red-50"
+                                    :aria-label="$t('sales.delete_line')"
+                                    @click="deleteRow(index)"
+                                >
+                                    <Trash2 class="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+                        <p
+                            v-if="lineError(index, 'product_id')"
+                            class="mt-1 text-xs font-medium text-money-out"
+                        >
+                            {{ lineError(index, "product_id") }}
+                        </p>
+                    </article>
+                </div>
+
             </section>
 
             <!-- Totals card: no paid/balance — a quotation collects no payment. -->

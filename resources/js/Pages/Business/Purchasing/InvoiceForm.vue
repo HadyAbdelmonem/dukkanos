@@ -1086,8 +1086,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                     </p>
 
                     <div @keydown.enter.prevent="commitEntry()">
-                        <div class="grid items-start gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
-                            <div>
+                        <div class="grid grid-cols-2 items-start gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+                            <div class="col-span-2 md:col-span-1">
                                 <span :class="cellLabelClass">{{ $t("purchasing.item") }}</span>
                                 <div class="relative">
                                     <Search
@@ -1216,7 +1216,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         </div>
 
                         <div
-                            class="mt-3 grid items-start gap-3 md:grid-cols-[auto_1fr_1fr_1fr_auto]"
+                            class="mt-3 grid grid-cols-2 items-start gap-3 md:grid-cols-[auto_1fr_1fr_1fr_auto]"
                         >
                             <div>
                                 <span :class="cellLabelClass">
@@ -1324,7 +1324,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                                 <span :class="cellLabelClass">&nbsp;</span>
                                 <button
                                     type="button"
-                                    class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-ink"
+                                    class="w-full rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-ink md:w-auto md:py-2"
                                     @click="commitEntry()"
                                 >
                                     {{ $t("purchasing.add_to_invoice") }}
@@ -1396,9 +1396,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                     >
                         {{ $t("purchasing.invoice_items_empty") }}
                     </p>
+
+                    <div v-if="form.lines.length > 0" class="hidden md:block">
                     <table
-                        v-else
-                        class="w-full table-fixed border-collapse border border-line text-sm"
+                        class="w-full table-fixed border-collapse border border-line text-sm no-mobile-scroll"
                     >
                         <thead>
                             <tr class="bg-brand-700 text-white">
@@ -1541,6 +1542,82 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                             </tr>
                         </tbody>
                     </table>
+                    </div>
+                    <!-- Phones: the same committed lines as cards. -->
+                    <div v-if="form.lines.length > 0" class="space-y-2 md:hidden">
+                        <article
+                            v-for="(line, index) in form.lines"
+                            :key="`m-${line._uid}`"
+                            class="line-card"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-ink">
+                                        {{ line.product_name || productName(line.product_id) }}
+                                    </p>
+                                    <p class="mt-0.5 text-xs text-ink-soft" dir="ltr">
+                                        {{ line.sku || "—" }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-700"
+                                >
+                                    #{{ index + 1 }}
+                                </span>
+                            </div>
+                            <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-ink-soft">{{ $t("purchasing.quantity") }}</dt>
+                                    <dd class="font-semibold">{{ qtyText(line.unit_quantity) }}</dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-ink-soft">{{ $t("purchasing.unit_cost") }}</dt>
+                                    <dd class="font-semibold">{{ money(line.unit_cost, form.currency) }}</dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-ink-soft">{{ $t("purchasing.tax_amount") }}</dt>
+                                    <dd class="font-semibold">
+                                        {{ money(preview?.lines[index]?.tax_amount, form.currency) }}
+                                    </dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-ink-soft">{{ $t("purchasing.line_total") }}</dt>
+                                    <dd class="font-semibold">
+                                        {{ money(preview?.lines[index]?.line_total, form.currency) }}
+                                    </dd>
+                                </div>
+                            </dl>
+                            <div
+                                class="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2"
+                            >
+                                <p class="text-xs text-ink-soft">
+                                    {{ $t("purchasing.line_final") }}
+                                    <span class="ms-1 text-base font-bold text-brand-ink">
+                                        {{ money(preview?.lines[index]?.line_total, form.currency) }}
+                                    </span>
+                                </p>
+                                <div class="flex gap-1.5">
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-line p-2 text-brand-700 hover:bg-brand-soft"
+                                        :aria-label="$t('purchasing.edit_line')"
+                                        @click="editRow(index)"
+                                    >
+                                        <Pencil class="h-4 w-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-red-200 p-2 text-money-out hover:bg-red-50"
+                                        :aria-label="$t('purchasing.delete_line')"
+                                        @click="deleteRow(index)"
+                                    >
+                                        <Trash2 class="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+
                 </section>
 
                 <!-- Totals card -->
