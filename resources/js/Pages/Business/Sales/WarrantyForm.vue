@@ -222,10 +222,7 @@ function submit(): void {
                     >
                         {{ $t("warranty.register") }}
                     </button>
-                    <p
-                        v-if="form.sales_invoice_line_id === 0"
-                        class="text-sm text-amber-700"
-                    >
+                    <p v-if="form.sales_invoice_line_id === 0" class="text-sm text-amber-700">
                         {{ $t("warranty.select_line_first") }}
                     </p>
                 </div>
