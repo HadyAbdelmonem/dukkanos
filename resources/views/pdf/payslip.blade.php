@@ -32,7 +32,7 @@
             <tr><th colspan="2">المستحقات</th></tr>
             <tr><td>المرتب الأساسي</td><td>{{ $money($slip->basic) }} ج.م.</td></tr>
             <tr><td>مكافآت الشهر</td><td>{{ $money($slip->bonuses) }} ج.م.</td></tr>
-            @if ((float) $slip->absence_days > 0)
+            @if ((float) $slip->absence_days > 0 && (float) $slip->absence_deduction > 0)
                 <tr>
                     <td>خصم غياب ({{ rtrim(rtrim((string) $slip->absence_days, '0'), '.') }} يوم)</td>
                     <td>− {{ $money($slip->absence_deduction) }} ج.م.</td>
