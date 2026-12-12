@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
 import { ref } from "vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -57,11 +58,19 @@ function confirmArchive(): void {
     );
     archiveId.value = null;
 }
+const restoreForm = useForm({ status: "active" });
+
+function restore(id: number): void {
+    if (restoreForm.processing) return;
+    restoreForm.put(`/businesses/${props.business.id}/price-lists/${id}`, { preserveScroll: true });
+}
+
 </script>
 
 <template>
     <AppLayout :title="$t('pricing.title')">
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <SalesFormErrors :errors="restoreForm.errors" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("pricing.title") }}</h1>
             </div>
@@ -161,6 +170,15 @@ function confirmArchive(): void {
                                         @click="archiveId = list.id"
                                     >
                                         {{ $t("pricing.archive") }}
+                                    </button>
+                                    <button
+                                        v-else
+                                        type="button"
+                                        :disabled="restoreForm.processing"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium"
+                                        @click="restore(list.id)"
+                                    >
+                                        {{ $t("catalog.reactivate") }}
                                     </button>
                                 </div>
                             </td>

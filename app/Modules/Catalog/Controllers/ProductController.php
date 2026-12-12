@@ -11,6 +11,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Actions\ArchiveProductAction;
+use App\Modules\Catalog\Actions\RestoreProductAction;
 use App\Modules\Catalog\Actions\CreateProductAction;
 use App\Modules\Catalog\Actions\UpdateProductAction;
 use App\Modules\Catalog\Models\Brand;
@@ -497,6 +498,18 @@ final class ProductController extends Controller
 
         return redirect()->route('businesses.products.show', [$business, $product])
             ->with('success', trans('catalog.product_updated'));
+    }
+
+    public function restore(int $business, int $product, RestoreProductAction $action): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $product = $this->productOf($business, $product);
+
+        Gate::authorize('archive', $product);
+        $action($product, $this->user());
+
+        return redirect()->route('businesses.products.index', $business)
+            ->with('success', trans('catalog.product_restored'));
     }
 
     public function archive(

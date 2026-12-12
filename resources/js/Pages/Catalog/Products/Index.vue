@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { router } from "@inertiajs/vue3";
+import { router, useForm } from "@inertiajs/vue3";
 import { ref } from "vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -84,11 +85,19 @@ function printLabels(): void {
         })),
     });
 }
+const restoreForm = useForm({});
+
+function restore(id: number): void {
+    if (restoreForm.processing) return;
+    restoreForm.post(`/businesses/${props.business.id}/products/${id}/restore`, { preserveScroll: true });
+}
+
 </script>
 
 <template>
     <AppLayout :title="$t('catalog.products')">
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <SalesFormErrors :errors="restoreForm.errors" />
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <h1 class="text-2xl font-bold">{{ $t("catalog.products") }}</h1>
                 <a
@@ -307,6 +316,15 @@ function printLabels(): void {
                                         @click="archiveId = product.id"
                                     >
                                         {{ $t("catalog.archive_product") }}
+                                    </button>
+                                    <button
+                                        v-if="canArchive && product.status === 'archived'"
+                                        type="button"
+                                        :disabled="restoreForm.processing"
+                                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium"
+                                        @click="restore(product.id)"
+                                    >
+                                        {{ $t("catalog.reactivate") }}
                                     </button>
                                 </div>
                             </td>

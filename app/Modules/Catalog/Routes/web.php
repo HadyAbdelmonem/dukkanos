@@ -77,6 +77,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.products.update');
     Route::post('/businesses/{business}/products/{product}/archive', [ProductController::class, 'archive'])
         ->name('businesses.products.archive');
+    Route::post('/businesses/{business}/products/{product}/restore', [ProductController::class, 'restore'])
+        ->name('businesses.products.restore');
 
     Route::post('/businesses/{business}/products/{product}/variants', [ProductVariantController::class, 'store'])
         ->name('businesses.products.variants.store');
