@@ -899,3 +899,15 @@ it('refuses adjustment percents over their caps but allows an addition over 100'
     ]))->assertCreated()->json('quotation.id');
     expect(Quotation::find($quotationId)->total_amount)->toBe('250.0000');
 });
+
+it('defaults a converted quotation to the active sellable warehouse in its own branch', function (int $attempt) {
+    [$business, $owner, $cashier, $manager, $product, $second, $piece, $branch, $warehouse, $customer] = quoBusiness();
+    $warehouse->update(['warehouse_type' => Warehouse::TYPE_QUARANTINE]);
+    $other = createBranch(['business_id' => $business->id]);
+    Warehouse::factory()->create(['business_id' => $business->id, 'branch_id' => $other->id, 'warehouse_type' => Warehouse::TYPE_SELLABLE]);
+    $right = Warehouse::factory()->create(['business_id' => $business->id, 'branch_id' => $branch->id, 'warehouse_type' => Warehouse::TYPE_SELLABLE]);
+    $id = (int) quoCreate($business, quoPayload($business, $branch, $customer, $product, $piece))->assertCreated()->json('quotation.id');
+    quoSend($business, $id)->assertRedirect();
+    quoAccept($business, $id)->assertRedirect();
+    quoConvert($business, $id)->assertCreated()->assertJsonPath('invoice.warehouse_id', $right->id);
+})->with([1, 2, 3, 4, 5]);

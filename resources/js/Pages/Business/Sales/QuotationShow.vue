@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
@@ -433,6 +434,7 @@ function confirmPending(): void {
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="convert"
             >
+                <SalesFormErrors :errors="convertForm.errors" />
                 <h2 class="text-base font-semibold">{{ $t("sales.quotation_convert") }}</h2>
                 <p class="text-sm text-slate-600">
                     {{ $t("sales_pages.quotation_convert_note") }}
@@ -485,9 +487,6 @@ function confirmPending(): void {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                     </label>
-                    <p v-if="convertForm.errors.approval" class="text-sm text-red-700">
-                        {{ convertForm.errors.approval }}
-                    </p>
                 </div>
                 <button
                     type="submit"

@@ -274,6 +274,7 @@ const isTaxInclusive = ref<boolean>(props.activeCart?.is_tax_inclusive ?? false)
 const notes = ref<string>(props.activeCart?.notes ?? "");
 const savedDraftId = ref<number | null>(props.activeCart?.id ?? null);
 const savedSnapshot = ref<string>(snapshot());
+const savedTotal = ref<string | null>(props.activeCart?.total_amount ?? null);
 const saving = ref(false);
 const saveError = ref<string | null>(null);
 
@@ -327,11 +328,12 @@ const checkoutBlockReason = computed<string | null>(() => {
 // only, debounced after every cart change.
 const preview = ref<Preview | null>(null);
 const zeroTotal = computed(() => {
-    const total = preview.value?.total ?? props.activeCart?.total_amount;
+    const total = savedTotal.value;
     return total !== undefined && total !== null && total !== "" && Number(total) === 0;
 });
 const previewError = ref<string | null>(null);
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
+let previewSequence = 0;
 
 function csrfToken(): string {
     const match = document.cookie.split("; ").find((part) => part.startsWith("XSRF-TOKEN="));
@@ -357,6 +359,7 @@ function linePayload(line: CartLine): Record<string, unknown> {
 }
 
 async function fetchPreview(): Promise<void> {
+    const sequence = ++previewSequence;
     if (cart.value.length === 0) {
         preview.value = null;
         previewError.value = null;
@@ -380,16 +383,17 @@ async function fetchPreview(): Promise<void> {
                 is_tax_inclusive: isTaxInclusive.value,
             }),
         });
-        if (response.ok) {
-            preview.value = (await response.json()) as Preview;
-            previewError.value = null;
-        } else {
-            preview.value = null;
-            previewError.value = await firstError(response);
+        const next = response.ok ? (await response.json()) as Preview : null;
+        const error = response.ok ? null : await firstError(response);
+        if (sequence === previewSequence) {
+            preview.value = next;
+            previewError.value = error;
         }
     } catch {
-        preview.value = null;
-        previewError.value = trans("sales.scan_error");
+        if (sequence === previewSequence) {
+            preview.value = null;
+            previewError.value = trans("sales.scan_error");
+        }
     }
 }
 
@@ -423,6 +427,9 @@ function submitApproval(): void {
 }
 
 function schedulePreview(): void {
+    previewSequence++;
+    preview.value = null;
+    previewError.value = null;
     if (previewTimer !== null) {
         clearTimeout(previewTimer);
     }
@@ -430,7 +437,7 @@ function schedulePreview(): void {
 }
 
 watch(
-    [cart, customerId, invoiceDiscountAmount, invoiceDiscountType, isTaxInclusive],
+    [cart, customerId, warehouseId, invoiceDiscountAmount, invoiceDiscountType, isTaxInclusive],
     () => schedulePreview(),
     {
         deep: true,
@@ -747,6 +754,7 @@ async function saveCart(): Promise<boolean> {
     }
     saving.value = true;
     saveError.value = null;
+    const submittedSnapshot = snapshot();
     const payload = {
         customer_id: customerId.value,
         warehouse_id: warehouseId.value,
@@ -778,11 +786,12 @@ async function saveCart(): Promise<boolean> {
             saveError.value = await firstError(response);
             return false;
         }
-        const data = (await response.json()) as { invoice: { id: number } };
+        const data = (await response.json()) as { invoice: { id: number; total_amount: string } };
         approval.value = null;
         approvalForm.value = { approver_email: "", approver_password: "", reason: "" };
         savedDraftId.value = data.invoice.id;
-        savedSnapshot.value = snapshot();
+        savedTotal.value = data.invoice.total_amount;
+        savedSnapshot.value = submittedSnapshot;
         router.reload({ only: ["heldCarts"] });
         return true;
     } catch {
@@ -812,6 +821,7 @@ function newCart(): void {
     isTaxInclusive.value = false;
     notes.value = "";
     savedDraftId.value = null;
+    savedTotal.value = null;
     checkoutDraftId.value = null;
     checkoutState.value = "idle";
     savedSnapshot.value = snapshot();
@@ -885,7 +895,7 @@ const changeDue = computed(() => {
 });
 
 const remaining = computed(() => {
-    const total = Number(preview.value?.total ?? props.activeCart?.total_amount ?? 0);
+    const total = Number(savedTotal.value ?? 0);
     return total - splitTotal.value;
 });
 
@@ -915,7 +925,7 @@ function openCheckout(): void {
         {
             payment_method_id: defaultPaymentMethodId(),
             cash_account_id: props.cashAccounts[0]?.id ?? 0,
-            amount: preview.value?.total ?? props.activeCart?.total_amount ?? "0",
+            amount: savedTotal.value ?? "0",
             external_reference: "",
         },
     ];

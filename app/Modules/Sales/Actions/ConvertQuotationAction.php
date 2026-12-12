@@ -69,10 +69,13 @@ final class ConvertQuotationAction extends Action
         // A converted draft that arrives with no warehouse can never be posted:
         // posting refuses a null warehouse, and the invoice form is the only
         // screen that would fill it in. So the conversion takes the business's
-        // first warehouse — the same one the invoice form defaults to.
+        // first active sellable warehouse in the quoted branch, if set.
         if ($warehouseId === null) {
             $warehouseId = Warehouse::query()
                 ->where('business_id', $businessId)
+                ->where('status', Warehouse::STATUS_ACTIVE)
+                ->where('warehouse_type', Warehouse::TYPE_SELLABLE)
+                ->when($quotation->branch_id !== null, fn ($query) => $query->where('branch_id', $quotation->branch_id))
                 ->orderBy('id')
                 ->value('id');
 
