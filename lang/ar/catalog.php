@@ -66,6 +66,8 @@ return [
     'edit_category' => 'تعديل التصنيف',
     'edit_brand' => 'تعديل الماركة',
     'edit_product' => 'تعديل المنتج',
+    'category_duplicate_name' => 'يوجد تصنيف بنفس الاسم في هذا المستوى.',
+    'no_categories_match' => 'لا توجد تصنيفات مطابقة للبحث.',
     'no_categories' => 'لا توجد تصنيفات بعد.',
     'no_brands' => 'لا توجد ماركات بعد.',
     'no_products' => 'لا توجد منتجات بعد.',

@@ -110,3 +110,28 @@ it('lists only the business categories', function () {
             ->has('categories.data', 1)
             ->where('categories.data.0.name_ar', 'لي'));
 });
+
+it('rejects renaming to an existing sibling name without rejecting its own name', function () {
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
+    $existing = createCategory(['business_id' => $business->getKey(), 'name_ar' => 'اسم موجود']);
+    $edited = createCategory(['business_id' => $business->getKey(), 'name_ar' => 'اسم حالي']);
+    $url = "/businesses/{$business->getKey()}/categories/{$edited->getKey()}";
+
+    patch($url, ['name_ar' => $edited->name_ar])->assertSessionDoesntHaveErrors();
+    patch($url, ['name_ar' => $existing->name_ar])->assertSessionHasErrors('name_ar');
+    expect($edited->fresh()->name_ar)->toBe('اسم حالي');
+});
+
+it('refuses a move to the top level if the same name already exists there', function () {
+    $user = actingAsOwner();
+    $business = createBusinessFor($user);
+    $parent = createCategory(['business_id' => $business->getKey(), 'name_ar' => 'أب']);
+    createCategory(['business_id' => $business->getKey(), 'name_ar' => 'اسم موجود']);
+    $child = createCategory(['business_id' => $business->getKey(), 'name_ar' => 'اسم موجود', 'parent_id' => $parent->getKey()]);
+
+    patch("/businesses/{$business->getKey()}/categories/{$child->getKey()}", [
+        'parent_id' => null,
+    ])->assertSessionHasErrors('name_ar');
+    expect($child->fresh()->parent_id)->toBe($parent->getKey());
+});

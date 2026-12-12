@@ -154,7 +154,7 @@ function confirmArchive(): void {
                 </button>
             </form>
 
-            <EmptyState v-if="categories.data.length === 0" :title="$t('catalog.no_categories')" />
+            <EmptyState v-if="categories.data.length === 0" :title="$t(props.filters.q?.trim() ? 'catalog.no_categories_match' : 'catalog.no_categories')" />
 
             <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">

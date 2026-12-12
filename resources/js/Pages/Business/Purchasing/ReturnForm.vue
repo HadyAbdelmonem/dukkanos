@@ -83,6 +83,7 @@ const props = defineProps<{
         id: number;
         document_number: string;
         supplier_id: number;
+        warehouse_id: number | null;
         supplier: { id: number; name: string } | null;
         lines: InvoiceLine[];
     } | null;
@@ -113,7 +114,10 @@ function invoiceLineFor(line: StoredLine): InvoiceLine | undefined {
 
 const form = useForm({
     supplier_id: props.purchaseReturn?.supplier_id ?? props.invoice?.supplier_id ?? 0,
-    warehouse_id: props.purchaseReturn?.warehouse_id ?? 0,
+    warehouse_id:
+        props.purchaseReturn?.warehouse_id ??
+        props.warehouses.find((warehouse) => warehouse.id === props.invoice?.warehouse_id)?.id ??
+        0,
     quarantine_warehouse_id: props.purchaseReturn?.quarantine_warehouse_id ?? null,
     disposition: props.purchaseReturn?.disposition ?? "restock",
     reason: props.purchaseReturn?.reason ?? "",

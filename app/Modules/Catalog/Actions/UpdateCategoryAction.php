@@ -61,17 +61,33 @@ final class UpdateCategoryAction extends Action
             }
         }
 
+        $targetName = $data['name_ar'] ?? $category->name_ar;
+        $targetParentId = array_key_exists('parent_id', $data) ? $data['parent_id'] : $category->parent_id;
+        $parentChanged = ($targetParentId === null ? null : (int) $targetParentId) !== $category->parent_id;
+
+        if (($targetName !== $category->name_ar || $parentChanged)
+            && Category::query()
+                ->where('business_id', $category->business_id)
+                ->where('parent_id', $targetParentId)
+                ->where('name_ar', $targetName)
+                ->whereKeyNot($category->getKey())
+                ->exists()) {
+            throw ValidationException::withMessages([
+                'name_ar' => trans('catalog.category_duplicate_name'),
+            ]);
+        }
+
         $nameChanged = isset($data['name_ar']) && $data['name_ar'] !== $category->name_ar
             || isset($data['name_en']) && $data['name_en'] !== $category->name_en;
 
         $category->update(array_filter([
             'name_ar' => $data['name_ar'] ?? null,
             'name_en' => $data['name_en'] ?? null,
-            'parent_id' => $data['parent_id'] ?? $category->parent_id,
+            'parent_id' => $targetParentId,
             'status' => $data['status'] ?? null,
         ], fn ($v, $k) => array_key_exists($k, $data), ARRAY_FILTER_USE_BOTH));
 
-        if ($nameChanged) {
+        if ($nameChanged || $parentChanged) {
             $this->rebuildProducts($category);
         }
 

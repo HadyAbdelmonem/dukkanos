@@ -66,6 +66,8 @@ return [
     'edit_category' => 'Edit category',
     'edit_brand' => 'Edit brand',
     'edit_product' => 'Edit product',
+    'category_duplicate_name' => 'A category with this name already exists at this level.',
+    'no_categories_match' => 'No categories match your search.',
     'no_categories' => 'No categories yet.',
     'no_brands' => 'No brands yet.',
     'no_products' => 'No products yet.',
