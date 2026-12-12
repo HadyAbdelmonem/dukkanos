@@ -180,10 +180,14 @@ final class PartyStatementService
         foreach ($payments as $payment) {
             $amount = BigDecimal::of($payment->total_amount);
 
-            // A payment decreases what is owed: a receipt from a
-            // customer is a credit (they owe less); a payment to a
-            // supplier is a debit (we owe less).
-            $running = $running->minus($amount);
+            // A receipt from a customer and a payment to a supplier both
+            // decrease what is owed. A refund paid OUT to a customer (the money
+            // he gets back on a return) does the opposite: it clears part of the
+            // credit he is holding, so it moves the balance up, not down.
+            $outboundToCustomer = $partyType === 'customer'
+                && $payment->payment_type !== Payment::TYPE_RECEIPT;
+
+            $running = $outboundToCustomer ? $running->plus($amount) : $running->minus($amount);
 
             $currency = $payment->currency;
             $currencyTotals[$currency] ??= [
@@ -193,7 +197,9 @@ final class PartyStatementService
                 'closing' => BigDecimal::zero(),
             ];
             $currencyTotals[$currency]['payments'] = $currencyTotals[$currency]['payments']->plus($amount);
-            $currencyTotals[$currency]['closing'] = $currencyTotals[$currency]['closing']->minus($amount);
+            $currencyTotals[$currency]['closing'] = $outboundToCustomer
+                ? $currencyTotals[$currency]['closing']->plus($amount)
+                : $currencyTotals[$currency]['closing']->minus($amount);
 
             if ($payment->payment_type === Payment::TYPE_RECEIPT) {
                 $debit = '0.0000';
@@ -205,7 +211,7 @@ final class PartyStatementService
 
             $lines[] = $this->line(
                 $payment->created_at->toDateString(),
-                'payment',
+                $outboundToCustomer ? 'refund' : 'payment',
                 $payment->document_number,
                 $debit,
                 $credit,
@@ -233,7 +239,8 @@ final class PartyStatementService
                 continue;
             }
 
-            $running = $line['type'] === 'document'
+            $adds = $line['type'] === 'document' || $line['type'] === 'refund';
+            $running = $adds
                 ? $running->plus(BigDecimal::of($line['debit'])->plus(BigDecimal::of($line['credit'])))
                 : $running->minus(BigDecimal::of($line['debit'])->plus(BigDecimal::of($line['credit'])));
             $lines[$index]['running_balance'] = (string) $running->toScale(4);
