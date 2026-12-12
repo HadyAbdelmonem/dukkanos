@@ -202,7 +202,7 @@ final class FulfillSalesOrderAction extends Action
                 'invoice_discount_amount' => (string) $discountShare->abs()->toScale(4, RoundingMode::HalfUp),
                 'invoice_adjustment_direction' => (string) ($order->invoice_adjustment_direction ?? 'discount'),
                 'is_tax_inclusive' => (bool) $order->is_tax_inclusive,
-                'notes' => 'Fulfillment of '.$order->document_number,
+                'notes' => __('sales.fulfillment_of_order', ['number' => $order->document_number]),
                 'approval' => $data['approval'] ?? null,
                 'lines' => $invoiceLines,
             ], $actor);

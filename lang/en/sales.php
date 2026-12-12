@@ -451,4 +451,5 @@ return [
     'operation_reference' => 'Operation number / reference',
     'checkout_no_permission' => 'You are not allowed to sell in this business.',
     'checkout_empty_cart' => 'Add at least one item before paying.',
+    'fulfillment_of_order' => 'Fulfillment of sales order :number',
 ];
