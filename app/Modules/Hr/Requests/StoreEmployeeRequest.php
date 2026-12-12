@@ -22,6 +22,19 @@ class StoreEmployeeRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        foreach (['phone', 'national_id'] as $field) {
+            $value = $this->input($field);
+            if (is_string($value)) {
+                $normalized = trim(strtr($value, [
+                    '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+                    '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+                    '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+                    '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+                ]));
+                $this->merge([$field => $normalized === '' ? null : $normalized]);
+            }
+        }
+
         foreach (['insurance_amount', 'leave_days_per_year', 'leave_days_per_month'] as $field) {
             if (! $this->filled($field)) {
                 $this->merge([$field => 0]);
@@ -29,13 +42,22 @@ class StoreEmployeeRequest extends FormRequest
         }
     }
 
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'phone.regex' => trans('hr.phone_format'),
+            'national_id.digits' => trans('hr.national_id_format'),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'national_id' => ['nullable', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'max:32', 'regex:/^\+?(?:[ ()-]*[0-9]){7,15}[ )-]*$/D'],
+            'national_id' => ['nullable', 'string', 'digits:14'],
             'address' => ['nullable', 'string', 'max:255'],
             'job_title' => ['nullable', 'string', 'max:128'],
             'hire_date' => ['nullable', 'date'],

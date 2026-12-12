@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate } from "../../../utils/format";
 // Day close detail (F9.8, E9.13/E9.14): per-account opening,
 // per-category totals (each drilling down to the filtered
 // movement ledger), expected close, the counted/statement
@@ -93,7 +94,7 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">
-                    {{ $t("day_close.title") }} — {{ props.close.date }}
+                    {{ $t("day_close.title") }} — {{ formatCalendarDate(props.close.date) }}
                 </h1>
                 <p class="mt-1 text-sm text-slate-500">{{ props.business.name }}</p>
                 <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -220,7 +221,10 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
                     :key="row.cash_account_id"
                     class="grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[16rem_1fr]"
                 >
-                    <label :for="`actual-close-${row.cash_account_id}`" class="font-medium text-slate-700">
+                    <label
+                        :for="`actual-close-${row.cash_account_id}`"
+                        class="font-medium text-slate-700"
+                    >
                         {{ props.lines[index]?.cash_account.name_ar ?? row.cash_account_id }}
                         <span class="sr-only">{{ $t("day_close.actual_close") }}</span>
                     </label>

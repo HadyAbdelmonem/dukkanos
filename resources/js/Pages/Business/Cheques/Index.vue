@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCalendarDate } from "../../../utils/format";
+import DateField from "../../../Components/DateField.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import Pagination from "../../../Components/Pagination.vue";
@@ -158,22 +160,20 @@ const props = defineProps<{
                     <label class="block text-xs text-slate-500">
                         {{ $t("cheques.from") }}
                     </label>
-                    <input
+                    <DateField
                         name="due_from"
-                        type="date"
-                        :value="props.filters.due_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        :model-value="props.filters.due_from ?? ''"
+                        :aria-label="$t('cheques.from')"
                     />
                 </div>
                 <div>
                     <label class="block text-xs text-slate-500">
                         {{ $t("cheques.to") }}
                     </label>
-                    <input
+                    <DateField
                         name="due_to"
-                        type="date"
-                        :value="props.filters.due_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        :model-value="props.filters.due_to ?? ''"
+                        :aria-label="$t('cheques.to')"
                     />
                 </div>
                 <div class="flex items-end">
@@ -222,7 +222,7 @@ const props = defineProps<{
                             <dt class="text-xs text-slate-500">
                                 {{ $t("cheques.due_date") }}
                             </dt>
-                            <dd class="font-medium">{{ $date(cheque.due_date) }}</dd>
+                            <dd class="font-medium">{{ formatCalendarDate(cheque.due_date) }}</dd>
                         </div>
                     </dl>
                     <p class="mt-2 text-xs text-slate-500">

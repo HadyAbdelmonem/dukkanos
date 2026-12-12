@@ -981,7 +981,8 @@ function methodName(id: number): string {
 }
 
 function accountName(id: number): string {
-    return props.cashAccounts.find((item) => item.id === id)?.name_ar ?? "";
+    const account = props.cashAccounts.find((item) => item.id === id);
+    return account ? `${account.name_ar} (#${account.id})` : "";
 }
 
 // Keyboard-first (documented on the page):
@@ -1668,7 +1669,7 @@ onUnmounted(() => {
                                         :key="account.id"
                                         :value="account.id"
                                     >
-                                        {{ account.name_ar }}
+                                        {{ account.name_ar }} (#{{ account.id }})
                                     </option>
                                 </select>
                             </label>

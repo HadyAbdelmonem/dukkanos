@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCalendarDate } from "../../../utils/format";
+import DateField from "../../../Components/DateField.vue";
 // Day close history (F9.8): one row per closed day, the date
 // picker that creates or refreshes a close, and the link to
 // the per-account summary.
@@ -53,11 +55,7 @@ const createClose = (): void => {
             >
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("day_close.date") }}
-                    <input
-                        v-model="createForm.date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="createForm.date" :aria-label="$t('day_close.date')" />
                 </label>
                 <button
                     type="submit"
@@ -90,20 +88,18 @@ const createClose = (): void => {
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("day_close.date_from") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_from"
-                        :value="props.filters?.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_from ?? ''"
+                        :aria-label="$t('day_close.date_from')"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("day_close.date_to") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_to"
-                        :value="props.filters?.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_to ?? ''"
+                        :aria-label="$t('day_close.date_to')"
                     />
                 </label>
                 <button
@@ -157,7 +153,7 @@ const createClose = (): void => {
                                     :href="`/businesses/${props.business.id}/day-closes/${close.id}`"
                                     class="font-medium text-cyan-700 underline"
                                 >
-                                    {{ close.date }}
+                                    {{ formatCalendarDate(close.date) }}
                                 </a>
                             </td>
                             <td class="px-4 py-2">

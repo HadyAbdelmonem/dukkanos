@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -214,11 +215,10 @@ function submit() {
                     <label for="received_at" class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.received_at") }}
                     </label>
-                    <input
+                    <DateField
                         id="received_at"
                         v-model="form.received_at"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :aria-label="$t('cheques.received_at')"
                     />
                     <FieldError :message="form.errors.received_at" />
                 </div>
@@ -227,11 +227,10 @@ function submit() {
                     <label for="issued_at" class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.issued_at") }}
                     </label>
-                    <input
+                    <DateField
                         id="issued_at"
                         v-model="form.issued_at"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :aria-label="$t('cheques.issued_at')"
                     />
                     <FieldError :message="form.errors.issued_at" />
                 </div>
@@ -240,11 +239,10 @@ function submit() {
                     <label for="due_date" class="block text-sm font-medium text-slate-700">
                         {{ $t("cheques.due_date") }}
                     </label>
-                    <input
+                    <DateField
                         id="due_date"
                         v-model="form.due_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :aria-label="$t('cheques.due_date')"
                     />
                     <FieldError :message="form.errors.due_date" />
                 </div>
@@ -267,7 +265,7 @@ function submit() {
                             :key="account.id"
                             :value="account.id"
                         >
-                            {{ account.name_ar }} · {{ account.currency }}
+                            {{ account.name_ar }} (#{{ account.id }}) · {{ account.currency }}
                         </option>
                     </select>
                     <FieldError :message="form.errors.issued_from_account_id" />

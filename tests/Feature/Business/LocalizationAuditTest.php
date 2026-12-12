@@ -127,6 +127,9 @@ test('every static trans/__ key used in PHP/Blade exists in both locales', funct
 
         foreach ($matches as $match) {
             [, $namespace, $key] = $match;
+            if ($namespace === 'audit' && $key === 'actions') {
+                continue; // Deliberate PHP-only lookup of the complete audit label map.
+            }
             if (! locHas($namespace, $key, 'ar') || ! locHas($namespace, $key, 'en')) {
                 $missing[] = "{$namespace}.{$key} (in ".basename($file->getPathname()).')';
             }
@@ -182,6 +185,7 @@ test('buttons in layouts and ui components have text or an aria-label', function
 });
 
 test('html dir follows the locale: rtl for Arabic, ltr for English', function (): void {
+    $this->withSession(['locale' => 'ar']);
     get('/login')->assertOk()->assertSee('dir="rtl"', false);
 
     post('/locale/en')->assertRedirect();

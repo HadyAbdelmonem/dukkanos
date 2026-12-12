@@ -198,6 +198,7 @@ return [
         'prices.bulk_updated' => 'Bulk updated prices',
         'prices.deleted' => 'Deleted prices',
         'product_units.deleted' => 'Deleted product units',
+        'products.restored' => 'Product restored',
         'products.archived' => 'Archived products',
         'products.base_unit_changed' => 'Base unit changed products',
         'products.created' => 'Created products',

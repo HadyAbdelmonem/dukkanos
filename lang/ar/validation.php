@@ -184,10 +184,8 @@ return [
         'lines.*.is_tax_inclusive' => 'سعر السطر شامل الضريبة',
         'lines.*.use_last_price' => 'آخر سعر',
         'lines.*.cable_roll_id' => 'بكرة الكابل',
-        'name' => 'الاسم',
         'phone' => 'الموبايل',
         'credit_limit' => 'حد الائتمان',
-        'email' => 'البريد الإلكتروني',
         'password' => 'كلمة المرور',
     ],
     'values' => [

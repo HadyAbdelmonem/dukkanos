@@ -11,6 +11,7 @@ const props = withDefaults(
     defineProps<{
         modelValue?: string | null;
         name?: string;
+        id?: string;
         placeholder?: string;
         ariaLabel?: string;
     }>(),
@@ -127,6 +128,7 @@ function openPicker(): void {
     <span class="relative mt-1 flex w-full items-stretch">
         <input
             type="text"
+            :id="props.id"
             inputmode="numeric"
             dir="ltr"
             :value="text"

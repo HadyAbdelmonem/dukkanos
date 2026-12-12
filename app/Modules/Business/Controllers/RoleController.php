@@ -135,6 +135,7 @@ final class RoleController extends Controller
     private function catalog(): array
     {
         $catalog = [];
+        $descriptions = (array) trans('role_descriptions');
 
         foreach (RoleTemplates::catalog() as $name => $definition) {
             $group = RoleTemplates::groupForPermission($name) ?? 'settings';
@@ -142,6 +143,7 @@ final class RoleController extends Controller
             $catalog[$name] = [
                 ...$definition,
                 'label' => trans('roles.permissions.'.$name),
+                'description' => $descriptions[$name] ?? $definition['description'],
                 'group' => $group,
                 'group_label' => trans('roles.groups.'.$group),
             ];

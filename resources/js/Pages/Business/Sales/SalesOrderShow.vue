@@ -457,7 +457,7 @@ const depositsTotal = computed(() =>
                                 :key="account.id"
                                 :value="account.id"
                             >
-                                {{ account.name_ar }}
+                                {{ account.name_ar }} (#{{ account.id }})
                             </option>
                         </select>
                     </label>
@@ -755,7 +755,7 @@ const depositsTotal = computed(() =>
                                 :key="account.id"
                                 :value="account.id"
                             >
-                                {{ account.name_ar }}
+                                {{ account.name_ar }} (#{{ account.id }})
                             </option>
                         </select>
                     </label>

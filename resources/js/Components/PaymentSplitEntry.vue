@@ -118,7 +118,8 @@ function methodName(id: number): string {
 }
 
 function accountName(id: number): string {
-    return props.cashAccounts.find((account) => account.id === id)?.name_ar ?? "";
+    const account = props.cashAccounts.find((account) => account.id === id);
+    return account ? `${account.name_ar} (#${account.id})` : "";
 }
 </script>
 
@@ -153,7 +154,7 @@ function accountName(id: number): string {
                         :key="account.id"
                         :value="account.id"
                     >
-                        {{ account.name_ar }}
+                        {{ account.name_ar }} (#{{ account.id }})
                     </option>
                 </select>
             </label>

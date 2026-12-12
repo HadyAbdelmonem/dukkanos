@@ -14,6 +14,8 @@ return [
     'code' => 'Code',
     'name' => 'Name',
     'phone' => 'Mobile',
+    'phone_format' => 'Enter a phone number with 7 to 15 digits. It may start with +.',
+    'national_id_format' => 'Enter the 14-digit national ID.',
     'national_id' => 'National ID',
     'address' => 'Address',
     'job_title' => 'Position',

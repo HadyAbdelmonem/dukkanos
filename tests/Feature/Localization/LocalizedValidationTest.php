@@ -32,3 +32,41 @@ it('uses local labels for catalog, supplier, cash, cheque, and stock cost input 
         }
     }
 })->with([1, 2, 3, 4, 5]);
+
+it('rejects malformed employee identifiers without requiring optional fields or changing salary policy', function (int $attempt) {
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+    $this->withSession(['locale' => 'ar']);
+    $url = "/businesses/{$business->id}/hr/employees";
+    postJson($url, ['name' => 'QA', 'salary' => 0, 'phone' => 'abc', 'national_id' => '123'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['phone', 'national_id']);
+    expect(\App\Modules\Hr\Models\Employee::query()->where('business_id', $business->id)->count())->toBe(0);
+    postJson($url, ['name' => 'QA', 'salary' => 0, 'phone' => '+٢٠ ١٠١-٢٣٤-٥٦٧٨', 'national_id' => '١٢٣٤٥٦٧٨٩٠١٢٣٤'])
+        ->assertRedirect();
+    $record = \App\Modules\Hr\Models\Employee::query()->where('business_id', $business->id)->firstOrFail();
+    expect($record->phone)->toBe('+20 101-234-5678')->and($record->national_id)->toBe('12345678901234');
+    postJson($url, ['name' => 'QA optional', 'salary' => 0])->assertRedirect();
+})->with([1, 2, 3, 4, 5]);
+
+it('uses Arabic audit labels and role descriptions without changing stored action or permission keys', function (int $attempt, string $action, string $label) {
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+    $this->withSession(['locale' => 'ar']);
+    $row = \App\Models\AuditLog::query()->create(['business_id' => $business->id, 'user_id' => $owner->id, 'action' => $action, 'auditable_type' => \App\Modules\Business\Models\Business::class, 'auditable_id' => $business->id]);
+    test()->get("/businesses/{$business->id}/audit/{$row->id}")->assertOk()
+        ->assertInertia(fn ($page) => $page->where('log.action', $action)->where('log.action_label', $label));
+    test()->get("/businesses/{$business->id}/roles")->assertOk()
+        ->assertInertia(function ($page): void {
+            $catalog = $page->toArray()['props']['catalog'];
+            expect(array_keys($catalog))->toBe(array_keys(\App\Modules\Business\Support\RoleTemplates::catalog()));
+            foreach ($catalog as $permission) {
+                expect($permission['description'])->toMatch('/[\x{0600}-\x{06FF}]/u');
+            }
+        });
+})->with([
+    [1, 'purchasing.return_posted', 'ترحيل مرتجع مشتريات'],
+    [2, 'sales.order_fulfilled', 'تنفيذ أمر بيع'],
+    [3, 'products.restored', 'إعادة تفعيل صنف'],
+    [4, 'stock.cost_adjusted', 'تعديل تكلفة المخزون'],
+    [5, 'tax.vat_return_filed', 'تسجيل إقرار القيمة المضافة كمقدّم'],
+]);

@@ -368,7 +368,7 @@ function completeExchange(): void {
                                 :key="account.id"
                                 :value="account.id"
                             >
-                                {{ account.name_ar }}
+                                {{ account.name_ar }} (#{{ account.id }})
                             </option>
                         </select>
                     </label>
@@ -461,7 +461,7 @@ function completeExchange(): void {
                                     :key="account.id"
                                     :value="account.id"
                                 >
-                                    {{ account.name_ar }}
+                                    {{ account.name_ar }} (#{{ account.id }})
                                 </option>
                             </select>
                         </label>

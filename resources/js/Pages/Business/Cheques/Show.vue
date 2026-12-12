@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate } from "../../../utils/format";
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -219,7 +220,7 @@ function submitAttach() {
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("cheques.due_date") }}</dt>
-                        <dd class="font-medium">{{ $date(props.cheque.due_date) }}</dd>
+                        <dd class="font-medium">{{ formatCalendarDate(props.cheque.due_date) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("cheques.bank_name") }}</dt>

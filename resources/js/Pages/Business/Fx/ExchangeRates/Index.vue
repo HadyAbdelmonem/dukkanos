@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCalendarDate } from "../../../../utils/format";
+import DateField from "../../../../Components/DateField.vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../../components/ui/EmptyState.vue";
@@ -94,11 +96,10 @@ const deactivateForm = useForm({});
                             >
                                 {{ $t("fx.effective_from") }}
                             </label>
-                            <input
+                            <DateField
                                 id="fx_effective_from"
                                 v-model="form.effective_from"
-                                type="date"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                :aria-label="$t('fx.effective_from')"
                             />
                             <FieldError :message="form.errors.effective_from" />
                         </div>
@@ -180,9 +181,13 @@ const deactivateForm = useForm({});
                             class="border-b border-slate-100 last:border-0"
                         >
                             <td class="px-4 py-2">{{ rate.currency }}</td>
-                            <td class="px-4 py-2">{{ rate.rate.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") }}</td>
-                            <td class="px-4 py-2">{{ rate.effective_from }}</td>
-                            <td class="px-4 py-2">{{ rate.effective_to ?? "—" }}</td>
+                            <td class="px-4 py-2">
+                                {{ rate.rate.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") }}
+                            </td>
+                            <td class="px-4 py-2">{{ formatCalendarDate(rate.effective_from) }}</td>
+                            <td class="px-4 py-2">
+                                {{ formatCalendarDate(rate.effective_to) || "—" }}
+                            </td>
                             <td class="px-4 py-2">
                                 {{ rate.is_active ? $t("fx.active") : $t("fx.inactive") }}
                             </td>
