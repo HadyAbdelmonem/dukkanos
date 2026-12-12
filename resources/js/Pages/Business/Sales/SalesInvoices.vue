@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFilterBar from "../../../Components/Sales/SalesFilterBar.vue";
@@ -167,21 +168,11 @@ const customerFilterId = ref<number | null>(
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.from") }}
-                    <input
-                        type="date"
-                        name="date_from"
-                        :value="props.filters.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField name="date_from" :model-value="props.filters.date_from ?? ''" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.to") }}
-                    <input
-                        type="date"
-                        name="date_to"
-                        :value="props.filters.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField name="date_to" :model-value="props.filters.date_to ?? ''" />
                 </label>
                 <label class="flex items-center gap-2 text-sm">
                     <input

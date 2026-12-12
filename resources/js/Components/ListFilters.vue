@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "./DateField.vue";
 // Shared GET filter bar for document lists
 // (Purchasing Batch A): search by document
 // number/supplier, supplier and status
@@ -121,21 +122,11 @@ const props = withDefaults(
         </label>
         <label v-if="props.showDates" class="flex flex-col gap-1 text-sm">
             {{ $t("sales.from") }}
-            <input
-                type="date"
-                name="date_from"
-                :value="props.filters.date_from ?? ''"
-                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <DateField name="date_from" :model-value="props.filters.date_from ?? ''" />
         </label>
         <label v-if="props.showDates" class="flex flex-col gap-1 text-sm">
             {{ $t("sales.to") }}
-            <input
-                type="date"
-                name="date_to"
-                :value="props.filters.date_to ?? ''"
-                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <DateField name="date_to" :model-value="props.filters.date_to ?? ''" />
         </label>
         <button
             type="submit"

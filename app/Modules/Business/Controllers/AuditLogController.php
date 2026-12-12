@@ -27,6 +27,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class AuditLogController
 {
+    /**
+     * Temporary review accounts (created for visual/QA checks on the demo
+     * business, deleted afterwards). Their audit rows keep the stored id.
+     */
+    private const RETIRED_TEST_USER_IDS = [24, 25, 26, 27];
+
     use ResolvesBusiness;
 
     /** Hard cap on exported rows (Settings/rest Batch C). */
@@ -192,11 +198,27 @@ final class AuditLogController
             'action_label' => $this->actionLabel($action),
             'actor' => $log->user !== null
                 ? ['id' => $log->user->getKey(), 'name' => $log->user->name, 'email' => $log->user->email]
-                : null,
+                : ($log->user_id !== null
+                    ? ['id' => (int) $log->user_id, 'name' => $this->retiredActorLabel((int) $log->user_id), 'email' => '']
+                    : null),
             'entity_type' => $log->auditable_type !== null ? class_basename($log->auditable_type) : null,
             'entity_id' => $log->auditable_id,
             'created_at' => $log->created_at->setTimezone($tz)->format('Y-m-d H:i'),
         ];
+    }
+
+    /**
+     * The temporary accounts used for review are deleted afterwards, so an
+     * audit row keeps a user id with no user behind it. The history is never
+     * rewritten: the row keeps its stored actor id, and only the display
+     * label says what that id was (a retired test account, or any other
+     * account that no longer exists).
+     */
+    private function retiredActorLabel(int $userId): string
+    {
+        return in_array($userId, self::RETIRED_TEST_USER_IDS, true)
+            ? trans('audit.retired_test_actor', ['id' => $userId])
+            : trans('audit.deleted_actor', ['id' => $userId]);
     }
 
     /**

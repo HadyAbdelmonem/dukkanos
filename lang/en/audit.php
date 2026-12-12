@@ -9,6 +9,8 @@ return [
     'no_entries' => 'No events match the filters.',
     'actor' => 'Actor',
     'system' => 'System',
+    'retired_test_actor' => 'Retired test account (#:id)',
+    'deleted_actor' => 'Deleted account (#:id)',
     'action' => 'Event',
     'entity' => 'Entity',
     'date' => 'Date',
