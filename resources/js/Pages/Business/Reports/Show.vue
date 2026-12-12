@@ -12,6 +12,7 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { trans } from "laravel-vue-i18n";
 import { useForm } from "@inertiajs/vue3";
+import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
 import FieldError from "../../../Components/FieldError.vue";
@@ -65,6 +66,27 @@ const applyFilter = (): void => {
 
 const cellText = (value: string | number | null | undefined): string =>
     value === null || value === undefined ? "—" : String(value);
+
+const moneyColumns = new Set([
+    "amount", "total_amount", "gross_sales", "refunds", "net_sales", "collections", "net_revenue",
+    "cost", "profit", "discount_amount", "value_amount", "last_price", "average_price", "current_price",
+    "purchase_total", "paid", "outstanding", "last_cost", "average_cost", "difference", "current",
+    "bucket_1_30", "bucket_31_60", "bucket_61_90", "bucket_90_plus", "total", "total_base", "agreed_unit_cost",
+    "returned", "inflows", "outflows", "net", "unapplied_amount", "allocated_amount", "variance", "balance",
+    "sub_ledger", "gl", "net_amount", "cost_amount", "loss_amount", "expected_amount", "counted_amount", "unit_cost",
+]);
+
+function displayCell(key: string, value: string | number | null | undefined): string {
+    // Summary "value" combines whole-number counts with decimal money strings.
+    if (moneyColumns.has(key) || (key === "value" && typeof value === "string" && /^-?\d+\.\d{4}$/.test(value))) {
+        return money(value, null);
+    }
+    return cellText(value);
+}
+
+const hasVisibleTotals = computed(() => props.report.columns.slice(1).some((column) =>
+    props.report.totals[column.key] !== null && props.report.totals[column.key] !== undefined && props.report.totals[column.key] !== "",
+));
 
 // Batch C: search within the returned rows + client pagination
 // for large results. Totals are always the server totals for
@@ -410,13 +432,13 @@ async function requestExport(): Promise<void> {
                                     :href="row.url"
                                     class="font-medium text-cyan-700 underline"
                                 >
-                                    {{ cellText(row[column.key]) }}
+                                    {{ displayCell(column.key, row[column.key]) }}
                                 </a>
-                                <span v-else>{{ cellText(row[column.key]) }}</span>
+                                <span v-else>{{ displayCell(column.key, row[column.key]) }}</span>
                             </td>
                         </tr>
                     </tbody>
-                    <tfoot v-if="Object.keys(report.totals).length > 0">
+                    <tfoot v-if="hasVisibleTotals">
                         <tr class="border-t-2 bg-slate-50 font-semibold">
                             <td
                                 v-for="column in report.columns"
@@ -427,7 +449,7 @@ async function requestExport(): Promise<void> {
                                     $t("reports.totals_all_rows")
                                 }}</template>
                                 <template v-else-if="column.key in report.totals">
-                                    {{ cellText(report.totals[column.key]) }}
+                                    {{ displayCell(column.key, report.totals[column.key]) }}
                                 </template>
                             </td>
                         </tr>
