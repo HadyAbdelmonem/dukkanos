@@ -1081,6 +1081,30 @@ const paidNumber = computed(() =>
             : 0,
 );
 const remainingBalance = computed(() => totalNumber.value - paidNumber.value);
+
+// A walk-in pays in cash mode, where the whole total counts as paid
+// until a split exists — which left the split block with a remaining
+// of zero and no way to add its first leg. The split block therefore
+// starts from the full total in cash mode and then follows the split
+// sum exactly like every other payment type, so what the form shows is
+// what the server will post.
+const splitRemaining = computed(() =>
+    form.splits.length > 0
+        ? remainingBalance.value
+        : form.payment_type === "cash"
+          ? totalNumber.value
+          : remainingBalance.value,
+);
+
+// A walk-in may pay with several methods but may never carry a
+// balance: the legs must cover the invoice, and the server refuses a
+// walk-in remainder too.
+const walkInSplitsShort = computed(
+    () =>
+        isWalkIn.value &&
+        form.splits.length > 0 &&
+        splitsTotal.value < totalNumber.value,
+);
 const partialValid = computed(
     () =>
         form.payment_type !== "partial" ||
@@ -2432,6 +2456,9 @@ void fetchPreview();
                     <p v-if="isWalkIn" class="mt-2 text-sm text-amber-700">
                         {{ $t("sales.payment_walkin_credit_forbidden") }}
                     </p>
+                    <p v-if="walkInSplitsShort" class="mt-2 text-sm text-red-700">
+                        {{ $t("sales.walkin_splits_must_cover") }}
+                    </p>
                     <p v-else-if="form.payment_type === 'cash'" class="mt-2 text-sm text-slate-600">
                         {{ $t("sales.payment_cash_note") }}
                     </p>
@@ -2478,7 +2505,7 @@ void fetchPreview();
                             v-if="form.payment_type === 'cash' || form.payment_type === 'partial'"
                             class="sm:col-span-2"
                             :splits="form.splits"
-                            :remaining="remainingBalance"
+                            :remaining="splitRemaining"
                             :payment-methods="props.paymentMethods ?? []"
                             :cash-accounts="props.cashAccounts ?? []"
                             :error="fieldError('splits') ?? null"

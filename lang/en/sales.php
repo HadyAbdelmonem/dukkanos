@@ -342,6 +342,7 @@ return [
     'payment_partial' => 'Partial payment',
     'payment_cash_note' => 'The full amount is paid in cash; no credit check applies.',
     'payment_walkin_credit_forbidden' => 'The walk-in customer cannot buy on credit or pay partially.',
+    'walkin_splits_must_cover' => 'The payments of a walk-in customer must cover the whole invoice - no balance can be left on credit.',
     'paid_amount' => 'Paid amount',
     'partial_amount_invalid' => 'The paid amount must be greater than zero and less than the total.',
     'save_and_post' => 'Save and post',
