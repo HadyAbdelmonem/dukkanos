@@ -9,7 +9,9 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
+use App\Modules\Sales\Models\SalesInvoice;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
@@ -98,6 +100,69 @@ final class PartyStatementService
                 $currency,
                 $running,
             );
+        }
+
+        // A cancelled invoice leaves the charge list the moment it is
+        // cancelled (it is no longer owed, and it must not be allocatable),
+        // but the statement still has to tell the whole story: a customer who
+        // paid and then had the sale cancelled saw a credit with nothing to
+        // explain it, and the lines never added up. The pair below puts the
+        // invoice and its cancellation back — it nets to zero for an unpaid
+        // invoice, and leaves the payment credit visible for a paid one.
+        if ($partyType === 'customer') {
+            $cancelledInvoices = SalesInvoice::query()
+                ->where('business_id', $business->getKey())
+                ->where('customer_id', $partyId)
+                ->where('status', SalesInvoice::STATUS_CANCELLED)
+                ->get();
+
+            foreach ($cancelledInvoices as $cancelled) {
+                $cancelledAt = $cancelled->cancelled_at ?? $cancelled->posted_at ?? $cancelled->created_at;
+                $date = $cancelledAt?->toDateString();
+
+                if ($date === null || $date < $from->toDateString() || $date > $to->toDateString()) {
+                    continue;
+                }
+
+                $amount = BigDecimal::of($cancelled->totalNetOfReturns())
+                    ->toScale(4, RoundingMode::HalfUp);
+
+                if ($amount->isZero()) {
+                    continue;
+                }
+
+                $currency = $cancelled->currency;
+                $currencyTotals[$currency] ??= [
+                    'currency' => $currency,
+                    'charges' => BigDecimal::zero(),
+                    'payments' => BigDecimal::zero(),
+                    'closing' => BigDecimal::zero(),
+                ];
+                // The pair cancels itself: the invoice counts as a charge and
+                // its cancellation as the matching payment, so the per-currency
+                // closing is unchanged.
+                $currencyTotals[$currency]['charges'] = $currencyTotals[$currency]['charges']->plus($amount);
+                $currencyTotals[$currency]['payments'] = $currencyTotals[$currency]['payments']->plus($amount);
+
+                $lines[] = $this->line(
+                    $date,
+                    'document',
+                    $cancelled->document_number,
+                    (string) $amount,
+                    '0.0000',
+                    $currency,
+                    $running,
+                );
+                $lines[] = $this->line(
+                    $date,
+                    'document_cancelled',
+                    $cancelled->document_number,
+                    '0.0000',
+                    (string) $amount,
+                    $currency,
+                    $running,
+                );
+            }
         }
 
         // Payments: receipts credit a customer, payments debit a
