@@ -160,25 +160,25 @@ function upload(): void {
                         {{ $t("purchasing.logged") }}
                     </dt>
                     <dd v-if="props.rma.logged_at" class="font-medium text-slate-900">
-                        {{ dateOnly(props.rma.logged_at) }}
+                        {{ $datetime(dateOnly(props.rma.logged_at)) }}
                     </dd>
                     <dt v-if="props.rma.sent_at" class="text-slate-500">
                         {{ $t("purchasing.sent") }}
                     </dt>
                     <dd v-if="props.rma.sent_at" class="font-medium text-slate-900">
-                        {{ dateOnly(props.rma.sent_at) }}
+                        {{ $datetime(dateOnly(props.rma.sent_at)) }}
                     </dd>
                     <dt v-if="props.rma.resolved_at" class="text-slate-500">
                         {{ $t("purchasing.resolve") }}
                     </dt>
                     <dd v-if="props.rma.resolved_at" class="font-medium text-slate-900">
-                        {{ dateOnly(props.rma.resolved_at) }}
+                        {{ $datetime(dateOnly(props.rma.resolved_at)) }}
                     </dd>
                     <dt v-if="props.rma.closed_at" class="text-slate-500">
                         {{ $t("purchasing.closed") }}
                     </dt>
                     <dd v-if="props.rma.closed_at" class="font-medium text-slate-900">
-                        {{ dateOnly(props.rma.closed_at) }}
+                        {{ $datetime(dateOnly(props.rma.closed_at)) }}
                     </dd>
                 </dl>
             </div>

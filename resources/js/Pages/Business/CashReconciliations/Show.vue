@@ -82,7 +82,7 @@ function matchMovement(movementId: number): void {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("statements.reconciliation") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ props.reconciliation.reconciliation_date }}
+                    {{ $date(props.reconciliation.reconciliation_date) }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">
                     {{ $t("statements.expected_closing") }}:
@@ -136,7 +136,7 @@ function matchMovement(movementId: number): void {
                         {{ props.account.currency }}
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ movement.movement_type }} — {{ movement.transaction_at }}
+                        {{ movement.movement_type }} — {{ $datetime(movement.transaction_at) }}
                     </p>
                     <p v-if="props.matched[movement.id]" class="mt-1 text-sm text-emerald-700">
                         {{ $t("statements.match") }}: {{ props.matched[movement.id] }}

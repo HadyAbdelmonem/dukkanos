@@ -293,7 +293,7 @@ function attest(item: ChecklistItem): void {
                             {{ $t("support.queue_reporter") }}: {{ report.reporter }}
                         </p>
                         <p v-if="report.created_at" class="text-sm text-slate-500">
-                            {{ $t("support.queue_created") }}: {{ report.created_at }}
+                            {{ $t("support.queue_created") }}: {{ $datetime(report.created_at) }}
                         </p>
                         <div class="flex flex-wrap items-center gap-2">
                             <label class="text-sm font-medium text-slate-700">

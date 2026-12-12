@@ -72,7 +72,7 @@ const props = defineProps<{
                     >
                         {{ count.count_number }} — {{ count.warehouse?.name ?? "—" }} —
                         {{ $t("stock.lines_count") }}: {{ count.lines_count }} —
-                        {{ count.created_at ?? "—" }}
+                        {{ $datetime(count.created_at ?? "—") }}
                     </Link>
                     <span
                         class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"

@@ -225,7 +225,7 @@ function applyFilters(): void {
                     </span>
                     <span class="text-slate-500">
                         — {{ sourceLabel(entry.source_type) }} — {{ entry.period }} —
-                        {{ entry.posted_at }} — {{ entry.currency }} —
+                        {{ $datetime(entry.posted_at) }} — {{ entry.currency }} —
                         {{ $t("accounting.journal_total_debit") }}
                         {{ money(entry.debit_total, "EGP", locale) }} /
                         {{ $t("accounting.journal_total_credit") }}

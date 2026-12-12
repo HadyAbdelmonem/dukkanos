@@ -225,7 +225,7 @@ const partyOptions = computed(() =>
                         ·
                         {{ $t(`payments.${payment.status}`) }}
                         <template v-if="payment.payment_date">
-                            · {{ payment.payment_date }}
+                            · {{ $date(payment.payment_date) }}
                         </template>
                     </p>
                     <p v-if="payment.has_duplicate_reference" class="mt-1 text-sm text-amber-600">

@@ -174,7 +174,7 @@ watch(
                         {{ transfer.from_account }} ← {{ transfer.to_account }}
                         ·
                         {{ $t(`internal_transfers.statuses.${transfer.status}`) }}
-                        <span v-if="transfer.transfer_date"> · {{ transfer.transfer_date }}</span>
+                        <span v-if="transfer.transfer_date"> · {{ $date(transfer.transfer_date) }}</span>
                     </p>
                 </li>
             </ul>

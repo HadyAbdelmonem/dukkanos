@@ -118,7 +118,7 @@ function applyFilters(): void {
                         :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/reconciliations/${reconciliation.id}`"
                         class="font-semibold text-cyan-700"
                     >
-                        {{ reconciliation.reconciliation_date }}
+                        {{ $date(reconciliation.reconciliation_date) }}
                     </a>
                     <p class="mt-1 text-sm text-slate-500">
                         {{ $t("statements.expected_closing") }}:

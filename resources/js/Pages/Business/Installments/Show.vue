@@ -237,7 +237,7 @@ function isOpen(row: InstallmentRow): boolean {
                     {{ $t("installments.installment_count") }}: {{ props.plan.installment_count }} ·
                     {{ $t("installments.interval") }}:
                     {{ $t(`installments.interval_${props.plan.interval}`) }} ·
-                    {{ $t("installments.start_date") }}: {{ dateOnly(props.plan.start_date) }}
+                    {{ $t("installments.start_date") }}: {{ $date(dateOnly(props.plan.start_date)) }}
                 </p>
                 <p>
                     {{ $t("installments.status") }}:
@@ -301,7 +301,7 @@ function isOpen(row: InstallmentRow): boolean {
                             class="border-t border-slate-200"
                         >
                             <td class="px-4 py-2">{{ row.number }}</td>
-                            <td class="px-4 py-2">{{ dateOnly(row.due_date) }}</td>
+                            <td class="px-4 py-2">{{ $date(dateOnly(row.due_date)) }}</td>
                             <td class="px-4 py-2">{{ money(row.amount, props.plan.currency) }}</td>
                             <td class="px-4 py-2">
                                 {{ money(row.fee_amount, props.plan.currency) }}
@@ -528,7 +528,7 @@ function isOpen(row: InstallmentRow): boolean {
                         class="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <p v-if="restructureForm.errors.start_date" class="text-sm text-red-600">
-                        {{ restructureForm.errors.start_date }}
+                        {{ $date(restructureForm.errors.start_date) }}
                     </p>
                 </label>
                 <button

@@ -60,7 +60,7 @@ const props = defineProps<{
             </p>
             <p>{{ $t("installments.invoice") }}: {{ props.plan.document_number }}</p>
             <p v-if="props.plan.posted_at">
-                {{ $t("installments.invoice_date") }}: {{ dateOnly(props.plan.posted_at) }}
+                {{ $t("installments.invoice_date") }}: {{ $datetime(dateOnly(props.plan.posted_at)) }}
             </p>
             <p>
                 {{ $t("installments.status") }}:
@@ -86,7 +86,7 @@ const props = defineProps<{
                 {{ $t("installments.installment_count") }}: {{ props.plan.installment_count }} ·
                 {{ $t("installments.interval") }}:
                 {{ $t(`installments.interval_${props.plan.interval}`) }} ·
-                {{ $t("installments.start_date") }}: {{ dateOnly(props.plan.start_date) }}
+                {{ $t("installments.start_date") }}: {{ $date(dateOnly(props.plan.start_date)) }}
             </p>
             <p>
                 {{ $t("installments.late_fee_policy") }}: {{ props.plan.late_fee_percent }}% —
@@ -119,7 +119,7 @@ const props = defineProps<{
             <tbody>
                 <tr v-for="row in props.rows" :key="row.number" class="border-t">
                     <td class="py-2">{{ row.number }}</td>
-                    <td class="py-2">{{ dateOnly(row.due_date) }}</td>
+                    <td class="py-2">{{ $date(dateOnly(row.due_date)) }}</td>
                     <td class="py-2">{{ money(row.amount, props.plan.currency) }}</td>
                     <td class="py-2">{{ $t(`installments.row_status_${row.status}`) }}</td>
                 </tr>

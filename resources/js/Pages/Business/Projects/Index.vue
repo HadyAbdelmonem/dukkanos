@@ -158,7 +158,7 @@ const hasFilters =
                             <td class="px-4 py-2">{{ project.name }}</td>
                             <td class="px-4 py-2">{{ project.customer_name }}</td>
                             <td class="px-4 py-2">{{ project.site_address ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ project.start_date ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ $date(project.start_date ?? "—") }}</td>
                             <td class="px-4 py-2">
                                 <SalesStatusBadge
                                     :status="project.status"

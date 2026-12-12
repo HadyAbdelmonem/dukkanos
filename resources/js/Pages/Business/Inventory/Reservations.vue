@@ -82,8 +82,8 @@ const props = defineProps<{
                         {{ reservation.warehouse?.name ?? "—" }} — {{ $t("stock.quantity") }}:
                         {{ reservation.quantity }} — {{ $t("stock.outstanding") }}:
                         {{ reservation.outstanding_quantity }} — {{ $t("stock.expires_at") }}:
-                        {{ reservation.expires_at ?? "—" }} —
-                        {{ reservation.created_at ?? "—" }}
+                        {{ $datetime(reservation.expires_at ?? "—") }} —
+                        {{ $datetime(reservation.created_at ?? "—") }}
                     </Link>
                     <span
                         class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"

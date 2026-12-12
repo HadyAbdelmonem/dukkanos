@@ -90,7 +90,7 @@ function statusBadgeClass(status: string): string {
                 class="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm"
             >
                 <dt class="text-slate-500">{{ $t("fixed_assets.acquisition_date") }}</dt>
-                <dd class="font-medium">{{ props.asset.acquisition_date }}</dd>
+                <dd class="font-medium">{{ $date(props.asset.acquisition_date) }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.cost") }}</dt>
                 <dd class="font-medium">{{ props.asset.cost }}</dd>
                 <dt class="text-slate-500">{{ $t("fixed_assets.salvage_value") }}</dt>
@@ -116,7 +116,7 @@ function statusBadgeClass(status: string): string {
                 </template>
                 <template v-if="props.asset.disposed_at">
                     <dt class="text-slate-500">{{ $t("fixed_assets.disposed_at") }}</dt>
-                    <dd class="font-medium">{{ props.asset.disposed_at }}</dd>
+                    <dd class="font-medium">{{ $datetime(props.asset.disposed_at) }}</dd>
                 </template>
                 <template v-if="props.asset.disposal_sale_amount !== null">
                     <dt class="text-slate-500">{{ $t("fixed_assets.sale_amount") }}</dt>

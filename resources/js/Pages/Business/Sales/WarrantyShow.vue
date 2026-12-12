@@ -191,8 +191,8 @@ const nextStatuses: Record<string, string[]> = {
                 </p>
                 <p>
                     <span class="font-bold">{{ $t("warranty.coverage") }}: </span>
-                    {{ dateOnly(props.warranty.coverage_start_date) }} —
-                    {{ dateOnly(props.warranty.coverage_end_date) }}
+                    {{ $date(dateOnly(props.warranty.coverage_start_date)) }} —
+                    {{ $date(dateOnly(props.warranty.coverage_end_date)) }}
                 </p>
                 <p v-if="props.warranty.terms !== null">
                     <span class="font-bold">{{ $t("warranty.terms") }}: </span>
@@ -222,7 +222,7 @@ const nextStatuses: Record<string, string[]> = {
                         — {{ claim.description }}
                     </p>
                     <p class="mt-1 text-xs text-slate-500">
-                        {{ dateTime(claim.created_at) }}
+                        {{ $datetime(dateTime(claim.created_at)) }}
                         <span v-if="claim.created_by">
                             · {{ $t("warranty.created_by") }}: {{ claim.created_by.name }}
                         </span>
@@ -344,7 +344,7 @@ const nextStatuses: Record<string, string[]> = {
                     {{ editForm.errors.serial_number }}
                 </div>
                 <div v-if="editForm.errors.coverage_end_date" class="text-sm text-red-600">
-                    {{ editForm.errors.coverage_end_date }}
+                    {{ $date(editForm.errors.coverage_end_date) }}
                 </div>
                 <button
                     type="submit"

@@ -287,7 +287,7 @@ function postAction(action: string, form: RollForm): void {
                         </span>
                     </span>
                     <span v-if="event.length_m"> — {{ event.length_m }} م </span>
-                    — {{ event.created_at }}
+                    — {{ $datetime(event.created_at) }}
                 </li>
             </ul>
         </div>

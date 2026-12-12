@@ -202,7 +202,7 @@ function submit() {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.incurred_at" class="mt-1 text-xs text-red-600">
-                            {{ form.errors.incurred_at }}
+                            {{ $datetime(form.errors.incurred_at) }}
                         </p>
                     </div>
                 </div>

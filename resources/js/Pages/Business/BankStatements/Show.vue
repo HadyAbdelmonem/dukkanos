@@ -207,7 +207,7 @@ function complete(): void {
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm"
                     >
                         <span>
-                            {{ candidate.movement_number }} · {{ candidate.transaction_at }} ·
+                            {{ candidate.movement_number }} · {{ $datetime(candidate.transaction_at) }} ·
                             {{ candidate.signed_amount }} ·
                             {{ candidate.external_reference ?? candidate.movement_type }}
                         </span>

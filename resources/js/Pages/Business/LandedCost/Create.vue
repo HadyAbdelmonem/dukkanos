@@ -353,7 +353,7 @@ function toggleReceipt(id: number): void {
                                 — {{ receipt.supplier_name }}
                             </span>
                             <span v-if="receipt.received_at" class="font-normal text-slate-500">
-                                — {{ receipt.received_at }}
+                                — {{ $datetime(receipt.received_at) }}
                             </span>
                         </label>
                         <ul class="mt-1 list-disc ps-6 text-sm text-slate-600">

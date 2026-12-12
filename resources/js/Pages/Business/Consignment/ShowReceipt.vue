@@ -102,7 +102,7 @@ function confirmReceive(): void {
                         </span>
                     </dd>
                     <dt class="text-slate-500">{{ $t("consignment.date") }}</dt>
-                    <dd class="font-medium text-slate-900">{{ props.receipt.created_at }}</dd>
+                    <dd class="font-medium text-slate-900">{{ $datetime(props.receipt.created_at) }}</dd>
                     <dt class="text-slate-500">{{ $t("consignment.total_value") }}</dt>
                     <dd class="font-medium text-slate-900">{{ props.receipt.total_value }}</dd>
                     <template v-if="props.receipt.notes">

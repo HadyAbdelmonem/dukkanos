@@ -102,7 +102,7 @@ function deleteAttachment(attachmentId: number): void {
                             {{ props.payment.total_amount }} {{ props.payment.currency }}
                             <template v-if="props.payment.payment_date">
                                 · {{ $t("payments.payment_date") }}:
-                                {{ props.payment.payment_date }}
+                                {{ $date(props.payment.payment_date) }}
                             </template>
                         </p>
                     </div>

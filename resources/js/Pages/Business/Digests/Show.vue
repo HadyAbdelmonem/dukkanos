@@ -100,7 +100,7 @@ const visibleAccounts = props.delivery.payload.accounts.filter(
                 />
                 <p class="mt-1 text-sm text-slate-500">
                     {{ delivery.user?.name ?? "—" }} · {{ $t(`digest.${delivery.status}`) }} ·
-                    {{ delivery.sent_at ?? "—" }}
+                    {{ $datetime(delivery.sent_at ?? "—") }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("digest.sales_basis") }}</p>
                 <PrintButton class="mt-3" />

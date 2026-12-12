@@ -2446,7 +2446,7 @@ void fetchPreview();
                                 v-if="fieldError('due_date')"
                                 class="text-sm font-normal text-red-700"
                             >
-                                {{ fieldError("due_date") }}
+                                {{ $date(fieldError("due_date")) }}
                             </span>
                         </label>
                         <PaymentSplitEntry

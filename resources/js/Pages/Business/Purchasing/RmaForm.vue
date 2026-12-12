@@ -227,7 +227,7 @@ function submit(): void {
                                 </span>
                             </span>
                             <span class="text-slate-500">
-                                {{ invoice.posted_at ?? "" }} ·
+                                {{ $datetime(invoice.posted_at ?? "") }} ·
                                 {{ money(invoice.total_amount) }}
                             </span>
                         </button>

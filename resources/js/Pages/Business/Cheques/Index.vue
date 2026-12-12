@@ -222,7 +222,7 @@ const props = defineProps<{
                             <dt class="text-xs text-slate-500">
                                 {{ $t("cheques.due_date") }}
                             </dt>
-                            <dd class="font-medium">{{ cheque.due_date }}</dd>
+                            <dd class="font-medium">{{ $date(cheque.due_date) }}</dd>
                         </div>
                     </dl>
                     <p class="mt-2 text-xs text-slate-500">

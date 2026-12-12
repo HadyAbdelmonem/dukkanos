@@ -279,7 +279,7 @@ function statusBadgeClass(status: string): string {
                         <dt class="text-slate-500">{{ $t("fixed_assets.account") }}</dt>
                         <dd class="font-medium">{{ asset.account ?? "—" }}</dd>
                         <dt class="text-slate-500">{{ $t("fixed_assets.acquisition_date") }}</dt>
-                        <dd class="font-medium">{{ asset.acquisition_date }}</dd>
+                        <dd class="font-medium">{{ $date(asset.acquisition_date) }}</dd>
                         <dt class="text-slate-500">{{ $t("fixed_assets.cost") }}</dt>
                         <dd class="font-medium">{{ asset.cost }}</dd>
                         <dt class="text-slate-500">{{ $t("fixed_assets.salvage_value") }}</dt>

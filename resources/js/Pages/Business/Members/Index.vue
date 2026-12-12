@@ -367,7 +367,7 @@ function reactivate(id: number): void {
                             }}
                         </span>
                         <span v-if="invite.invited_at" class="shrink-0 text-xs text-slate-500">
-                            {{ $t("members.invited_at") }}: {{ invite.invited_at }}
+                            {{ $t("members.invited_at") }}: {{ $datetime(invite.invited_at) }}
                         </span>
                     </li>
                 </ul>

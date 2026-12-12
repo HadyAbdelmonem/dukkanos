@@ -56,7 +56,7 @@ const props = defineProps<{
                     </div>
                     <div>
                         <dt class="font-medium text-slate-500">{{ $t("audit.date") }}</dt>
-                        <dd class="mt-1">{{ props.log.created_at }} ({{ props.timezone }})</dd>
+                        <dd class="mt-1">{{ $datetime(props.log.created_at) }} ({{ props.timezone }})</dd>
                     </div>
                     <div>
                         <dt class="font-medium text-slate-500">{{ $t("audit.actor") }}</dt>

@@ -281,8 +281,8 @@ const customerFilterId = ref<number | null>(
                             <td class="max-w-40 truncate px-4 py-2" :title="order.notes ?? ''">
                                 {{ order.notes ?? "—" }}
                             </td>
-                            <td class="px-4 py-2">{{ order.delivery_date ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ dateTime(order.created_at) }}</td>
+                            <td class="px-4 py-2">{{ $date(order.delivery_date ?? "—") }}</td>
+                            <td class="px-4 py-2">{{ $datetime(dateTime(order.created_at)) }}</td>
                         </tr>
                     </tbody>
                 </table>

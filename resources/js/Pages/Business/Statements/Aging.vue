@@ -265,7 +265,7 @@ function partyHref(party: AgingParty): string {
                                 <td class="px-4 py-2">
                                     {{ row.number ?? $t(`statements.${row.type}`) }}
                                 </td>
-                                <td class="px-4 py-2">{{ row.due_at }}</td>
+                                <td class="px-4 py-2">{{ $datetime(row.due_at) }}</td>
                                 <td class="px-4 py-2 text-end">{{ row.total }}</td>
                                 <td class="px-4 py-2 text-end font-semibold">
                                     {{ row.outstanding }}

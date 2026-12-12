@@ -212,7 +212,7 @@ function confirmPending(): void {
                 <p>{{ $t("sales.quotation_version") }}: {{ props.quotation.version }}</p>
                 <p v-if="props.quotation.accepted_at">
                     {{ $t("sales.quotation_accepted") }}:
-                    {{ dateTime(props.quotation.accepted_at) }}
+                    {{ $datetime(dateTime(props.quotation.accepted_at)) }}
                 </p>
                 <p v-if="props.quotation.convertedInvoice">
                     {{ $t("sales.invoices") }}:
@@ -581,7 +581,7 @@ function confirmPending(): void {
                     <p class="text-sm font-bold">
                         {{ $t("sales.quotation_version") }} {{ revision.version }} ·
                         {{ money(revision.snapshot.total_amount, props.quotation.currency) }} ·
-                        {{ dateTime(revision.created_at) }}
+                        {{ $datetime(dateTime(revision.created_at)) }}
                         <span v-if="revision.creator">· {{ revision.creator.name }}</span>
                     </p>
                     <p

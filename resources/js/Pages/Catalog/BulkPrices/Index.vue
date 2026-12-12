@@ -316,7 +316,7 @@ function confirmUndo(): void {
                     class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     <span>
-                        {{ batch.created_at }} — {{ batch.changes }}
+                        {{ $datetime(batch.created_at) }} — {{ batch.changes }}
                         {{ $t("pricing.batch_changes") }}
                         <span v-if="batch.executor_name">
                             — {{ $t("pricing.batch_executor") }}: {{ batch.executor_name }}

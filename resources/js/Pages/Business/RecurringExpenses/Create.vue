@@ -236,7 +236,7 @@ function submit() {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.next_due_at" class="mt-1 text-xs text-red-600">
-                            {{ form.errors.next_due_at }}
+                            {{ $datetime(form.errors.next_due_at) }}
                         </p>
                     </div>
                     <div>
@@ -250,7 +250,7 @@ function submit() {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <p v-if="form.errors.ends_at" class="mt-1 text-xs text-red-600">
-                            {{ form.errors.ends_at }}
+                            {{ $datetime(form.errors.ends_at) }}
                         </p>
                     </div>
                 </div>

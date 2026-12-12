@@ -314,7 +314,7 @@ function testDrive(): void {
                             class="border-b border-slate-100 last:border-0"
                         >
                             <td class="px-4 py-2 whitespace-nowrap text-slate-500">
-                                {{ point.intended_at }}
+                                {{ $datetime(point.intended_at) }}
                             </td>
                             <td class="px-4 py-2">
                                 <span :class="statusClass(point.status)">{{
@@ -360,7 +360,7 @@ function testDrive(): void {
                     :key="restore.id"
                     class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
-                    {{ restore.created_at }} —
+                    {{ $datetime(restore.created_at) }} —
                     <span :class="statusClass(restore.status)">{{
                         statusLabel(restore.status)
                     }}</span>

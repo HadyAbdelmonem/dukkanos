@@ -170,13 +170,13 @@ function submitAgain() {
                     class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
                 >
                     <dt class="font-medium text-slate-500">{{ $t("einvoice.submitted_at") }}</dt>
-                    <dd>{{ props.submission.submitted_at ?? "—" }}</dd>
+                    <dd>{{ $datetime(props.submission.submitted_at ?? "—") }}</dd>
                 </div>
                 <div
                     class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
                 >
                     <dt class="font-medium text-slate-500">{{ $t("einvoice.cleared_at") }}</dt>
-                    <dd>{{ props.submission.cleared_at ?? "—" }}</dd>
+                    <dd>{{ $datetime(props.submission.cleared_at ?? "—") }}</dd>
                 </div>
             </dl>
 

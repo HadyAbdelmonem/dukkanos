@@ -94,7 +94,7 @@ function setStatus(status: string) {
                 <dl class="grid grid-cols-2 gap-3">
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("expenses.next_due_at") }}</dt>
-                        <dd class="font-medium">{{ props.template.next_due_at }}</dd>
+                        <dd class="font-medium">{{ $datetime(props.template.next_due_at) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("expenses.ends_at") }}</dt>
@@ -184,7 +184,7 @@ function setStatus(status: string) {
                         >
                             {{ expense.expense_number }}
                         </a>
-                        <span>{{ expense.occurrence_date ?? expense.incurred_at }}</span>
+                        <span>{{ $datetime(expense.occurrence_date ?? expense.incurred_at) }}</span>
                         <span class="font-medium">{{ expense.total_amount }}</span>
                         <span
                             class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"

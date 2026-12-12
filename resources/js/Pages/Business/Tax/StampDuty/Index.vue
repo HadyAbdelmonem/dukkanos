@@ -410,7 +410,7 @@ const canManage = computed(
                             >
                                 <td class="px-4 py-2">{{ remittance.period_start }}</td>
                                 <td class="px-4 py-2">{{ remittance.total_amount }}</td>
-                                <td class="px-4 py-2">{{ remittance.remitted_at }}</td>
+                                <td class="px-4 py-2">{{ $datetime(remittance.remitted_at) }}</td>
                             </tr>
                             <tr v-if="props.remittances.data.length === 0">
                                 <td class="px-4 py-2 text-slate-500" colspan="3">

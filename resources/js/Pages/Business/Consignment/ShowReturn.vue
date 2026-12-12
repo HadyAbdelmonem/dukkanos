@@ -90,7 +90,7 @@ function confirmPost(): void {
                         </span>
                     </dd>
                     <dt class="text-slate-500">{{ $t("consignment.date") }}</dt>
-                    <dd class="font-medium text-slate-900">{{ props.return.created_at }}</dd>
+                    <dd class="font-medium text-slate-900">{{ $datetime(props.return.created_at) }}</dd>
                     <dt class="text-slate-500">{{ $t("consignment.total_value") }}</dt>
                     <dd class="font-medium text-slate-900">{{ props.return.total_value }}</dd>
                     <template v-if="props.return.reason">

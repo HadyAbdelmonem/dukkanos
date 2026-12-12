@@ -109,9 +109,9 @@ function confirmPending(): void {
                         </span>
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ $t("landed_cost.date") }}: {{ props.document.created_at }}
+                        {{ $t("landed_cost.date") }}: {{ $datetime(props.document.created_at) }}
                         <template v-if="props.document.posted_at">
-                            — {{ $t("landed_cost.posted_at") }}: {{ props.document.posted_at }}
+                            — {{ $t("landed_cost.posted_at") }}: {{ $datetime(props.document.posted_at) }}
                         </template>
                     </p>
                     <p class="mt-1 text-sm">

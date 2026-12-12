@@ -171,7 +171,7 @@ function confirmApprove(): void {
                 </p>
                 <ul v-else class="mt-3 flex flex-col gap-1 text-sm">
                     <li v-for="override in props.recentOverrides" :key="override.id">
-                        {{ override.amount }} · {{ override.decided_at }}
+                        {{ override.amount }} · {{ $datetime(override.decided_at) }}
                     </li>
                 </ul>
                 <Link

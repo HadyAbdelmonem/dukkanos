@@ -196,7 +196,7 @@ function statusClass(status: string): string {
                                     </span>
                                 </td>
                                 <td class="px-4 py-2">{{ receipt.total_value }}</td>
-                                <td class="px-4 py-2">{{ receipt.created_at }}</td>
+                                <td class="px-4 py-2">{{ $datetime(receipt.created_at) }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -257,7 +257,7 @@ function statusClass(status: string): string {
                                     </span>
                                 </td>
                                 <td class="px-4 py-2">{{ item.total_value }}</td>
-                                <td class="px-4 py-2">{{ item.created_at }}</td>
+                                <td class="px-4 py-2">{{ $datetime(item.created_at) }}</td>
                             </tr>
                         </tbody>
                     </table>

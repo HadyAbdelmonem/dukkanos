@@ -103,7 +103,7 @@ function submitAttach() {
                     <div>
                         <h1 class="text-2xl font-bold">{{ props.expense.expense_number }}</h1>
                         <p class="mt-1 text-sm text-slate-500">
-                            {{ props.expense.incurred_at }} ·
+                            {{ $datetime(props.expense.incurred_at) }} ·
                             {{ props.expense.category?.name_ar ?? "—" }}
                         </p>
                     </div>
@@ -296,7 +296,7 @@ function submitAttach() {
                             {{ attachment.original_name }}
                         </a>
                         <span class="text-xs text-slate-500">
-                            · {{ attachment.uploaded_by ?? "" }} · {{ attachment.created_at }}
+                            · {{ attachment.uploaded_by ?? "" }} · {{ $datetime(attachment.created_at) }}
                         </span>
                     </li>
                 </ul>

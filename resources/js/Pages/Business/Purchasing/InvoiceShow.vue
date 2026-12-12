@@ -167,13 +167,13 @@ function deleteAttachment(attachmentId: number): void {
                         v-if="props.invoice.supplier_invoice_date"
                         class="font-medium text-slate-900"
                     >
-                        {{ props.invoice.supplier_invoice_date }}
+                        {{ $date(props.invoice.supplier_invoice_date) }}
                     </dd>
                     <dt v-if="props.invoice.due_date" class="text-slate-500">
                         {{ $t("purchasing.due_date") }}
                     </dt>
                     <dd v-if="props.invoice.due_date" class="font-medium text-slate-900">
-                        {{ props.invoice.due_date }}
+                        {{ $date(props.invoice.due_date) }}
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.warehouse") }}</dt>
                     <dd class="font-medium text-slate-900">
@@ -218,7 +218,7 @@ function deleteAttachment(attachmentId: number): void {
                         {{ $t("purchasing.posted_at") }}
                     </dt>
                     <dd v-if="props.invoice.posted_at" class="font-medium text-slate-900">
-                        {{ props.invoice.posted_at }}
+                        {{ $datetime(props.invoice.posted_at) }}
                     </dd>
                     <dt v-if="props.invoice.receipt" class="text-slate-500">
                         {{ $t("purchasing.receipt") }}

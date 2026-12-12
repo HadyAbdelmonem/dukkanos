@@ -111,7 +111,7 @@ const props = defineProps<{
                                     {{ $t(`purchasing.${order.status}`) }}
                                 </span>
                             </td>
-                            <td class="px-4 py-2">{{ order.created_at }}</td>
+                            <td class="px-4 py-2">{{ $datetime(order.created_at) }}</td>
                             <td class="px-4 py-2">{{ order.total_amount }}</td>
                         </tr>
                     </tbody>

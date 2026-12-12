@@ -193,7 +193,7 @@ function statusBadgeClass(status: string): string {
                     </span>
                 </p>
                 <p v-if="props.connection.last_health_at" class="text-sm text-slate-600">
-                    {{ $t("einvoice.last_health_at") }}: {{ props.connection.last_health_at }}
+                    {{ $t("einvoice.last_health_at") }}: {{ $datetime(props.connection.last_health_at) }}
                 </p>
                 <p v-if="props.connection.last_error" class="text-sm text-red-600">
                     {{ props.connection.last_error }}

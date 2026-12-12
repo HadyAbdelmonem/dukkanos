@@ -143,8 +143,8 @@ function statusClass(status: string): string {
                                         {{ $t(`landed_cost.${document.status}`) }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-2">{{ document.created_at }}</td>
-                                <td class="px-4 py-2">{{ document.posted_at ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ $datetime(document.created_at) }}</td>
+                                <td class="px-4 py-2">{{ $datetime(document.posted_at ?? "—") }}</td>
                             </tr>
                         </tbody>
                     </table>

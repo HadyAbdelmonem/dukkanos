@@ -155,7 +155,7 @@ function printStatement(): void {
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
                         {{ $t("cash_account_movements.source_document_date") }}:
-                        {{ movement.source_document_date }}
+                        {{ $date(movement.source_document_date) }}
                         ·
                         {{ $t("cash_account_movements.method") }}:
                         {{ movement.method_code ?? "—" }}

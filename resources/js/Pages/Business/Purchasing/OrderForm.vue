@@ -521,7 +521,7 @@ function submit(): void {
                                 v-if="fieldError('expected_delivery_date')"
                                 class="text-xs text-red-700"
                             >
-                                {{ fieldError("expected_delivery_date") }}
+                                {{ $date(fieldError("expected_delivery_date")) }}
                             </span>
                         </label>
                         <label :class="labelClass">

@@ -84,7 +84,7 @@ function confirmDecline(): void {
                             {{ $t("members.invited_by") }}: {{ invite.invited_by }}
                         </p>
                         <p v-if="invite.invited_at" class="mt-0.5 text-xs text-slate-500">
-                            {{ $t("members.invited_at") }}: {{ invite.invited_at }}
+                            {{ $t("members.invited_at") }}: {{ $datetime(invite.invited_at) }}
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">

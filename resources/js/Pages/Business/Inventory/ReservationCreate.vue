@@ -154,7 +154,7 @@ function submit(): void {
                         v-if="form.errors.expires_at"
                         class="mt-1 block text-sm font-normal text-red-600"
                     >
-                        {{ form.errors.expires_at }}
+                        {{ $datetime(form.errors.expires_at) }}
                     </span>
                 </label>
                 <label class="block text-sm font-medium text-slate-700">

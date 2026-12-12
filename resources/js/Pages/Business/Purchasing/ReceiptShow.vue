@@ -149,7 +149,7 @@ const labelsUrl = computed(() => {
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.receipt_date") }}</dt>
                     <dd class="font-medium text-slate-900">
-                        {{ dateOnly(props.receipt.receipt_date) }}
+                        {{ $date(dateOnly(props.receipt.receipt_date)) }}
                     </dd>
                     <dt class="text-slate-500">
                         {{ $t("purchasing.supplier_delivery_note_number") }}

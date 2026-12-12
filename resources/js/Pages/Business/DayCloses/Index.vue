@@ -176,7 +176,7 @@ const createClose = (): void => {
                             </td>
                             <td class="px-4 py-2">{{ close.accounts_count }}</td>
                             <td class="px-4 py-2">{{ close.locked_by ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ close.locked_at ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ $datetime(close.locked_at ?? "—") }}</td>
                             <td class="px-4 py-2">{{ close.note ?? "—" }}</td>
                         </tr>
                     </tbody>

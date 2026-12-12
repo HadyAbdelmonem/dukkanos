@@ -75,7 +75,7 @@ function setStatus(status: string): void {
                 <div class="flex gap-2">
                     <dt>{{ $t("stock.last_movement") }}</dt>
                     <dd class="font-medium">
-                        {{ props.summary.last_movement_at?.slice(0, 10) ?? "—" }}
+                        {{ $date(props.summary.last_movement_at ?? "—") }}
                     </dd>
                 </div>
             </dl>

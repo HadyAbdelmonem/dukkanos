@@ -94,7 +94,7 @@ function applyFilters(): void {
                                 {{ props.current.period_start }} — {{ props.current.period_end }}
                             </div>
                             <div class="text-sm text-slate-500">
-                                {{ $t("vat_returns.due_date") }}: {{ props.current.due_date }}
+                                {{ $t("vat_returns.due_date") }}: {{ $date(props.current.due_date) }}
                             </div>
                         </div>
                         <div>
@@ -215,7 +215,7 @@ function applyFilters(): void {
                                     <td class="px-4 py-2">{{ row.output_vat }}</td>
                                     <td class="px-4 py-2">{{ row.input_vat }}</td>
                                     <td class="px-4 py-2">{{ row.net_payable }}</td>
-                                    <td class="px-4 py-2">{{ row.filed_at ?? "—" }}</td>
+                                    <td class="px-4 py-2">{{ $datetime(row.filed_at ?? "—") }}</td>
                                     <td class="px-4 py-2">
                                         <Link
                                             :href="`/businesses/${props.business.id}/vat-returns/${row.period_start}`"

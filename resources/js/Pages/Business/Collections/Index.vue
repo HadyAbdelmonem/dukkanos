@@ -248,7 +248,7 @@ const quickFilterHref = (minAge: number | null): string => {
                         </a>
                         <p class="text-xs text-slate-500">
                             {{ $t("collections.oldest_due_date") }}:
-                            {{ dateOnly(row.oldest_due_date) }} ·
+                            {{ $date(dateOnly(row.oldest_due_date)) }} ·
                             {{ $t("collections.invoice_count") }}:
                             {{ row.invoice_count }}
                         </p>

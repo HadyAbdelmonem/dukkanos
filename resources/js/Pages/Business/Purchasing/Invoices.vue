@@ -119,7 +119,7 @@ const props = defineProps<{
                             </td>
                             <td class="px-4 py-2">{{ invoice.supplier_invoice_number ?? "—" }}</td>
                             <td class="px-4 py-2">{{ invoice.supplier?.name }}</td>
-                            <td class="px-4 py-2">{{ invoice.due_date ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ $date(invoice.due_date ?? "—") }}</td>
                             <td class="px-4 py-2">
                                 <span
                                     class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
@@ -127,7 +127,7 @@ const props = defineProps<{
                                     {{ $t(`purchasing.${invoice.status}`) }}
                                 </span>
                             </td>
-                            <td class="px-4 py-2">{{ invoice.created_at }}</td>
+                            <td class="px-4 py-2">{{ $datetime(invoice.created_at) }}</td>
                             <td class="px-4 py-2">
                                 {{ money(invoice.total_amount, "EGP", locale) }}
                             </td>

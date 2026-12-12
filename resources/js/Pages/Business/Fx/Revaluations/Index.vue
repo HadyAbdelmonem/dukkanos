@@ -246,7 +246,7 @@ function reverse(id: number): void {
                             :key="revaluation.id"
                             class="border-b border-slate-100 last:border-0"
                         >
-                            <td class="px-4 py-2">{{ revaluation.revalued_at }}</td>
+                            <td class="px-4 py-2">{{ $datetime(revaluation.revalued_at) }}</td>
                             <td class="px-4 py-2">{{ revaluation.currency }}</td>
                             <td class="px-4 py-2">{{ revaluation.rate }}</td>
                             <td class="px-4 py-2">
@@ -282,7 +282,7 @@ function reverse(id: number): void {
                                         : $t("fx.posted")
                                 }}
                                 <span v-if="revaluation.reversed_at"
-                                    >({{ revaluation.reversed_at }})</span
+                                    >({{ $datetime(revaluation.reversed_at) }})</span
                                 >
                             </td>
                             <td class="px-4 py-2">

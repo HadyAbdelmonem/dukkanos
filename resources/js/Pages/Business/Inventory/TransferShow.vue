@@ -104,7 +104,7 @@ function receiptError(lineId: number, field: string): string | undefined {
                         — {{ $t("stock.quarantined") }}:
                         {{ props.transfer.quarantine_warehouse.name }}</span
                     >
-                    — {{ $t("stock.date") }}: {{ props.transfer.created_at ?? "—" }} —
+                    — {{ $t("stock.date") }}: {{ $datetime(props.transfer.created_at ?? "—") }} —
                     {{ $t("stock.total_quantity") }}: {{ props.transfer.total_quantity }} —
                     {{ $t("stock.total_value") }}: {{ props.transfer.total_value }}
                 </p>

@@ -183,7 +183,7 @@ function exportUrl(): string {
                             :key="row.movement_id"
                             class="border-t border-slate-200"
                         >
-                            <td class="px-4 py-2">{{ row.created_at }}</td>
+                            <td class="px-4 py-2">{{ $datetime(row.created_at) }}</td>
                             <td class="px-4 py-2">{{ row.warehouse }}</td>
                             <td class="px-4 py-2">
                                 {{ $t(`stock.movement_types.${row.movement_type}`) }}

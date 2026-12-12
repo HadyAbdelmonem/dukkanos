@@ -116,7 +116,7 @@ function deleteAttachment(attachmentId: number): void {
                     {{ props.transfer.currency }}
                     <span v-if="props.transfer.transfer_date">
                         · {{ $t("internal_transfers.transfer_date") }}:
-                        {{ props.transfer.transfer_date }}
+                        {{ $date(props.transfer.transfer_date) }}
                     </span>
                 </p>
                 <p v-if="props.transfer.notes" class="mt-1 text-sm text-slate-500">

@@ -53,7 +53,7 @@ function confirmRestore(): void {
                     class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"
                 >
                     <dt class="font-medium text-slate-500">{{ $t("backups.intended_at") }}</dt>
-                    <dd>{{ point.intended_at }}</dd>
+                    <dd>{{ $datetime(point.intended_at) }}</dd>
                 </div>
                 <div
                     class="flex items-center justify-between gap-4 border-b border-slate-100 py-2 first:pt-0 last:border-0 last:pb-0"

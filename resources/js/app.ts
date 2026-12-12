@@ -4,8 +4,38 @@ import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import { i18nVue } from "laravel-vue-i18n";
 import "../css/app.css";
 import { initMobileTables } from "./utils/mobileTables";
+import { formatDate, formatDateTime } from "./utils/format";
 
 const appName = import.meta.env.VITE_APP_NAME ?? "Dukkan";
+
+// One date/time format for the whole app (owner's call, Dec 2026): every
+// screen shows a timestamp the Arabic way (12 ديسمبر 2026، 1:32 م) instead
+// of the raw ISO string the API carries. The active language comes from
+// <html lang="...">, which the server renders from the session locale.
+function activeLocale(): string {
+    return (document.documentElement.lang || "ar").slice(0, 2);
+}
+
+function toDate(value: unknown): Date | null {
+    if (value === null || value === undefined || value === "") {
+        return null;
+    }
+    const date = value instanceof Date ? value : new Date(String(value));
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function display(value: unknown, formatter: (date: Date, locale: string) => string): string {
+    const date = toDate(value);
+    if (date !== null) {
+        // A plain YYYY-MM-DD is a calendar date, not an instant: never print
+        // a clock time beside it (it would read as midnight UTC).
+        if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return formatDate(date, activeLocale());
+        }
+        return formatter(date, activeLocale());
+    }
+    return value === null || value === undefined || value === "" ? "—" : String(value);
+}
 
 // Phone layout for every data table (see utils/mobileTables.ts).
 initMobileTables();
@@ -18,9 +48,16 @@ createInertiaApp({
             import.meta.glob<DefineComponent>("./Pages/**/*.vue"),
         ),
     setup({ el, App, props, plugin }) {
+        const app = createApp({ render: () => h(App, props) });
+
+        // $date / $datetime in every template: no per-page import, one format.
+        app.config.globalProperties.$date = (value: unknown): string =>
+            display(value, (date, locale) => formatDate(date, locale));
+        app.config.globalProperties.$datetime = (value: unknown): string =>
+            display(value, (date, locale) => formatDateTime(date, locale));
+
         return (
-            createApp({ render: () => h(App, props) })
-                .use(plugin)
+            app.use(plugin)
                 // i18n (F1.4): translations come from the PHP lang/ files, converted
                 // to JSON by the laravel-vue-i18n Vite plugin. The active language
                 // is read from <html lang="...">, which the server renders from

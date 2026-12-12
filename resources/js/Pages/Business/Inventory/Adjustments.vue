@@ -128,7 +128,7 @@ function confirmApprove(): void {
                         {{ adjustment.warehouse?.name ?? "—" }} —
                         {{ $t(`stock.reasons.${adjustment.reason}`) }} — {{ adjustment.quantity }} —
                         {{ $t("stock.value") }}: {{ adjustment.value }} —
-                        {{ adjustment.created_at ?? "—" }}
+                        {{ $datetime(adjustment.created_at ?? "—") }}
                         <span
                             class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >

@@ -94,7 +94,7 @@ function confirmReverse(): void {
                         {{ movement.base_quantity }} — {{ $t("stock.document") }}:
                         {{ movement.source_number ?? "—" }} — {{ $t("stock.unit_cost") }}:
                         {{ movement.unit_cost }} — {{ $t("stock.date") }}:
-                        {{ movement.created_at?.slice(0, 10) ?? "—" }}
+                        {{ $date(movement.created_at ?? "—") }}
                     </span>
                     <button
                         v-if="props.canManage"

@@ -273,7 +273,7 @@ function submit(): void {
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <p v-if="form.errors.start_date" class="text-sm text-red-600">
-                        {{ form.errors.start_date }}
+                        {{ $date(form.errors.start_date) }}
                     </p>
                 </label>
 

@@ -260,7 +260,7 @@ const depositsTotal = computed(() =>
             >
                 <p>{{ $t("sales.customer") }}: {{ props.order.customer?.name }}</p>
                 <p v-if="props.order.delivery_date">
-                    {{ $t("sales.delivery_date") }}: {{ props.order.delivery_date.slice(0, 10) }}
+                    {{ $t("sales.delivery_date") }}: {{ $date(props.order.delivery_date.slice(0, 10)) }}
                 </p>
                 <p v-if="props.order.branch">
                     {{ $t("sales.branch") }}: {{ props.order.branch.name_ar }}
@@ -281,10 +281,10 @@ const depositsTotal = computed(() =>
                     </a>
                 </p>
                 <p v-if="props.order.confirmed_at">
-                    {{ $t("sales.order_confirmed_at") }}: {{ dateTime(props.order.confirmed_at) }}
+                    {{ $t("sales.order_confirmed_at") }}: {{ $datetime(dateTime(props.order.confirmed_at)) }}
                 </p>
                 <p v-if="props.order.cancelled_at">
-                    {{ $t("sales.order_cancelled_at") }}: {{ dateTime(props.order.cancelled_at) }}
+                    {{ $t("sales.order_cancelled_at") }}: {{ $datetime(dateTime(props.order.cancelled_at)) }}
                     <span v-if="props.order.cancel_reason">— {{ props.order.cancel_reason }}</span>
                 </p>
                 <p v-if="props.order.notes">{{ $t("sales.notes") }}: {{ props.order.notes }}</p>

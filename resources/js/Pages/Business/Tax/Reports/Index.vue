@@ -401,7 +401,7 @@ const canManage = computed(
                                     {{ ret.period_start }} — {{ ret.period_end }}
                                 </td>
                                 <td class="px-4 py-2">{{ ret.net_payable }}</td>
-                                <td class="px-4 py-2">{{ ret.filed_at ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ $datetime(ret.filed_at ?? "—") }}</td>
                             </tr>
                             <tr v-if="props.filedReturns.data.length === 0">
                                 <td class="px-4 py-2 text-slate-500" colspan="3">
@@ -453,7 +453,7 @@ const canManage = computed(
                                         {{ $t(`tax_reports.status_${exp.status}`) }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-2">{{ exp.created_at ?? "—" }}</td>
+                                <td class="px-4 py-2">{{ $datetime(exp.created_at ?? "—") }}</td>
                                 <td class="px-4 py-2 text-end">
                                     <a
                                         v-if="exp.status === 'ready'"

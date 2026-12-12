@@ -143,7 +143,7 @@ function applyFilters(): void {
                             <td class="px-4 py-2">{{ row.reason ?? "—" }}</td>
                             <td class="px-4 py-2">{{ row.changed_by?.name ?? "—" }}</td>
                             <td class="px-4 py-2 whitespace-nowrap text-slate-500">
-                                {{ row.created_at }}
+                                {{ $datetime(row.created_at) }}
                             </td>
                         </tr>
                     </tbody>

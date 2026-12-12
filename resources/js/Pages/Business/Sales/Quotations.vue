@@ -264,7 +264,7 @@ const customerFilterId = ref<number | null>(
                             <td class="max-w-40 truncate px-4 py-2" :title="quotation.notes ?? ''">
                                 {{ quotation.notes ?? "—" }}
                             </td>
-                            <td class="px-4 py-2">{{ dateTime(quotation.created_at) }}</td>
+                            <td class="px-4 py-2">{{ $datetime(dateTime(quotation.created_at)) }}</td>
                         </tr>
                     </tbody>
                 </table>

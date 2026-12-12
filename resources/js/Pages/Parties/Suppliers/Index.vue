@@ -146,7 +146,7 @@ watch(
                         {{ $t("parties.due_amount") }}: {{ supplier.overdue }}
                     </span>
                     <span class="text-slate-600">
-                        {{ $t("parties.last_payment") }}: {{ supplier.last_payment_at ?? "—" }}
+                        {{ $t("parties.last_payment") }}: {{ $datetime(supplier.last_payment_at ?? "—") }}
                     </span>
                 </li>
             </ul>

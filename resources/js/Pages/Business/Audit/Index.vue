@@ -260,7 +260,7 @@ function clearFilters(): void {
                             class="border-b border-slate-100 last:border-0"
                         >
                             <td class="px-4 py-2 whitespace-nowrap text-slate-500">
-                                {{ log.created_at }}
+                                {{ $datetime(log.created_at) }}
                             </td>
                             <td class="px-4 py-2">
                                 {{ log.actor ? log.actor.name : $t("audit.system") }}

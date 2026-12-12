@@ -310,7 +310,7 @@ function confirmCancel(): void {
                     </span>
                 </p>
                 <p v-if="props.invoice.posted_at">
-                    {{ $t("sales.posted_at") }}: {{ dateTime(props.invoice.posted_at) }}
+                    {{ $t("sales.posted_at") }}: {{ $datetime(dateTime(props.invoice.posted_at)) }}
                 </p>
                 <p v-if="props.journalEntry">
                     {{ $t("sales.journal") }}:
@@ -369,7 +369,7 @@ function confirmCancel(): void {
             >
                 <h2 class="text-base font-semibold text-red-800">{{ $t("sales.cancelled") }}</h2>
                 <p v-if="props.invoice.cancelled_at">
-                    {{ $t("sales.cancelled_at") }}: {{ dateTime(props.invoice.cancelled_at) }}
+                    {{ $t("sales.cancelled_at") }}: {{ $datetime(dateTime(props.invoice.cancelled_at)) }}
                 </p>
                 <p v-if="props.cancelledBy">
                     {{ $t("sales.cancelled_by") }}: {{ props.cancelledBy.name }}
@@ -583,7 +583,7 @@ function confirmCancel(): void {
                             :status="payment.status"
                             :label="$t(`payments.${payment.status}`)"
                         />
-                        · {{ dateTime(payment.created_at) }}
+                        · {{ $datetime(dateTime(payment.created_at)) }}
                     </span>
                     <p
                         v-for="split in payment.splits"
@@ -609,7 +609,7 @@ function confirmCancel(): void {
                 >
                     {{ movement.product?.name_ar }} · {{ movementLabel(movement.movement_type) }} ·
                     {{ quantity(movement.base_quantity) }} · {{ movement.warehouse?.name }} ·
-                    {{ dateTime(movement.created_at) }}
+                    {{ $datetime(dateTime(movement.created_at)) }}
                 </div>
                 <div
                     v-for="movement in props.accountMovements"
@@ -618,7 +618,7 @@ function confirmCancel(): void {
                 >
                     {{ movement.account?.name_ar }} · {{ movementLabel(movement.movement_type) }} ·
                     {{ money(movement.amount, props.invoice.currency) }} ·
-                    {{ dateTime(movement.created_at) }}
+                    {{ $datetime(dateTime(movement.created_at)) }}
                 </div>
                 <p
                     v-if="props.stockMovements.length === 0 && props.accountMovements.length === 0"

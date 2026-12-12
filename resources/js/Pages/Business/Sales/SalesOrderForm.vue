@@ -540,7 +540,7 @@ void fetchPreview();
                         class="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <span v-if="form.errors.delivery_date" class="text-sm text-red-700">
-                        {{ form.errors.delivery_date }}
+                        {{ $date(form.errors.delivery_date) }}
                     </span>
                 </label>
 

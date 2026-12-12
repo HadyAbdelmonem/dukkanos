@@ -131,7 +131,7 @@ function setStatus(status: string): void {
                     </div>
                     <div v-if="props.account.opening_date" class="flex justify-between gap-4">
                         <dt class="text-slate-500">{{ $t("cash_accounts.opening_date") }}</dt>
-                        <dd class="font-medium">{{ props.account.opening_date }}</dd>
+                        <dd class="font-medium">{{ $date(props.account.opening_date) }}</dd>
                     </div>
                     <div class="flex justify-between gap-4">
                         <dt class="text-slate-500">
@@ -255,7 +255,7 @@ function setStatus(status: string): void {
                                 <span v-if="movement.source_number">
                                     · {{ movement.source_number }}
                                 </span>
-                                · {{ movement.transaction_at }}
+                                · {{ $datetime(movement.transaction_at) }}
                             </p>
                         </li>
                     </ul>

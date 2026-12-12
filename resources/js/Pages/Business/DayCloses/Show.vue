@@ -110,7 +110,7 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
                     <span v-if="props.close.locked_by"
                         >{{ $t("day_close.locked_by") }}: {{ props.close.locked_by }}</span
                     >
-                    <span v-if="props.close.locked_at">{{ props.close.locked_at }}</span>
+                    <span v-if="props.close.locked_at">{{ $datetime(props.close.locked_at) }}</span>
                 </p>
                 <p v-if="props.close.note" class="mt-1 text-sm text-slate-500">
                     {{ $t("day_close.note") }}: {{ props.close.note }}

@@ -219,7 +219,7 @@ function submit(): void {
                             v-if="form.errors.transfer_date"
                             class="mt-1 block text-sm text-red-600"
                         >
-                            {{ form.errors.transfer_date }}
+                            {{ $date(form.errors.transfer_date) }}
                         </span>
                     </label>
                 </div>

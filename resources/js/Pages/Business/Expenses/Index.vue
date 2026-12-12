@@ -227,7 +227,7 @@ const props = defineProps<{
                         </div>
                     </dl>
                     <p class="mt-2 text-xs text-slate-500">
-                        {{ expense.incurred_at }} ·
+                        {{ $datetime(expense.incurred_at) }} ·
                         {{ expense.supplier?.name ?? $t("expenses.no_supplier") }}
                     </p>
                 </a>

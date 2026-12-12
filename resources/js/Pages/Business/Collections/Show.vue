@@ -246,7 +246,7 @@ const cancelPromise = (promiseId: number): void => {
                     <span>{{ invoice.document_number }}</span>
                     <span class="flex items-center gap-2">
                         <span class="text-slate-500">
-                            {{ $t("collections.due_date") }}: {{ invoice.due_date }}
+                            {{ $t("collections.due_date") }}: {{ $date(invoice.due_date) }}
                         </span>
                         <span
                             class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700"
@@ -346,7 +346,7 @@ const cancelPromise = (promiseId: number): void => {
                                 {{ invoice.document_number }}
                                 <span v-if="invoice.due_date" class="text-slate-500">
                                     · {{ $t("collections.due_date") }}:
-                                    {{ dateOnly(invoice.due_date) }}
+                                    {{ $date(dateOnly(invoice.due_date)) }}
                                 </span>
                                 <span class="text-slate-500">
                                     · {{ $t("collections.outstanding") }}:
@@ -411,7 +411,7 @@ const cancelPromise = (promiseId: number): void => {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                         <p v-if="promiseForm.errors.promised_date" class="text-sm text-red-600">
-                            {{ promiseForm.errors.promised_date }}
+                            {{ $date(promiseForm.errors.promised_date) }}
                         </p>
                         <p v-if="promiseForm.errors.customer_id" class="text-sm text-red-600">
                             {{ promiseForm.errors.customer_id }}
@@ -479,7 +479,7 @@ const cancelPromise = (promiseId: number): void => {
                 >
                     <span>
                         {{ money(promise.amount, props.currency) }} ·
-                        {{ dateOnly(promise.promised_date) }}
+                        {{ $date(dateOnly(promise.promised_date)) }}
                         <span class="text-slate-500">
                             ({{ $t(`collections.${promise.status}`) }})
                         </span>

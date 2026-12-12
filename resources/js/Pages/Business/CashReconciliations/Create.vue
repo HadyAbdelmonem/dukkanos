@@ -61,7 +61,7 @@ function submit(): void {
                         v-if="form.errors.reconciliation_date"
                         class="mt-1 block text-sm text-red-600"
                     >
-                        {{ form.errors.reconciliation_date }}
+                        {{ $date(form.errors.reconciliation_date) }}
                     </span>
                 </label>
 

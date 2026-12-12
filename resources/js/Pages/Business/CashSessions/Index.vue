@@ -182,7 +182,7 @@ const accountName = props.account.name_ar || props.account.name_en;
                         </div>
                     </dl>
                     <p class="mt-2 text-xs text-slate-500">
-                        {{ session.opener?.name ?? "" }} · {{ session.opened_at }}
+                        {{ session.opener?.name ?? "" }} · {{ $datetime(session.opened_at) }}
                     </p>
                 </a>
             </div>

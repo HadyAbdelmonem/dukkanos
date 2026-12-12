@@ -120,7 +120,7 @@ function submitAttach() {
                         <dt class="text-xs text-slate-500">
                             {{ $t("owner_transactions.occurred_at") }}
                         </dt>
-                        <dd class="font-medium">{{ props.record.occurred_at }}</dd>
+                        <dd class="font-medium">{{ $datetime(props.record.occurred_at) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">
@@ -171,7 +171,7 @@ function submitAttach() {
                             <div class="font-medium">{{ movement.movement_number }}</div>
                             <div class="text-xs text-slate-500">
                                 {{ $t(`owner_transactions.${movement.direction}`) }} ·
-                                {{ movement.transaction_at }} ·
+                                {{ $datetime(movement.transaction_at) }} ·
                                 {{ $t(`owner_transactions.${movement.status}`) }}
                             </div>
                         </div>
@@ -217,7 +217,7 @@ function submitAttach() {
                         </a>
                         <span class="text-xs text-slate-500">
                             · {{ attachment.uploaded_by ?? "—" }} ·
-                            {{ attachment.created_at }}
+                            {{ $datetime(attachment.created_at) }}
                         </span>
                     </li>
                 </ul>

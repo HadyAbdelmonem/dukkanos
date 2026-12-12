@@ -264,7 +264,7 @@ const customerFilterId = ref<number | null>(
                                 }}
                             </td>
                             <td class="px-4 py-2">{{ money(salesReturn.total_amount) }}</td>
-                            <td class="px-4 py-2">{{ dateTime(salesReturn.created_at) }}</td>
+                            <td class="px-4 py-2">{{ $datetime(dateTime(salesReturn.created_at)) }}</td>
                         </tr>
                     </tbody>
                 </table>

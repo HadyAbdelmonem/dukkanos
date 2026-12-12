@@ -108,11 +108,11 @@ function lineTotal(quantity: string, unitCost: string): string {
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.order_date") }}</dt>
                     <dd class="font-medium text-slate-900">
-                        {{ dateOnly(props.order.created_at) }}
+                        {{ $datetime(dateOnly(props.order.created_at)) }}
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.expected_delivery_date") }}</dt>
                     <dd class="font-medium text-slate-900">
-                        {{ dateOnly(props.order.expected_delivery_date) }}
+                        {{ $date(dateOnly(props.order.expected_delivery_date)) }}
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.payment_terms") }}</dt>
                     <dd class="font-medium text-slate-900">

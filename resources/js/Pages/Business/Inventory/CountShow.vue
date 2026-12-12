@@ -74,7 +74,7 @@ function countError(lineId: number): string | undefined {
                 <p>
                     {{ $t("stock.warehouse") }}:
                     <span class="font-medium">{{ props.count.warehouse?.name ?? "—" }}</span> —
-                    {{ $t("stock.date") }}: {{ props.count.created_at ?? "—" }} —
+                    {{ $t("stock.date") }}: {{ $datetime(props.count.created_at ?? "—") }} —
                     {{ $t("stock.lines_count") }}: {{ props.count.lines.length }} —
                     {{ $t("stock.variance_total") }}: {{ props.count.variance_total }}
                 </p>

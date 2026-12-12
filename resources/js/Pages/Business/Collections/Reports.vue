@@ -161,7 +161,7 @@ const bucketLabel = (bucket: string): string => {
                     <span>{{ promise.customer?.name ?? "—" }}</span>
                     <span>
                         {{ money(promise.amount, props.currency) }} ·
-                        {{ dateOnly(promise.promised_date) }}
+                        {{ $date(dateOnly(promise.promised_date)) }}
                         <span class="text-slate-500">
                             ({{ $t(`collections.${promise.status}`) }})
                         </span>

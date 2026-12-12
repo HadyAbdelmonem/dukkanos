@@ -173,7 +173,7 @@ function goToPage(page: number) {
                             <td class="px-4 py-2">{{ delivery.user?.name ?? "—" }}</td>
                             <td class="px-4 py-2">{{ $t(`digest.${delivery.frequency}`) }}</td>
                             <td class="px-4 py-2">{{ $t(`digest.${delivery.status}`) }}</td>
-                            <td class="px-4 py-2">{{ delivery.sent_at ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ $datetime(delivery.sent_at ?? "—") }}</td>
                         </tr>
                     </tbody>
                 </table>

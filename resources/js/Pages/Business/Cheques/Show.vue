@@ -219,7 +219,7 @@ function submitAttach() {
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("cheques.due_date") }}</dt>
-                        <dd class="font-medium">{{ props.cheque.due_date }}</dd>
+                        <dd class="font-medium">{{ $date(props.cheque.due_date) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("cheques.bank_name") }}</dt>
@@ -305,7 +305,7 @@ function submitAttach() {
                                         `cash_account_movements.movement_types.${movement.movement_type}`,
                                     )
                                 }}
-                                · {{ movement.transaction_at }} ·
+                                · {{ $datetime(movement.transaction_at) }} ·
                                 {{ $t(`cheques.${movement.status}`) }}
                             </div>
                         </div>
@@ -361,7 +361,7 @@ function submitAttach() {
                         </a>
                         <span class="text-xs text-slate-500">
                             · {{ attachment.uploaded_by ?? "—" }} ·
-                            {{ attachment.created_at }}
+                            {{ $datetime(attachment.created_at) }}
                         </span>
                     </li>
                 </ul>

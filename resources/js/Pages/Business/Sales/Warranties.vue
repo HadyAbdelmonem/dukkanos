@@ -235,8 +235,8 @@ const productFilterId = ref<number | null>(
                             </td>
                             <td class="px-4 py-2">{{ warranty.serial_number ?? "—" }}</td>
                             <td class="px-4 py-2">
-                                {{ dateOnly(warranty.coverage_start_date) }} —
-                                {{ dateOnly(warranty.coverage_end_date) }}
+                                {{ $date(dateOnly(warranty.coverage_start_date)) }} —
+                                {{ $date(dateOnly(warranty.coverage_end_date)) }}
                             </td>
                             <td class="px-4 py-2">
                                 <SalesStatusBadge

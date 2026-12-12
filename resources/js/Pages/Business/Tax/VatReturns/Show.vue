@@ -141,7 +141,7 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                             {{ props.return.period_start }} — {{ props.return.period_end }}
                         </div>
                         <div class="text-sm text-slate-500">
-                            {{ $t("vat_returns.due_date") }}: {{ props.return.due_date }}
+                            {{ $t("vat_returns.due_date") }}: {{ $date(props.return.due_date) }}
                         </div>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
@@ -157,7 +157,7 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                             {{ $t(`vat_returns.${props.return.status}`) }}
                         </span>
                         <div v-if="props.return.filed_at" class="text-sm text-slate-500">
-                            {{ $t("vat_returns.filed_at") }}: {{ props.return.filed_at }}
+                            {{ $t("vat_returns.filed_at") }}: {{ $datetime(props.return.filed_at) }}
                         </div>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">

@@ -204,7 +204,7 @@ function submit(): void {
                             {{ $t("purchasing.receipt_date") }}
                             <input v-model="form.receipt_date" type="date" :class="inputClass" />
                             <span v-if="fieldError('receipt_date')" class="text-xs text-red-700">
-                                {{ fieldError("receipt_date") }}
+                                {{ $date(fieldError("receipt_date")) }}
                             </span>
                         </label>
                         <label :class="labelClass">

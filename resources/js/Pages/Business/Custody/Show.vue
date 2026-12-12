@@ -150,7 +150,7 @@ const statusLabel = (status: string): string => {
                         <dt class="text-xs text-slate-500">
                             {{ $t("custody.issued_date") }}
                         </dt>
-                        <dd>{{ props.custody.issued_date }}</dd>
+                        <dd>{{ $date(props.custody.issued_date) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-slate-500">
@@ -197,7 +197,7 @@ const statusLabel = (status: string): string => {
                             :key="settlement.id"
                             class="border-b last:border-0"
                         >
-                            <td class="px-4 py-2">{{ settlement.settled_at }}</td>
+                            <td class="px-4 py-2">{{ $datetime(settlement.settled_at) }}</td>
                             <td class="px-4 py-2">
                                 {{ settlement.description }}
                             </td>
@@ -303,7 +303,7 @@ const statusLabel = (status: string): string => {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                         <p v-if="settleForm.errors.settled_at" class="mt-1 text-xs text-red-600">
-                            {{ settleForm.errors.settled_at }}
+                            {{ $datetime(settleForm.errors.settled_at) }}
                         </p>
                     </div>
                     <div>
@@ -357,7 +357,7 @@ const statusLabel = (status: string): string => {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                         <p v-if="returnForm.errors.returned_at" class="mt-1 text-xs text-red-600">
-                            {{ returnForm.errors.returned_at }}
+                            {{ $datetime(returnForm.errors.returned_at) }}
                         </p>
                     </div>
                     <button

@@ -79,7 +79,7 @@ const props = defineProps<{
                         {{ transfer.lines_count }} — {{ $t("stock.total_quantity") }}:
                         {{ transfer.total_quantity }} — {{ $t("stock.total_value") }}:
                         {{ transfer.total_value }} —
-                        {{ transfer.created_at ?? "—" }}
+                        {{ $datetime(transfer.created_at ?? "—") }}
                     </Link>
                     <span
                         class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"

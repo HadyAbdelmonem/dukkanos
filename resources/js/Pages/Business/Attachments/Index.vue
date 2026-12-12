@@ -271,7 +271,7 @@ function formatSize(bytes: number): string {
                             </td>
                             <td class="px-4 py-2 text-slate-500">{{ row.uploaded_by ?? "—" }}</td>
                             <td class="px-4 py-2 whitespace-nowrap text-slate-500">
-                                {{ row.created_at }}
+                                {{ $datetime(row.created_at) }}
                             </td>
                             <td class="px-4 py-2 text-end whitespace-nowrap">
                                 <a

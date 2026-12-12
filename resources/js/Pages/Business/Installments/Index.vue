@@ -163,7 +163,7 @@ function statusTone(planStatus: string): string {
                             <td class="px-4 py-2">
                                 <span v-if="plan.next_installment">
                                     {{ money(plan.next_installment.amount, plan.currency) }} ·
-                                    {{ dateOnly(plan.next_installment.due_date) }}
+                                    {{ $date(dateOnly(plan.next_installment.due_date)) }}
                                 </span>
                                 <span v-else>—</span>
                             </td>

@@ -131,17 +131,17 @@ function statusBadgeClass(status: string): string {
                     <div class="font-semibold">
                         {{ props.deduction.certificate_number ?? "—" }}
                         <span v-if="props.deduction.certificate_date" class="text-slate-500">
-                            · {{ props.deduction.certificate_date }}
+                            · {{ $date(props.deduction.certificate_date) }}
                         </span>
                     </div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <div class="text-sm text-slate-500">{{ $t("withholding.remitted_at") }}</div>
-                    <div class="font-semibold">{{ props.deduction.remitted_at ?? "—" }}</div>
+                    <div class="font-semibold">{{ $datetime(props.deduction.remitted_at ?? "—") }}</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <div class="text-sm text-slate-500">{{ $t("withholding.claimed_at") }}</div>
-                    <div class="font-semibold">{{ props.deduction.claimed_at ?? "—" }}</div>
+                    <div class="font-semibold">{{ $datetime(props.deduction.claimed_at ?? "—") }}</div>
                 </div>
             </div>
 

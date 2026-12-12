@@ -335,7 +335,7 @@ const submitAdvance = (): void => {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                         <p v-if="custodyForm.errors.issued_date" class="mt-1 text-xs text-red-600">
-                            {{ custodyForm.errors.issued_date }}
+                            {{ $date(custodyForm.errors.issued_date) }}
                         </p>
                     </div>
                     <div>
@@ -436,7 +436,7 @@ const submitAdvance = (): void => {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         />
                         <p v-if="advanceForm.errors.issued_date" class="mt-1 text-xs text-red-600">
-                            {{ advanceForm.errors.issued_date }}
+                            {{ $date(advanceForm.errors.issued_date) }}
                         </p>
                     </div>
                     <div>
