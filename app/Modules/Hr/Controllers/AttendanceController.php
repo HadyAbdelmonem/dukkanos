@@ -129,26 +129,44 @@ final class AttendanceController extends Controller
 
             $status = (string) ($row['status'] ?? '');
 
+            // The day is matched by DATE, not by the raw string: the model
+            // casts `date`, so a stored row reads '2026-12-12 00:00:00' while
+            // the request carries '2026-12-12'. Matching the strings directly
+            // never found the row, so every second save of the same day tried
+            // to INSERT a duplicate and died on the (employee_id, date)
+            // unique index with a 500.
+            $existing = AttendanceRecord::query()
+                ->where('business_id', $business->getKey())
+                ->where('employee_id', $employeeId)
+                ->whereDate('date', $date)
+                ->first();
+
             if ($status === '') {
-                AttendanceRecord::query()
-                    ->where('employee_id', $employeeId)
-                    ->whereDate('date', $date)
-                    ->delete();
+                $existing?->delete();
 
                 continue;
             }
 
-            AttendanceRecord::query()->updateOrCreate(
-                ['employee_id' => $employeeId, 'date' => $date],
-                [
-                    'business_id' => $business->getKey(),
-                    'status' => $status,
-                    'check_in' => $row['check_in'] ?: null,
-                    'check_out' => $row['check_out'] ?: null,
-                    'notes' => $row['notes'] ?: null,
-                    'created_by' => $request->user()?->getKey(),
-                ],
-            );
+            $values = [
+                'business_id' => $business->getKey(),
+                'status' => $status,
+                'check_in' => $row['check_in'] ?: null,
+                'check_out' => $row['check_out'] ?: null,
+                'notes' => $row['notes'] ?: null,
+                'created_by' => $request->user()?->getKey(),
+            ];
+
+            if ($existing !== null) {
+                $existing->update($values);
+
+                continue;
+            }
+
+            AttendanceRecord::query()->create([
+                'employee_id' => $employeeId,
+                'date' => $date,
+                ...$values,
+            ]);
         }
 
         return back()->with('success', trans('hr.attendance_saved'));
