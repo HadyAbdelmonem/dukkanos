@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -104,7 +105,7 @@ function saveSlip(slip: PayslipRow): void {
 }
 
 function close(): void {
-    if (!window.confirm(props.$t("hr.close_confirm") as string)) {
+    if (!window.confirm(trans("hr.close_confirm"))) {
         return;
     }
 
@@ -112,7 +113,7 @@ function close(): void {
 }
 
 function destroy(): void {
-    if (!window.confirm(props.$t("hr.confirm_delete_run") as string)) {
+    if (!window.confirm(trans("hr.confirm_delete_run"))) {
         return;
     }
 

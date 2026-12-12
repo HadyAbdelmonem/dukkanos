@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 
 // Purchase return show page (F7.5): the
@@ -59,6 +60,8 @@ function confirmPending(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <SalesFormErrors :errors="actionForm.errors" />
+
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>

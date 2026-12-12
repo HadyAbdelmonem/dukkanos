@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate } from "../../../utils/format";
@@ -65,7 +66,7 @@ function decide(row: LeaveRow, decision: "approve" | "reject"): void {
 }
 
 function destroy(row: LeaveRow): void {
-    if (!window.confirm(props.$t("hr.confirm_delete_leave") as string)) {
+    if (!window.confirm(trans("hr.confirm_delete_leave"))) {
         return;
     }
 

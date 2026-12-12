@@ -40,19 +40,15 @@ function display(value: unknown, formatter: (date: Date, locale: string) => stri
 // Phone layout for every data table (see utils/mobileTables.ts).
 initMobileTables();
 
-// A refused save must never look like a dead button (owner's rule, Dec 2026):
-// the block that says why is marked data-form-errors, so one listener scrolls
-// the reason into view wherever the user was standing when the server said no.
-// The plain role="alert" fallback skips decorative banners such as the training
-// notice, which is the first alert on many pages.
-router.on("invalid", () => {
+// Inertia emits "error" for server validation, after updating the page.
+// Scroll only to a visible validation summary, never to the training banner.
+router.on("error", () => {
     void nextTick(() => {
-        window.setTimeout(() => {
-            const target =
-                document.querySelector("[data-form-errors]") ??
-                document.querySelector('[role="alert"]');
+        window.requestAnimationFrame(() => {
+            const target = Array.from(document.querySelectorAll("[data-form-errors]"))
+                .find((element) => element.getClientRects().length > 0);
             target?.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 60);
+        });
     });
 });
 
