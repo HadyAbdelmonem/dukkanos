@@ -89,6 +89,7 @@ final class WarehousesController
 
         return Inertia::render('Business/Warehouses/Create', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'canCreateBranch' => Gate::allows('createBranch', $businessModel),
             'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
             // Consignment warehouses name their supplier (Batch C).
             'suppliers' => $this->suppliers($businessModel),

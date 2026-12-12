@@ -180,7 +180,7 @@ const deactivateForm = useForm({});
                             class="border-b border-slate-100 last:border-0"
                         >
                             <td class="px-4 py-2">{{ rate.currency }}</td>
-                            <td class="px-4 py-2">{{ rate.rate }}</td>
+                            <td class="px-4 py-2">{{ rate.rate.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") }}</td>
                             <td class="px-4 py-2">{{ rate.effective_from }}</td>
                             <td class="px-4 py-2">{{ rate.effective_to ?? "—" }}</td>
                             <td class="px-4 py-2">

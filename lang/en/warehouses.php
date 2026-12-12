@@ -4,6 +4,7 @@ return [
     'title' => 'Warehouses',
     'create_warehouse' => 'Create warehouse',
     'name' => 'Name',
+    'no_branch_for_warehouse' => 'A warehouse needs a branch. Create the first branch, then come back to create the warehouse.',
     'branch' => 'Branch',
     'type' => 'Type',
     'status' => 'Status',

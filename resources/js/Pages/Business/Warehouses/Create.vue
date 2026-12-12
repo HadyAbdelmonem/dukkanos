@@ -7,6 +7,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 const props = defineProps<{
     business: { id: number; name: string };
     branches: { id: number; name_ar: string }[];
+    canCreateBranch: boolean;
     suppliers: { id: number; name: string }[];
 }>();
 
@@ -18,6 +19,8 @@ const form = useForm({
 });
 
 function submit(): void {
+    if (props.branches.length === 0) return;
+
     form.transform((data) => ({
         ...data,
         supplier_id: data.warehouse_type === "consignment" ? data.supplier_id : null,
@@ -32,7 +35,17 @@ function submit(): void {
                 <h1 class="text-2xl font-bold">{{ $t("warehouses.create_warehouse") }}</h1>
             </div>
 
+            <div v-if="props.branches.length === 0" class="rounded-xl border border-slate-200 bg-white p-4" role="status">
+                <p>{{ $t("warehouses.no_branch_for_warehouse") }}</p>
+                <a
+                    v-if="props.canCreateBranch"
+                    :href="`/businesses/${props.business.id}/branches/create`"
+                    class="mt-2 inline-block font-medium underline"
+                >{{ $t("business.create_branch") }}</a>
+            </div>
+
             <form
+                v-else
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
                 @submit.prevent="submit"
             >

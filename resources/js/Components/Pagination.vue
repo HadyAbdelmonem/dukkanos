@@ -19,7 +19,7 @@ function label(raw: string): string {
 </script>
 
 <template>
-    <nav v-if="links.length > 1" class="flex flex-wrap items-center gap-2" aria-label="pagination">
+    <nav v-if="links.some((link) => link.url !== null && !link.active)" class="flex flex-wrap items-center gap-2" aria-label="pagination">
         <template v-for="(link, index) in links" :key="index">
             <Link
                 v-if="link.url !== null"
