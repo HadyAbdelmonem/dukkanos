@@ -101,6 +101,24 @@ function lineError(index: number, field: string): string | undefined {
     return (form.errors as Record<string, string>)[`lines.${index}.${field}`];
 }
 
+// The reasons that belong to no single input (a closed period, a locked day,
+// the journal as a whole) get their own block at the top of the form.
+const SHOWN_INLINE = [
+    "posted_at",
+    "currency",
+    "exchange_rate",
+    "branch_id",
+    "description",
+    "lines",
+];
+
+const otherErrors = computed(() =>
+    Object.entries(form.errors as Record<string, string | undefined>)
+        .filter(([key]) => !SHOWN_INLINE.includes(key) && !key.startsWith("lines."))
+        .map(([, message]) => message)
+        .filter((message): message is string => Boolean(message)),
+);
+
 function submit(): void {
     if (!balanced.value) {
         return;
@@ -135,6 +153,16 @@ function submit(): void {
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
                 @submit.prevent="submit"
             >
+                <!-- A refused post says why: a closed period or a locked day used to
+                     leave the form blank with no message. -->
+                <div
+                    v-if="otherErrors.length > 0"
+                    data-form-errors
+                    class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+                    role="alert"
+                >
+                    <p v-for="message in otherErrors" :key="message">{{ message }}</p>
+                </div>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label for="posted_at" class="block text-sm font-medium text-slate-700">
@@ -148,7 +176,7 @@ function submit(): void {
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         />
                         <div v-if="form.errors.posted_at" class="mt-1 text-sm text-red-600">
-                            {{ $datetime(form.errors.posted_at) }}
+                            {{ form.errors.posted_at }}
                         </div>
                     </div>
 
