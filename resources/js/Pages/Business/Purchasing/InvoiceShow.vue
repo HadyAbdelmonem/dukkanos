@@ -27,6 +27,8 @@ const props = defineProps<{
         exchange_rate: string;
         posted_at: string | null;
         notes: string | null;
+        cancelled_at: string | null;
+        cancel_reason: string | null;
         supplier_id: number;
         supplier: { id: number; name: string; code: string } | null;
         warehouse: { id: number; name: string } | null;
@@ -49,11 +51,13 @@ const props = defineProps<{
     };
     journalEntry: { id: number; document_number: string } | null;
     allocatedAmount: string;
+    outstandingAmount: string;
     returnedAmount: string;
     attachments: { id: number; original_name: string; size: number; created_at: string }[];
     canManage: boolean;
     canPay: boolean;
     canReturn: boolean;
+    canCancel: boolean;
     costChanges: {
         product_id: number;
         variant_id: number | null;
@@ -74,6 +78,19 @@ const postForm = useForm({
 
 function post(): void {
     postForm.post(`/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/post`);
+}
+
+// Cancel by reversal (Dec 2026): the invoice keeps its history, a
+// reversing journal undoes it and the received stock goes back out.
+const cancelForm = useForm({
+    cancel_reason: "",
+});
+
+function cancelInvoice(): void {
+    cancelForm.post(
+        `/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/cancel`,
+        { preserveScroll: true },
+    );
 }
 
 function updateSellingPrice(change: {
@@ -195,14 +212,7 @@ function deleteAttachment(attachmentId: number): void {
                     </dd>
                     <dt class="text-slate-500">{{ $t("purchasing.outstanding") }}</dt>
                     <dd class="font-medium text-slate-900">
-                        {{
-                            money(
-                                Number(props.invoice.total_amount) -
-                                    Number(props.allocatedAmount) -
-                                    Number(props.returnedAmount),
-                                props.invoice.currency,
-                            )
-                        }}
+                        {{ money(props.outstandingAmount, props.invoice.currency) }}
                     </dd>
                     <dt v-if="props.invoice.posted_at" class="text-slate-500">
                         {{ $t("purchasing.posted_at") }}
@@ -374,6 +384,44 @@ function deleteAttachment(attachmentId: number): void {
                     </button>
                 </form>
             </div>
+
+            <section
+                v-if="props.invoice.status === 'cancelled_by_reversal'"
+                class="rounded-xl border border-slate-300 bg-slate-50 px-4 py-4 text-sm"
+            >
+                <p class="font-semibold">{{ $t("purchasing.cancelled_by_reversal") }}</p>
+                <p v-if="props.invoice.cancel_reason" class="mt-1 text-slate-700">
+                    {{ $t("purchasing.cancel_reason") }}: {{ props.invoice.cancel_reason }}
+                </p>
+            </section>
+
+            <section v-if="props.canCancel" class="rounded-xl border border-red-200 bg-white px-4 py-4">
+                <h2 class="text-base font-semibold">{{ $t("purchasing.cancel_invoice") }}</h2>
+                <p class="mt-1 text-sm text-slate-600">
+                    {{ $t("purchasing.cancel_invoice_message") }}
+                </p>
+                <form class="mt-3 flex flex-col gap-2 sm:flex-row" @submit.prevent="cancelInvoice">
+                    <input
+                        v-model="cancelForm.cancel_reason"
+                        type="text"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
+                        :placeholder="$t('purchasing.cancel_reason_placeholder')"
+                    />
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+                        :disabled="cancelForm.processing"
+                    >
+                        {{ $t("purchasing.cancel_invoice") }}
+                    </button>
+                </form>
+                <p v-if="cancelForm.errors.cancel_reason" class="mt-2 text-sm text-red-700">
+                    {{ cancelForm.errors.cancel_reason }}
+                </p>
+                <p v-if="cancelForm.errors.invoice" class="mt-2 text-sm text-red-700">
+                    {{ cancelForm.errors.invoice }}
+                </p>
+            </section>
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("purchasing.attachments") }}</h2>

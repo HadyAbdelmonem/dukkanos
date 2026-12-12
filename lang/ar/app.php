@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'name' => 'DukkanOS',
+    'name' => 'Dukkan',
 
     'create' => 'إنشاء',
     'save' => 'حفظ',
@@ -78,7 +78,7 @@ return [
     'print' => 'طباعة',
     'search_placeholder' => 'ابحث…',
     'welcome' => [
-        'title' => 'DukkanOS',
+        'title' => 'Dukkan',
         'subtitle' => 'محاسبة ونقاط بيع ومخزون لمحلك.',
         'description' => 'هذه هي واجهة التطبيق الأساسية (F1.4). وحدات العمل تأتي مع المراحل التالية.',
         'stack' => 'التقنيات',

@@ -5,7 +5,7 @@ import { i18nVue } from "laravel-vue-i18n";
 import "../css/app.css";
 import { initMobileTables } from "./utils/mobileTables";
 
-const appName = import.meta.env.VITE_APP_NAME ?? "DukkanOS";
+const appName = import.meta.env.VITE_APP_NAME ?? "Dukkan";
 
 // Phone layout for every data table (see utils/mobileTables.ts).
 initMobileTables();

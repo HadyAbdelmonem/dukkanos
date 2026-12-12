@@ -6,7 +6,7 @@ return [
     'title' => 'User manual',
     'search' => 'Search the manual…',
     'no_results' => 'No sections match your search.',
-    'intro' => 'This manual explains how to use DukkanOS day to day: selling, invoicing, inventory, and reports. All amounts are in Egyptian pounds, and all dates are in Cairo time.',
+    'intro' => 'This manual explains how to use Dukkan day to day: selling, invoicing, inventory, and reports. All amounts are in Egyptian pounds, and all dates are in Cairo time.',
     'sections' => [
         'start' => [
             'title' => 'Getting started',

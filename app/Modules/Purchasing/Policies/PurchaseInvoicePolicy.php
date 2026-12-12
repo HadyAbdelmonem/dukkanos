@@ -46,6 +46,11 @@ final class PurchaseInvoicePolicy
         return $this->permissions->userCan($user, $invoice->business, 'purchase.manage');
     }
 
+    public function cancel(User $user, Business $business): bool
+    {
+        return $this->permissions->userCan($user, $business, 'purchase.manage');
+    }
+
     public function delete(User $user, PurchaseInvoice $invoice): bool
     {
         return $this->permissions->userCan($user, $invoice->business, 'purchase.manage');

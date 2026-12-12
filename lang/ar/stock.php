@@ -239,4 +239,15 @@ return [
     'reports_need_warehouse' => 'مفيش مخزن في النشاط ده لسه.',
     'reports_need_warehouse_hint' => 'تقارير المخزون بتقرأ من المخازن، ولما تضيف أول مخزن هتلاقي الأرصدة والتقييم والجرد هنا.',
     'add_warehouse' => 'إضافة مخزن',
+    'reverse_adjustment' => 'عكس التسوية',
+    'adjustment_reversed_status' => 'معكوسة',
+    'reversal_reason' => 'سبب العكس',
+    'reversal_reason_required' => 'اكتب سبب العكس الأول.',
+    'reversal_reason_too_long' => 'سبب العكس طويل جدًا، خليه أقل من ٥٠٠ حرف.',
+    'adjustment_reversed' => 'تم عكس تسوية المخزون بقيد عكسي وحركة عكسية.',
+    'adjustment_already_reversed' => 'التسوية معكوسة بالفعل.',
+    'adjustment_not_posted' => 'التسوية مش مرحّلة، مفيش حاجة تتعكس.',
+    'confirm_reverse_title' => 'عكس التسوية؟',
+    'confirm_reverse_message' => 'هيتعمل قيد عكسي بنفس مبالغ التسوية، وحركة مخزون عكسية ترجّع الكمية زي ما كانت.',
+
 ];

@@ -40,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $journal_entry_id
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'warehouse_id', 'product_id', 'variant_id', 'quantity', 'unit_cost', 'value', 'reason', 'status', 'created_by', 'approved_by', 'stock_movement_id', 'journal_entry_id', 'notes'])]
+#[Fillable(['business_id', 'warehouse_id', 'product_id', 'variant_id', 'quantity', 'unit_cost', 'value', 'reason', 'status', 'created_by', 'approved_by', 'stock_movement_id', 'journal_entry_id', 'notes', 'reversed_at', 'reversal_reason', 'reversed_by', 'reversal_journal_entry_id', 'reversal_movement_id'])]
 final class StockAdjustment extends Model
 {
     use BelongsToBusiness;
@@ -54,10 +54,14 @@ final class StockAdjustment extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    /** Posted, then undone by a reversing movement + journal (Dec 2026). */
+    public const STATUS_REVERSED = 'reversed';
+
     public const STATUSES = [
         self::STATUS_PENDING_APPROVAL,
         self::STATUS_POSTED,
         self::STATUS_REJECTED,
+        self::STATUS_REVERSED,
     ];
 
     protected function casts(): array
@@ -66,12 +70,23 @@ final class StockAdjustment extends Model
             'quantity' => 'decimal:3',
             'unit_cost' => 'decimal:4',
             'value' => 'decimal:4',
+            'reversed_at' => 'datetime',
         ];
     }
 
     protected static function newFactory(): StockAdjustmentFactory
     {
         return StockAdjustmentFactory::new();
+    }
+
+    public function isPosted(): bool
+    {
+        return $this->status === self::STATUS_POSTED;
+    }
+
+    public function isReversed(): bool
+    {
+        return $this->status === self::STATUS_REVERSED;
     }
 
     /** @return BelongsTo<Business, $this> */

@@ -21,6 +21,7 @@ use App\Modules\Parties\Services\AgingService;
 use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentMethod;
+use App\Modules\Purchasing\Actions\CancelPurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\CreatePurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\UpdatePurchaseInvoiceAction;
@@ -159,6 +160,7 @@ final class PurchaseInvoicesController
             'invoice' => $invoiceModel,
             'journalEntry' => $invoiceModel->journalEntry(),
             'allocatedAmount' => $invoiceModel->allocatedAmount(),
+            'outstandingAmount' => $invoiceModel->outstandingAmount(),
             'returnedAmount' => $invoiceModel->returnedAmount(),
             'costChanges' => $invoiceModel->isPosted() ? app(PurchasePriceIntelligenceService::class)->costChangesForInvoice($invoiceModel) : [],
             'canPay' => $invoiceModel->isPosted() && Gate::allows('create', [Payment::class, $businessModel]),
@@ -171,7 +173,44 @@ final class PurchaseInvoicesController
                 ->get(['id', 'original_name', 'size', 'created_at'])
                 ->all(),
             'canManage' => Gate::allows('update', $invoiceModel),
+            'canCancel' => $invoiceModel->isPosted() && Gate::allows('cancel', [PurchaseInvoice::class, $businessModel]),
         ]);
+    }
+
+    public function cancel(Request $request, int $business, int $invoice): RedirectResponse|JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $invoiceModel = $this->invoiceInBusiness($businessModel->getKey(), $invoice);
+
+        Gate::authorize('cancel', [PurchaseInvoice::class, $businessModel]);
+
+        $validated = $request->validate([
+            'cancel_reason' => ['required', 'string', 'max:500'],
+        ], [
+            'cancel_reason.required' => __('purchasing.cancel_reason_required'),
+            'cancel_reason.max' => __('purchasing.cancel_reason_too_long'),
+        ], [
+            'cancel_reason' => __('purchasing.cancel_reason'),
+        ]);
+
+        $cancelled = app(CancelPurchaseInvoiceAction::class)(
+            $businessModel,
+            $invoiceModel,
+            ['reason' => (string) $validated['cancel_reason']],
+            $request->user(),
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['invoice' => $cancelled]);
+        }
+
+        return redirect()
+            ->route('businesses.purchasing.invoices.show', [
+                'business' => $businessModel->getKey(),
+                'invoice' => $invoiceModel->getKey(),
+            ])
+            ->with('success', __('purchasing.invoice_cancelled'));
     }
 
     public function edit(int $business, int $invoice): Response

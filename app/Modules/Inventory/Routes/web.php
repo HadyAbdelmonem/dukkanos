@@ -61,6 +61,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.inventory.adjustments.store');
     Route::post('/businesses/{business}/inventory/adjustments/{adjustment}/approve', [StockAdjustmentsController::class, 'approve'])
         ->name('businesses.inventory.adjustments.approve');
+    Route::post('/businesses/{business}/inventory/adjustments/{adjustment}/reverse', [StockAdjustmentsController::class, 'reverse'])
+        ->name('businesses.inventory.adjustments.reverse');
 });
 
 // Stock transfers (F6.5).

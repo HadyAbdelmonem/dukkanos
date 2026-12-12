@@ -38,7 +38,7 @@ return [
     'session_not_found' => 'That session no longer exists.',
     'no_sessions' => 'No other sessions.',
     'unknown_device' => 'Unknown device',
-    'login_heading' => 'Sign in to DukkanOS',
+    'login_heading' => 'Sign in to Dukkan',
     'login_subheading' => 'Enter your details to continue to your shop.',
     'login_panel_title' => 'Your whole shop book in one place.',
     'login_panel_subtitle' => 'Sales, purchases, stock, cash and reports — with exact numbers and correct entries.',

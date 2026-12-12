@@ -56,7 +56,7 @@ final class GoogleDriveOAuthService
     /**
      * Exchanges the authorization code for tokens, stores the
      * connection, and creates the business's folder
-     * (`DukkanOS Backups/<Business Name>/`).
+     * (`Dukkan Backups/<Business Name>/`).
      */
     public function exchangeCode(Business $business, string $code): DriveConnection
     {
@@ -98,7 +98,7 @@ final class GoogleDriveOAuthService
             ],
         );
 
-        $folderName = "DukkanOS Backups/{$business->name}";
+        $folderName = "Dukkan Backups/{$business->name}";
         $folderId = $this->clientFor($connection)->createFolder($folderName);
 
         $connection->update([

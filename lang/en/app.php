@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'name' => 'DukkanOS',
+    'name' => 'Dukkan',
 
     'create' => 'Create',
     'save' => 'Save',
@@ -78,7 +78,7 @@ return [
     'print' => 'Print',
     'search_placeholder' => 'Search…',
     'welcome' => [
-        'title' => 'DukkanOS',
+        'title' => 'Dukkan',
         'subtitle' => 'Accounting, POS and inventory for your shop.',
         'description' => 'This is the application shell (F1.4). The business modules arrive with the next phases.',
         'stack' => 'Stack',

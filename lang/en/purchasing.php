@@ -367,4 +367,17 @@ return [
     'available_in_warehouse' => 'Available in warehouse',
     'gross_before_discount' => 'Gross before discount',
     'line_discounts_total' => 'Line discount / addition total',
+    'cancel_invoice' => 'Cancel by reversal',
+    'cancel_invoice_message' => 'The invoice is never deleted or edited: a reversing journal undoes it at the same amounts, and the goods it received go back out of stock at the same cost. When a posted return exists, only the remainder is reversed.',
+    'cancel_reason' => 'Cancellation reason',
+    'cancel_reason_placeholder' => 'Write the reason',
+    'cancel_reason_required' => 'Write the cancellation reason first.',
+    'cancel_reason_too_long' => 'The cancellation reason is too long, keep it under 500 characters.',
+    'invoice_cancelled' => 'The purchase invoice was cancelled by a reversing entry.',
+    'already_cancelled' => 'This invoice is already cancelled.',
+    'not_posted' => 'This invoice is not posted, so there is nothing to cancel.',
+    'cancel_no_journal' => 'This invoice has no posted journal, so there is nothing to cancel.',
+    'cancel_consignment_refused' => 'A consignment invoice cannot be cancelled here.',
+    'cancel_landed_cost_refused' => 'A posted landed-cost document capitalised onto the receipt of this invoice. Cancel that document first, then cancel the invoice.',
+
 ];

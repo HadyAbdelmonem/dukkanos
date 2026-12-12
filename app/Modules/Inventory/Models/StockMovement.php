@@ -72,6 +72,9 @@ final class StockMovement extends Model
 
     public const TYPE_PURCHASE_RETURN = 'purchase_return';
 
+    /** A posted purchase invoice cancelled by reversal: stock goes back out. */
+    public const TYPE_PURCHASE_REVERSAL = 'purchase_reversal';
+
     /**
      * Consignment stock arriving from the
      * consignor (F15.3): an inflow at the
@@ -115,6 +118,7 @@ final class StockMovement extends Model
         self::TYPE_SALES_RETURN,
         self::TYPE_SALE_REVERSAL,
         self::TYPE_PURCHASE_RETURN,
+        self::TYPE_PURCHASE_REVERSAL,
         self::TYPE_CONSIGNMENT_RECEIPT,
         self::TYPE_CONSIGNMENT_RETURN,
         self::TYPE_RMA_DISPOSAL,

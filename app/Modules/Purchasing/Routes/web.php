@@ -33,6 +33,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.invoices.destroy');
     Route::post('/businesses/{business}/purchasing/invoices/{invoice}/post', [PurchaseInvoicesController::class, 'post'])
         ->name('businesses.purchasing.invoices.post');
+    Route::post('/businesses/{business}/purchasing/invoices/{invoice}/cancel', [PurchaseInvoicesController::class, 'cancel'])
+        ->name('businesses.purchasing.invoices.cancel');
     Route::post('/businesses/{business}/purchasing/invoices/{invoice}/attachments', [PurchaseInvoicesController::class, 'uploadAttachment'])
         ->name('businesses.purchasing.invoices.attachments.store');
     Route::delete('/businesses/{business}/purchasing/invoices/{invoice}/attachments/{attachment}', [PurchaseInvoicesController::class, 'destroyAttachment'])

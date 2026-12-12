@@ -239,4 +239,15 @@ return [
     'reports_need_warehouse' => 'This business has no warehouse yet.',
     'reports_need_warehouse_hint' => 'Stock reports read from warehouses. Add the first warehouse and the balances, valuation and counts show up here.',
     'add_warehouse' => 'Add a warehouse',
+    'reverse_adjustment' => 'Reverse adjustment',
+    'adjustment_reversed_status' => 'Reversed',
+    'reversal_reason' => 'Reversal reason',
+    'reversal_reason_required' => 'Write the reversal reason first.',
+    'reversal_reason_too_long' => 'The reversal reason is too long, keep it under 500 characters.',
+    'adjustment_reversed' => 'The stock adjustment was reversed with a reversing entry and movement.',
+    'adjustment_already_reversed' => 'This adjustment is already reversed.',
+    'adjustment_not_posted' => 'This adjustment is not posted, so there is nothing to reverse.',
+    'confirm_reverse_title' => 'Reverse the adjustment?',
+    'confirm_reverse_message' => 'A reversing journal at the same amounts and a reversing stock movement will put the quantity back.',
+
 ];

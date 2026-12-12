@@ -21,6 +21,8 @@ interface AdjustmentRow {
     reason: string;
     status: string;
     created_at: string | null;
+    reversed_at: string | null;
+    reversal_reason: string | null;
 }
 
 const props = defineProps<{
@@ -42,6 +44,36 @@ const props = defineProps<{
 }>();
 
 const pendingApprove = ref<AdjustmentRow | null>(null);
+
+// Reversal (Dec 2026): a posted adjustment is undone by a reversing
+// journal + reversing movement; the record keeps its history.
+const reversing = ref<number | null>(null);
+const reverseReason = ref("");
+const reverseForm = useForm({ reason: "" });
+
+function startReverse(id: number): void {
+    reversing.value = id;
+    reverseReason.value = "";
+}
+
+function cancelReverse(): void {
+    reversing.value = null;
+    reverseReason.value = "";
+}
+
+function submitReverse(adjustment: AdjustmentRow): void {
+    reverseForm.reason = reverseReason.value;
+    reverseForm.post(
+        `/businesses/${props.business.id}/inventory/adjustments/${adjustment.id}/reverse`,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                reversing.value = null;
+                reverseReason.value = "";
+            },
+        },
+    );
+}
 
 function confirmApprove(): void {
     const adjustment = pendingApprove.value;
@@ -100,7 +132,11 @@ function confirmApprove(): void {
                         <span
                             class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >
-                            {{ $t(`stock.statuses.${adjustment.status}`) }}
+                            {{
+                                adjustment.status === "reversed"
+                                    ? $t("stock.adjustment_reversed_status")
+                                    : $t(`stock.statuses.${adjustment.status}`)
+                            }}
                         </span>
                     </span>
                     <button
@@ -111,6 +147,49 @@ function confirmApprove(): void {
                     >
                         {{ $t("app.actions.approve") }}
                     </button>
+                    <button
+                        v-if="
+                            props.canManage &&
+                            adjustment.status === 'posted' &&
+                            reversing !== adjustment.id
+                        "
+                        type="button"
+                        class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                        @click="startReverse(adjustment.id)"
+                    >
+                        {{ $t("stock.reverse_adjustment") }}
+                    </button>
+                    <div
+                        v-if="reversing === adjustment.id"
+                        class="flex w-full flex-col gap-2 sm:flex-row"
+                    >
+                        <input
+                            v-model="reverseReason"
+                            type="text"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:flex-1"
+                            :placeholder="$t('stock.reversal_reason')"
+                        />
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+                                :disabled="reverseForm.processing"
+                                @click="submitReverse(adjustment)"
+                            >
+                                {{ $t("stock.reverse_adjustment") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="cancelReverse()"
+                            >
+                                {{ $t("app.actions.cancel") }}
+                            </button>
+                        </div>
+                        <p v-if="reverseForm.errors.reason" class="text-sm text-red-700">
+                            {{ reverseForm.errors.reason }}
+                        </p>
+                    </div>
                 </li>
             </ul>
 

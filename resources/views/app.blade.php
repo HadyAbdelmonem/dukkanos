@@ -6,7 +6,7 @@
         <meta name="theme-color" content="#f2f5f9" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/pwa/icon-192.png" />
-        <title inertia>{{ config('app.name', 'DukkanOS') }}</title>
+        <title inertia>{{ config('app.name', 'Dukkan') }}</title>
         <script>
             // Night mode before the first paint (visual redesign, Dec 2026).
             // The user's choice lives in the dukkanos_theme cookie; without

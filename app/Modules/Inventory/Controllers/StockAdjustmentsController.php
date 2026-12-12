@@ -7,6 +7,7 @@ namespace App\Modules\Inventory\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Inventory\Actions\ApproveStockAdjustmentAction;
 use App\Modules\Inventory\Actions\CreateStockAdjustmentAction;
+use App\Modules\Inventory\Actions\ReverseStockAdjustmentAction;
 use App\Modules\Inventory\Models\StockAdjustment;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Requests\StoreStockAdjustmentRequest;
@@ -68,6 +69,8 @@ final class StockAdjustmentsController
                 'reason' => $adjustment->reason,
                 'status' => $adjustment->status,
                 'created_at' => $adjustment->created_at?->toDateString(),
+                'reversed_at' => $adjustment->reversed_at?->toDateTimeString(),
+                'reversal_reason' => $adjustment->reversal_reason,
             ]);
 
         return Inertia::render('Business/Inventory/Adjustments', [
@@ -127,5 +130,35 @@ final class StockAdjustmentsController
         return redirect()->route('businesses.inventory.adjustments.index', [
             'business' => $businessModel->getKey(),
         ]);
+    }
+
+    public function reverse(Request $request, int $business, int $adjustment): RedirectResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('manageStock', [Warehouse::class, $businessModel]);
+
+        $adjustmentModel = StockAdjustment::query()
+            ->where('business_id', $businessModel->getKey())
+            ->findOrFail($adjustment);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ], [
+            'reason.required' => __('stock.reversal_reason_required'),
+            'reason.max' => __('stock.reversal_reason_too_long'),
+        ], [
+            'reason' => __('stock.reversal_reason'),
+        ]);
+
+        app(ReverseStockAdjustmentAction::class)(
+            $adjustmentModel,
+            ['reason' => (string) $validated['reason']],
+            $request->user(),
+        );
+
+        return redirect()->route('businesses.inventory.adjustments.index', [
+            'business' => $businessModel->getKey(),
+        ])->with('success', __('stock.adjustment_reversed'));
     }
 }

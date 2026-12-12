@@ -1,6 +1,6 @@
 {
     "background_color": "#101820",
-    "description": "DukkanOS — accounting, POS and inventory for Egyptian shops. Owner read-only mobile view.",
+    "description": "Dukkan — accounting, POS and inventory for Egyptian shops. Owner read-only mobile view.",
     "dir": "rtl",
     "display": "standalone",
     "icons": [
@@ -13,10 +13,10 @@
         }
     ],
     "lang": "ar",
-    "name": "DukkanOS",
+    "name": "Dukkan",
     "orientation": "portrait",
     "scope": "/",
-    "short_name": "DukkanOS",
+    "short_name": "Dukkan",
     "start_url": "/",
     "theme_color": "#101820"
 }

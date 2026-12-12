@@ -63,7 +63,7 @@ use Illuminate\Support\Carbon;
  * @property list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference: string|null}>|null $payment_splits Draft split payments to the supplier.
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes', 'payment_splits'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes', 'payment_splits', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id'])]
 final class PurchaseInvoice extends Model
 {
     use BelongsToBusiness;
@@ -111,6 +111,7 @@ final class PurchaseInvoice extends Model
             'is_tax_inclusive' => 'boolean',
             'is_consignment' => 'boolean',
             'posted_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -164,6 +165,11 @@ final class PurchaseInvoice extends Model
     public function isPosted(): bool
     {
         return $this->status === self::STATUS_POSTED;
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === self::STATUS_CANCELLED_BY_REVERSAL;
     }
 
     /**
@@ -260,6 +266,19 @@ final class PurchaseInvoice extends Model
      * (source_type `purchase_invoice`), or
      * null while the invoice is a draft.
      */
+    /**
+     * The journal posted by the cancellation (source_type
+     * `purchase_invoice_reversal`), or null while the invoice stands.
+     */
+    public function reversalJournalEntry(): ?JournalEntry
+    {
+        return JournalEntry::query()
+            ->where('business_id', $this->business_id)
+            ->where('source_type', 'purchase_invoice_reversal')
+            ->where('source_id', $this->getKey())
+            ->first();
+    }
+
     public function journalEntry(): ?JournalEntry
     {
         return JournalEntry::query()

@@ -42,7 +42,7 @@ final class TwoFactorService
 
     public function otpauthUrl(User $user, string $secret): string
     {
-        return Totp::otpauthUrl('DukkanOS', $user->email, $secret);
+        return Totp::otpauthUrl('Dukkan', $user->email, $secret);
     }
 
     /**
