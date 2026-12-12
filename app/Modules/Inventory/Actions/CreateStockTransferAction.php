@@ -11,6 +11,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockTransfer;
+use App\Modules\Inventory\Support\StockTransferAvailability;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
@@ -119,6 +120,11 @@ final class CreateStockTransferAction extends Action
         }
 
         return DB::transaction(function () use ($business, $businessId, $data, $actor, $from, $to, $quarantine, $normalized, $value): StockTransfer {
+            $needsApproval = $this->needsApproval($business, $value->abs());
+            if (! $needsApproval) {
+                StockTransferAvailability::assertSufficient($business, (int) $from->getKey(), $normalized);
+            }
+
             [$number] = app(DocumentNumberService::class)->nextRaw(
                 $businessId, null, 'stock_transfer', 'TRF-', 4,
             );
@@ -130,17 +136,13 @@ final class CreateStockTransferAction extends Action
                 'quarantine_warehouse_id' => $quarantine?->getKey(),
                 'transfer_number' => 'TRF-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT),
                 'in_transit' => (bool) ($data['in_transit'] ?? false),
-                'status' => StockTransfer::STATUS_APPROVED,
+                'status' => $needsApproval ? StockTransfer::STATUS_PENDING_APPROVAL : StockTransfer::STATUS_APPROVED,
                 'created_by' => $actor->getKey(),
                 'notes' => $data['notes'] ?? null,
             ]);
 
             foreach ($normalized as $line) {
                 $transfer->lines()->create($line);
-            }
-
-            if ($this->needsApproval($business, $value->abs())) {
-                $transfer->update(['status' => StockTransfer::STATUS_PENDING_APPROVAL]);
             }
 
             return $transfer->fresh();

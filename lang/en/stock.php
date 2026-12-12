@@ -81,6 +81,7 @@ return [
     'transfer_quantity_positive' => 'The transfer quantity must be positive.',
     'transfer_not_pending' => 'The transfer is not pending approval.',
     'transfer_self_approval' => 'You cannot approve your own transfer.',
+    'transfer_insufficient_on_hand' => 'Cannot approve the transfer because the requested quantity exceeds stock on hand in the source warehouse.',
     'transfer_not_approved' => 'The transfer has not been approved yet.',
     'transfer_not_in_transit' => 'The transfer is not in transit.',
     'transfer_receipt_missing' => 'A line receipt is missing.',

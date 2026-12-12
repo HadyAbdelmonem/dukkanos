@@ -8,6 +8,7 @@ use App\Actions\Action;
 use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockTransfer;
+use App\Modules\Inventory\Support\StockTransferAvailability;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -43,6 +44,16 @@ final class ApproveStockTransferAction extends Action
                 'status' => trans('stock.transfer_self_approval'),
             ]);
         }
+
+        StockTransferAvailability::assertSufficient(
+            $transfer->business,
+            (int) $transfer->from_warehouse_id,
+            $transfer->lines->map(fn ($line) => [
+                'product_id' => (int) $line->product_id,
+                'variant_id' => $line->variant_id,
+                'quantity' => (string) $line->quantity,
+            ]),
+        );
 
         $transfer->update([
             'status' => StockTransfer::STATUS_APPROVED,

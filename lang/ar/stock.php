@@ -81,6 +81,7 @@ return [
     'transfer_quantity_positive' => 'كمية التحويل يجب أن تكون موجبة.',
     'transfer_not_pending' => 'التحويل ليس بانتظار الموافقة.',
     'transfer_self_approval' => 'لا يمكنك الموافقة على تحويلك بنفسك.',
+    'transfer_insufficient_on_hand' => 'لا يمكن اعتماد التحويل لأن الكمية المطلوبة أكبر من المخزون المتاح في المخزن المصدر.',
     'transfer_not_approved' => 'التحويل لم تتم الموافقة عليه بعد.',
     'transfer_not_in_transit' => 'التحويل ليس قيد التنفيذ.',
     'transfer_receipt_missing' => 'استلام أحد السطور مفقود.',

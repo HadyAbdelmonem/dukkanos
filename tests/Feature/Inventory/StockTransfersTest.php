@@ -137,16 +137,34 @@ it('refuses a transfer to the same warehouse and a zero quantity', function (): 
     app(CreateStockTransferAction::class)($business, transferPayload($source, $source, $productId), $owner);
 })->throws(ValidationException::class);
 
-it('refuses a dispatch that would take the source negative', function (): void {
+it('rejects automatic approval when combined transfer lines exceed on hand', function (): void {
     [$business, $owner, $source, $destination] = stockTransfersBusiness();
     $productId = transfersProduct($business, $source, $owner);
 
-    $transfer = app(CreateStockTransferAction::class)($business, transferPayload($source, $destination, $productId, [
-        'lines' => [[
-            'product_id' => $productId,
-            'quantity' => '11.000',
-        ]],
+    app(CreateStockTransferAction::class)($business, transferPayload($source, $destination, $productId, [
+        'lines' => [
+            ['product_id' => $productId, 'quantity' => '6.000'],
+            ['product_id' => $productId, 'quantity' => '5.000'],
+        ],
     ]), $owner);
+})->throws(ValidationException::class);
+
+it('leaves a transfer pending when stock is no longer sufficient at approval', function (): void {
+    [$business, $owner, $source, $destination] = stockTransfersBusiness();
+    $productId = transfersProduct($business, $source, $owner);
+    setStockTransferRule($business, null);
+    $transfer = app(CreateStockTransferAction::class)($business, transferPayload($source, $destination, $productId), $owner);
+    StockBalance::balanceFor((int) $business->getKey(), (int) $source->getKey(), $productId, null)->update(['on_hand' => '3.000']);
+
+    expect(fn () => app(ApproveStockTransferAction::class)($transfer, $owner))->toThrow(ValidationException::class);
+    expect($transfer->fresh()->status)->toBe(StockTransfer::STATUS_PENDING_APPROVAL);
+});
+
+it('refuses a dispatch if stock becomes insufficient after approval', function (): void {
+    [$business, $owner, $source, $destination] = stockTransfersBusiness();
+    $productId = transfersProduct($business, $source, $owner);
+    $transfer = app(CreateStockTransferAction::class)($business, transferPayload($source, $destination, $productId), $owner);
+    StockBalance::balanceFor((int) $business->getKey(), (int) $source->getKey(), $productId, null)->update(['on_hand' => '3.000']);
 
     app(DispatchStockTransferAction::class)($transfer, $owner);
 })->throws(ValidationException::class);
