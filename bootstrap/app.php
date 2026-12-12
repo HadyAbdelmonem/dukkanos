@@ -59,6 +59,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $status = $response->getStatusCode();
 
+            // A POST-only URL opened with GET (an old bookmark, a
+            // typo) is not a real page: show the app's 404 rather than
+            // the framework's English 405 page.
+            if ($status === 405) {
+                return Inertia::render('Errors/404', [
+                    'status' => 404,
+                    'requestId' => null,
+                ])->toResponse($request)->setStatusCode(404);
+            }
+
             if (in_array($status, [403, 404, 419, 500], true)) {
                 return Inertia::render("Errors/{$status}", [
                     'status' => $status,

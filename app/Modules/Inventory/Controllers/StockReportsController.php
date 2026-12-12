@@ -32,12 +32,26 @@ final class StockReportsController
 
         $warehouseId = $selected !== null ? (int) $selected->getKey() : null;
 
+        if ($viewable->isEmpty()) {
+            return Inertia::render('Business/Inventory/Reports', [
+                'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+                'warehouses' => [],
+                'warehouseId' => null,
+                'needsWarehouse' => true,
+                'onHand' => [],
+                'lowStock' => [],
+                'valuation' => [],
+                'countVariances' => [],
+            ]);
+        }
+
         $reports = app(StockReportService::class);
 
         return Inertia::render('Business/Inventory/Reports', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'warehouses' => $viewable->map(fn ($warehouse) => ['id' => $warehouse->getKey(), 'name' => $warehouse->name])->all(),
             'warehouseId' => $warehouseId,
+            'needsWarehouse' => false,
             'onHand' => $reports->onHand($businessModel, $warehouseId),
             'lowStock' => $reports->lowStock($businessModel, $warehouseId),
             'valuation' => app(InventoryValuationService::class)->valuation($businessModel, $warehouseId),

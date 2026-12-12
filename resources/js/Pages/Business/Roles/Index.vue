@@ -205,6 +205,7 @@ function groupedSummary(role: RoleRow): { label: string; count: number; total: n
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                novalidate
                 @submit.prevent="submitCreate"
             >
                 <h2 class="text-base font-semibold">{{ $t("roles.create_role") }}</h2>
@@ -217,7 +218,6 @@ function groupedSummary(role: RoleRow): { label: string; count: number; total: n
                         id="name"
                         v-model="createForm.name"
                         type="text"
-                        required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                     <p v-if="createForm.errors.name" class="mt-1 text-sm text-red-600">

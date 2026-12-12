@@ -449,4 +449,6 @@ return [
     'fully_paid' => 'الفاتورة مدفوعة بالكامل',
     'delete_split' => 'حذف الدفعة',
     'operation_reference' => 'رقم العملية/المرجع',
+    'checkout_no_permission' => 'مش مسموح لك تبيع من النشاط ده.',
+    'checkout_empty_cart' => 'ضيف صنف واحد على الأقل عشان تقدر تدفع.',
 ];

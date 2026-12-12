@@ -249,7 +249,7 @@ function submit(): void {
                     :disabled="form.processing || sameAccount"
                     class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                    {{ $t("internal_transfers.create") }}
+                    {{ $t("internal_transfers.save_transfer") }}
                 </button>
             </form>
         </div>

@@ -56,6 +56,10 @@ final class ApproveInternalTransferAction extends Action
             'approved_by' => $actor->getKey(),
         ]);
 
-        return $transfer->fresh();
+        // Approval is the moment the money moves: the paired movements
+        // and journals post here, exactly once. Dispatch refuses any
+        // status other than approved, so a second approval cannot post
+        // a second time.
+        return app(DispatchInternalTransferAction::class)($business, $transfer->fresh(), $actor);
     }
 }

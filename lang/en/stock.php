@@ -236,4 +236,7 @@ return [
     'confirm_apply_title' => 'Apply the count?',
     'confirm_apply_message' => 'Count variances will be posted to stock. This cannot be undone.',
     'confirm_reverse_transfer_message' => 'A reversal transfer will be created cancelling this transfer\'s stock effect.',
+    'reports_need_warehouse' => 'This business has no warehouse yet.',
+    'reports_need_warehouse_hint' => 'Stock reports read from warehouses. Add the first warehouse and the balances, valuation and counts show up here.',
+    'add_warehouse' => 'Add a warehouse',
 ];

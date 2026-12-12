@@ -26,7 +26,10 @@ trait ResolvesViewableWarehouses
 
         $viewable = $warehouses->filter(fn (Warehouse $warehouse): bool => Gate::allows('viewStock', $warehouse));
 
-        if ($viewable->isEmpty()) {
+        // A business with no warehouse yet has nothing to report on;
+        // the screens show an empty state instead of a bare 403. A
+        // warehouse that exists but is not viewable is still a 403.
+        if ($warehouses->isNotEmpty() && $viewable->isEmpty()) {
             abort(403);
         }
 

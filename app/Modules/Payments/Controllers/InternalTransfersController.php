@@ -198,6 +198,18 @@ final class InternalTransfersController extends Controller
             'amount' => $transfer->amount,
         ]);
 
+        // A transfer that needs no approval is executed straight away:
+        // saving it moves the money, so the balances on the cash
+        // accounts page match the record. A pending transfer moves
+        // when it is approved.
+        if ($transfer->status === InternalTransfer::STATUS_APPROVED) {
+            $transfer = app(DispatchInternalTransferAction::class)($business, $transfer, $request->user());
+
+            AuditLogger::record('internal_transfers.dispatched', $transfer, [
+                'transfer_number' => $transfer->transfer_number,
+            ]);
+        }
+
         return redirect()->route('businesses.internal-transfers.show', [
             'business' => $business->getKey(),
             'transfer' => $transfer->getKey(),

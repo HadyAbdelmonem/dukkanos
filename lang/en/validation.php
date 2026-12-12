@@ -101,6 +101,14 @@ return [
     'current_password' => 'The password is incorrect.',
 
     'attributes' => [
+        'gl_account_id' => 'GL account',
+        'total_amount' => 'total amount',
+        'permissions' => 'permissions',
+        'name_ar' => 'Arabic name',
+        'client_id' => 'client id',
+        'client_secret' => 'client secret',
+        'seller_tax_number' => 'seller tax number',
+        'webhook_secret' => 'webhook secret',
         'customer_id' => 'customer',
         'warehouse_id' => 'warehouse',
         'branch_id' => 'branch',

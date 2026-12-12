@@ -252,7 +252,10 @@ final class CreditControlService
         $policy = $business->settings->credit_policy ?? BusinessSettings::CREDIT_WARN;
         $threshold = BigDecimal::of((string) ($business->settings->overdue_block_threshold ?? '0.0000'));
 
-        $wouldExceed = $after->isGreaterThan($limit);
+        // A customer with no credit limit set (zero) has nothing to
+        // exceed: 0 of 0 used to fire the warning on every cash sale
+        // and train the owner to ignore it.
+        $wouldExceed = $limit->isPositive() && $after->isGreaterThan($limit);
         $hasOverdue = $overdue->isGreaterThan($threshold);
 
         // The F9.6 days dimension, same rule as the check: the

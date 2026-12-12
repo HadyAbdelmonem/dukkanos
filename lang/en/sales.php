@@ -449,4 +449,6 @@ return [
     'fully_paid' => 'Invoice fully paid',
     'delete_split' => 'Delete payment',
     'operation_reference' => 'Operation number / reference',
+    'checkout_no_permission' => 'You are not allowed to sell in this business.',
+    'checkout_empty_cart' => 'Add at least one item before paying.',
 ];

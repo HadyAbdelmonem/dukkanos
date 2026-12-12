@@ -163,6 +163,15 @@ type SplitInput = {
     external_reference: string;
 };
 
+// A counter sale is cash unless the cashier picks another method:
+// the first method used to win, which put a bank transfer with a
+// required reference in front of every walk-in.
+function defaultPaymentMethodId(): number {
+    const cash = props.paymentMethods.find((method) => method.code === "cash");
+
+    return cash?.id ?? props.paymentMethods[0]?.id ?? 0;
+}
+
 const props = defineProps<{
     business: { id: number; name: string };
     customers: {
@@ -286,6 +295,22 @@ function snapshot(): string {
 }
 
 const dirty = computed(() => snapshot() !== savedSnapshot.value);
+
+// Why الدفع is not available, in the owner's words. A disabled button
+// that explains nothing reads as broken.
+const checkoutBlockReason = computed<string | null>(() => {
+    if (!props.canManage) {
+        return trans("sales.checkout_no_permission");
+    }
+    if (cart.value.length === 0) {
+        return trans("sales.checkout_empty_cart");
+    }
+    if (savedDraftId.value === null || dirty.value) {
+        return trans("sales.save_first");
+    }
+
+    return null;
+});
 
 // The pricing preview (F8.1): display
 // only, debounced after every cart change.
@@ -873,7 +898,7 @@ function openCheckout(): void {
     checkoutState.value = "idle";
     checkoutForm.splits = [
         {
-            payment_method_id: props.paymentMethods[0]?.id ?? 0,
+            payment_method_id: defaultPaymentMethodId(),
             cash_account_id: props.cashAccounts[0]?.id ?? 0,
             amount: preview.value?.total ?? props.activeCart?.total_amount ?? "0",
             external_reference: "",
@@ -1415,8 +1440,8 @@ onUnmounted(() => {
                 >
                     {{ $t("sales.checkout") }}
                 </button>
-                <p v-if="savedDraftId === null || dirty" class="self-center text-sm text-slate-600">
-                    {{ $t("sales.save_first") }}
+                <p v-if="checkoutBlockReason" class="self-center text-sm text-slate-600">
+                    {{ checkoutBlockReason }}
                 </p>
                 <p v-if="saveError" class="self-center text-sm text-red-700">{{ saveError }}</p>
             </div>

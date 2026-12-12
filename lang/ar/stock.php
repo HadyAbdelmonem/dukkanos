@@ -236,4 +236,7 @@ return [
     'confirm_apply_title' => 'تطبيق الجرد؟',
     'confirm_apply_message' => 'سيتم ترحيل فروق الجرد إلى المخزون. لا يمكن التراجع بعد التطبيق.',
     'confirm_reverse_transfer_message' => 'سيتم إنشاء تحويل عكسي يلغي أثر هذا التحويل على المخزون.',
+    'reports_need_warehouse' => 'مفيش مخزن في النشاط ده لسه.',
+    'reports_need_warehouse_hint' => 'تقارير المخزون بتقرأ من المخازن، ولما تضيف أول مخزن هتلاقي الأرصدة والتقييم والجرد هنا.',
+    'add_warehouse' => 'إضافة مخزن',
 ];

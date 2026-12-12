@@ -27,6 +27,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     warehouses: { id: number; name: string }[];
     warehouseId: number | null;
+    needsWarehouse: boolean;
     onHand: OnHandRow[];
     lowStock: LowRow[];
     valuation: {
@@ -63,7 +64,22 @@ function exportUrl(): string {
                 <h1 class="text-2xl font-bold">{{ $t("stock.reports") }}</h1>
             </div>
 
+            <div
+                v-if="props.needsWarehouse"
+                class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-4 text-sm text-amber-900"
+            >
+                <p class="font-semibold">{{ $t("stock.reports_need_warehouse") }}</p>
+                <p class="mt-1">{{ $t("stock.reports_need_warehouse_hint") }}</p>
+                <a
+                    :href="`/businesses/${props.business.id}/warehouses/create`"
+                    class="mt-3 inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ $t("stock.add_warehouse") }}
+                </a>
+            </div>
+
             <form
+                v-if="!props.needsWarehouse"
                 method="get"
                 class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
             >

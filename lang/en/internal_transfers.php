@@ -56,4 +56,5 @@ return [
     'branch' => 'Branch',
     'no_attachments' => 'No attachments yet',
     'fee' => 'Fee',
+    'save_transfer' => 'Save transfer',
 ];

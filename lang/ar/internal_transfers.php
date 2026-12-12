@@ -56,4 +56,5 @@ return [
     'branch' => 'الفرع',
     'no_attachments' => 'لا توجد مرفقات بعد',
     'fee' => 'الرسوم',
+    'save_transfer' => 'حفظ التحويل',
 ];
