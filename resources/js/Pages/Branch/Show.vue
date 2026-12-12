@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { router, useForm } from "@inertiajs/vue3";
+import { useForm } from "@inertiajs/vue3";
 import { ref } from "vue";
+import SalesFormErrors from "../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../components/ui/EmptyState.vue";
@@ -39,6 +40,9 @@ const props = defineProps<{
     branch: BranchRow;
     settings: BranchSetting[];
     allowedKeys: string[];
+    canEditBranch: boolean;
+    canArchiveBranch: boolean;
+    canUnarchiveBranch: boolean;
     settingDefinitions: SettingDefinition[];
 }>();
 
@@ -60,6 +64,7 @@ const settingForms = new Map(
 );
 
 const archiveBranch = ref(false);
+const statusForm = useForm({});
 
 function submitSetting(key: string): void {
     settingForms
@@ -70,19 +75,15 @@ function submitSetting(key: string): void {
 }
 
 function unarchive(): void {
-    router.post(
-        `/businesses/${props.business.id}/branches/${props.branch.id}/unarchive`,
-        {},
-        { preserveScroll: true },
-    );
+    if (props.canUnarchiveBranch && !statusForm.processing) {
+        statusForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/unarchive`, { preserveScroll: true });
+    }
 }
 
 function confirmArchive(): void {
-    router.post(
-        `/businesses/${props.business.id}/branches/${props.branch.id}/archive`,
-        {},
-        { preserveScroll: true },
-    );
+    if (props.canArchiveBranch && !statusForm.processing) {
+        statusForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/archive`, { preserveScroll: true });
+    }
     archiveBranch.value = false;
 }
 </script>
@@ -90,6 +91,7 @@ function confirmArchive(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-8">
+            <SalesFormErrors :errors="statusForm.errors" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <div class="flex items-start justify-between gap-4">
                     <div>
@@ -107,22 +109,25 @@ function confirmArchive(): void {
                     </div>
                     <div class="flex shrink-0 gap-2">
                         <a
+                            v-if="props.canEditBranch"
                             :href="`/businesses/${props.business.id}/branches/${props.branch.id}/edit`"
                             class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         >
                             {{ $t("business.edit") }}
                         </a>
                         <button
-                            v-if="props.branch.status === 'active'"
+                            v-if="props.canArchiveBranch && props.branch.status === 'active'"
                             type="button"
+                            :disabled="statusForm.processing"
                             class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             @click="archiveBranch = true"
                         >
                             {{ $t("business.archive") }}
                         </button>
                         <button
-                            v-else
+                            v-if="props.canUnarchiveBranch && props.branch.status === 'archived'"
                             type="button"
+                            :disabled="statusForm.processing"
                             class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
                             @click="unarchive"
                         >

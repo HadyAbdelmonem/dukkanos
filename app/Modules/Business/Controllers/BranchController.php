@@ -85,6 +85,9 @@ final class BranchController extends Controller
                 'label' => BranchSettingDefinitions::labelFor($setting->setting_key),
                 'setting_value' => $setting->setting_value,
             ])->values(),
+            'canEditBranch' => Gate::allows('update', $branch),
+            'canArchiveBranch' => Gate::allows('archive', $branch),
+            'canUnarchiveBranch' => Gate::allows('unarchive', $branch),
             'allowedKeys' => config('branch_settings.allowed_keys', []),
             'settingDefinitions' => BranchSettingDefinitions::all(),
         ]);

@@ -199,3 +199,30 @@ it('rejects a document sequence for a nonexistent business (FK)', function () {
     expect(fn () => app(DocumentNumberService::class)->next(999_999, null, 'sales_invoice'))
         ->toThrow(QueryException::class);
 });
+
+it('keeps branch archive and refusal behavior correct with real routes', function (int $attempt) {
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+    $this->withSession(['locale' => 'ar']);
+    $branch = createBranch(['business_id' => $business->id]);
+    $url = "/businesses/{$business->id}/branches/{$branch->id}";
+    get($url)->assertInertia(fn ($page) => $page->where('canArchiveBranch', true));
+    post($url.'/archive')->assertSessionHasErrors('branch');
+    expect($branch->fresh()->status)->toBe(Branch::STATUS_ACTIVE);
+    createBranch(['business_id' => $business->id]);
+    post($url.'/archive')->assertRedirect();
+    expect($branch->fresh()->status)->toBe(Branch::STATUS_ARCHIVED);
+    get($url)->assertInertia(fn ($page) => $page->where('canUnarchiveBranch', true));
+    post($url.'/unarchive')->assertRedirect();
+    expect($branch->fresh()->status)->toBe(Branch::STATUS_ACTIVE);
+})->with([1, 2, 3, 4, 5]);
+
+it('returns localized branch errors to the accessible inline form', function (int $attempt) {
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner);
+    $this->withSession(['locale' => 'ar']);
+    $response = test()->postJson("/businesses/{$business->id}/branches", []);
+    $response->assertUnprocessable()->assertJsonValidationErrors(['name_ar', 'name_en']);
+    expect($response->json('errors.name_ar.0'))->toContain(trans('business.name_ar'))
+        ->and($response->json('errors.name_en.0'))->toContain(trans('business.name_en'));
+})->with([1, 2, 3, 4, 5]);
