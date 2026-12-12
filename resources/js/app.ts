@@ -1,7 +1,7 @@
 import { createApp, h, nextTick, type DefineComponent } from "vue";
 import { createInertiaApp, router } from "@inertiajs/vue3";
 import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
-import { i18nVue } from "laravel-vue-i18n";
+import { i18nVue, loadLanguageAsync } from "laravel-vue-i18n";
 import "../css/app.css";
 import { initMobileTables } from "./utils/mobileTables";
 import { formatDate, formatDateTime } from "./utils/format";
@@ -71,7 +71,7 @@ createInertiaApp({
             `./Pages/${name}.vue`,
             import.meta.glob<DefineComponent>("./Pages/**/*.vue"),
         ),
-    setup({ el, App, props, plugin }) {
+    async setup({ el, App, props, plugin }) {
         const app = createApp({ render: () => h(App, props) });
 
         // $date / $datetime in every template: no per-page import, one format.
@@ -80,25 +80,24 @@ createInertiaApp({
         app.config.globalProperties.$datetime = (value: unknown): string =>
             display(value, (date, locale) => formatDateTime(date, locale));
 
-        return (
-            app.use(plugin)
-                // i18n (F1.4): translations come from the PHP lang/ files, converted
-                // to JSON by the laravel-vue-i18n Vite plugin. The active language
-                // is read from <html lang="...">, which the server renders from
-                // the session locale; Arabic falls back to English for missing keys.
-                .use(i18nVue, {
-                    // The Vite plugin converts the PHP lang/ files to
-                    // lang/php_{locale}.json (gitignored, regenerated on
-                    // dev/build). Keys are dot-notation: $t('app.name').
-                    resolve: async (lang: string) => {
-                        const langs = import.meta.glob("../../lang/php_*.json");
-                        return (await langs[`../../lang/php_${lang}.json`]()) as {
-                            default: Record<string, string>;
-                        };
-                    },
-                })
-                .mount(el)
-        );
+        const locale = activeLocale() === "en" ? "en" : "ar";
+        const langs = import.meta.glob<{ default: Record<string, string> }>("../../lang/php_*.json");
+        const resolve = (lang: string): Promise<{ default: Record<string, string> }> =>
+            langs[`../../lang/${lang.startsWith("php_") ? lang : `php_${lang}`}.json`]?.() ?? Promise.resolve({ default: {} });
+        const fallback = resolve("en");
+        const requested = locale === "en" ? fallback : resolve(locale);
+        const [english, primary] = await Promise.all([fallback, requested]);
+        const messages = { ...english.default, ...primary.default };
+        app.use(plugin).use(i18nVue, {
+            lang: locale,
+            resolve: (lang: string) => lang === locale || lang === `php_${locale}`
+                ? Promise.resolve({ default: messages })
+                : resolve(lang),
+        });
+        // The plugin loads asynchronously. Wait before mounting so slow
+        // connections never paint raw translation keys on the login form.
+        await loadLanguageAsync(locale);
+        return app.mount(el);
     },
     progress: {
         color: "#0A1F44",
