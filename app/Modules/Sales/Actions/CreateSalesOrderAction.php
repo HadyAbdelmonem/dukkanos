@@ -214,7 +214,7 @@ final class CreateSalesOrderAction extends Action
                 'invoice_discount_type' => $orderDiscountType,
                 'invoice_discount_value' => $orderDiscountValue,
                 'invoice_adjustment_direction' => $invoiceAdjustmentDirection,
-                'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? false),
+                'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? $business->settings->tax_inclusive ?? false),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
                 'total_amount' => $computed['total'],

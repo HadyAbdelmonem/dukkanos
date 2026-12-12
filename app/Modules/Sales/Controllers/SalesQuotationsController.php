@@ -123,6 +123,7 @@ final class SalesQuotationsController extends Controller
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'quotation' => null,
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ],
             $this->formOptions($businessModel),
         ));
@@ -205,6 +206,7 @@ final class SalesQuotationsController extends Controller
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'quotation' => $quotationModel,
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ],
             $this->formOptions($businessModel),
         ));

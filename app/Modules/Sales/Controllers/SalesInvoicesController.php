@@ -188,6 +188,9 @@ final class SalesInvoicesController
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'invoice' => null,
                 'canEditPrice' => $this->canEditPrice($businessModel),
+                // A new invoice starts from the business VAT default so the
+                // form's tax-inclusive hint matches how the shop prices stock.
+                'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ],
             $this->formOptions($businessModel),
         ));
@@ -216,6 +219,7 @@ final class SalesInvoicesController
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'invoice' => $invoiceModel,
                 'canEditPrice' => $this->canEditPrice($businessModel),
+                'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ],
             $this->formOptions($businessModel),
         ));

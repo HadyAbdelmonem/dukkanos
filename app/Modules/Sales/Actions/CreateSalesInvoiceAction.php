@@ -307,7 +307,10 @@ final class CreateSalesInvoiceAction extends Action
                 'invoice_discount_type' => $invoiceDiscountType,
                 'invoice_discount_value' => $invoiceDiscountValue,
                 'invoice_adjustment_direction' => $invoiceAdjustmentDirection,
-                'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? false),
+                // An omitted flag follows the business VAT default instead of
+                // hard false, so the stored flag can never disagree with the
+                // amounts the pricing service computed from that same default.
+                'is_tax_inclusive' => (bool) ($data['is_tax_inclusive'] ?? $business->settings->tax_inclusive ?? false),
                 'subtotal_amount' => $computed['net_total'],
                 'tax_amount' => $computed['tax_total'],
                 'total_amount' => $computed['total'],

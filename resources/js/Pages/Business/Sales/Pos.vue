@@ -174,6 +174,9 @@ function defaultPaymentMethodId(): number {
 
 const props = defineProps<{
     business: { id: number; name: string };
+    // The business-level VAT default (business_settings.tax_inclusive).
+    // A new document follows it; an existing one keeps its own flag.
+    defaultTaxInclusive?: boolean;
     customers: {
         id: number;
         name: string;
@@ -270,7 +273,9 @@ function defaultSalespersonId(): number | null {
 }
 
 const salespersonId = ref<number | null>(props.activeCart?.salesperson_id ?? defaultSalespersonId());
-const isTaxInclusive = ref<boolean>(props.activeCart?.is_tax_inclusive ?? false);
+const isTaxInclusive = ref<boolean>(
+    props.activeCart?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
+);
 const notes = ref<string>(props.activeCart?.notes ?? "");
 const savedDraftId = ref<number | null>(props.activeCart?.id ?? null);
 const savedSnapshot = ref<string>(snapshot());

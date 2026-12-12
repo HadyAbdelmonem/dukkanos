@@ -162,6 +162,9 @@ type LookupProduct = {
 
 const props = defineProps<{
     business: { id: number; name: string };
+    // The business-level VAT default (business_settings.tax_inclusive).
+    // A new invoice follows it; an existing invoice keeps its own flag.
+    defaultTaxInclusive?: boolean;
     invoice: {
         id: number;
         document_number?: string | null;
@@ -322,7 +325,8 @@ const form = useForm({
     invoice_adjustment_direction: (props.invoice?.invoice_adjustment_direction === "addition"
         ? "addition"
         : "discount") as AdjustmentDirection,
-    is_tax_inclusive: props.invoice?.is_tax_inclusive ?? false,
+    is_tax_inclusive:
+        props.invoice?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
     currency: props.invoice?.currency ?? props.baseCurrency,
     exchange_rate: props.invoice?.exchange_rate ?? "",
     notes: props.invoice?.notes ?? "",

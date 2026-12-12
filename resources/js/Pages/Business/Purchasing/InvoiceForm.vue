@@ -96,6 +96,9 @@ type Supplier = {
 
 const props = defineProps<{
     business: { id: number; name: string };
+    // The business-level VAT default (business_settings.tax_inclusive).
+    // A new document follows it; an existing one keeps its own flag.
+    defaultTaxInclusive?: boolean;
     invoice: {
         id: number;
         document_number: string;
@@ -227,7 +230,8 @@ const form = useForm({
     supplier_invoice_number: props.invoice?.supplier_invoice_number ?? "",
     supplier_invoice_date: props.invoice?.supplier_invoice_date ?? "",
     due_date: props.invoice?.due_date ?? "",
-    is_tax_inclusive: props.invoice?.is_tax_inclusive ?? false,
+    is_tax_inclusive:
+        props.invoice?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
     notes: props.invoice?.notes ?? "",
     // Committed table rows only; the entry row
     // above the table is separate state.

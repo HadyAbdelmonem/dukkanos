@@ -70,6 +70,8 @@ final class SalesPosController
 
         return Inertia::render('Business/Sales/Pos', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
+            // A new POS cart starts from the business VAT default.
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             'customers' => Customer::query()
                 ->where('business_id', $businessId)
                 ->where('status', Customer::STATUS_ACTIVE)

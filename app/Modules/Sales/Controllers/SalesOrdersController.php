@@ -121,6 +121,7 @@ final class SalesOrdersController extends Controller
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'order' => null,
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ],
             $this->formOptions($businessModel),
         ));
@@ -212,6 +213,7 @@ final class SalesOrdersController extends Controller
             [
                 'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
                 'order' => $orderModel,
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ],
             $this->formOptions($businessModel),
         ));

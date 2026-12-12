@@ -125,7 +125,9 @@ final class CreatePurchaseInvoiceAction extends Action
             ? 'addition'
             : 'discount';
         $invoiceDiscount = (string) ($data['discount_amount'] ?? '0');
-        $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? false);
+        // An omitted flag follows the business VAT default, so the stored
+        // flag can never disagree with the amounts pricing computed from it.
+        $isTaxInclusive = (bool) ($data['is_tax_inclusive'] ?? $business->settings->tax_inclusive ?? false);
 
         if ((float) $freightAmount < 0) {
             throw ValidationException::withMessages([

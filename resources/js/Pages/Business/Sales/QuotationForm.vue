@@ -105,6 +105,9 @@ type Preview = {
 
 const props = defineProps<{
     business: { id: number; name: string };
+    // The business-level VAT default (business_settings.tax_inclusive).
+    // A new document follows it; an existing one keeps its own flag.
+    defaultTaxInclusive?: boolean;
     quotation: {
         id: number;
         document_number: string;
@@ -238,7 +241,8 @@ const form = useForm({
     invoice_adjustment_direction: (props.quotation?.invoice_adjustment_direction === "addition"
         ? "addition"
         : "discount") as AdjustmentDirection,
-    is_tax_inclusive: props.quotation?.is_tax_inclusive ?? false,
+    is_tax_inclusive:
+        props.quotation?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
     notes: props.quotation?.notes ?? "",
     payment_terms: props.quotation?.payment_terms ?? "",
     delivery_terms: props.quotation?.delivery_terms ?? "",

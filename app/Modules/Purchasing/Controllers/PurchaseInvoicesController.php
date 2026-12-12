@@ -116,6 +116,8 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/InvoiceForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => null,
+            // A new purchase invoice starts from the business VAT default.
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ...$this->formOptions($businessModel),
         ]);
     }
@@ -230,6 +232,7 @@ final class PurchaseInvoicesController
         return Inertia::render('Business/Purchasing/InvoiceForm', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'invoice' => $invoiceModel,
+            'defaultTaxInclusive' => (bool) ($businessModel->settings->tax_inclusive ?? false),
             ...$this->formOptions($businessModel),
         ]);
     }
