@@ -841,6 +841,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                                 :class="collapsed ? 'justify-center' : ''"
                                 :aria-current="isActive(item.href, true) ? 'page' : undefined"
                                 :title="collapsed ? $t(item.label) : undefined"
+                                :aria-label="$t(item.label)"
                                 @click="sidebarOpen = false"
                             >
                                 <component

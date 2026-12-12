@@ -33,6 +33,7 @@ function submit(): void {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>
@@ -42,11 +43,13 @@ function submit(): void {
                     <input
                         id="name_ar"
                         v-model="form.name_ar"
+                        :aria-invalid="!!form.errors.name_ar"
+                        :aria-describedby="form.errors.name_ar ? 'name-ar-error' : undefined"
                         type="text"
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <p v-if="form.errors.name_ar" class="mt-1 text-sm text-red-600">
+                    <p v-if="form.errors.name_ar" id="name-ar-error" role="alert" class="mt-1 text-sm text-red-600">
                         {{ form.errors.name_ar }}
                     </p>
                 </div>
@@ -58,11 +61,13 @@ function submit(): void {
                     <input
                         id="name_en"
                         v-model="form.name_en"
+                        :aria-invalid="!!form.errors.name_en"
+                        :aria-describedby="form.errors.name_en ? 'name-en-error' : undefined"
                         type="text"
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <p v-if="form.errors.name_en" class="mt-1 text-sm text-red-600">
+                    <p v-if="form.errors.name_en" id="name-en-error" role="alert" class="mt-1 text-sm text-red-600">
                         {{ form.errors.name_en }}
                     </p>
                 </div>

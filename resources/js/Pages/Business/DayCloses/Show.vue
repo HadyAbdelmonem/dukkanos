@@ -220,11 +220,13 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
                     :key="row.cash_account_id"
                     class="grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[16rem_1fr]"
                 >
-                    <label class="font-medium text-slate-700">{{
-                        props.lines[index]?.cash_account.name_ar ?? row.cash_account_id
-                    }}</label>
+                    <label :for="`actual-close-${row.cash_account_id}`" class="font-medium text-slate-700">
+                        {{ props.lines[index]?.cash_account.name_ar ?? row.cash_account_id }}
+                        <span class="sr-only">{{ $t("day_close.actual_close") }}</span>
+                    </label>
                     <div>
                         <input
+                            :id="`actual-close-${row.cash_account_id}`"
                             v-model="actualsForm.actuals[index].actual_close"
                             type="number"
                             step="0.0001"
