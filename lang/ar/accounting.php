@@ -82,6 +82,7 @@ return [
     'journal_reversed' => 'تم عكس القيد.',
     'manual_journal' => 'قيد يدوي',
     'journal_create' => 'قيد يدوي جديد',
+    'journal_locked_day_override' => 'تم الترحيل في يوم مقفل (تجاوز بصلاحية المالك). راجع اليوم المقفل إن كان القيد بالخطأ.',
     'journal_posted_at' => 'تاريخ القيد',
     'journal_lines' => 'سطور القيد',
     'journal_reverse' => 'عكس القيد',

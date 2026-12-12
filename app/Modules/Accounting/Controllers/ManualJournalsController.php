@@ -10,6 +10,7 @@ use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Requests\CreateManualJournalRequest;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\DayClose;
 use App\Modules\Fx\Support\Currencies;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
@@ -111,7 +112,20 @@ final class ManualJournalsController extends Controller
             $data['description'] ?? null,
         );
 
-        return redirect()->route('businesses.accounting.journals.show', [$business, $entry])
+        // A locked day lets the owner post anyway (day_close.post_backdated),
+        // and the override used to happen in silence with only an audit row.
+        // Say it out loud: the entry went into a day that is already closed.
+        $lockedDay = DayClose::query()
+            ->where('business_id', $business->getKey())
+            ->whereDate('date', CarbonImmutable::parse($data['posted_at'])->toDateString())
+            ->where('status', DayClose::STATUS_LOCKED)
+            ->exists();
+
+        $redirect = redirect()->route('businesses.accounting.journals.show', [$business, $entry])
             ->with('success', trans('accounting.journal_posted'));
+
+        return $lockedDay
+            ? $redirect->with('warning', trans('accounting.journal_locked_day_override'))
+            : $redirect;
     }
 }

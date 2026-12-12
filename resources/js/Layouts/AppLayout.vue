@@ -124,7 +124,7 @@ const page = usePage<{
     locale: string;
     dir: string;
     auth: { user: AuthUser | null };
-    flash: { success?: string | null; error?: string | null };
+    flash: { success?: string | null; error?: string | null; warning?: string | null };
     sandboxBusiness: boolean;
     permissions?: string[];
     business?: { id: number; name: string } | null;
@@ -142,6 +142,9 @@ watch(
     (flash) => {
         if (flash?.success) show(flash.success, "success");
         if (flash?.error) show(flash.error, "error");
+        // A warning is a save that went through with a caveat (a locked day):
+        // keep it on screen longer than a plain confirmation.
+        if (flash?.warning) show(flash.warning, "info", 9000);
     },
     { immediate: true },
 );

@@ -82,6 +82,7 @@ return [
     'journal_reversed' => 'Journal entry reversed.',
     'manual_journal' => 'Manual journal',
     'journal_create' => 'New manual journal',
+    'journal_locked_day_override' => 'Posted into a locked day using the owner override. Check the entry if it was not intended.',
     'journal_posted_at' => 'Posting date',
     'journal_lines' => 'Journal lines',
     'journal_reverse' => 'Reverse entry',
