@@ -28,7 +28,8 @@ const form = useForm({
 });
 
 function submit(): void {
-    form.patch(`/businesses/${props.business.id}/roles/${props.role.id}`);
+    form.transform((data) => props.role.is_template ? { permissions: data.permissions } : data)
+        .patch(`/businesses/${props.business.id}/roles/${props.role.id}`);
 }
 </script>
 

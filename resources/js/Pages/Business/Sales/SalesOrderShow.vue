@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
@@ -215,6 +216,16 @@ const cancelForm = useForm({
     refund_cash_account_id: null as number | null,
     refund_payment_method_id: null as number | null,
 });
+
+function requestCancellation(): void {
+    if (cancelForm.reason.trim() === "") {
+        cancelForm.setError("reason", trans("sales.cancel_reason_required"));
+        return;
+    }
+
+    cancelForm.clearErrors();
+    pendingAction.value = "cancel";
+}
 
 function cancel(): void {
     cancelForm.post(`/businesses/${props.business.id}/sales/orders/${props.order.id}/cancel`);
@@ -688,10 +699,10 @@ const depositsTotal = computed(() =>
             <form
                 v-if="props.canCancel && orderOpen"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
-                @submit.prevent="pendingAction = 'cancel'"
+                @submit.prevent="requestCancellation"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_cancel") }}</h2>
-                <SalesFormErrors :errors="cancelForm.errors" />
+                <SalesFormErrors :errors="{ ...cancelForm.errors, reason: undefined }" />
                 <p class="text-sm text-slate-600">
                     {{ $t("business.deposit_policy") }}:
                     {{
@@ -707,7 +718,10 @@ const depositsTotal = computed(() =>
                     {{ $t("sales.order_cancel_reason") }}
                     <textarea
                         v-model="cancelForm.reason"
-                        required
+                        aria-required="true"
+                        aria-describedby="order-cancel-reason-error"
+                        :aria-invalid="!!cancelForm.errors.reason"
+                        @input="cancelForm.clearErrors('reason')"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="2"
                     />
@@ -746,7 +760,7 @@ const depositsTotal = computed(() =>
                         </select>
                     </label>
                 </div>
-                <p v-if="cancelForm.errors.reason" class="text-sm text-red-700">
+                <p v-if="cancelForm.errors.reason" id="order-cancel-reason-error" class="text-sm text-red-700" role="alert">
                     {{ cancelForm.errors.reason }}
                 </p>
                 <button

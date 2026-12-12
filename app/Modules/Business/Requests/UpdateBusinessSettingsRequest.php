@@ -13,6 +13,12 @@ use Illuminate\Validation\Rule;
 /** Business settings input (F2.3). */
 final class UpdateBusinessSettingsRequest extends FormRequest
 {
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['timezone.timezone' => trans('business.invalid_timezone')];
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
