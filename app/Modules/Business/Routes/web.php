@@ -267,6 +267,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/expenses', [ExpensesController::class, 'store'])
         ->name('businesses.expenses.store');
     Route::get('/businesses/{business}/expenses/{expense}', [ExpensesController::class, 'show'])
+        ->whereNumber('expense')
         ->name('businesses.expenses.show');
     Route::post('/businesses/{business}/expenses/{expense}/pay', [ExpensesController::class, 'pay'])
         ->name('businesses.expenses.pay');
@@ -293,6 +294,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/cheques', [ChequesController::class, 'store'])
         ->name('businesses.cheques.store');
     Route::get('/businesses/{business}/cheques/{cheque}', [ChequesController::class, 'show'])
+        ->whereNumber('cheque')
         ->name('businesses.cheques.show');
     Route::post('/businesses/{business}/cheques/{cheque}/deposit', [ChequesController::class, 'deposit'])
         ->name('businesses.cheques.deposit');

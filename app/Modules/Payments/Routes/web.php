@@ -32,6 +32,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/payments', [PaymentsController::class, 'store'])
         ->name('businesses.payments.store');
     Route::get('/businesses/{business}/payments/{payment}', [PaymentsController::class, 'show'])
+        ->whereNumber('payment')
         ->name('businesses.payments.show');
     Route::post('/businesses/{business}/payments/{payment}/reverse', [PaymentsController::class, 'reverse'])
         ->name('businesses.payments.reverse');
@@ -51,6 +52,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/internal-transfers', [InternalTransfersController::class, 'store'])
         ->name('businesses.internal-transfers.store');
     Route::get('/businesses/{business}/internal-transfers/{transfer}', [InternalTransfersController::class, 'show'])
+        ->whereNumber('transfer')
         ->name('businesses.internal-transfers.show');
     Route::post('/businesses/{business}/internal-transfers/{transfer}/approve', [InternalTransfersController::class, 'approve'])
         ->name('businesses.internal-transfers.approve');

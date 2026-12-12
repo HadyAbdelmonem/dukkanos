@@ -790,6 +790,22 @@ it('posts a cash invoice from the form in one submit and records the receipt', f
         ->and($invoice->outstandingAmount())->toBe('0.0000');
 });
 
+it('rolls back the draft and its audit entry when a combined create and post is refused', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $url = "/businesses/{$business->getKey()}/sales/invoices";
+
+    foreach (range(1, 5) as $attempt) {
+        postJson($url, invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+            'warehouse_id' => null,
+            'payment_type' => 'credit',
+            'submit_action' => 'post',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('warehouse_id');
+    }
+
+    expect(SalesInvoice::query()->where('business_id', $business->getKey())->count())->toBe(0)
+        ->and(\App\Models\AuditLog::query()->where('business_id', $business->getKey())->where('action', 'sales.invoice_created')->count())->toBe(0);
+});
+
 it('posts a partial invoice from the form and leaves the remainder outstanding', function () {
     [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
 

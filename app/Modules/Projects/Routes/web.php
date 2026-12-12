@@ -15,6 +15,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/projects', [ProjectController::class, 'store'])
         ->name('businesses.projects.store');
     Route::get('/businesses/{business}/projects/{project}', [ProjectController::class, 'show'])
+        ->whereNumber('project')
         ->name('businesses.projects.show');
     Route::post('/businesses/{business}/projects/{project}/boq-lines', [ProjectController::class, 'addLine'])
         ->name('businesses.projects.boq-lines.store');

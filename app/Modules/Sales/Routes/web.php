@@ -58,6 +58,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/sales/invoices/{invoice}/edit', [SalesInvoicesController::class, 'edit'])
         ->name('businesses.sales.invoices.edit');
     Route::get('/businesses/{business}/sales/invoices/{invoice}', [SalesInvoicesController::class, 'show'])
+        ->whereNumber('invoice')
         ->name('businesses.sales.invoices.show');
     Route::get('/businesses/{business}/sales/invoices/{invoice}/print', [SalesInvoicesController::class, 'print'])
         ->name('businesses.sales.invoices.print');
@@ -95,6 +96,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/sales/quotations/{quotation}/edit', [SalesQuotationsController::class, 'edit'])
         ->name('businesses.sales.quotations.edit');
     Route::get('/businesses/{business}/sales/quotations/{quotation}', [SalesQuotationsController::class, 'show'])
+        ->whereNumber('quotation')
         ->name('businesses.sales.quotations.show');
     Route::put('/businesses/{business}/sales/quotations/{quotation}', [SalesQuotationsController::class, 'update'])
         ->name('businesses.sales.quotations.update');
@@ -212,6 +214,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/collections/reports', [CollectionsController::class, 'reports'])
         ->name('businesses.collections.reports');
     Route::get('/businesses/{business}/collections/{customer}', [CollectionsController::class, 'show'])
+        ->whereNumber('customer')
         ->name('businesses.collections.show');
     Route::post('/businesses/{business}/collections/payments', [CollectionsController::class, 'storePayment'])
         ->name('businesses.collections.payments.store');

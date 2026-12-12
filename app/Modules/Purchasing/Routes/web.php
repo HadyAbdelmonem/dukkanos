@@ -24,6 +24,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/purchasing/invoices/pricing-preview', [PurchaseInvoicesController::class, 'pricingPreview'])
         ->name('businesses.purchasing.invoices.pricing_preview');
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}', [PurchaseInvoicesController::class, 'show'])
+        ->whereNumber('invoice')
         ->name('businesses.purchasing.invoices.show');
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}/edit', [PurchaseInvoicesController::class, 'edit'])
         ->name('businesses.purchasing.invoices.edit');

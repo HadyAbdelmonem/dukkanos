@@ -18,6 +18,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/parties/customers', [CustomersController::class, 'store'])
         ->name('businesses.parties.customers.store');
     Route::get('/businesses/{business}/parties/customers/{customer}', [CustomersController::class, 'show'])
+        ->whereNumber('customer')
         ->name('businesses.parties.customers.show');
     Route::get('/businesses/{business}/parties/customers/{customer}/edit', [CustomersController::class, 'edit'])
         ->name('businesses.parties.customers.edit');
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/parties/suppliers', [SuppliersController::class, 'store'])
         ->name('businesses.parties.suppliers.store');
     Route::get('/businesses/{business}/parties/suppliers/{supplier}', [SuppliersController::class, 'show'])
+        ->whereNumber('supplier')
         ->name('businesses.parties.suppliers.show');
     Route::get('/businesses/{business}/parties/suppliers/{supplier}/edit', [SuppliersController::class, 'edit'])
         ->name('businesses.parties.suppliers.edit');

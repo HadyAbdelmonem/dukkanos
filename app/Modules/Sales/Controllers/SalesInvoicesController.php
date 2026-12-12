@@ -47,6 +47,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -228,35 +229,15 @@ final class SalesInvoicesController
 
         $validated = $request->validated();
 
-        $invoice = app(CreateSalesInvoiceAction::class)(
-            $businessModel, $validated, $request->user(),
-        );
+        // Create and post together. Any refusal rolls back the draft, its
+        // lines, the sequence and the audit entry with the posting itself.
+        $invoice = DB::transaction(function () use ($businessModel, $validated, $request): SalesInvoice {
+            $draft = app(CreateSalesInvoiceAction::class)($businessModel, $validated, $request->user());
 
-        // `submit_action=post` posts the draft
-        // right away: a credit invoice posts
-        // with no payment, a cash / partial
-        // one checks out with one split for
-        // the amount due now (the total, or
-        // the stored partial amount).
-        if (($validated['submit_action'] ?? 'draft') === 'post') {
-            try {
-                $invoice = $this->postSubmittedInvoice($businessModel, $invoice, $validated, $request->user());
-            } catch (\Throwable $failure) {
-                // A post that fails must not leave the draft behind: the
-                // user asked for a posted invoice, not a draft, and every
-                // retry was quietly piling up another orphan draft with no
-                // notice. The posting action is transactional, so nothing
-                // but this draft exists to undo.
-                $draft = $invoice->fresh();
-
-                if ($draft !== null && $draft->isDraft()) {
-                    $draft->lines()->delete();
-                    $draft->delete();
-                }
-
-                throw $failure;
-            }
-        }
+            return ($validated['submit_action'] ?? 'draft') === 'post'
+                ? $this->postSubmittedInvoice($businessModel, $draft, $validated, $request->user())
+                : $draft;
+        });
 
         // The POS saves the cart with a plain
         // fetch (no navigation) — it gets the

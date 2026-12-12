@@ -74,6 +74,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/inventory/transfers', [StockTransfersController::class, 'store'])
         ->name('businesses.inventory.transfers.store');
     Route::get('/businesses/{business}/inventory/transfers/{transfer}', [StockTransfersController::class, 'show'])
+        ->whereNumber('transfer')
         ->name('businesses.inventory.transfers.show');
     Route::post('/businesses/{business}/inventory/transfers/{transfer}/approve', [StockTransfersController::class, 'approve'])
         ->name('businesses.inventory.transfers.approve');
@@ -144,6 +145,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
 // Reports & item card (F6.11).
 Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/inventory/item-card/{product}', [ItemCardController::class, 'show'])
+        ->whereNumber('product')
         ->name('businesses.inventory.item-card.show');
     Route::get('/businesses/{business}/inventory/item-card/{product}/export', [ItemCardController::class, 'export'])
         ->name('businesses.inventory.item-card.export');

@@ -70,6 +70,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/products', [ProductController::class, 'store'])
         ->name('businesses.products.store');
     Route::get('/businesses/{business}/products/{product}', [ProductController::class, 'show'])
+        ->whereNumber('product')
         ->name('businesses.products.show');
     Route::get('/businesses/{business}/products/{product}/edit', [ProductController::class, 'edit'])
         ->name('businesses.products.edit');

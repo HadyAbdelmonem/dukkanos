@@ -80,6 +80,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/accounting/journals', [ManualJournalsController::class, 'store'])
         ->name('businesses.accounting.journals.store');
     Route::get('/businesses/{business}/accounting/journals/{entry}', [JournalEntriesController::class, 'show'])
+        ->whereNumber('entry')
         ->name('businesses.accounting.journals.show');
     Route::post('/businesses/{business}/accounting/journals/{entry}/reverse', [JournalEntriesController::class, 'reverse'])
         ->name('businesses.accounting.journals.reverse');
