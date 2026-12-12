@@ -407,3 +407,80 @@ it('is tax.manage only and shows the disabled state when VAT is off', function (
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('vatEnabled', false));
 });
+
+it('reconciles the original, return and remaining reversal in their VAT periods', function (int $day, bool $purchase, bool $sameMonth, bool $hasReturn) {
+    [$business, $owner] = vatBusiness();
+    $sent = sprintf('2026-12-%02d 12:00:00', $day);
+    CarbonImmutable::setTestNow($sent);
+    $invoice = $purchase
+        ? vatPurchaseInvoice($business, $owner, '100', '14', $sent, 'INV-QA')
+        : vatSalesInvoice($business, $owner, '100', '14', $sent, 'INV-QA');
+    if (! $purchase) {
+        \App\Modules\Sales\Models\SalesInvoiceLine::factory()->create([
+            'sales_invoice_id' => $invoice->id,
+            'product_id' => createProduct(['business_id' => $business->id])->id,
+            'unit_id' => createUnit(['business_id' => $business->id])->id,
+            'unit_quantity' => '1', 'base_quantity' => '1', 'conversion_factor_snapshot' => '1',
+            'unit_price' => '100', 'tax_class' => 'standard', 'tax_amount' => '14', 'line_total' => '114',
+        ]);
+    } else {
+        $invoice->lines()->update(['tax_class' => 'standard']);
+    }
+    if ($hasReturn) {
+        $return = $purchase
+            ? vatPurchaseReturn($business, $owner, '25', '3.5', 'RT-QA')
+            : vatSalesReturn($business, $owner, '25', '3.5', 'RT-QA');
+        if ($purchase) {
+            $return->update(['purchase_invoice_id' => $invoice->id]);
+            $return->lines()->update(['tax_class' => 'standard']);
+        } else {
+            $return->update(['sales_invoice_id' => $invoice->id]);
+            \App\Modules\Sales\Models\SalesReturnLine::factory()->create([
+                'sales_return_id' => $return->id,
+                'product_id' => $invoice->lines()->first()->product_id,
+                'unit_id' => $invoice->lines()->first()->unit_id,
+                'unit_quantity' => '0.25', 'base_quantity' => '0.25', 'conversion_factor_snapshot' => '1',
+                'cost_snapshot' => '0', 'value_amount' => '25', 'cost_amount' => '0',
+                'tax_class' => 'standard', 'tax_amount' => '3.5', 'line_total' => '28.5',
+            ]);
+        }
+    }
+    $effective = CarbonImmutable::parse($sameMonth ? '2026-12-23 12:00:00' : '2027-01-01 00:00:00');
+    CarbonImmutable::setTestNow($effective);
+    $base = $hasReturn ? '75' : '100';
+    $tax = $hasReturn ? '10.5' : '14';
+    $gross = $hasReturn ? '85.5' : '114';
+    $account = fn (string $role) => (int) vatAccount($business, $role)->id;
+    $dr = fn (string $role, string $value) => ['gl_account_id' => $account($role), 'debit' => $value, 'credit' => '0'];
+    $cr = fn (string $role, string $value) => ['gl_account_id' => $account($role), 'debit' => '0', 'credit' => $value];
+    vatPost($business, $owner, $purchase ? 'purchase_invoice_reversal' : 'sales_invoice_reversal', $invoice->id, 'INV-QA', $effective, $purchase
+        ? [$dr('payables', $gross), $cr('inventory', $base), $cr('vat_input', $tax)]
+        : [$cr('receivables', $gross), $dr('sales', $base), $dr('vat_output', $tax)]);
+    $invoice->update(['status' => $purchase ? PurchaseInvoice::STATUS_CANCELLED_BY_REVERSAL : SalesInvoice::STATUS_CANCELLED, 'cancelled_at' => $effective]);
+
+    $side = $purchase ? 'input' : 'output';
+    $key = $purchase ? 'purchase_cancellations' : 'sales_cancellations';
+    $dec = vatCompute($business);
+    $jan = vatCompute($business, '2027-01-01', '2027-02-01');
+    $expected = $hasReturn ? '10.5000' : '14.0000';
+    $event = $sameMonth ? $dec : $jan;
+    expect($dec[$side]['total'])->toBe($sameMonth ? '0.0000' : $expected)
+        ->and($dec['class_breakdown'][$side]['standard']['tax'])->toBe($sameMonth ? '0.0000' : $expected)
+        ->and($jan[$side]['total'])->toBe($sameMonth ? '0.0000' : '-'.$expected)
+        ->and($jan['class_breakdown'][$side]['standard']['tax'])->toBe($sameMonth ? '0.0000' : '-'.$expected)
+        ->and($event[$side]['documents'][$key][0]['tax'])->toBe('-'.$expected)
+        ->and($dec['unmatched_gl_lines'])->toBe([])
+        ->and($jan['unmatched_gl_lines'])->toBe([])
+        ->and($dec['reconciled'])->toBeTrue()
+        ->and($jan['reconciled'])->toBeTrue();
+})->with(function () {
+    foreach ([true, false] as $purchase) {
+        foreach ([true, false] as $sameMonth) {
+            foreach ([true, false] as $hasReturn) {
+                foreach (range(3, 7) as $day) {
+                    yield [$day, $purchase, $sameMonth, $hasReturn];
+                }
+            }
+        }
+    }
+});

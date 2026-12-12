@@ -83,6 +83,7 @@ const sourceKeys = [
     "sales_cancellations",
     "purchase_invoices",
     "purchase_returns",
+    "purchase_cancellations",
     "expenses",
     "expense_cancellations",
 ] as const;
@@ -99,7 +100,7 @@ function documentUrl(key: (typeof sourceKeys)[number], id: number): string {
     if (key === "sales_returns") {
         return `${base}/sales/returns/${id}`;
     }
-    if (key === "purchase_invoices") {
+    if (key === "purchase_invoices" || key === "purchase_cancellations") {
         return `${base}/purchasing/invoices/${id}`;
     }
     if (key === "purchase_returns") {

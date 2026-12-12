@@ -29,6 +29,7 @@ return [
     'sales_returns' => 'مرتجعات مبيعات',
     'sales_cancellations' => 'فواتير مبيعات ملغاة',
     'purchase_invoices' => 'فواتير مشتريات',
+    'purchase_cancellations' => 'إلغاءات فواتير الشراء',
     'purchase_returns' => 'مرتجعات مشتريات',
     'expenses' => 'مصروفات',
     'expense_cancellations' => 'مصروفات ملغاة',

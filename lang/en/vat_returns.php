@@ -29,6 +29,7 @@ return [
     'sales_returns' => 'Sales returns',
     'sales_cancellations' => 'Cancelled sales invoices',
     'purchase_invoices' => 'Purchase invoices',
+    'purchase_cancellations' => 'Purchase invoice cancellations',
     'purchase_returns' => 'Purchase returns',
     'expenses' => 'Expenses',
     'expense_cancellations' => 'Cancelled expenses',

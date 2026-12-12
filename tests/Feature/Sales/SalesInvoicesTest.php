@@ -1416,3 +1416,24 @@ it('refuses split payments whose sum mismatches or account is foreign or referen
         'splits' => [['payment_method_id' => $instapayMethod->getKey(), 'cash_account_id' => $instapay->getKey(), 'amount' => '200']],
     ]))->assertStatus(422)->assertJsonValidationErrors('splits.0.external_reference');
 });
+
+it('explains that a fully discounted cash sale cannot post and leaves no failed draft', function (int $n) {
+    [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
+    $url = "/businesses/{$business->getKey()}/sales/invoices";
+    $payload = invDraftPayload($business, $warehouse, $customer, $product, $piece, [
+        'invoice_discount_type' => 'percent',
+        'invoice_discount_value' => '100',
+        'payment_type' => 'cash',
+        'submit_action' => 'post',
+        'cash_account_id' => invCashbox($business)->id,
+        'payment_method_id' => PaymentMethod::query()->where('business_id', $business->id)->where('code', 'cash')->firstOrFail()->id,
+        'notes' => 'QA attempt '.$n,
+    ]);
+
+    postJson($url, $payload)->assertUnprocessable()
+        ->assertJsonValidationErrors('splits')
+        ->assertJsonPath('errors.splits.0', trans('sales.checkout_zero_total'));
+    expect(SalesInvoice::query()->where('business_id', $business->id)->count())->toBe(0)
+        ->and(Payment::query()->where('business_id', $business->id)->count())->toBe(0)
+        ->and(invOnHand($business, $warehouse, $product))->toBe('100.000');
+})->with([1, 2, 3, 4, 5]);

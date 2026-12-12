@@ -159,21 +159,17 @@ final class VatReturnService
             $documents['sales_returns'][] = $this->documentRow((int) $return->getKey(), (string) $return->document_number, $date, $net, $tax);
         }
 
-        $cancellations = SalesInvoice::query()
-            ->where('business_id', $business->getKey())
-            ->where('status', SalesInvoice::STATUS_CANCELLED)
-            ->where('cancelled_at', '>=', $start)
-            ->where('cancelled_at', '<', $end)
-            ->orderBy('id')
-            ->get();
-
-        foreach ($cancellations as $invoice) {
+        foreach ($this->cancellationsInPeriod($business, $start, $end, SalesInvoice::class) as $invoice) {
             $tax = BigDecimal::of((string) $invoice->tax_amount)->negated();
             $net = BigDecimal::of((string) $invoice->subtotal_amount)->negated();
+            foreach ($this->returnsForCancellation($invoice) as $return) {
+                $tax = $tax->plus(BigDecimal::of((string) $return->tax_amount));
+                $net = $net->plus(BigDecimal::of((string) $return->subtotal_amount));
+            }
             $date = CarbonImmutable::instance($invoice->cancelled_at);
 
             $bySource['sales_cancellations'] = $bySource['sales_cancellations']->plus($tax);
-            $this->addToRate($byRate, $this->rateBucket($business, $date, $tax, $net));
+            $this->addToRate($byRate, $this->rateBucket($business, CarbonImmutable::instance($invoice->posted_at), $tax, $net));
             $documents['sales_cancellations'][] = $this->documentRow((int) $invoice->getKey(), (string) $invoice->document_number, $date, $net, $tax);
         }
 
@@ -191,6 +187,7 @@ final class VatReturnService
         $bySource = [
             'purchase_invoices' => BigDecimal::zero(),
             'purchase_returns' => BigDecimal::zero(),
+            'purchase_cancellations' => BigDecimal::zero(),
             'expenses' => BigDecimal::zero(),
             'expense_cancellations' => BigDecimal::zero(),
         ];
@@ -199,13 +196,14 @@ final class VatReturnService
         $documents = [
             'purchase_invoices' => [],
             'purchase_returns' => [],
+            'purchase_cancellations' => [],
             'expenses' => [],
             'expense_cancellations' => [],
         ];
 
         $purchases = PurchaseInvoice::query()
             ->where('business_id', $business->getKey())
-            ->where('status', PurchaseInvoice::STATUS_POSTED)
+            ->whereIn('status', [PurchaseInvoice::STATUS_POSTED, PurchaseInvoice::STATUS_CANCELLED_BY_REVERSAL])
             ->where('posted_at', '>=', $start)
             ->where('posted_at', '<', $end)
             ->with('lines')
@@ -213,16 +211,7 @@ final class VatReturnService
             ->get();
 
         foreach ($purchases as $invoice) {
-            $tax = BigDecimal::zero();
-            $net = BigDecimal::zero();
-
-            foreach ($invoice->lines as $line) {
-                $tax = $tax->plus(BigDecimal::of((string) $line->tax_amount));
-                // line_total is gross (net + tax + allocated freight).
-                $net = $net->plus(BigDecimal::of((string) $line->line_total))
-                    ->minus(BigDecimal::of((string) $line->tax_amount))
-                    ->minus(BigDecimal::of((string) $line->allocated_freight_amount));
-            }
+            [$net, $tax] = $this->purchaseAmounts($invoice->lines);
 
             $date = CarbonImmutable::instance($invoice->posted_at);
 
@@ -234,15 +223,7 @@ final class VatReturnService
         foreach ($this->postedReturns($business, $start, $end, 'purchase_return', PurchaseReturn::class) as $row) {
             /** @var PurchaseReturn $return */
             $return = $row['document'];
-            $tax = BigDecimal::zero();
-            $net = BigDecimal::zero();
-
-            foreach ($return->lines as $line) {
-                $tax = $tax->plus(BigDecimal::of((string) $line->tax_amount));
-                $net = $net->plus(BigDecimal::of((string) $line->line_total))
-                    ->minus(BigDecimal::of((string) $line->tax_amount));
-            }
-
+            [$net, $tax] = $this->purchaseAmounts($return->lines);
             $tax = $tax->negated();
             $net = $net->negated();
             $date = $row['date'];
@@ -250,6 +231,22 @@ final class VatReturnService
             $bySource['purchase_returns'] = $bySource['purchase_returns']->plus($tax);
             $this->addToRate($byRate, $this->rateBucket($business, $date, $tax, $net));
             $documents['purchase_returns'][] = $this->documentRow((int) $return->getKey(), (string) $return->document_number, $date, $net, $tax);
+        }
+
+        foreach ($this->cancellationsInPeriod($business, $start, $end, PurchaseInvoice::class) as $invoice) {
+            [$net, $tax] = $this->purchaseAmounts($invoice->lines);
+            $net = $net->negated();
+            $tax = $tax->negated();
+            foreach ($this->returnsForCancellation($invoice) as $return) {
+                [$returnedNet, $returnedTax] = $this->purchaseAmounts($return->lines);
+                $net = $net->plus($returnedNet);
+                $tax = $tax->plus($returnedTax);
+            }
+
+            $date = CarbonImmutable::instance($invoice->cancelled_at);
+            $bySource['purchase_cancellations'] = $bySource['purchase_cancellations']->plus($tax);
+            $this->addToRate($byRate, $this->rateBucket($business, CarbonImmutable::instance($invoice->posted_at), $tax, $net));
+            $documents['purchase_cancellations'][] = $this->documentRow((int) $invoice->getKey(), (string) $invoice->document_number, $date, $net, $tax);
         }
 
         $expenses = Expense::query()
@@ -293,11 +290,63 @@ final class VatReturnService
         }
 
         return [
-            'total' => (string) $bySource['purchase_invoices']->plus($bySource['purchase_returns'])->plus($bySource['expenses'])->plus($bySource['expense_cancellations'])->toScale(4),
+            'total' => (string) $bySource['purchase_invoices']->plus($bySource['purchase_returns'])->plus($bySource['purchase_cancellations'])->plus($bySource['expenses'])->plus($bySource['expense_cancellations'])->toScale(4),
             'by_source' => array_map(fn (BigDecimal $v): string => (string) $v->toScale(4), $bySource),
             'by_rate' => array_values($byRate),
             'documents' => $documents,
         ];
+    }
+
+    /** @return array{BigDecimal, BigDecimal} */
+    private function purchaseAmounts(Collection $lines): array
+    {
+        $net = BigDecimal::zero();
+        $tax = BigDecimal::zero();
+        foreach ($lines as $line) {
+            $lineTax = BigDecimal::of((string) $line->tax_amount);
+            $tax = $tax->plus($lineTax);
+            $net = $net->plus(BigDecimal::of((string) $line->line_total))->minus($lineTax);
+            if ($line instanceof PurchaseInvoiceLine) {
+                $net = $net->minus(BigDecimal::of((string) $line->allocated_freight_amount));
+            }
+        }
+
+        return [$net, $tax];
+    }
+
+    /** @param class-string<SalesInvoice|PurchaseInvoice> $class */
+    private function cancellationsInPeriod(Business $business, CarbonImmutable $start, CarbonImmutable $end, string $class): Collection
+    {
+        return $class::query()
+            ->where('business_id', $business->getKey())
+            ->where('status', $class === SalesInvoice::class ? SalesInvoice::STATUS_CANCELLED : PurchaseInvoice::STATUS_CANCELLED_BY_REVERSAL)
+            ->whereNotNull('posted_at')
+            ->where('cancelled_at', '>=', $start)
+            ->where('cancelled_at', '<', $end)
+            ->with('lines.product')
+            ->orderBy('id')
+            ->get();
+    }
+
+    private function returnsForCancellation(SalesInvoice|PurchaseInvoice $invoice): Collection
+    {
+        $sales = $invoice instanceof SalesInvoice;
+        $class = $sales ? SalesReturn::class : PurchaseReturn::class;
+        $query = $class::query()
+            ->where('business_id', $invoice->business_id)
+            ->where($sales ? 'sales_invoice_id' : 'purchase_invoice_id', $invoice->getKey())
+            ->where('status', $class::STATUS_POSTED)
+            ->with('lines.product');
+
+        // Purchasing reverses the original GL effect net of return postings.
+        if (! $sales) {
+            $query->whereIn('id', JournalEntry::query()
+                ->where('business_id', $invoice->business_id)
+                ->where('source_type', 'purchase_return')
+                ->select('source_id'));
+        }
+
+        return $query->get();
     }
 
     /**
@@ -452,84 +501,40 @@ final class VatReturnService
             return ['class' => in_array($fallbackClass, $classes, true) ? $fallbackClass : 'unclassified', 'estimated' => true];
         };
 
-        $sales = SalesInvoice::query()
-            ->where('business_id', $business->getKey())
-            ->whereIn('status', [SalesInvoice::STATUS_POSTED, SalesInvoice::STATUS_CANCELLED])
-            ->where(function ($query) use ($start, $end): void {
-                $query->whereBetween('posted_at', [$start, $end])
-                    ->orWhereBetween('cancelled_at', [$start, $end]);
-            })
-            ->with(['lines.product'])
-            ->orderBy('id')
-            ->get();
+        foreach ([
+            ['output', SalesInvoice::class, [SalesInvoice::STATUS_POSTED, SalesInvoice::STATUS_CANCELLED], 'sales_return', SalesReturn::class],
+            ['input', PurchaseInvoice::class, [PurchaseInvoice::STATUS_POSTED, PurchaseInvoice::STATUS_CANCELLED_BY_REVERSAL], 'purchase_return', PurchaseReturn::class],
+        ] as [$side, $invoiceClass, $statuses, $returnSource, $returnClass]) {
+            $addLines = function (Collection $lines, int $sign) use ($side, $classOf, $add): void {
+                foreach ($lines as $line) {
+                    $tax = BigDecimal::of((string) $line->tax_amount);
+                    $net = BigDecimal::of((string) $line->line_total)->minus($tax);
+                    if ($line instanceof PurchaseInvoiceLine) {
+                        $net = $net->minus(BigDecimal::of((string) $line->allocated_freight_amount));
+                    }
+                    $resolved = $classOf($line, $line->product?->tax_class ?? 'unclassified');
+                    $add($side, $net->multipliedBy($sign), $tax->multipliedBy($sign), $resolved['class']);
+                }
+            };
 
-        foreach ($sales as $invoice) {
-            $sign = $invoice->status === SalesInvoice::STATUS_CANCELLED ? -1 : 1;
-            $date = $invoice->status === SalesInvoice::STATUS_CANCELLED
-                ? CarbonImmutable::instance($invoice->cancelled_at)
-                : CarbonImmutable::instance($invoice->posted_at);
-
-            if ($date->lessThan($start) || $date->greaterThanOrEqualTo($end)) {
-                continue;
+            $invoices = $invoiceClass::query()
+                ->where('business_id', $business->getKey())
+                ->whereIn('status', $statuses)
+                ->where('posted_at', '>=', $start)
+                ->where('posted_at', '<', $end)
+                ->with('lines.product')
+                ->get();
+            foreach ($invoices as $invoice) {
+                $addLines($invoice->lines, 1);
             }
-
-            foreach ($invoice->lines as $line) {
-                $net = BigDecimal::of((string) $line->line_total)
-                    ->minus(BigDecimal::of((string) $line->tax_amount))
-                    ->multipliedBy((string) $sign);
-                $tax = BigDecimal::of((string) $line->tax_amount)->multipliedBy((string) $sign);
-                $resolved = $classOf($line, $line->product->tax_class !== '' ? $line->product->tax_class : 'unclassified');
-                $add('output', $net, $tax, $resolved['class']);
+            foreach ($this->postedReturns($business, $start, $end, $returnSource, $returnClass) as $row) {
+                $addLines($row['document']->loadMissing('lines.product')->lines, -1);
             }
-        }
-
-        foreach ($this->postedReturns($business, $start, $end, 'sales_return', SalesReturn::class) as $row) {
-            /** @var SalesReturn $return */
-            $return = $row['document'];
-            $return->loadMissing(['lines.product']);
-
-            foreach ($return->lines as $line) {
-                $net = BigDecimal::of((string) $line->line_total)
-                    ->minus(BigDecimal::of((string) $line->tax_amount))
-                    ->negated();
-                $tax = BigDecimal::of((string) $line->tax_amount)->negated();
-                $resolved = $classOf($line, $line->product->tax_class !== '' ? $line->product->tax_class : 'unclassified');
-                $add('output', $net, $tax, $resolved['class']);
-            }
-        }
-
-        $purchases = PurchaseInvoice::query()
-            ->where('business_id', $business->getKey())
-            ->where('status', PurchaseInvoice::STATUS_POSTED)
-            ->where('posted_at', '>=', $start)
-            ->where('posted_at', '<', $end)
-            ->with(['lines.product'])
-            ->orderBy('id')
-            ->get();
-
-        foreach ($purchases as $invoice) {
-            foreach ($invoice->lines as $line) {
-                $net = BigDecimal::of((string) $line->line_total)
-                    ->minus(BigDecimal::of((string) $line->tax_amount))
-                    ->minus(BigDecimal::of((string) $line->allocated_freight_amount));
-                $tax = BigDecimal::of((string) $line->tax_amount);
-                $resolved = $classOf($line, $line->product->tax_class !== '' ? $line->product->tax_class : 'unclassified');
-                $add('input', $net, $tax, $resolved['class']);
-            }
-        }
-
-        foreach ($this->postedReturns($business, $start, $end, 'purchase_return', PurchaseReturn::class) as $row) {
-            /** @var PurchaseReturn $return */
-            $return = $row['document'];
-            $return->loadMissing(['lines.product']);
-
-            foreach ($return->lines as $line) {
-                $net = BigDecimal::of((string) $line->line_total)
-                    ->minus(BigDecimal::of((string) $line->tax_amount))
-                    ->negated();
-                $tax = BigDecimal::of((string) $line->tax_amount)->negated();
-                $resolved = $classOf($line, $line->product->tax_class !== '' ? $line->product->tax_class : 'unclassified');
-                $add('input', $net, $tax, $resolved['class']);
+            foreach ($this->cancellationsInPeriod($business, $start, $end, $invoiceClass) as $invoice) {
+                $addLines($invoice->lines, -1);
+                foreach ($this->returnsForCancellation($invoice) as $return) {
+                    $addLines($return->lines, 1);
+                }
             }
         }
 
@@ -664,6 +669,10 @@ final class VatReturnService
 
         foreach ($input['documents']['purchase_invoices'] as $row) {
             $matched->push('purchase_invoice|'.$row['id']);
+        }
+
+        foreach ($input['documents']['purchase_cancellations'] as $row) {
+            $matched->push('purchase_invoice_reversal|'.$row['id']);
         }
 
         foreach ($input['documents']['purchase_returns'] as $row) {
