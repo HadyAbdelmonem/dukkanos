@@ -292,6 +292,12 @@ final class PostSalesInvoiceAction extends Action
                     }
                 }
 
+                if (BigDecimal::of($computed['total'])->isZero()) {
+                    throw ValidationException::withMessages([
+                        'total' => trans('sales.checkout_zero_total'),
+                    ]);
+                }
+
                 // F8.6: the credit control. The
                 // new credit is the recomputed
                 // total minus what is being paid

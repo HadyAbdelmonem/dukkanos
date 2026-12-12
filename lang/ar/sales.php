@@ -451,6 +451,7 @@ return [
     'delete_split' => 'حذف الدفعة',
     'operation_reference' => 'رقم العملية/المرجع',
     'checkout_no_permission' => 'مش مسموح لك تبيع من النشاط ده.',
+    'checkout_zero_total' => 'إجمالي الفاتورة صفر. عدّل الخصم قبل ترحيل البيع.',
     'checkout_empty_cart' => 'ضيف صنف واحد على الأقل عشان تقدر تدفع.',
     'fulfillment_of_order' => 'تنفيذ أمر البيع :number',
 ];

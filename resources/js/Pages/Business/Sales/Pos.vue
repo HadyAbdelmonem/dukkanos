@@ -316,6 +316,9 @@ const checkoutBlockReason = computed<string | null>(() => {
     if (savedDraftId.value === null || dirty.value) {
         return trans("sales.save_first");
     }
+    if (zeroTotal.value) {
+        return trans("sales.checkout_zero_total");
+    }
 
     return null;
 });
@@ -323,6 +326,10 @@ const checkoutBlockReason = computed<string | null>(() => {
 // The pricing preview (F8.1): display
 // only, debounced after every cart change.
 const preview = ref<Preview | null>(null);
+const zeroTotal = computed(() => {
+    const total = preview.value?.total ?? props.activeCart?.total_amount;
+    return total !== undefined && total !== null && total !== "" && Number(total) === 0;
+});
 const previewError = ref<string | null>(null);
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -896,7 +903,7 @@ const checkoutState = ref<"idle" | "submitting" | "failed">("idle");
 const checkoutDraftId = ref<number | null>(null);
 
 function openCheckout(): void {
-    if (savedDraftId.value === null || dirty.value || cart.value.length === 0) {
+    if (checkoutBlockReason.value !== null) {
         return;
     }
     if (checkoutDraftId.value !== savedDraftId.value) {
@@ -1443,7 +1450,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                    :disabled="!canManage || cart.length === 0 || savedDraftId === null || dirty"
+                    :disabled="checkoutBlockReason !== null"
                     @click="openCheckout"
                 >
                     {{ $t("sales.checkout") }}
