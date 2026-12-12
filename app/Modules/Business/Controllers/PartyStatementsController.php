@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use App\Shared\Money\MoneyFormatter;
 
 /**
  * Party statements and aging (F5.9,
@@ -112,7 +113,7 @@ final class PartyStatementsController
             .' ('.$statement['party']['code'].')'
             .' — '.$business->name
             .' — '.$from->toDateString().' — '.$to->toDateString()
-            .' — '.__('statements.closing_balance').': '.$statement['closing_balance'];
+            .' — '.__('statements.closing_balance').': '.MoneyFormatter::format($statement['closing_balance']);
 
         return 'https://wa.me/'.$digits.'?text='.rawurlencode($text);
     }

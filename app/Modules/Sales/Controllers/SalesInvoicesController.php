@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Shared\Money\MoneyFormatter;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
@@ -523,8 +524,8 @@ final class SalesInvoicesController
 
         $text = __('sales.invoice').' '.$invoice->document_number
             .' — '.$business->name
-            .' — '.__('sales.total').': '.$invoice->total_amount.' '.$invoice->currency
-            .' — '.__('sales.outstanding').': '.$invoice->outstandingAmount().' '.$invoice->currency
+            .' — '.__('sales.total').': '.MoneyFormatter::format($invoice->total_amount, $invoice->currency)
+            .' — '.__('sales.outstanding').': '.MoneyFormatter::format($invoice->outstandingAmount(), $invoice->currency)
             .' — '.__('sales.status').': '.__('sales.'.$invoice->status);
 
         return 'https://wa.me/'.$phone.'?text='.rawurlencode($text);
