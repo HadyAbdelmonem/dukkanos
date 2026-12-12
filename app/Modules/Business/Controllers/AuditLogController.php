@@ -185,12 +185,11 @@ final class AuditLogController
     private function rowData(AuditLog $log, string $tz): array
     {
         $action = $log->action;
-        $label = trans("audit.actions.{$action}");
 
         return [
             'id' => $log->getKey(),
             'action' => $action,
-            'action_label' => $label === "audit.actions.{$action}" ? $action : $label,
+            'action_label' => $this->actionLabel($action),
             'actor' => $log->user !== null
                 ? ['id' => $log->user->getKey(), 'name' => $log->user->name, 'email' => $log->user->email]
                 : null,
@@ -220,6 +219,20 @@ final class AuditLogController
     }
 
     /**
+     * The Arabic name of an audit event. The map is read as a flat
+     * array on purpose: the keys contain dots ("sales.invoice_posted"),
+     * and trans('audit.actions.sales.invoice_posted') would look for a
+     * nested array and fall back to the raw key.
+     */
+    private function actionLabel(string $action): string
+    {
+        /** @var array<string, string> $map */
+        $map = (array) trans('audit.actions');
+
+        return $map[$action] ?? str_replace(['.', '_'], ' ', $action);
+    }
+
+    /**
      * Action filter options: the stored action (what the filter
      * queries on) plus its translated label (what the user sees).
      *
@@ -233,14 +246,10 @@ final class AuditLogController
             ->distinct()
             ->orderBy('action')
             ->pluck('action')
-            ->map(function (string $action) {
-                $label = trans("audit.actions.{$action}");
-
-                return [
-                    'value' => $action,
-                    'label' => $label === "audit.actions.{$action}" ? $action : $label,
-                ];
-            })
+            ->map(fn (string $action): array => [
+                'value' => $action,
+                'label' => $this->actionLabel($action),
+            ])
             ->values()
             ->all();
     }

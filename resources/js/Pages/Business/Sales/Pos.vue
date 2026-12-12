@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { router, useForm } from "@inertiajs/vue3";
+import { router, useForm, usePage } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import { Search } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -261,7 +261,15 @@ const invoiceDiscountType = ref<"percent" | "amount">(
 const invoiceDiscountAmount = ref<string>(
     props.activeCart?.invoice_discount_value ?? props.activeCart?.discount_amount ?? "0",
 );
-const salespersonId = ref<number | null>(props.activeCart?.salesperson_id ?? null);
+// The cashier is the seller unless another one is picked: an empty
+// seller meant every POS invoice lost its salesperson.
+function defaultSalespersonId(): number | null {
+    const user = (usePage().props as { auth?: { user?: { id: number } } }).auth?.user;
+
+    return user && (props.salespeople ?? []).some((person) => person.id === user.id) ? user.id : null;
+}
+
+const salespersonId = ref<number | null>(props.activeCart?.salesperson_id ?? defaultSalespersonId());
 const isTaxInclusive = ref<boolean>(props.activeCart?.is_tax_inclusive ?? false);
 const notes = ref<string>(props.activeCart?.notes ?? "");
 const savedDraftId = ref<number | null>(props.activeCart?.id ?? null);
@@ -793,7 +801,7 @@ function newCart(): void {
     customerId.value = props.walkInCustomer.id;
     invoiceDiscountAmount.value = "0";
     invoiceDiscountType.value = "amount";
-    salespersonId.value = null;
+    salespersonId.value = defaultSalespersonId();
     isTaxInclusive.value = false;
     notes.value = "";
     savedDraftId.value = null;
@@ -1343,7 +1351,7 @@ onUnmounted(() => {
                         class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
-                <label class="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+                <label class="flex w-full basis-full flex-col gap-1 text-sm sm:w-auto sm:min-w-56 sm:flex-1 sm:basis-auto">
                     {{ $t("sales.notes") }}
                     <input
                         v-model="notes"
