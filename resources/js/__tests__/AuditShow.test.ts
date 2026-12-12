@@ -38,7 +38,7 @@ function mountShow() {
             timezone: "Africa/Cairo",
         },
         global: {
-            mocks: { $t: (key: string) => key },
+            mocks: { $t: (key: string) => key, $datetime: (value: string) => value },
             stubs: { AppLayout: { template: "<div><slot /></div>" } },
         },
     });
