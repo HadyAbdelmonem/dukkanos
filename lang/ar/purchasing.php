@@ -11,6 +11,8 @@ return [
     'supplier' => 'المورد',
     'warehouse' => 'المخزن',
     'branch' => 'الفرع',
+    'order_number' => 'رقم أمر الشراء',
+    'return_number' => 'رقم المرتجع',
     'document_number' => 'رقم الفاتورة',
     'status' => 'الحالة',
     'draft' => 'مسودة',

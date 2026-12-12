@@ -68,7 +68,7 @@ const props = defineProps<{
                     <thead>
                         <tr class="bg-slate-50 text-start">
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
-                                {{ $t("purchasing.document_number") }}
+                                {{ $t("purchasing.order_number") }}
                             </th>
                             <th class="px-4 py-2 text-start font-medium text-slate-500">
                                 {{ $t("purchasing.supplier") }}

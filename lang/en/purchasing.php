@@ -11,6 +11,8 @@ return [
     'supplier' => 'Supplier',
     'warehouse' => 'Warehouse',
     'branch' => 'Branch',
+    'order_number' => 'Purchase order number',
+    'return_number' => 'Return number',
     'document_number' => 'Invoice number',
     'status' => 'Status',
     'draft' => 'Draft',

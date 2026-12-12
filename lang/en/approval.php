@@ -10,6 +10,8 @@ return [
         'cash_transfer' => 'Cash transfer between accounts',
         'cash_payout' => 'Large cash payout',
         'payment_reversal' => 'Payment reversal',
+        'stock_transfer' => 'Stock transfer between warehouses',
+        'purchase_order' => 'Purchase order',
         'adjustment' => 'Adjustment',
     ],
     'threshold_amount' => 'Approval threshold (leave empty to always require approval)',

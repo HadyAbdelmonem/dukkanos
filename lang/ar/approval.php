@@ -10,6 +10,8 @@ return [
         'cash_transfer' => 'تحويل نقدي بين الحسابات',
         'cash_payout' => 'صرف نقدي كبير',
         'payment_reversal' => 'عكس دفعة',
+        'stock_transfer' => 'تحويل مخزون بين المخازن',
+        'purchase_order' => 'أمر شراء',
         'adjustment' => 'تسوية',
     ],
     'threshold_amount' => 'حد الاعتماد (اتركه فارغاً للاعتماد دائماً)',
