@@ -34,7 +34,8 @@ final class CreateCashAccountAction extends Action
         [$business, $data, $assignedUserIds, $actor] = $args;
         $businessId = (int) $business->getKey();
 
-        $this->guardScope($businessId, $data, $assignedUserIds);
+        self::guardScope($businessId, $data, $assignedUserIds);
+        self::guardDistinctNames($business, $data);
 
         $account = CashAccount::create([
             'business_id' => $businessId,
@@ -60,6 +61,33 @@ final class CreateCashAccountAction extends Action
         ], $actor, $businessId);
 
         return $account;
+    }
+
+    /** @param array<string, mixed> $data */
+    public static function guardDistinctNames(Business $business, array $data, ?CashAccount $existing = null): void
+    {
+        // Serialize the name check and write per business. A masked identifier
+        // can be a suffix shared by two accounts and is not a unique ID.
+        Business::query()->whereKey($business->getKey())->lockForUpdate()->firstOrFail();
+
+        $errors = [];
+        foreach (['name_ar', 'name_en'] as $field) {
+            if (! isset($data[$field]) || ($existing !== null && $data[$field] === $existing->{$field})) {
+                continue;
+            }
+
+            $duplicate = CashAccount::query()->where('business_id', $business->getKey())
+                ->whereRaw("LOWER(TRIM({$field})) = ?", [mb_strtolower(trim($data[$field]))])
+                ->when($existing !== null, fn ($query) => $query->whereKeyNot($existing->getKey()))
+                ->exists();
+            if ($duplicate) {
+                $errors[$field] = trans('cash_accounts.duplicate_name');
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**

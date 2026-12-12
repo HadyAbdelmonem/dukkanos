@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Link, router, usePage } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
+import { money } from "../../../utils/format";
 import PrintButton from "../../../Components/PrintButton.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -80,6 +82,11 @@ function seed(): void {
 }
 
 function setActive(accountId: number, isActive: boolean): void {
+    const account = props.accounts.find((row) => row.id === accountId);
+    if (!isActive && account && Number(account.balance) !== 0 &&
+        !window.confirm(trans("accounting.chart_deactivate_balance", { balance: money(account.balance, null) }))) {
+        return;
+    }
     router.patch(
         `/businesses/${props.business.id}/accounting/chart/${accountId}/active`,
         { is_active: isActive },
@@ -197,7 +204,7 @@ function setActive(accountId: number, isActive: boolean): void {
                                     ? $t("accounting.chart_active")
                                     : $t("accounting.chart_inactive")
                             }}
-                            — {{ $t("accounting.chart_balance") }}: {{ account.balance }}
+                            — {{ $t("accounting.chart_balance") }}: {{ money(account.balance, null) }}
                         </span>
                     </p>
                     <button
@@ -208,8 +215,8 @@ function setActive(accountId: number, isActive: boolean): void {
                     >
                         {{
                             account.is_active
-                                ? $t("accounting.chart_deactivated")
-                                : $t("accounting.chart_activated")
+                                ? $t("accounting.chart_deactivate")
+                                : $t("accounting.chart_activate")
                         }}
                     </button>
                 </li>

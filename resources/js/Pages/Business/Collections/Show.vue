@@ -127,7 +127,7 @@ const paymentForm = useForm({
     customer_id: props.customer.id,
     amount: props.outstanding,
     payment_method_id: props.paymentMethods[0]?.id ?? null,
-    cash_account_id: props.cashAccounts[0]?.id ?? null,
+    cash_account_id: props.cashAccounts.length === 1 ? props.cashAccounts[0]?.id ?? null : null,
     allocations: props.outstandingInvoices.map((invoice) => ({
         sales_invoice_id: invoice.id,
         amount: "0",
@@ -316,14 +316,16 @@ const cancelPromise = (promiseId: number): void => {
                         }}</label>
                         <select
                             v-model="paymentForm.cash_account_id"
+                            required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         >
+                            <option :value="null" disabled>{{ $t("cash_accounts.choose_receiving_account") }}</option>
                             <option
                                 v-for="account in props.cashAccounts"
                                 :key="account.id"
                                 :value="account.id"
                             >
-                                {{ account.name_ar }} ({{ account.currency }})
+                                {{ account.name_ar }} ({{ account.currency }} · #{{ account.id }})
                             </option>
                         </select>
                         <p v-if="paymentForm.errors.cash_account_id" class="text-sm text-red-600">

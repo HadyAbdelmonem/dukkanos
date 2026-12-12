@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'duplicate_name' => 'يوجد حساب نقدي بهذا الاسم بالفعل. اختر اسماً مختلفاً.',
+    'choose_receiving_account' => 'اختر حساب الاستلام',
     'title' => 'حسابات النقدية',
     'account' => 'حساب النقدية',
     'no_accounts' => 'لا توجد حسابات نقدية بعد',

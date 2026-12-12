@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'duplicate_name' => 'A cash account already uses this name. Choose a different name.',
+    'choose_receiving_account' => 'Select the receiving account',
     'title' => 'Cash accounts',
     'account' => 'Cash account',
     'no_accounts' => 'No cash accounts yet',

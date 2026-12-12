@@ -55,6 +55,7 @@ final class UpdateCashAccountAction extends Action
         }
 
         CreateCashAccountAction::guardScope($businessId, $data, $assignedUserIds ?? []);
+        CreateCashAccountAction::guardDistinctNames($business, $data, $account);
 
         $account->update([
             'name_ar' => $data['name_ar'] ?? $account->name_ar,
