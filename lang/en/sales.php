@@ -209,7 +209,7 @@ return [
     'order_deposit_refused' => 'A deposit cannot be recorded on a fulfilled or cancelled order.',
     'order_confirm' => 'Confirm',
     'order_fulfill' => 'Fulfill',
-    'order_cancel' => 'Cancel',
+    'order_cancel' => 'Cancel sales order',
     'order_cancel_reason' => 'Cancellation reason',
     'cancel_invoice' => 'Cancel invoice',
     'copy_and_cancel' => 'Copy & cancel',

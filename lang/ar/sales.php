@@ -209,7 +209,7 @@ return [
     'order_deposit_refused' => 'لا يمكن تسجيل دفعة على أمر بيع منفذ أو ملغى.',
     'order_confirm' => 'تأكيد',
     'order_fulfill' => 'تنفيذ',
-    'order_cancel' => 'إلغاء',
+    'order_cancel' => 'إلغاء أمر البيع',
     'order_cancel_reason' => 'سبب الإلغاء',
     'cancel_invoice' => 'إلغاء الفاتورة',
     'copy_and_cancel' => 'نسخ وإلغاء',
