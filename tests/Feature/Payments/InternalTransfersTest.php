@@ -232,7 +232,23 @@ it('auto-approves below the threshold and requires approval at or above it (E5.1
 
     $approved = app(ApproveInternalTransferAction::class)($business, $large, $owner);
 
-    expect($approved->status)->toBe(InternalTransfer::STATUS_APPROVED);
+    // Approval is the moment the money moves (owner's decision, Dec 2026):
+    // the transfer is dispatched at once and ends completed.
+    expect($approved->status)->toBe(InternalTransfer::STATUS_COMPLETED);
+
+    $movements = \App\Modules\Business\Models\CashAccountMovement::query()
+        ->whereIn('cash_account_id', [$from->getKey(), $to->getKey()])->count();
+
+    // A second approval is refused and posts nothing more.
+    try {
+        app(ApproveInternalTransferAction::class)($business, $approved->fresh(), $owner);
+        throw new RuntimeException('Expected the not-pending refusal.');
+    } catch (ValidationException $e) {
+        expect($e->errors())->toHaveKey('status');
+    }
+
+    expect(\App\Modules\Business\Models\CashAccountMovement::query()
+        ->whereIn('cash_account_id', [$from->getKey(), $to->getKey()])->count())->toBe($movements);
 });
 
 it('refuses a self-approval when maker-checker is on', function () {
@@ -257,7 +273,8 @@ it('lets a different approver approve when maker-checker is on', function () {
 
     $approved = app(ApproveInternalTransferAction::class)($business, $transfer, $approver);
 
-    expect($approved->status)->toBe(InternalTransfer::STATUS_APPROVED);
+    expect($approved->status)->toBe(InternalTransfer::STATUS_COMPLETED)
+        ->and((int) $approved->approved_by)->toBe((int) $approver->getKey());
 });
 
 it('refuses receipt confirmation before dispatch', function () {
