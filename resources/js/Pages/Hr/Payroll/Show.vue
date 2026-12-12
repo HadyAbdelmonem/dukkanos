@@ -20,6 +20,8 @@ interface PayslipRow {
     deductions: string;
     absence_days: string;
     absence_deduction: string;
+    allowance_monthly: string;
+    attended_days: string;
     allowance_days: string;
     day_rate: string;
     allowance_adjustment: string;
@@ -262,8 +264,10 @@ function destroy(): void {
                                 <div v-if="slip.attendance_absent_days > 0" class="text-ink-muted mt-1 text-xs">
                                     {{ $t("hr.attendance_absent_hint") }} {{ slip.attendance_absent_days }}
                                 </div>
-                                <div v-if="Number(slip.allowance_days) > 0" class="text-ink-muted mt-1 text-xs">
-                                    {{ $t("hr.allowance_days_label") }}: {{ Number(slip.allowance_days) }} ·
+                                <div v-if="Number(slip.allowance_monthly) > 0" class="text-ink-muted mt-1 text-xs">
+                                    {{ $t("hr.allowance_days_label") }}: {{ Number(slip.allowance_monthly) }} ×
+                                    ({{ $t("hr.attended") }} {{ Number(slip.attended_days) }} ÷
+                                    {{ slip.days_in_month }}) = {{ Number(slip.allowance_days) }} ·
                                     {{ $t("hr.day") }}: {{ money(slip.day_rate, "EGP", locale) }}
                                     <span
                                         v-if="Number(slip.allowance_adjustment) !== 0"

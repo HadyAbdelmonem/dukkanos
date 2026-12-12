@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Hr\Services;
 
+use App\Modules\Hr\Models\AttendanceRecord;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\EmployeeTransaction;
 use Carbon\CarbonImmutable;
@@ -67,8 +68,19 @@ final class PayrollCalculator
         // Monthly leave allowance (owner's rule, Dec 2026).
         $daysInMonth = (float) $from->daysInMonth;
         $dayRate = $daysInMonth > 0 ? round($basic / $daysInMonth, 4) : 0.0;
-        $allowanceDays = round((float) ($employee->leave_days_per_month ?? 0), 2);
-        $allowanceAdjustment = $allowanceDays > 0
+        // Allowed days are earned by attendance, not granted for the
+        // whole month: allowed = monthly figure × (attended ÷ days in
+        // the month), rounded to whole days.
+        $allowanceMonthly = round((float) ($employee->leave_days_per_month ?? 0), 2);
+        $attendedDays = (float) AttendanceRecord::query()
+            ->where('employee_id', $employee->getKey())
+            ->where('status', AttendanceRecord::STATUS_PRESENT)
+            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->count();
+        $allowanceDays = $allowanceMonthly > 0 && $daysInMonth > 0
+            ? round($allowanceMonthly * $attendedDays / $daysInMonth)
+            : 0.0;
+        $allowanceAdjustment = $allowanceDays > 0 || $allowanceMonthly > 0
             ? round(($allowanceDays - $absenceDays) * $dayRate, 2)
             : 0.0;
 
@@ -82,6 +94,8 @@ final class PayrollCalculator
             'deductions' => $deductions,
             'absence_days' => $absenceDays,
             'absence_deduction' => $absenceDeduction,
+            'allowance_monthly' => $allowanceMonthly,
+            'attended_days' => $attendedDays,
             'allowance_days' => $allowanceDays,
             'day_rate' => $dayRate,
             'allowance_adjustment' => $allowanceAdjustment,

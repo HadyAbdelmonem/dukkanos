@@ -45,6 +45,9 @@
                         ({{ rtrim(rtrim((string) $slip->allowance_days, '0'), '.') }} مسموحة −
                         {{ rtrim(rtrim((string) $slip->absence_days, '0'), '.') }} غياب) ×
                         {{ $money($slip->day_rate) }}
+                        — المسموح {{ rtrim(rtrim((string) $slip->allowance_monthly, '0'), '.') }} ×
+                        (حضور {{ rtrim(rtrim((string) $slip->attended_days, '0'), '.') }} ÷
+                        {{ \Carbon\CarbonImmutable::createFromFormat('Y-m', $slip->period)->daysInMonth }})
                     </td>
                     <td>+ {{ $money($slip->allowance_adjustment) }} ج.م.</td>
                 </tr>

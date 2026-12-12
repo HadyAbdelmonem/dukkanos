@@ -194,4 +194,5 @@ return [
     'save_row' => 'Save row',
     'saving' => 'Saving…',
     'save_failed' => 'Not saved. Reasons:',
+    'attended' => 'attended',
 ];

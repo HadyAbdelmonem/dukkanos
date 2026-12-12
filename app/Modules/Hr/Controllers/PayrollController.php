@@ -164,6 +164,8 @@ final class PayrollController extends Controller
                 'deductions' => (string) $slip->deductions,
                 'absence_days' => (string) $slip->absence_days,
                 'absence_deduction' => (string) $slip->absence_deduction,
+                'allowance_monthly' => (string) $slip->allowance_monthly,
+                'attended_days' => (string) $slip->attended_days,
                 'allowance_days' => (string) $slip->allowance_days,
                 'day_rate' => (string) $slip->day_rate,
                 'allowance_adjustment' => (string) $slip->allowance_adjustment,
