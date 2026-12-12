@@ -238,7 +238,23 @@ final class SalesInvoicesController
         // the amount due now (the total, or
         // the stored partial amount).
         if (($validated['submit_action'] ?? 'draft') === 'post') {
-            $invoice = $this->postSubmittedInvoice($businessModel, $invoice, $validated, $request->user());
+            try {
+                $invoice = $this->postSubmittedInvoice($businessModel, $invoice, $validated, $request->user());
+            } catch (\Throwable $failure) {
+                // A post that fails must not leave the draft behind: the
+                // user asked for a posted invoice, not a draft, and every
+                // retry was quietly piling up another orphan draft with no
+                // notice. The posting action is transactional, so nothing
+                // but this draft exists to undo.
+                $draft = $invoice->fresh();
+
+                if ($draft !== null && $draft->isDraft()) {
+                    $draft->lines()->delete();
+                    $draft->delete();
+                }
+
+                throw $failure;
+            }
         }
 
         // The POS saves the cart with a plain

@@ -307,7 +307,11 @@ const form = useForm({
     paid_amount: props.invoice?.paid_amount ?? "",
     due_date: props.invoice?.due_date ? props.invoice.due_date.slice(0, 10) : "",
     cash_account_id: props.invoice?.cash_account_id ?? props.cashAccounts?.[0]?.id ?? null,
-    payment_method_id: props.invoice?.payment_method_id ?? props.paymentMethods?.[0]?.id ?? null,
+    payment_method_id:
+        props.invoice?.payment_method_id ??
+        props.paymentMethods?.find((method) => method.code === "cash")?.id ??
+        props.paymentMethods?.[0]?.id ??
+        null,
     invoice_discount_type: (props.invoice?.invoice_discount_type === "percent"
         ? "percent"
         : "amount") as DiscountType,
@@ -1221,6 +1225,18 @@ watch(
         });
     },
 );
+
+function onMethodUpdated(method: {
+    payment_method_id: number | null;
+    cash_account_id: number | null;
+}): void {
+    if (method.payment_method_id !== null) {
+        form.payment_method_id = method.payment_method_id;
+    }
+    if (method.cash_account_id !== null) {
+        form.cash_account_id = method.cash_account_id;
+    }
+}
 
 function onSplitsUpdated(splits: typeof form.splits): void {
     form.splits = splits;
@@ -2458,6 +2474,7 @@ void fetchPreview();
                             :cash-accounts="props.cashAccounts ?? []"
                             :error="fieldError('splits') ?? null"
                             @update:splits="onSplitsUpdated"
+                            @update:method="onMethodUpdated"
                         />
                     </div>
 

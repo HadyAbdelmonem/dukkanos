@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { trans } from "laravel-vue-i18n";
 import { money as formatMoneyValue } from "../utils/format";
 
@@ -18,10 +18,19 @@ const props = defineProps<{
     error?: string | null;
 }>();
 
-const emit = defineEmits<{ "update:splits": [splits: PaymentSplit[]] }>();
+const emit = defineEmits<{
+    "update:splits": [splits: PaymentSplit[]];
+    "update:method": [method: { payment_method_id: number | null; cash_account_id: number | null }];
+}>();
+
+// Cash is the method a shop reaches for first: defaulting to the first
+// method in the list picked a bank transfer, which then demanded a
+// reference the cash UI never shows.
+const defaultMethod =
+    props.paymentMethods.find((method) => method.code === "cash") ?? props.paymentMethods[0];
 
 const entry = ref({
-    payment_method_id: props.paymentMethods[0]?.id ?? (null as number | null),
+    payment_method_id: defaultMethod?.id ?? (null as number | null),
     cash_account_id: props.cashAccounts[0]?.id ?? (null as number | null),
     amount: "",
     external_reference: "",
@@ -40,6 +49,18 @@ function money(value: string | number): string {
     return formatMoneyValue(value || 0, null);
 }
 
+function reportMethod(): void {
+    emit("update:method", {
+        payment_method_id: entry.value.payment_method_id,
+        cash_account_id: entry.value.cash_account_id,
+    });
+}
+
+// The invoice's own single-split fallback reads the method from the form,
+// so the entry tells the parent which method is actually chosen — not
+// only when "add split" is pressed.
+onMounted(reportMethod);
+
 function pickMethod(method: { id: number; code?: string }): void {
     entry.value.payment_method_id = method.id;
     const typeByCode: Record<string, string> = {
@@ -56,6 +77,7 @@ function pickMethod(method: { id: number; code?: string }): void {
     if (account !== undefined) {
         entry.value.cash_account_id = account.id;
     }
+    reportMethod();
 }
 
 function addSplit(): void {
@@ -124,6 +146,7 @@ function accountName(id: number): string {
                 <select
                     v-model="entry.cash_account_id"
                     class="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    @change="reportMethod"
                 >
                     <option
                         v-for="account in props.cashAccounts"
