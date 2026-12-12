@@ -12,7 +12,13 @@ defineProps<{
         address: string | null;
         job_title: string | null;
         hire_date: string | null;
+        end_date: string | null;
         salary: string;
+        insurance_amount: string | null;
+        leave_days_per_year: number | null;
+        leave_days_per_month: number | null;
+        termination_reason: string | null;
+        gratuity_eligible: boolean;
         status: string;
         notes: string | null;
     };

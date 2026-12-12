@@ -418,11 +418,11 @@ function trimDecimal(value: string | null | undefined): string {
     return value.replace(/0+$/, "").replace(/\.$/, "") || "0";
 }
 
-function money(value: string | null | undefined): string {
+function money(value: string | number | null | undefined): string {
     if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) {
         return "—";
     }
-    return formatMoney(value, form.currency || props.baseCurrency, locale.value);
+    return formatMoney(String(value), form.currency || props.baseCurrency, locale.value);
 }
 
 function qtyText(value: string | null | undefined): string {

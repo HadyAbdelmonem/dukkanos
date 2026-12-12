@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -85,6 +86,7 @@ function post(): void {
 const cancelForm = useForm({
     cancel_reason: "",
 });
+const cancelInvoiceError = computed(() => (cancelForm.errors as Record<string, string | undefined>).invoice);
 
 function cancelInvoice(): void {
     cancelForm.post(
@@ -418,8 +420,8 @@ function deleteAttachment(attachmentId: number): void {
                 <p v-if="cancelForm.errors.cancel_reason" class="mt-2 text-sm text-red-700">
                     {{ cancelForm.errors.cancel_reason }}
                 </p>
-                <p v-if="cancelForm.errors.invoice" class="mt-2 text-sm text-red-700">
-                    {{ cancelForm.errors.invoice }}
+                <p v-if="cancelInvoiceError" class="mt-2 text-sm text-red-700">
+                    {{ cancelInvoiceError }}
                 </p>
             </section>
 
