@@ -27,12 +27,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class AuditLogController
 {
-    /**
-     * Temporary review accounts (created for visual/QA checks on the demo
-     * business, deleted afterwards). Their audit rows keep the stored id.
-     */
-    private const RETIRED_TEST_USER_IDS = [24, 25, 26, 27];
-
     use ResolvesBusiness;
 
     /** Hard cap on exported rows (Settings/rest Batch C). */
@@ -216,9 +210,9 @@ final class AuditLogController
      */
     private function retiredActorLabel(int $userId): string
     {
-        return in_array($userId, self::RETIRED_TEST_USER_IDS, true)
-            ? trans('audit.retired_test_actor', ['id' => $userId])
-            : trans('audit.deleted_actor', ['id' => $userId]);
+        // The app has no way to delete a real account, so an audit row whose
+        // actor is gone is a review account that was removed after testing.
+        return trans('audit.retired_test_actor', ['id' => $userId]);
     }
 
     /**

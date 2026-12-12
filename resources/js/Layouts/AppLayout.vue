@@ -50,7 +50,6 @@ import {
     Link2,
     ListChecks,
     Lock,
-    LogOut,
     Mail,
     Menu,
     MinusCircle,
@@ -164,9 +163,6 @@ function switchLocale(): void {
     );
 }
 
-function logout(): void {
-    router.post("/logout");
-}
 
 // Sidebar navigation: the menus live on the side, grouped and
 // collapsible, instead of one long row across the top (which overflowed
@@ -922,17 +918,25 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                 <div class="hidden justify-center md:flex" :class="collapsed ? '' : 'md:hidden'">
                     <ThemeToggle variant="header" />
                 </div>
-                <button
+                <a
                     v-if="user"
-                    type="button"
+                    href="/profile"
                     class="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--sidebar-ink)] hover:bg-white/10"
                     :class="collapsed ? 'justify-center md:px-0' : ''"
-                    :title="$t('auth.logout')"
-                    @click="logout"
+                    :title="$t('auth.profile_title')"
+                    :aria-current="isActive('/profile', true) ? 'page' : undefined"
+                    @click="sidebarOpen = false"
                 >
-                    <LogOut class="h-4 w-4 shrink-0" />
-                    <span :class="collapsed ? 'md:hidden' : ''">{{ $t("auth.logout") }}</span>
-                </button>
+                    <span
+                        class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#63bce6] text-[0.7rem] font-extrabold text-[#0b1521]"
+                        aria-hidden="true"
+                    >
+                        {{ userInitial }}
+                    </span>
+                    <span class="truncate" :class="collapsed ? 'md:hidden' : ''">
+                        {{ user.name }}
+                    </span>
+                </a>
             </div>
         </aside>
 
@@ -980,16 +984,16 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                                 }}
                             </span>
                         </button>
-                        <button
+                        <a
                             v-if="user"
-                            type="button"
-                            class="hidden h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--solid)] text-xs font-bold text-white sm:grid"
-                            :title="user.name"
-                            :aria-label="user.name"
-                            @click="logout"
+                            href="/profile"
+                            class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--solid)] text-xs font-bold text-white"
+                            :title="$t('auth.profile_title')"
+                            :aria-label="$t('auth.profile_title')"
+                            :aria-current="isActive('/profile', true) ? 'page' : undefined"
                         >
                             {{ userInitial }}
-                        </button>
+                        </a>
                     </div>
                 </div>
             </header>

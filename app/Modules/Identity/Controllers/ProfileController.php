@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Identity\Actions\ChangePasswordAction;
 use App\Modules\Identity\Actions\UpdateProfileAction;
+use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Requests\ChangePasswordRequest;
 use App\Modules\Identity\Requests\UpdateProfileRequest;
@@ -22,8 +23,30 @@ final class ProfileController extends Controller
 {
     public function edit(): Response
     {
+        $user = $this->user();
+
+        $memberships = BusinessMember::query()
+            ->where('user_id', $user->getKey())
+            ->with(['business:id,name', 'roles:id,name'])
+            ->get()
+            ->map(fn (BusinessMember $member): array => [
+                'business' => $member->business?->name,
+                'status' => (string) $member->status,
+                'roles' => $member->roles->pluck('name')->all(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Profile/Edit', [
-            'user' => $this->user()->only(['id', 'name', 'email']),
+            'user' => [
+                'id' => $user->getKey(),
+                'name' => $user->name,
+                'email' => $user->email,
+                'created_at' => $user->created_at?->toIso8601String(),
+                'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                'two_factor_enabled' => $user->hasTwoFactorEnabled(),
+            ],
+            'memberships' => $memberships,
         ]);
     }
 

@@ -57,4 +57,18 @@ return [
     'security' => 'Security',
     'two_factor_link' => 'Two-factor authentication',
     'sessions_link' => 'Sessions and devices',
+    'account_details' => 'Account details',
+    'member_since' => 'Member since',
+    'email_verified' => 'Email confirmed',
+    'email_not_verified' => 'Email not confirmed',
+    'two_factor_status' => 'Two-factor authentication',
+    'enabled' => 'Enabled',
+    'disabled' => 'Off',
+    'my_businesses' => 'Businesses on your account',
+    'no_businesses' => 'No business is linked to your account yet.',
+    'roles' => 'Roles',
+    'logout' => 'Sign out',
+    'logout_hint' => 'This signs you out of this device. You can sign in again any time.',
+    'profile_title' => 'Profile',
+
 ];

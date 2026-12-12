@@ -57,4 +57,18 @@ return [
     'security' => 'الأمان',
     'two_factor_link' => 'التحقق بخطوتين',
     'sessions_link' => 'الجلسات والأجهزة',
+    'account_details' => 'بيانات الحساب',
+    'member_since' => 'عضو منذ',
+    'email_verified' => 'البريد مؤكد',
+    'email_not_verified' => 'البريد غير مؤكد',
+    'two_factor_status' => 'التحقق بخطوتين',
+    'enabled' => 'مفعّل',
+    'disabled' => 'غير مفعّل',
+    'my_businesses' => 'الأنشطة المرتبطة بحسابك',
+    'no_businesses' => 'مفيش نشاط مرتبط بحسابك لحد الآن.',
+    'roles' => 'الأدوار',
+    'logout' => 'تسجيل الخروج',
+    'logout_hint' => 'هيتم تسجيل خروجك من الجهاز ده، وتقدر تدخل تاني في أي وقت.',
+    'profile_title' => 'الملف الشخصي',
+
 ];

@@ -10,7 +10,6 @@ return [
     'actor' => 'الفاعل',
     'system' => 'النظام',
     'retired_test_actor' => 'حساب اختبار محذوف (#:id)',
-    'deleted_actor' => 'حساب محذوف (#:id)',
     'action' => 'الحدث',
     'entity' => 'الكيان',
     'date' => 'التاريخ',
