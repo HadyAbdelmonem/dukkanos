@@ -890,12 +890,16 @@ async function onLineSearchEnter(line: LineInput): Promise<void> {
     }
     const results = await fetchProductSearch(line);
     const exact = results.find((product) => product.barcode !== null && product.barcode === query);
-    if (exact !== undefined) {
-        selectLineProduct(line, exact);
+    const target = exact ?? (results.length === 1 ? results[0] : undefined);
+    if (target === undefined) {
         return;
     }
-    if (results.length === 1 && results[0] !== undefined) {
-        selectLineProduct(line, results[0]);
+    selectLineProduct(line, target);
+    // One Enter is all the row asks for: when the query names one product,
+    // the line goes straight into the table instead of stopping at the pick.
+    if (line.unit_id !== null) {
+        await nextTick();
+        commitEntry();
     }
 }
 
