@@ -48,7 +48,8 @@ final class PayrollCalculator
         $sum = function (string $type) use ($employee, $from, $to): float {
             return round((float) $employee->transactions()
                 ->where('type', $type)
-                ->whereBetween('transaction_date', [$from->toDateString(), $to->toDateString()])
+                ->where('transaction_date', '>=', $from->toDateString())
+                ->where('transaction_date', '<', $to->addDay()->toDateString())
                 ->sum('amount'), 2);
         };
 
@@ -75,7 +76,8 @@ final class PayrollCalculator
         $attendedDays = (float) AttendanceRecord::query()
             ->where('employee_id', $employee->getKey())
             ->where('status', AttendanceRecord::STATUS_PRESENT)
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $to->addDay()->toDateString())
             ->count();
         $allowanceDays = $allowanceMonthly > 0 && $daysInMonth > 0
             ? round($allowanceMonthly * $attendedDays / $daysInMonth)

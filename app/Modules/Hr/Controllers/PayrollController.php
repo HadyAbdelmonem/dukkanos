@@ -144,7 +144,8 @@ final class PayrollController extends Controller
         $attendanceAbsences = AttendanceRecord::query()
             ->where('business_id', $business->getKey())
             ->where('status', AttendanceRecord::STATUS_ABSENT)
-            ->whereBetween('date', [$monthStart->toDateString(), $monthStart->endOfMonth()->toDateString()])
+            ->where('date', '>=', $monthStart->toDateString())
+            ->where('date', '<', $monthStart->addMonth()->toDateString())
             ->selectRaw('employee_id, count(*) as total')
             ->groupBy('employee_id')
             ->pluck('total', 'employee_id');

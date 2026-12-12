@@ -52,7 +52,8 @@ final class AttendanceController extends Controller
 
         $records = AttendanceRecord::query()
             ->where('business_id', $business->getKey())
-            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->where('date', '>=', $monthStart->toDateString())
+            ->where('date', '<', $monthEnd->addDay()->toDateString())
             ->get();
 
         $todayRows = $records->filter(fn (AttendanceRecord $row): bool => $row->date->toDateString() === $date->toDateString())
