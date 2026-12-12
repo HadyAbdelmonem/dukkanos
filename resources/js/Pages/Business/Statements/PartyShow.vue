@@ -164,7 +164,7 @@ function applyPeriod(): void {
                             <td class="px-4 py-2">{{ line.date }}</td>
                             <td class="px-4 py-2">
                                 {{ line.number ?? $t(`statements.${line.type}`) }}
-                                <span v-if="line.number && ['document_cancelled', 'refund'].includes(line.type)" class="block text-xs text-slate-600">
+                                <span v-if="line.number && ['document_cancelled', 'refund', 'sales_return'].includes(line.type)" class="block text-xs text-slate-600">
                                     {{ $t(`statements.${line.type}`) }}
                                 </span>
                             </td>

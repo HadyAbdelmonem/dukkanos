@@ -20,6 +20,7 @@ return [
     'all_rules' => 'All rules',
     'all_statuses' => 'All statuses',
     'evaluate' => 'Check now',
+    'evaluating' => 'Checking alerts…',
     'evaluate_done' => 'Checked: :created new, :resolved resolved.',
     'no_alerts' => 'No matching alerts.',
     'unavailable' => 'Unavailable',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
+import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -180,8 +181,8 @@ function anonymize(): void {
                     <span v-if="customer.email">{{ customer.email }}</span>
                 </p>
                 <p class="text-sm font-semibold text-slate-900">
-                    {{ $t("parties.current_balance") }}: {{ balance }} ·
-                    {{ $t("parties.overdue_amount") }}: {{ overdue }}
+                    {{ $t("parties.current_balance") }}: {{ money(balance, null) }} ·
+                    {{ $t("parties.overdue_amount") }}: {{ money(overdue, null) }}
                 </p>
                 <p v-if="customer.tax_id" class="text-sm text-slate-600">
                     {{ $t("parties.customer_tax_id") }}: {{ customer.tax_id }}
@@ -193,13 +194,13 @@ function anonymize(): void {
                     {{ $t("parties.customer_price_list") }}: {{ customer.price_list_name }}
                 </p>
                 <p class="text-sm text-slate-600">
-                    {{ $t("parties.customer_credit_limit") }}: {{ customer.credit_limit }}
+                    {{ $t("parties.customer_credit_limit") }}: {{ money(customer.credit_limit, null) }}
                 </p>
                 <p class="text-sm text-slate-600">
                     {{ $t("parties.customer_payment_terms") }}: {{ customer.payment_terms_days }}
                 </p>
                 <p class="text-sm text-slate-600">
-                    {{ $t("parties.customer_opening_balance") }}: {{ customer.opening_balance }}
+                    {{ $t("parties.customer_opening_balance") }}: {{ money(customer.opening_balance, null) }}
                 </p>
                 <p v-if="customer.notes" class="text-sm text-slate-600">{{ customer.notes }}</p>
                 <p v-if="customer.tags" class="text-sm text-slate-600">
@@ -223,14 +224,14 @@ function anonymize(): void {
             >
                 <h2 class="text-base font-semibold">{{ $t("statements.aging") }}</h2>
                 <p class="text-sm text-slate-600">
-                    {{ $t("statements.bucket_current") }}: {{ aging.buckets.current }} ·
-                    {{ $t("statements.bucket_days_1_30") }}: {{ aging.buckets.days_1_30 }} ·
-                    {{ $t("statements.bucket_days_31_60") }}: {{ aging.buckets.days_31_60 }} ·
-                    {{ $t("statements.bucket_days_61_90") }}: {{ aging.buckets.days_61_90 }} ·
-                    {{ $t("statements.bucket_days_90_plus") }}: {{ aging.buckets.days_90_plus }}
+                    {{ $t("statements.bucket_current") }}: {{ money(aging.buckets.current, null) }} ·
+                    {{ $t("statements.bucket_days_1_30") }}: {{ money(aging.buckets.days_1_30, null) }} ·
+                    {{ $t("statements.bucket_days_31_60") }}: {{ money(aging.buckets.days_31_60, null) }} ·
+                    {{ $t("statements.bucket_days_61_90") }}: {{ money(aging.buckets.days_61_90, null) }} ·
+                    {{ $t("statements.bucket_days_90_plus") }}: {{ money(aging.buckets.days_90_plus, null) }}
                 </p>
                 <p class="text-sm font-semibold">
-                    {{ $t("statements.total_outstanding") }}: {{ aging.total_outstanding }}
+                    {{ $t("statements.total_outstanding") }}: {{ money(aging.total_outstanding, null) }}
                 </p>
                 <Link
                     :href="`/businesses/${business.id}/parties/customer/aging`"

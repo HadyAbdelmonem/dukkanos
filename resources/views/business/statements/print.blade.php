@@ -36,7 +36,7 @@
                         <td>{{ $line['date'] }}</td>
                         <td>
                             {{ $line['number'] ?? __('statements.' . $line['type']) }}
-                            @if ($line['number'] && in_array($line['type'], ['document_cancelled', 'refund'], true))
+                            @if ($line['number'] && in_array($line['type'], ['document_cancelled', 'refund', 'sales_return'], true))
                                 <br>{{ __('statements.' . $line['type']) }}
                             @endif
                         </td>

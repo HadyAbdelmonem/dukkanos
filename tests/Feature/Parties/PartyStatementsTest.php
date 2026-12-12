@@ -235,3 +235,77 @@ it('renders the statement and aging pages', function (): void {
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Business/Statements/Aging'));
 });
+
+it('itemizes customer sales returns and cancellation at actual dates without changing the owed balance', function (int $attempt, string $scenario) {
+    [$business, $owner] = statementsBusiness();
+    $customer = statementsCustomer($business, $owner, '0');
+    $invoice = \App\Modules\Sales\Models\SalesInvoice::factory()->create([
+        'business_id' => $business->id, 'customer_id' => $customer,
+        'document_number' => 'INV-QA', 'total_amount' => '34.2000', 'currency' => 'EGP',
+        'status' => $scenario === 'returned' || $scenario === 'refunded' ? 'posted' : 'cancelled',
+        'posted_at' => '2026-10-04 16:00:00',
+        'cancelled_at' => $scenario === 'returned' || $scenario === 'refunded' ? null : '2026-11-11 09:00:00',
+    ]);
+    $entry = static fn (string $type, int $id, string $at) => \App\Modules\Accounting\Models\JournalEntry::query()->forceCreate([
+        'business_id' => $business->id,
+        'source_type' => $type, 'source_id' => $id, 'document_number' => 'GL-QA',
+        'currency' => 'EGP', 'exchange_rate' => '1', 'status' => 'posted', 'created_by' => $owner->id,
+        'period_id' => \App\Modules\Accounting\Models\AccountingPeriod::query()->where('business_id', $business->id)->firstOrFail()->id,
+        'payload_hash' => str_repeat('a', 64), 'created_at' => $at, 'updated_at' => $at,
+    ]);
+    if (in_array($scenario, ['returned', 'refunded', 'partial-then-cancelled'], true)) {
+        $warehouse = \App\Modules\Inventory\Models\Warehouse::factory()->create(['business_id' => $business->id]);
+        $return = \App\Modules\Sales\Models\SalesReturn::factory()->create([
+            'business_id' => $business->id, 'customer_id' => $customer, 'sales_invoice_id' => $invoice->id,
+            'warehouse_id' => $warehouse->id, 'total_amount' => '17.1000', 'status' => 'posted',
+            'document_number' => 'SRT-QA', 'created_at' => '2026-10-30 08:00:00',
+        ]);
+        $entry('sales_return', $return->id, '2026-11-10 12:00:00');
+    }
+    if (in_array($scenario, ['paid-cancelled', 'refunded'], true)) {
+        CarbonImmutable::setTestNow('2026-10-05 13:00:00');
+        try {
+            statementsReceipt($business, $owner, $customer, '34.2000');
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+    if ($scenario === 'refunded') {
+        \App\Modules\Payments\Models\Payment::query()->forceCreate([
+            'business_id' => $business->id, 'party_type' => 'customer', 'party_id' => $customer,
+            'payment_type' => 'payment', 'status' => 'posted', 'document_number' => 'REF-QA',
+            'idempotency_key' => 'statement-refund-fixture', 'request_hash' => str_repeat('b', 64),
+            'currency' => 'EGP', 'total_amount' => '17.1000', 'created_by' => $owner->id,
+            'created_at' => '2026-11-10 14:00:00', 'updated_at' => '2026-11-10 14:00:00',
+        ]);
+    }
+    $service = app(PartyStatementService::class);
+    $build = static fn (string $from, string $to) => $service->forParty($business, 'customer', $customer, CarbonImmutable::parse($from), CarbonImmutable::parse($to));
+    $whole = $build('2026-10-01', '2026-11-30');
+    $nov = $build('2026-11-01', '2026-11-30');
+    [$expectedOpening, $expectedClosing, $types] = match ($scenario) {
+        'returned' => ['34.2000', '17.1000', ['sales_return']],
+        'refunded' => ['0.0000', '0.0000', ['sales_return', 'refund']],
+        'paid-cancelled' => ['0.0000', '-34.2000', ['document_cancelled']],
+        'unpaid-cancelled' => ['34.2000', '0.0000', ['document_cancelled']],
+        'partial-then-cancelled' => ['34.2000', '0.0000', ['sales_return', 'document_cancelled']],
+    };
+    expect($whole['lines'][1]['date'])->toBe('2026-10-04')
+        ->and($whole['lines'][1]['debit'])->toBe('34.2000')
+        ->and($whole['closing_balance'])->toBe($expectedClosing)
+        ->and($nov['opening_balance'])->toBe($expectedOpening)
+        ->and($nov['closing_balance'])->toBe($expectedClosing)
+        ->and($nov['currency_balances'][0]['closing'])->toBe($expectedClosing)
+        ->and(array_slice(array_column($nov['lines'], 'type'), 1))->toBe($types);
+    if ($types[0] === 'sales_return') {
+        expect($nov['lines'][1]['number'])->toBe('SRT-QA')
+            ->and($nov['lines'][1]['date'])->toBe('2026-11-10')
+            ->and($nov['lines'][1]['credit'])->toBe('17.1000');
+    }
+})->with(function () {
+    foreach (['returned', 'refunded', 'unpaid-cancelled', 'paid-cancelled', 'partial-then-cancelled'] as $scenario) {
+        foreach (range(1, 5) as $attempt) {
+            yield [$attempt, $scenario];
+        }
+    }
+});

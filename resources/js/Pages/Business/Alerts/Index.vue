@@ -44,6 +44,7 @@ const props = defineProps<{
     alerts: AlertItem[];
     groups: AlertGroup[] | null;
     unreadCount: number;
+    canEvaluate: boolean;
     rules: RuleDefinition[];
     pagination: { current_page: number; last_page: number; total: number; per_page: number };
     filters: {
@@ -126,6 +127,9 @@ async function markAllRead(): Promise<void> {
 }
 
 async function evaluateNow(): Promise<void> {
+    if (evaluating.value || !props.canEvaluate) {
+        return;
+    }
     evaluating.value = true;
     evaluateMessage.value = null;
     evaluateError.value = null;
@@ -175,12 +179,13 @@ async function evaluateNow(): Promise<void> {
                         {{ unreadCount }} {{ $t("alerts.unread") }}
                     </span>
                     <button
+                        v-if="canEvaluate"
                         type="button"
                         class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                         :disabled="evaluating"
                         @click="evaluateNow"
                     >
-                        {{ $t("alerts.evaluate") }}
+                        {{ $t(evaluating ? "alerts.evaluating" : "alerts.evaluate") }}
                     </button>
                     <Link
                         :href="`/businesses/${business.id}/alerts/rules`"
@@ -191,10 +196,21 @@ async function evaluateNow(): Promise<void> {
                 </div>
             </div>
 
-            <p v-if="evaluateMessage !== null" class="text-sm text-slate-600">
-                {{ evaluateMessage }}
+            <div role="status" aria-live="polite">
+                <p
+                    v-if="evaluating || evaluateMessage !== null"
+                    class="rounded-lg bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900"
+                >
+                    {{ evaluating ? $t("alerts.evaluating") : evaluateMessage }}
+                </p>
+            </div>
+            <p
+                v-if="evaluateError !== null"
+                role="alert"
+                class="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+            >
+                {{ evaluateError }}
             </p>
-            <p v-if="evaluateError !== null" class="text-sm text-red-600">{{ evaluateError }}</p>
             <p v-if="readError !== null" class="text-sm text-red-600">{{ readError }}</p>
 
             <form

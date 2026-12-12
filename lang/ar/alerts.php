@@ -20,6 +20,7 @@ return [
     'all_rules' => 'كل القواعد',
     'all_statuses' => 'كل الحالات',
     'evaluate' => 'فحص دلوقتي',
+    'evaluating' => 'جاري فحص التنبيهات…',
     'evaluate_done' => 'اتفحص: :created جديد، :resolved اتحل.',
     'no_alerts' => 'مفيش تنبيهات مطابقة.',
     'unavailable' => 'غير متاح',

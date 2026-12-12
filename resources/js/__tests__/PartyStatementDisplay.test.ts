@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import Statement from "../Pages/Business/Statements/PartyShow.vue";
 
 it.each([1, 2, 3, 4, 5])(
-    "identifies cancellation and refund lines, and displays cents (%i)",
+    "identifies cancellation, return, and refund lines, and displays cents (%i)",
     () => {
         const common = {
             date: "2026-12-12",
@@ -31,6 +31,7 @@ it.each([1, 2, 3, 4, 5])(
                     closing_balance: "-17.1000",
                     lines: [
                         { ...common, type: "document_cancelled", number: "INV-1" },
+                        { ...common, type: "sales_return", number: "SRT-1" },
                         {
                             ...common,
                             type: "refund",
@@ -44,6 +45,7 @@ it.each([1, 2, 3, 4, 5])(
             },
         });
         expect(page.get("tbody tr:first-child").text()).toContain("statements.document_cancelled");
+        expect(page.get("tbody tr:nth-child(2)").text()).toContain("statements.sales_return");
         expect(page.get("tbody tr:last-child").text()).toContain("statements.refund");
         expect(page.get("tbody").text()).toContain("17.10");
         expect(page.text()).not.toContain("17.1000");

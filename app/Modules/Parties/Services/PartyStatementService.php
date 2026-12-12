@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Parties\Services;
 
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Models\Business;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesReturn;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
+use Illuminate\Support\Collection;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
@@ -36,215 +38,110 @@ final class PartyStatementService
     {
         $party = $this->partyFor($business, $partyType, $partyId);
 
-        $lines = [];
-        $running = BigDecimal::of($party->opening_balance);
-
-        // F14.2: the per-currency closings — the truth for a party
-        // with documents in more than one currency. The legacy
-        // single running balance below is unchanged.
         $baseCurrency = $business->base_currency;
+        $fromDate = $from->toDateString();
+        $toDate = $to->toDateString();
+        $running = BigDecimal::of($party->opening_balance);
         $currencyTotals = [];
-
-        $currencyTotals[$baseCurrency] = [
-            'currency' => $baseCurrency,
+        $entries = [];
+        $newCurrency = static fn (BigDecimal $closing): array => [
             'charges' => BigDecimal::zero(),
             'payments' => BigDecimal::zero(),
-            'closing' => BigDecimal::of($party->opening_balance),
+            'closing' => $closing,
         ];
+        $currencyTotals[$baseCurrency] = $newCurrency($running);
 
-        // The opening balance is the first line, dated at creation.
-        $lines[] = $this->line(
-            $party->created_at->toDateString(),
-            'opening_balance',
-            null,
-            $partyType === 'customer' ? $party->opening_balance : '0.0000',
-            $partyType === 'supplier' ? $party->opening_balance : '0.0000',
-            $baseCurrency,
-            $running,
-        );
+        $add = static function (string $at, string $type, ?string $number, string $amount, string $currency, bool $increases, bool $debit) use (&$entries): void {
+            $entries[] = compact('at', 'type', 'number', 'amount', 'currency', 'increases', 'debit');
+        };
 
-        // Charges: the registry documents for this party.
+        // Sales statements display the actual documents, not the allocatable
+        // totals (which have already netted returns and invoice offsets).
+        $sales = collect();
+        if ($partyType === 'customer') {
+            $sales = SalesInvoice::query()
+                ->where('business_id', $business->getKey())
+                ->where('customer_id', $partyId)
+                ->whereIn('status', [SalesInvoice::STATUS_POSTED, SalesInvoice::STATUS_CANCELLED])
+                ->whereNotNull('posted_at')
+                ->where('posted_at', '<=', $to->endOfDay())
+                ->orderBy('posted_at')->orderBy('id')->get()->keyBy('id');
+        }
+
         foreach (AllocatableDocumentRegistry::listForParty($business, $partyType, $partyId) as $document) {
-            $issued = CarbonImmutable::parse($document['issued_at']);
-
-            // The range is calendar dates (callers pass dates,
-            // e.g. ?to=2026-12-02). Comparing timestamps would
-            // drop every document issued after midnight on the
-            // `to` day — found by F12.3's statement test.
-            if ($issued->toDateString() < $from->toDateString() || $issued->toDateString() > $to->toDateString()) {
+            if ($partyType === 'customer' && $document['type'] === 'sales_invoice' && $sales->has($document['id'])) {
                 continue;
             }
 
-            $amount = BigDecimal::of($document['total']);
-            // A charge increases what is owed: for a customer it is
-            // a debit (they owe us more); for a supplier it is a
-            // credit (we owe them more).
-            $running = $running->plus($amount);
-
-            $currency = $document['currency'];
-            $currencyTotals[$currency] ??= [
-                'currency' => $currency,
-                'charges' => BigDecimal::zero(),
-                'payments' => BigDecimal::zero(),
-                'closing' => BigDecimal::zero(),
-            ];
-            $currencyTotals[$currency]['charges'] = $currencyTotals[$currency]['charges']->plus($amount);
-            $currencyTotals[$currency]['closing'] = $currencyTotals[$currency]['closing']->plus($amount);
-
-            $lines[] = $this->line(
-                $issued->toDateString(),
-                'document',
-                $document['document_number'],
-                $partyType === 'customer' ? (string) $amount->toScale(4) : '0.0000',
-                $partyType === 'supplier' ? (string) $amount->toScale(4) : '0.0000',
-                $currency,
-                $running,
-            );
+            $add(CarbonImmutable::parse($document['issued_at'])->toDateTimeString(), 'document', $document['document_number'], $document['total'], $document['currency'], true, $partyType === 'customer');
         }
 
-        // A cancelled invoice leaves the charge list the moment it is
-        // cancelled (it is no longer owed, and it must not be allocatable),
-        // but the statement still has to tell the whole story: a customer who
-        // paid and then had the sale cancelled saw a credit with nothing to
-        // explain it, and the lines never added up. The pair below puts the
-        // invoice and its cancellation back — it nets to zero for an unpaid
-        // invoice, and leaves the payment credit visible for a paid one.
         if ($partyType === 'customer') {
-            $cancelledInvoices = SalesInvoice::query()
-                ->where('business_id', $business->getKey())
-                ->where('customer_id', $partyId)
-                ->where('status', SalesInvoice::STATUS_CANCELLED)
-                ->get();
+            $returns = $this->postedSalesReturns($business, $partyId, $to);
+            foreach ($sales as $invoice) {
+                $add($invoice->posted_at->toDateTimeString(), 'document', $invoice->document_number, $invoice->total_amount, $invoice->currency, true, true);
 
-            foreach ($cancelledInvoices as $cancelled) {
-                $cancelledAt = $cancelled->cancelled_at ?? $cancelled->posted_at ?? $cancelled->created_at;
-                $date = $cancelledAt?->toDateString();
-
-                if ($date === null || $date < $from->toDateString() || $date > $to->toDateString()) {
-                    continue;
+                if ($invoice->status === SalesInvoice::STATUS_CANCELLED && $invoice->cancelled_at !== null) {
+                    // The action reversed only the part the linked returns had
+                    // not returned yet. Offsets merely allocate a credit to a
+                    // different invoice and never change the customer total.
+                    $remaining = BigDecimal::of($invoice->total_amount);
+                    foreach ($returns->where('sales_invoice_id', $invoice->id) as $return) {
+                        if ($return->posted_at->lessThanOrEqualTo($invoice->cancelled_at)) {
+                            $remaining = $remaining->minus($return->total_amount);
+                        }
+                    }
+                    if ($remaining->isPositive()) {
+                        $add($invoice->cancelled_at->toDateTimeString(), 'document_cancelled', $invoice->document_number, (string) $remaining, $invoice->currency, false, false);
+                    }
                 }
-
-                $amount = BigDecimal::of($cancelled->totalNetOfReturns())
-                    ->toScale(4, RoundingMode::HalfUp);
-
-                if ($amount->isZero()) {
-                    continue;
-                }
-
-                $currency = $cancelled->currency;
-                $currencyTotals[$currency] ??= [
-                    'currency' => $currency,
-                    'charges' => BigDecimal::zero(),
-                    'payments' => BigDecimal::zero(),
-                    'closing' => BigDecimal::zero(),
-                ];
-                // The pair cancels itself: the invoice counts as a charge and
-                // its cancellation as the matching payment, so the per-currency
-                // closing is unchanged.
-                $currencyTotals[$currency]['charges'] = $currencyTotals[$currency]['charges']->plus($amount);
-                $currencyTotals[$currency]['payments'] = $currencyTotals[$currency]['payments']->plus($amount);
-
-                $lines[] = $this->line(
-                    $date,
-                    'document',
-                    $cancelled->document_number,
-                    (string) $amount,
-                    '0.0000',
-                    $currency,
-                    $running,
-                );
-                $lines[] = $this->line(
-                    $date,
-                    'document_cancelled',
-                    $cancelled->document_number,
-                    '0.0000',
-                    (string) $amount,
-                    $currency,
-                    $running,
-                );
+            }
+            foreach ($returns as $return) {
+                $add($return->posted_at->toDateTimeString(), 'sales_return', $return->document_number, $return->total_amount, $return->currency, false, false);
             }
         }
 
-        // Payments: receipts credit a customer, payments debit a
-        // supplier. Only posted payments count.
         $payments = Payment::query()
             ->where('business_id', $business->getKey())
             ->where('party_type', $partyType)
             ->where('party_id', $partyId)
             ->where('status', Payment::STATUS_POSTED)
-            ->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get();
-
+            ->where('created_at', '<=', $to->endOfDay())
+            ->orderBy('created_at')->orderBy('id')->get();
         foreach ($payments as $payment) {
-            $amount = BigDecimal::of($payment->total_amount);
-
-            // A receipt from a customer and a payment to a supplier both
-            // decrease what is owed. A refund paid OUT to a customer (the money
-            // he gets back on a return) does the opposite: it clears part of the
-            // credit he is holding, so it moves the balance up, not down.
-            $outboundToCustomer = $partyType === 'customer'
-                && $payment->payment_type !== Payment::TYPE_RECEIPT;
-
-            $running = $outboundToCustomer ? $running->plus($amount) : $running->minus($amount);
-
-            $currency = $payment->currency;
-            $currencyTotals[$currency] ??= [
-                'currency' => $currency,
-                'charges' => BigDecimal::zero(),
-                'payments' => BigDecimal::zero(),
-                'closing' => BigDecimal::zero(),
-            ];
-            $currencyTotals[$currency]['payments'] = $currencyTotals[$currency]['payments']->plus($amount);
-            $currencyTotals[$currency]['closing'] = $outboundToCustomer
-                ? $currencyTotals[$currency]['closing']->plus($amount)
-                : $currencyTotals[$currency]['closing']->minus($amount);
-
-            if ($payment->payment_type === Payment::TYPE_RECEIPT) {
-                $debit = '0.0000';
-                $credit = (string) $amount->toScale(4);
-            } else {
-                $debit = (string) $amount->toScale(4);
-                $credit = '0.0000';
-            }
-
-            $lines[] = $this->line(
-                $payment->created_at->toDateString(),
-                $outboundToCustomer ? 'refund' : 'payment',
-                $payment->document_number,
-                $debit,
-                $credit,
-                $currency,
-                $running,
-            );
+            $outboundToCustomer = $partyType === 'customer' && $payment->payment_type !== Payment::TYPE_RECEIPT;
+            $add($payment->created_at->toDateTimeString(), $outboundToCustomer ? 'refund' : 'payment', $payment->document_number, $payment->total_amount, $payment->currency, $outboundToCustomer, $payment->payment_type !== Payment::TYPE_RECEIPT);
         }
 
-        // The lines are already in date order within each source;
-        // sort the whole set by date, keeping the opening line first.
-        $opening = array_shift($lines);
-        usort($lines, fn (array $a, array $b) => strcmp($a['date'], $b['date']));
-        array_unshift($lines, $opening);
-
-        // Recompute the running balance in the final order. The
-        // balance is always "what is owed": a charge increases it
-        // and a payment decreases it, whichever side of the
-        // debit/credit columns the charge sits on — so the
-        // recompute uses the line TYPE, not the columns: a
-        // document adds, a payment subtracts.
-        $running = BigDecimal::of($party->opening_balance);
-
-        foreach ($lines as $index => $line) {
-            if ($index === 0) {
+        usort($entries, static fn (array $a, array $b): int => strcmp($a['at'], $b['at']));
+        $lines = [];
+        $opening = $running;
+        foreach ($entries as $entry) {
+            $date = substr($entry['at'], 0, 10);
+            if ($date > $toDate) {
+                break;
+            }
+            $amount = BigDecimal::of($entry['amount']);
+            $currency = $entry['currency'];
+            $currencyTotals[$currency] ??= $newCurrency(BigDecimal::zero());
+            $delta = $entry['increases'] ? $amount : $amount->negated();
+            $running = $running->plus($delta);
+            $currencyTotals[$currency]['closing'] = $currencyTotals[$currency]['closing']->plus($delta);
+            if ($date < $fromDate) {
+                $opening = $running;
                 continue;
             }
-
-            $adds = $line['type'] === 'document' || $line['type'] === 'refund';
-            $running = $adds
-                ? $running->plus(BigDecimal::of($line['debit'])->plus(BigDecimal::of($line['credit'])))
-                : $running->minus(BigDecimal::of($line['debit'])->plus(BigDecimal::of($line['credit'])));
-            $lines[$index]['running_balance'] = (string) $running->toScale(4);
+            $bucket = $entry['increases'] ? 'charges' : 'payments';
+            $currencyTotals[$currency][$bucket] = $currencyTotals[$currency][$bucket]->plus($amount);
+            $value = (string) $amount->toScale(4);
+            $lines[] = $this->line($date, $entry['type'], $entry['number'], $entry['debit'] ? $value : '0.0000', $entry['debit'] ? '0.0000' : $value, $currency, $running);
         }
+        $openingDate = $party->created_at->toDateString();
+        if ($openingDate < $fromDate || $openingDate > $toDate) {
+            $openingDate = $fromDate;
+        }
+        $openingValue = (string) $opening->toScale(4);
+        array_unshift($lines, $this->line($openingDate, 'opening_balance', null, $partyType === 'customer' ? $openingValue : '0.0000', $partyType === 'supplier' ? $openingValue : '0.0000', $baseCurrency, $opening));
 
         return [
             'party' => [
@@ -252,19 +149,34 @@ final class PartyStatementService
                 'code' => $party->code,
                 'opening_balance' => $party->opening_balance,
             ],
-            'opening_balance' => $party->opening_balance,
+            'opening_balance' => $openingValue,
             'lines' => $lines,
             'closing_balance' => (string) $running->toScale(4),
-            'currency_balances' => array_values(array_map(
-                fn (array $row): array => [
-                    'currency' => $row['currency'],
-                    'charges' => (string) $row['charges']->toScale(4),
-                    'payments' => (string) $row['payments']->toScale(4),
-                    'closing' => (string) $row['closing']->toScale(4),
-                ],
-                $currencyTotals,
-            )),
+            'currency_balances' => collect($currencyTotals)->map(fn (array $row, string $currency): array => [
+                'currency' => $currency,
+                'charges' => (string) $row['charges']->toScale(4),
+                'payments' => (string) $row['payments']->toScale(4),
+                'closing' => (string) $row['closing']->toScale(4),
+            ])->values()->all(),
         ];
+    }
+
+    private function postedSalesReturns(Business $business, int $customer, CarbonImmutable $to): Collection
+    {
+        return SalesReturn::query()
+            ->join('journal_entries', function ($join): void {
+                $join->on('journal_entries.source_id', '=', 'sales_returns.id')
+                    ->on('journal_entries.business_id', '=', 'sales_returns.business_id')
+                    ->where('journal_entries.source_type', 'sales_return');
+            })
+            ->where('sales_returns.business_id', $business->getKey())
+            ->where('sales_returns.customer_id', $customer)
+            ->where('sales_returns.status', SalesReturn::STATUS_POSTED)
+            ->where('journal_entries.status', JournalEntry::STATUS_POSTED)
+            ->where('journal_entries.created_at', '<=', $to->endOfDay())
+            ->orderBy('journal_entries.created_at')->orderBy('sales_returns.id')
+            ->withCasts(['posted_at' => 'datetime'])
+            ->get(['sales_returns.*', 'journal_entries.created_at as posted_at', 'journal_entries.currency']);
     }
 
     private function partyFor(Business $business, string $partyType, int $partyId): Customer|Supplier

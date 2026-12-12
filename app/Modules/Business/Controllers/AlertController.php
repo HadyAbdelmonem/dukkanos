@@ -99,6 +99,7 @@ final class AlertController extends Controller
             'alerts' => $visible,
             'groups' => $grouped,
             'unreadCount' => $this->unreadCount($businessModel),
+            'canEvaluate' => $this->permissions->userCan($this->user(), $businessModel, 'alerts.manage'),
             'rules' => AlertRuleRegistry::definitions(),
             'pagination' => [
                 'current_page' => $page->currentPage(),

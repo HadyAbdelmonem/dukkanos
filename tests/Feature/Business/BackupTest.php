@@ -458,3 +458,16 @@ it('the backups center renders and a manual backup runs from the UI', function (
     expect(BackupPoint::query()->where('business_id', $business->getKey())->where('status', BackupPoint::STATUS_SUCCEEDED)->exists())->toBeTrue()
         ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'backups.manual_run')->exists())->toBeTrue();
 });
+
+it('shows a nonnegative elapsed age since the newest successful backup', function (int $age) {
+    [$business, $owner] = bkpBusiness();
+    actingAs($owner);
+    $at = CarbonImmutable::now()->subMinutes($age);
+    BackupPoint::query()->create([
+        'business_id' => $business->id, 'intended_at' => $at,
+        'status' => BackupPoint::STATUS_SUCCEEDED, 'retention_class' => BackupPoint::RETENTION_HOURLY,
+    ]);
+    get("/businesses/{$business->id}/backups")->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Business/Backups/Index')
+            ->where('gapMinutes', $age)->where('latestAt', $at->toIso8601String()));
+})->with([0, 1, 15, 31, 59]);
