@@ -233,7 +233,8 @@ function destroy(): void {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="slip in payslips" :key="slip.id" class="border-line border-t">
+                        <template v-for="slip in payslips" :key="slip.id">
+                        <tr class="border-line border-t">
                             <td class="px-3 py-2">
                                 <a
                                     :href="`/businesses/${business.id}/hr/employees/${slip.employee_id}`"
@@ -263,29 +264,6 @@ function destroy(): void {
                                 </div>
                                 <div v-if="slip.attendance_absent_days > 0" class="text-ink-muted mt-1 text-xs">
                                     {{ $t("hr.attendance_absent_hint") }} {{ slip.attendance_absent_days }}
-                                </div>
-                                <div v-if="Number(slip.allowance_monthly) > 0" class="text-ink-muted mt-1 text-xs">
-                                    {{ $t("hr.allowance_days_label") }}: {{ Number(slip.allowance_monthly) }} ×
-                                    ({{ $t("hr.attended") }} {{ Number(slip.attended_days) }} ÷
-                                    {{ slip.days_in_month }}) = {{ Number(slip.allowance_days) }} ·
-                                    {{ $t("hr.day") }}: {{ money(slip.day_rate, "EGP", locale) }}
-                                    <span
-                                        v-if="Number(slip.allowance_adjustment) !== 0"
-                                        class="font-semibold"
-                                        :class="
-                                            Number(slip.allowance_adjustment) > 0
-                                                ? 'text-[var(--in)]'
-                                                : 'text-[var(--out)]'
-                                        "
-                                    >
-                                        ·
-                                        {{
-                                            Number(slip.allowance_adjustment) > 0
-                                                ? $t("hr.allowance_bonus")
-                                                : $t("hr.allowance_deduction")
-                                        }}
-                                        {{ money(Math.abs(Number(slip.allowance_adjustment)), "EGP", locale) }}
-                                    </span>
                                 </div>
                             </td>
                             <td class="px-3 py-2">
@@ -351,6 +329,41 @@ function destroy(): void {
                                 </div>
                             </td>
                         </tr>
+                        <tr v-if="Number(slip.allowance_monthly) > 0" class="border-line">
+                            <td colspan="12" class="text-ink-muted px-3 pb-2 text-start text-xs">
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span>
+                                        {{ $t("hr.allowance_days_label") }}:
+                                        {{ Number(slip.allowance_monthly) }} ×
+                                        ({{ $t("hr.attended") }} {{ Number(slip.attended_days) }} ÷
+                                        {{ slip.days_in_month }}) = {{ Number(slip.allowance_days) }}
+                                    </span>
+                                    <span>·</span>
+                                    <span>
+                                        {{ $t("hr.daily_wage") }}: {{ money(slip.day_rate, "EGP", locale) }}
+                                    </span>
+                                    <template v-if="Number(slip.allowance_adjustment) !== 0">
+                                        <span>·</span>
+                                        <span
+                                            class="font-semibold"
+                                            :class="
+                                                Number(slip.allowance_adjustment) > 0
+                                                    ? 'text-[var(--in)]'
+                                                    : 'text-[var(--out)]'
+                                            "
+                                        >
+                                            {{
+                                                Number(slip.allowance_adjustment) > 0
+                                                    ? $t("hr.allowance_bonus")
+                                                    : $t("hr.allowance_deduction")
+                                            }}:
+                                            {{ money(Math.abs(Number(slip.allowance_adjustment)), "EGP", locale) }}
+                                        </span>
+                                    </template>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
                     </tbody>
                 </table>
             </div>
