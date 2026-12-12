@@ -1361,7 +1361,7 @@ onUnmounted(() => {
                 </label>
                 <label class="flex items-center gap-2">
                     <input v-model="isTaxInclusive" type="checkbox" />
-                    {{ $t("sales.tax_inclusive") }}
+                    {{ $t("sales.tax_inclusive_option") }}
                 </label>
                 <SalesTotalsBlock
                     v-if="preview"

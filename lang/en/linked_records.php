@@ -28,6 +28,7 @@ return [
     'matched_movement' => 'Matched movement',
     'status_restricted' => 'Restricted',
     'status_missing' => 'Missing',
+    'status_sale_issue' => 'Sales issue',
     'status_posted' => 'Posted',
     'status_reversed' => 'Reversed',
     'status_completed' => 'Completed',

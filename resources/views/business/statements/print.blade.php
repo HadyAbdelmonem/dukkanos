@@ -34,7 +34,12 @@
                 @foreach ($statement['lines'] as $line)
                     <tr>
                         <td>{{ $line['date'] }}</td>
-                        <td>{{ $line['number'] ?? __('statements.' . $line['type']) }}</td>
+                        <td>
+                            {{ $line['number'] ?? __('statements.' . $line['type']) }}
+                            @if ($line['number'] && in_array($line['type'], ['document_cancelled', 'refund'], true))
+                                <br>{{ __('statements.' . $line['type']) }}
+                            @endif
+                        </td>
                         <td>@money($line['debit'])</td>
                         <td>@money($line['credit'])</td>
                         <td>@money($line['running_balance'])</td>

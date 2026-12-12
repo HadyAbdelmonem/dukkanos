@@ -17,6 +17,8 @@ return [
     'variance' => 'Variance',
     'opening_balance' => 'Opening balance',
     'document' => 'Document',
+    'document_cancelled' => 'Invoice cancellation',
+    'refund' => 'Cash refund',
     'payment' => 'Payment',
     'running_balance' => 'Running balance',
     'closing_balance' => 'Closing balance',

@@ -672,7 +672,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
         <!-- Mobile scrim behind the slide-over sidebar -->
         <div
             v-if="sidebarOpen"
-            class="fixed inset-0 z-30 bg-[var(--overlay)] md:hidden"
+            class="no-print fixed inset-0 z-30 bg-[var(--overlay)] md:hidden"
             aria-hidden="true"
             @click="sidebarOpen = false"
         />
@@ -944,10 +944,10 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <ConnectivityBanner />
+            <ConnectivityBanner class="no-print" />
             <div
                 v-if="sandboxBusiness"
-                class="border-b border-[var(--warn-line)] bg-[var(--warn-bg)] px-4 py-1.5 text-center text-xs font-semibold text-[var(--warn)]"
+                class="no-print border-b border-[var(--warn-line)] bg-[var(--warn-bg)] px-4 py-1.5 text-center text-xs font-semibold text-[var(--warn)]"
                 role="alert"
             >
                 {{ $t("onboarding.sandbox_banner") }}
@@ -1011,7 +1011,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                 </p>
             </footer>
 
-            <Toast />
+            <Toast class="no-print" />
         </div>
     </div>
 </template>

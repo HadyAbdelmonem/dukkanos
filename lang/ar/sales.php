@@ -95,6 +95,7 @@ return [
     'edit' => 'تعديل',
     'post' => 'ترحيل',
     'reference' => 'مرجع',
+    'tax_inclusive_option' => 'احتسب الأسعار شاملة الضريبة',
     'tax_inclusive' => 'الأسعار شاملة الضريبة',
     'document_number' => 'رقم الفاتورة',
     'status' => 'الحالة',

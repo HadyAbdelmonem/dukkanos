@@ -17,6 +17,8 @@ return [
     'variance' => 'الفرق',
     'opening_balance' => 'رصيد افتتاحي',
     'document' => 'مستند',
+    'document_cancelled' => 'إلغاء فاتورة',
+    'refund' => 'استرداد نقدي',
     'payment' => 'دفعة',
     'running_balance' => 'الرصيد الجاري',
     'closing_balance' => 'الرصيد الختامي',

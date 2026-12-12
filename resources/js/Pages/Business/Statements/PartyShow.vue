@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
+import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -163,12 +164,15 @@ function applyPeriod(): void {
                             <td class="px-4 py-2">{{ line.date }}</td>
                             <td class="px-4 py-2">
                                 {{ line.number ?? $t(`statements.${line.type}`) }}
+                                <span v-if="line.number && ['document_cancelled', 'refund'].includes(line.type)" class="block text-xs text-slate-600">
+                                    {{ $t(`statements.${line.type}`) }}
+                                </span>
                             </td>
                             <td class="px-4 py-2">{{ line.currency }}</td>
-                            <td class="px-4 py-2 text-end">{{ line.debit }}</td>
-                            <td class="px-4 py-2 text-end">{{ line.credit }}</td>
+                            <td class="px-4 py-2 text-end">{{ money(line.debit, null) }}</td>
+                            <td class="px-4 py-2 text-end">{{ money(line.credit, null) }}</td>
                             <td class="px-4 py-2 text-end font-semibold">
-                                {{ line.running_balance }}
+                                {{ money(line.running_balance, null) }}
                             </td>
                         </tr>
                     </tbody>
@@ -176,7 +180,7 @@ function applyPeriod(): void {
             </div>
 
             <p class="text-sm font-semibold">
-                {{ $t("statements.closing_balance") }}: {{ props.statement.closing_balance }}
+                {{ $t("statements.closing_balance") }}: {{ money(props.statement.closing_balance, null) }}
             </p>
 
             <div v-if="props.statement.currency_balances.length > 1" class="mt-4">
@@ -208,9 +212,9 @@ function applyPeriod(): void {
                                 class="border-t border-slate-200"
                             >
                                 <td class="px-4 py-2">{{ row.currency }}</td>
-                                <td class="px-4 py-2 text-end">{{ row.charges }}</td>
-                                <td class="px-4 py-2 text-end">{{ row.payments }}</td>
-                                <td class="px-4 py-2 text-end font-semibold">{{ row.closing }}</td>
+                                <td class="px-4 py-2 text-end">{{ money(row.charges, null) }}</td>
+                                <td class="px-4 py-2 text-end">{{ money(row.payments, null) }}</td>
+                                <td class="px-4 py-2 text-end font-semibold">{{ money(row.closing, null) }}</td>
                             </tr>
                         </tbody>
                     </table>

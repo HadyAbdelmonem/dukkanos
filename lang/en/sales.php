@@ -95,6 +95,7 @@ return [
     'edit' => 'Edit',
     'post' => 'Post',
     'reference' => 'Reference',
+    'tax_inclusive_option' => 'Treat prices as VAT-inclusive',
     'tax_inclusive' => 'Prices include VAT',
     'document_number' => 'Document number',
     'status' => 'Status',

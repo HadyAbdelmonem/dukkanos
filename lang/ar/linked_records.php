@@ -28,6 +28,7 @@ return [
     'matched_movement' => 'حركة مطابقة',
     'status_restricted' => 'مقيّد',
     'status_missing' => 'غير موجود',
+    'status_sale_issue' => 'صرف بيع',
     'status_posted' => 'مرحّل',
     'status_reversed' => 'معكوس',
     'status_completed' => 'مكتمل',
