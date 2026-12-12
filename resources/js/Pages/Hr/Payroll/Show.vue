@@ -104,7 +104,29 @@ function saveSlip(slip: PayslipRow): void {
     );
 }
 
+function hasUnsavedEdits(): boolean {
+    return props.payslips.some((slip) => {
+        const typed = entry.value[slip.id];
+
+        return (
+            Number(typed.absence_days) !== Number(slip.absence_days) ||
+            Number(typed.absence_deduction) !== Number(slip.absence_deduction) ||
+            Number(typed.insurance) !== Number(slip.insurance_employee) ||
+            Number(typed.tax) !== Number(slip.tax)
+        );
+    });
+}
+
 function refreshDraft(): void {
+    // The refresh works from what is saved. An edit that was typed but
+    // not saved with its row button would be ignored while still showing
+    // in the box, so stop and ask for the save first.
+    if (hasUnsavedEdits()) {
+        window.alert(trans("hr.payroll_refresh_unsaved"));
+
+        return;
+    }
+
     router.post(
         `/businesses/${props.business.id}/hr/payroll/${props.run.id}/refresh`,
         {},

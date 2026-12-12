@@ -100,6 +100,7 @@ return [
     'payroll_deleted' => 'تم حذف المسير.',
     'payroll_refresh' => 'تحديث المسودة',
     'payroll_refreshed' => 'اتحدّثت المسودة: :added قسيمة جديدة، و:updated قسيمة اتحدّثت.',
+    'payroll_refresh_unsaved' => 'فيه تعديلات لسه ما اتحفظتش. احفظ السطر الأول بزرار «حفظ السطر» وبعدين حدّث المسودة.',
     'payroll_locked' => 'المسير مغلق، مش هينفع يتعدل.',
     'payslip_updated' => 'تم تحديث القسيمة.',
     'confirm_delete_run' => 'حذف المسير؟ القسائم هتتمسح معاه.',

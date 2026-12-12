@@ -100,6 +100,7 @@ return [
     'payroll_deleted' => 'Run deleted.',
     'payroll_refresh' => 'Refresh draft',
     'payroll_refreshed' => 'Draft refreshed: :added new payslip(s), :updated updated.',
+    'payroll_refresh_unsaved' => 'Some edits are not saved yet. Save the row with its Save button first, then refresh the draft.',
     'payroll_locked' => 'This run is closed and cannot be edited.',
     'payslip_updated' => 'Payslip updated.',
     'confirm_delete_run' => 'Delete this run? Its payslips go with it.',
