@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { Link, router, useForm } from "@inertiajs/vue3";
 import { computed, onUnmounted, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -1336,7 +1337,7 @@ function confirmDeleteAlias(): void {
                     <p>
                         <span class="text-slate-500">{{ $t("purchasing.last_from_any") }}:</span>
                         <span class="font-medium">
-                            {{ supplier_prices.summary.last_from_any?.cost ?? "—" }}
+                            {{ money(supplier_prices.summary.last_from_any?.cost, null) }}
                         </span>
                         <span v-if="supplier_prices.summary.last_from_any !== null">
                             ({{ supplier_prices.summary.last_from_any.date }})
@@ -1345,13 +1346,13 @@ function confirmDeleteAlias(): void {
                     <p>
                         <span class="text-slate-500">{{ $t("purchasing.lowest_12m") }}:</span>
                         <span class="font-medium">
-                            {{ supplier_prices.summary.lowest_12m ?? "—" }}
+                            {{ money(supplier_prices.summary.lowest_12m, null) }}
                         </span>
                     </p>
                     <p>
                         <span class="text-slate-500">{{ $t("purchasing.average_cost") }}:</span>
                         <span class="font-medium">
-                            {{ supplier_prices.summary.average_cost ?? "—" }}
+                            {{ money(supplier_prices.summary.average_cost, null) }}
                         </span>
                     </p>
                 </div>
@@ -1404,7 +1405,7 @@ function confirmDeleteAlias(): void {
                             >
                                 <td class="px-4 py-2">{{ row.date }}</td>
                                 <td class="px-4 py-2">{{ row.supplier_name }}</td>
-                                <td class="px-4 py-2">{{ row.cost }}</td>
+                                <td class="px-4 py-2">{{ money(row.cost, null) }}</td>
                                 <td class="px-4 py-2">{{ row.document_number }}</td>
                                 <td class="px-4 py-2">{{ row.currency }}</td>
                             </tr>

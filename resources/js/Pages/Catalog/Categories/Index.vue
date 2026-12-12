@@ -197,9 +197,9 @@ function restore(id: number): void {
                                 class="px-4 py-2 font-medium"
                                 :style="{ paddingInlineStart: `${1 + category.depth * 1.5}rem` }"
                             >
-                                {{ category.name_ar }}
+                                <span class="min-w-0 [overflow-wrap:anywhere]">{{ category.name_ar }}</span>
                             </td>
-                            <td class="px-4 py-2">{{ category.parent_name ?? "—" }}</td>
+                            <td class="px-4 py-2"><span class="min-w-0 [overflow-wrap:anywhere]">{{ category.parent_name ?? "—" }}</span></td>
                             <td class="px-4 py-2">{{ category.children_count }}</td>
                             <td class="px-4 py-2">
                                 <span

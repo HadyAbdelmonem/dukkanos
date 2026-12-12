@@ -2,14 +2,16 @@
 import { computed } from "vue";
 
 // Form error summary (Phase B2): every server validation message in
-// one place, next to the per-field messages the forms also render.
+// one place, deduplicated when the same rejection is attached to multiple fields.
 const props = defineProps<{
     errors: Record<string, string | undefined>;
 }>();
 
-const messages = computed(() =>
-    Object.values(props.errors).filter((message): message is string => Boolean(message)),
-);
+const messages = computed(() => [
+    ...new Set(
+        Object.values(props.errors).filter((message): message is string => Boolean(message)),
+    ),
+]);
 </script>
 
 <template>

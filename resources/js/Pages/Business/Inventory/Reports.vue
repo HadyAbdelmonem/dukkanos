@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
@@ -117,7 +118,7 @@ function exportUrl(): string {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
                 <p>
                     {{ $t("stock.valuation") }}:
-                    <span class="font-medium">{{ props.valuation.total }}</span>
+                    <span class="font-medium">{{ money(props.valuation.total, null) }}</span>
                 </p>
 
                 <a
@@ -177,7 +178,7 @@ function exportUrl(): string {
                                 <td class="px-4 py-2">{{ row.on_hand }}</td>
                                 <td class="px-4 py-2">{{ row.reserved }}</td>
                                 <td class="px-4 py-2">{{ row.available }}</td>
-                                <td class="px-4 py-2">{{ row.value }}</td>
+                                <td class="px-4 py-2">{{ money(row.value, null) }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -220,8 +221,8 @@ function exportUrl(): string {
                     >
                         {{ row.count_number }} — {{ row.warehouse }} —
                         {{ $t("stock.lines_count") }}: {{ row.variance_lines }} —
-                        {{ $t("stock.gain") }}: {{ row.gain }} — {{ $t("stock.loss") }}:
-                        {{ row.loss }}
+                        {{ $t("stock.gain") }}: {{ money(row.gain, null) }} — {{ $t("stock.loss") }}:
+                        {{ money(row.loss, null) }}
                         <span
                             class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700"
                         >

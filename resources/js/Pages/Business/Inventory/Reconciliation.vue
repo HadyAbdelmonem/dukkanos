@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { ref } from "vue";
 import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -116,12 +117,12 @@ function rebuild(): void {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
                 <p>
                     {{ $t("stock.valuation") }}:
-                    <span class="font-medium">{{ props.report.valuation_total }}</span> —
+                    <span class="font-medium">{{ money(props.report.valuation_total, null) }}</span> —
                     {{ $t("stock.gl_inventory") }}:
-                    <span class="font-medium">{{ props.report.gl_inventory_balance ?? "—" }}</span>
+                    <span class="font-medium">{{ money(props.report.gl_inventory_balance, null) }}</span>
                     —
                     {{ $t("stock.difference") }}:
-                    <span class="font-medium">{{ props.report.valuation_difference ?? "—" }}</span>
+                    <span class="font-medium">{{ money(props.report.valuation_difference, null) }}</span>
                 </p>
 
                 <p class="mt-2">
@@ -254,7 +255,7 @@ function rebuild(): void {
                             $t("stock.sku")
                         }}: {{ row.sku ?? "—" }}) — {{ $t("stock.provisional_quantity") }}:
                         {{ row.provisional_quantity }} — {{ $t("stock.provisional_cost") }}:
-                        {{ row.provisional_cost }}
+                        {{ money(row.provisional_cost, null) }}
                     </li>
                 </ul>
             </div>

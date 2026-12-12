@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { router, useForm } from "@inertiajs/vue3";
 import { ref } from "vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
@@ -226,7 +227,7 @@ function restore(id: number): void {
             <EmptyState v-if="products.data.length === 0" :title="$t('catalog.no_products')" />
 
             <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                <table class="w-full text-sm">
+                <table class="w-full text-sm md:[&_td]:px-2 md:[&_th]:px-2">
                     <thead>
                         <tr class="bg-slate-50 text-start">
                             <th class="px-4 py-2 text-start font-medium text-slate-500"></th>
@@ -274,11 +275,11 @@ function restore(id: number): void {
                                     {{ product.name_ar }}
                                 </a>
                             </td>
-                            <td class="px-4 py-2">{{ product.sku }}</td>
-                            <td class="px-4 py-2">{{ product.category?.name_ar ?? "—" }}</td>
+                            <td class="px-4 py-2"><bdi class="min-w-0 max-w-full [overflow-wrap:anywhere] xl:whitespace-nowrap">{{ product.sku }}</bdi></td>
+                            <td class="px-4 py-2"><span class="min-w-0 max-w-full [overflow-wrap:anywhere] xl:whitespace-nowrap">{{ product.category?.name_ar ?? "—" }}</span></td>
                             <td class="px-4 py-2">{{ product.brand?.name ?? "—" }}</td>
                             <td class="px-4 py-2">{{ product.stock_on_hand }}</td>
-                            <td class="px-4 py-2">{{ product.sale_price ?? "—" }}</td>
+                            <td class="px-4 py-2">{{ money(product.sale_price, null) }}</td>
                             <td class="px-4 py-2">
                                 <span
                                     class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"

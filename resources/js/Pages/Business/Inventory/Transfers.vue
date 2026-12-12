@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ListFilters from "../../../Components/ListFilters.vue";
@@ -78,7 +79,7 @@ const props = defineProps<{
                         {{ transfer.to_warehouse?.name ?? "—" }} — {{ $t("stock.lines_count") }}:
                         {{ transfer.lines_count }} — {{ $t("stock.total_quantity") }}:
                         {{ transfer.total_quantity }} — {{ $t("stock.total_value") }}:
-                        {{ transfer.total_value }} —
+                        {{ money(transfer.total_value, null) }} —
                         {{ $datetime(transfer.created_at ?? "—") }}
                     </Link>
                     <span

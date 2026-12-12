@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -106,7 +107,7 @@ function receiptError(lineId: number, field: string): string | undefined {
                     >
                     — {{ $t("stock.date") }}: {{ $datetime(props.transfer.created_at ?? "—") }} —
                     {{ $t("stock.total_quantity") }}: {{ props.transfer.total_quantity }} —
-                    {{ $t("stock.total_value") }}: {{ props.transfer.total_value }}
+                    {{ $t("stock.total_value") }}: {{ money(props.transfer.total_value, null) }}
                 </p>
                 <p v-if="props.transfer.notes" class="mt-2 text-slate-500">
                     {{ $t("stock.notes") }}: {{ props.transfer.notes }}
@@ -128,7 +129,7 @@ function receiptError(lineId: number, field: string): string | undefined {
                         ({{ $t("stock.sku") }}: {{ line.product?.sku ?? "—" }} —
                         {{ $t("stock.unit") }}: {{ line.product?.unit ?? "—" }}) —
                         {{ $t("stock.quantity") }}: {{ line.quantity }} —
-                        {{ $t("stock.unit_cost") }}: {{ line.unit_cost }} —
+                        {{ $t("stock.unit_cost") }}: {{ money(line.unit_cost, null) }} —
                         {{ $t("stock.received") }}: {{ line.received_quantity }} —
                         {{ $t("stock.damaged") }}: {{ line.damaged_quantity }} —
                         {{ $t("stock.quarantined") }}: {{ line.quarantined_quantity }}

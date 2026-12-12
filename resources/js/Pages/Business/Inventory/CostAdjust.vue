@@ -88,7 +88,7 @@ function submit(): void {
                 />
                 <p v-if="selected" class="text-sm text-slate-600">
                     {{ $t("stock.current_average_cost") }}:
-                    <span class="font-medium">{{ balance?.average_cost ?? "0.0000" }}</span>
+                    <span class="font-medium">{{ money(balance?.average_cost ?? 0, null) }}</span>
                     · {{ $t("stock.quantity") }}:
                     <span class="font-medium">{{ balance?.on_hand ?? "0.000" }}</span>
                     <span v-if="selected.unit"> {{ selected.unit }}</span>

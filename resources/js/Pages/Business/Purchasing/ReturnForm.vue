@@ -332,9 +332,6 @@ function submit(): void {
             </div>
 
             <SalesFormErrors :errors="form.errors" />
-            <p v-if="fieldError('lines')" class="text-sm font-medium text-red-700">
-                {{ fieldError("lines") }}
-            </p>
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
                 <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">

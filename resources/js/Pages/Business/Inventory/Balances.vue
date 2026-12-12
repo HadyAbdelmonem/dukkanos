@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { money } from "../../../utils/format";
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ListFilters from "../../../Components/ListFilters.vue";
@@ -78,8 +79,8 @@ const props = defineProps<{
                         {{ $t("stock.on_hand") }}: {{ balance.on_hand }} —
                         {{ $t("stock.reserved") }}: {{ balance.reserved }} —
                         {{ $t("stock.available") }}: {{ balance.available }} —
-                        {{ $t("stock.average_cost") }}: {{ balance.average_cost }} —
-                        {{ $t("stock.value") }}: {{ balance.value }}
+                        {{ $t("stock.average_cost") }}: {{ money(balance.average_cost, null) }} —
+                        {{ $t("stock.value") }}: {{ money(balance.value, null) }}
                     </span>
                 </li>
             </ul>
