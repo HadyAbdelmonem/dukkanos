@@ -6,6 +6,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
 import { dateTime, money, quantity } from "../../../Components/Sales/salesFormat";
@@ -173,6 +174,19 @@ const isPosted = computed(() => props.invoice.status === "posted");
 const creditNeedsApproval = computed(
     () => props.credit?.needs_approval === true || postForm.errors.approval !== undefined,
 );
+
+// Every other reason the server refuses the post (no warehouse, no stock, a
+// price or credit rule) used to vanish: the page only printed the approval
+// message, so a refused ترحيل looked like a button that does nothing.
+const postErrors = computed(() => {
+    const { approval: _approval, ...rest } = postForm.errors;
+    return rest as Record<string, string | undefined>;
+});
+
+const cancelErrors = computed(() => {
+    const { cancel_reason: _reason, ...rest } = cancelForm.errors;
+    return rest as Record<string, string | undefined>;
+});
 
 function post(): void {
     postForm.approval = creditNeedsApproval.value ? { ...postApprovalForm.value } : null;
@@ -706,6 +720,7 @@ function confirmCancel(): void {
                             {{ postForm.errors.approval }}
                         </p>
                     </div>
+                    <SalesFormErrors :errors="postErrors" />
                     <button
                         type="submit"
                         class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
@@ -747,6 +762,7 @@ function confirmCancel(): void {
                 <p v-if="cancelForm.errors.cancel_reason" class="text-sm text-red-700">
                     {{ cancelForm.errors.cancel_reason }}
                 </p>
+                <SalesFormErrors :errors="cancelErrors" />
                 <div class="flex flex-wrap gap-2">
                     <button
                         type="submit"

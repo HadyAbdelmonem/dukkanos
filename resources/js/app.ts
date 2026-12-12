@@ -1,5 +1,5 @@
-import { createApp, h, type DefineComponent } from "vue";
-import { createInertiaApp } from "@inertiajs/vue3";
+import { createApp, h, nextTick, type DefineComponent } from "vue";
+import { createInertiaApp, router } from "@inertiajs/vue3";
 import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import { i18nVue } from "laravel-vue-i18n";
 import "../css/app.css";
@@ -39,6 +39,34 @@ function display(value: unknown, formatter: (date: Date, locale: string) => stri
 
 // Phone layout for every data table (see utils/mobileTables.ts).
 initMobileTables();
+
+// A refused save must never look like a dead button (owner's rule, Dec 2026):
+// the block that says why is marked data-form-errors, so one listener scrolls
+// the reason into view wherever the user was standing when the server said no.
+// The plain role="alert" fallback skips decorative banners such as the training
+// notice, which is the first alert on many pages.
+router.on("invalid", () => {
+    void nextTick(() => {
+        window.setTimeout(() => {
+            const target =
+                document.querySelector("[data-form-errors]") ??
+                document.querySelector('[role="alert"]');
+            target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 60);
+    });
+});
+
+// A deploy replaces hashed chunks. A tab that was already open still asks for
+// the old names and gets a 404, which surfaces as a dead button. Vite reports
+// that as vite:preloadError, so the page reloads once and picks up the new
+// manifest instead of sitting there broken.
+window.addEventListener("vite:preloadError", () => {
+    const key = "dukkan:chunk-reload";
+    if (window.sessionStorage.getItem(key) === null) {
+        window.sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+    }
+});
 
 createInertiaApp({
     title: (title) => (title ? `${title} — ${appName}` : appName),

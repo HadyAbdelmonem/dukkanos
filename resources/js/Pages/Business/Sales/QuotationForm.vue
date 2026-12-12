@@ -212,11 +212,22 @@ const defaultCustomerId =
     props.customers[0]?.id ??
     0;
 
+// صالح حتى is required by the server, so the field arrives filled: a
+// quotation nobody can save because a date was missing is a dead screen.
+// 30 days is the shop's usual offer window and the owner can change it.
+function defaultValidUntil(): string {
+    const date = new Date();
+    date.setDate(date.getDate() + 30);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
 const form = useForm({
     customer_id: defaultCustomerId,
     branch_id: props.quotation?.branch_id ?? null,
     salesperson_id: props.quotation?.salesperson_id ?? null,
-    valid_until: props.quotation?.valid_until ?? "",
+    valid_until: props.quotation?.valid_until ?? defaultValidUntil(),
     invoice_discount_type: (props.quotation?.invoice_discount_type === "percent"
         ? "percent"
         : "amount") as DiscountType,

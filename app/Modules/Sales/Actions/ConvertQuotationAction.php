@@ -66,6 +66,25 @@ final class ConvertQuotationAction extends Action
             }
         }
 
+        // A converted draft that arrives with no warehouse can never be posted:
+        // posting refuses a null warehouse, and the invoice form is the only
+        // screen that would fill it in. So the conversion takes the business's
+        // first warehouse — the same one the invoice form defaults to.
+        if ($warehouseId === null) {
+            $warehouseId = Warehouse::query()
+                ->where('business_id', $businessId)
+                ->orderBy('id')
+                ->value('id');
+
+            if ($warehouseId === null) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => trans('sales.warehouse_required'),
+                ]);
+            }
+
+            $warehouseId = (int) $warehouseId;
+        }
+
         return DB::transaction(function () use ($business, $businessId, $quotation, $data, $actor, $warehouseId): SalesInvoice {
             /** @var Quotation $locked */
             $locked = Quotation::query()->lockForUpdate()->findOrFail($quotation->getKey());
