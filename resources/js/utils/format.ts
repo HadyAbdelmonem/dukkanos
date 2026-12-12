@@ -40,6 +40,14 @@ export function formatDate(
     }).format(new Date(value));
 }
 
+// Calendar dates are not instants. Keep the day first with Western digits
+// and do not let the viewer's timezone move a statement date.
+export function formatCalendarDate(value: string | null | undefined): string {
+    if (!value) return "";
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : value;
+}
+
 export function formatNumber(value: number, locale: string): string {
     return new Intl.NumberFormat(bcp47(locale)).format(value);
 }

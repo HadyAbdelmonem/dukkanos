@@ -110,7 +110,7 @@ function applyFilters(): void {
                                 :key="period.id"
                                 :value="period.id"
                             >
-                                {{ period.fiscal_year }} — {{ period.period_start }}
+                                {{ period.fiscal_year }} — {{ $date(period.period_start) }}
                             </option>
                         </select>
                     </div>
@@ -224,8 +224,11 @@ function applyFilters(): void {
                         {{ $t(`accounting.journal_status_${entry.status}`) }}
                     </span>
                     <span class="text-slate-500">
-                        — {{ sourceLabel(entry.source_type) }} — {{ entry.period }} —
-                        {{ $datetime(entry.posted_at) }} — {{ entry.currency }} —
+                        · {{ sourceLabel(entry.source_type) }} ·
+                        <template v-if="entry.period">
+                            {{ $t("accounting.journal_filter_period") }}: {{ $date(entry.period) }} ·
+                        </template>
+                        {{ $t("accounting.journal_posted_at") }}: {{ $datetime(entry.posted_at) }} · {{ entry.currency }} ·
                         {{ $t("accounting.journal_total_debit") }}
                         {{ money(entry.debit_total, "EGP", locale) }} /
                         {{ $t("accounting.journal_total_credit") }}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
-import { money } from "../../../utils/format";
+import { formatCalendarDate, money } from "../../../utils/format";
+import DateField from "../../../Components/DateField.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -67,33 +68,30 @@ function applyPeriod(): void {
                 <p class="mt-1 text-sm text-slate-500">
                     {{ props.statement.party.name }} ({{ props.statement.party.code }})
                 </p>
-                <p class="mt-1 text-sm text-slate-500">{{ props.from }} — {{ props.to }}</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    <bdi>{{ formatCalendarDate(props.from) }}</bdi> ·
+                    <bdi>{{ formatCalendarDate(props.to) }}</bdi>
+                </p>
                 <form
-                    class="no-print mt-3 flex flex-wrap items-end gap-3"
+                    class="no-print mt-3 grid grid-cols-1 items-end gap-3 sm:grid-cols-3"
                     @submit.prevent="applyPeriod"
                 >
-                    <div>
-                        <label for="from" class="block text-sm font-medium text-slate-700">
-                            {{ $t("statements.from") }}
-                        </label>
-                        <input
-                            id="from"
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("statements.from") }}
+                        <DateField
                             v-model="period.from"
-                            type="date"
-                            class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            name="from"
+                            :aria-label="$t('statements.from')"
                         />
-                    </div>
-                    <div>
-                        <label for="to" class="block text-sm font-medium text-slate-700">
-                            {{ $t("statements.to") }}
-                        </label>
-                        <input
-                            id="to"
+                    </label>
+                    <label class="block text-sm font-medium text-slate-700">
+                        {{ $t("statements.to") }}
+                        <DateField
                             v-model="period.to"
-                            type="date"
-                            class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            name="to"
+                            :aria-label="$t('statements.to')"
                         />
-                    </div>
+                    </label>
                     <button
                         type="submit"
                         class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -161,10 +159,18 @@ function applyPeriod(): void {
                             :key="index"
                             class="border-t border-slate-200"
                         >
-                            <td class="px-4 py-2">{{ line.date }}</td>
+                            <td class="px-4 py-2">{{ formatCalendarDate(line.date) }}</td>
                             <td class="px-4 py-2">
                                 {{ line.number ?? $t(`statements.${line.type}`) }}
-                                <span v-if="line.number && ['document_cancelled', 'refund', 'sales_return'].includes(line.type)" class="block text-xs text-slate-600">
+                                <span
+                                    v-if="
+                                        line.number &&
+                                        ['document_cancelled', 'refund', 'sales_return'].includes(
+                                            line.type,
+                                        )
+                                    "
+                                    class="block text-xs text-slate-600"
+                                >
                                     {{ $t(`statements.${line.type}`) }}
                                 </span>
                             </td>
@@ -180,7 +186,8 @@ function applyPeriod(): void {
             </div>
 
             <p class="text-sm font-semibold">
-                {{ $t("statements.closing_balance") }}: {{ money(props.statement.closing_balance, null) }}
+                {{ $t("statements.closing_balance") }}:
+                {{ money(props.statement.closing_balance, null) }}
             </p>
 
             <div v-if="props.statement.currency_balances.length > 1" class="mt-4">
@@ -214,7 +221,9 @@ function applyPeriod(): void {
                                 <td class="px-4 py-2">{{ row.currency }}</td>
                                 <td class="px-4 py-2 text-end">{{ money(row.charges, null) }}</td>
                                 <td class="px-4 py-2 text-end">{{ money(row.payments, null) }}</td>
-                                <td class="px-4 py-2 text-end font-semibold">{{ money(row.closing, null) }}</td>
+                                <td class="px-4 py-2 text-end font-semibold">
+                                    {{ money(row.closing, null) }}
+                                </td>
                             </tr>
                         </tbody>
                     </table>

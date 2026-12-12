@@ -107,9 +107,9 @@ function reverse(): void {
                         {{ $t("accounting.journal_created_at") }}: {{ $datetime(props.entry.created_at) }}
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ props.entry.period.fiscal_year }} —
-                        {{ props.entry.period.period_start }} →
-                        {{ props.entry.period.period_end }}
+                        {{ $t("accounting.journal_filter_period") }}: {{ props.entry.period.fiscal_year }} ·
+                        {{ $date(props.entry.period.period_start) }} →
+                        {{ $date(props.entry.period.period_end) }}
                     </p>
                     <p v-if="props.entry.reversed_by_id" class="mt-1 text-sm text-slate-500">
                         {{ $t("accounting.journal_reversed_by") }} #{{ props.entry.reversed_by_id }}

@@ -309,3 +309,13 @@ it('itemizes customer sales returns and cancellation at actual dates without cha
         }
     }
 });
+
+it('returns a valid PDF through the statement download endpoint', function () {
+    app()->setLocale('ar');
+    [$business, $owner] = statementsBusiness();
+    $customer = statementsCustomer($business, $owner);
+    registerInvoice($customer, '34.2000', '2026-10-04', '2026-10-20');
+    $redirect = get("/businesses/{$business->id}/parties/customer/{$customer}/statement/pdf?from=2026-10-01&to=2026-11-30");
+    $redirect->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($redirect->baseResponse->getFile()->getSize())->toBeGreaterThan(1024);
+});

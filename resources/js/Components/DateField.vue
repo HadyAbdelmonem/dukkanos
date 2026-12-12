@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { formatCalendarDate } from "../utils/format";
 
 // A date field the owner reads the Arabic way (Dec 2026): the visible
 // input shows dd/mm/yyyy and accepts dd/mm/yyyy, d/m/yyyy, dd-mm-yyyy or
@@ -18,24 +19,16 @@ const props = withDefaults(
 
 const emit = defineEmits<{ "update:modelValue": [string] }>();
 
-const text = ref(isoToText(props.modelValue));
+const text = ref(formatCalendarDate(props.modelValue));
 // The ISO value the field itself holds: the hidden input (plain GET filter
 // forms) submits this, and every keystroke keeps it in step with the text.
 const iso = ref(props.modelValue ?? "");
 const picker = ref<HTMLInputElement | null>(null);
 
-function isoToText(value: string | null | undefined): string {
-    if (!value) {
-        return "";
-    }
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
-}
-
 watch(
     () => props.modelValue,
     (value) => {
-        const next = isoToText(value);
+        const next = formatCalendarDate(value);
         if (next !== text.value) {
             text.value = next;
         }
@@ -104,14 +97,14 @@ function onBlur(): void {
         emit("update:modelValue", "");
         return;
     }
-    text.value = isoToText(parsed);
+    text.value = formatCalendarDate(parsed);
     iso.value = parsed;
     emit("update:modelValue", parsed);
 }
 
 function onPick(event: Event): void {
     const picked = (event.target as HTMLInputElement).value;
-    text.value = isoToText(picked);
+    text.value = formatCalendarDate(picked);
     iso.value = picked;
     emit("update:modelValue", picked);
 }

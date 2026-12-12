@@ -17,7 +17,7 @@
         <h1>{{ __('statements.statement') }}</h1>
         <p>{{ $business->name }}</p>
         <p>{{ $statement['party']['name'] }} ({{ $statement['party']['code'] }})</p>
-        <p>{{ $from }} — {{ $to }}</p>
+        <p>{{ \Carbon\CarbonImmutable::parse($from)->format('d/m/Y') }} — {{ \Carbon\CarbonImmutable::parse($to)->format('d/m/Y') }}</p>
         <p>{{ __('statements.opening_balance') }}: @money($statement['opening_balance'])</p>
 
         <table>
@@ -33,7 +33,7 @@
             <tbody>
                 @foreach ($statement['lines'] as $line)
                     <tr>
-                        <td>{{ $line['date'] }}</td>
+                        <td>{{ \Carbon\CarbonImmutable::parse($line['date'])->format('d/m/Y') }}</td>
                         <td>
                             {{ $line['number'] ?? __('statements.' . $line['type']) }}
                             @if ($line['number'] && in_array($line['type'], ['document_cancelled', 'refund', 'sales_return'], true))
