@@ -5,7 +5,8 @@ declare(strict_types=1);
 return [
     'title' => 'VAT return',
     'subtitle' => 'The monthly return and its reconciliation with the general ledger — output tax minus input tax, with any excess input carried to the next month.',
-    'vat_disabled' => 'VAT is not enabled for this business. Enable it in the business settings to see returns.',
+    'vat_disabled' => 'VAT is not enabled for this business. Turn it on from the Tax page under Catalog to see returns.',
+    'vat_disabled_link' => 'Open the tax settings',
     'period' => 'Period',
     'due_date' => 'Filing due date',
     'status' => 'Status',

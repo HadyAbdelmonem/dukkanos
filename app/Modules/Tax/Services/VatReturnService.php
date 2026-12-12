@@ -124,9 +124,14 @@ final class VatReturnService
             'sales_cancellations' => [],
         ];
 
+        // A cancelled invoice still posted: its output tax was a real
+        // event in the period it was posted, and the cancellation adds the
+        // negative in the period it was cancelled (below). Filtering to
+        // POSTED only dropped the positive side and left the GL's reversal
+        // unmatched forever.
         $invoices = SalesInvoice::query()
             ->where('business_id', $business->getKey())
-            ->where('status', SalesInvoice::STATUS_POSTED)
+            ->whereIn('status', [SalesInvoice::STATUS_POSTED, SalesInvoice::STATUS_CANCELLED])
             ->where('posted_at', '>=', $start)
             ->where('posted_at', '<', $end)
             ->orderBy('id')

@@ -67,6 +67,12 @@ function applyFilters(): void {
                 class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
             >
                 {{ $t("vat_returns.vat_disabled") }}
+                <a
+                    :href="`/businesses/${props.business.id}/catalog/tax`"
+                    class="mt-2 inline-block font-semibold underline"
+                >
+                    {{ $t("vat_returns.vat_disabled_link") }}
+                </a>
             </div>
 
             <template v-else>
