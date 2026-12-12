@@ -116,7 +116,7 @@ final class BackupController extends Controller
                 'isOwner' => $this->permissions->isOwnerOf($this->user(), $businessModel),
             ],
             'latestAt' => $latest?->intended_at?->toIso8601String(),
-            'gapMinutes' => $latest === null ? null : (int) CarbonImmutable::now()->diffInMinutes($latest->intended_at),
+            'gapMinutes' => $latest === null ? null : max(0, (int) $latest->intended_at->diffInMinutes(CarbonImmutable::now())),
             'consecutiveFailures' => $consecutiveFailures,
             'locked' => $businessModel->restore_lock_at !== null,
             'canManage' => $this->permissions->userCan($this->user(), $businessModel, 'backup.manage'),

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'leave_date_order' => 'Leave cannot end before it starts.',
+    'leave_overlap' => 'The dates overlap an existing leave request for this employee.',
+    'attendance_time_order' => 'Check-out cannot be before check-in on the same day.',
+
     'title' => 'Employees',
     'subtitle' => 'Employee records, salaries, advances and statements.',
     'employees' => 'Employees',

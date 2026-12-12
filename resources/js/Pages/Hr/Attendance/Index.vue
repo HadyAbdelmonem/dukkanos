@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
 import { ref, watch } from "vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate } from "../../../utils/format";
@@ -178,6 +179,7 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
 
             <section class="border-line bg-surface rounded-xl border px-4 py-4">
                 <h2 class="card-title">{{ $t("hr.daily_sheet") }}</h2>
+                <SalesFormErrors :errors="form.errors" />
                 <EmptyState v-if="rows.length === 0" class="mt-3" :title="$t('hr.no_employees')" />
 
                 <div v-else class="mt-3 flex flex-col gap-3">

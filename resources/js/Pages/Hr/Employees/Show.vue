@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { trans } from "laravel-vue-i18n";
 import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -107,7 +108,7 @@ function submit(): void {
 const deleting = ref<number | null>(null);
 
 function remove(movement: Movement): void {
-    if (!window.confirm(String(useTypeLabel(movement.type)) + " — " + String(movement.amount))) {
+    if (!window.confirm(`${trans(useTypeLabel(movement.type))} · ${money(movement.amount, null)}`)) {
         return;
     }
     deleting.value = movement.id;

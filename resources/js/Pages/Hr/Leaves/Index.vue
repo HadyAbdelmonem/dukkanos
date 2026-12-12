@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
+import { ref } from "vue";
 import { trans } from "laravel-vue-i18n";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate } from "../../../utils/format";
@@ -42,6 +44,7 @@ const props = defineProps<{
     locale: string;
 }>();
 
+const decisionError = ref<Record<string, string | undefined>>({});
 const form = useForm({
     employee_id: props.employees[0]?.id ?? null,
     type: "annual",
@@ -58,10 +61,11 @@ function submit(): void {
 }
 
 function decide(row: LeaveRow, decision: "approve" | "reject"): void {
+    decisionError.value = {};
     router.post(
         `/businesses/${props.business.id}/hr/leaves/${row.id}/${decision}`,
         {},
-        { preserveScroll: true },
+        { preserveScroll: true, onError: (errors) => { decisionError.value = errors; } },
     );
 }
 
@@ -106,6 +110,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
 
             <section class="border-line bg-surface rounded-xl border px-4 py-4">
                 <h2 class="card-title">{{ $t("hr.new_leave") }}</h2>
+                <SalesFormErrors :errors="form.errors" />
                 <form class="mt-3 grid gap-3 sm:grid-cols-2" @submit.prevent="submit">
                     <label class="text-ink-soft flex flex-col text-sm font-medium">
                         {{ $t("hr.name") }}
@@ -145,6 +150,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
 
             <section class="border-line bg-surface rounded-xl border px-4 py-4">
                 <h2 class="card-title">{{ $t("hr.leave_requests_title") }}</h2>
+                <SalesFormErrors :errors="decisionError" />
                 <EmptyState v-if="requests.length === 0" class="mt-3" :title="$t('hr.no_leaves')" />
                 <div v-else class="border-line mt-3 overflow-hidden rounded-lg border">
                     <table class="w-full text-sm">

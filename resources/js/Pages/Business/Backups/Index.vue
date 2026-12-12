@@ -140,7 +140,7 @@ function testDrive(): void {
                 <p v-if="locked" class="mt-1 text-slate-600">{{ $t("backups.locked") }}</p>
                 <p v-if="!enabled" class="mt-1 text-slate-600">{{ $t("backups.paused") }}</p>
                 <p v-if="latestAt" class="mt-1 text-slate-600">
-                    {{ $t("backups.latest") }}: {{ latestAt }}
+                    {{ $t("backups.latest") }}: {{ $datetime(latestAt) }}
                 </p>
                 <p v-if="gapMinutes !== null" class="mt-1 text-slate-600">
                     {{ $t("backups.gap_minutes") }}: {{ gapMinutes }}

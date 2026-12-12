@@ -14,6 +14,8 @@ use App\Modules\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -102,22 +104,28 @@ final class LeavesController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['nullable', 'string', 'max:500'],
-        ]);
+        ], ['end_date.after_or_equal' => trans('hr.leave_date_order')]);
 
-        $employee = Employee::query()
-            ->where('business_id', $business->getKey())
-            ->findOrFail((int) $data['employee_id']);
+        DB::transaction(function () use ($business, $data, $balance): void {
+            $employee = Employee::query()
+                ->where('business_id', $business->getKey())
+                ->lockForUpdate()
+                ->findOrFail((int) $data['employee_id']);
+            $start = CarbonImmutable::parse($data['start_date'])->toDateString();
+            $end = CarbonImmutable::parse($data['end_date'])->toDateString();
 
-        LeaveRequest::query()->create([
-            'business_id' => $business->getKey(),
-            'employee_id' => $employee->getKey(),
-            'type' => $data['type'],
-            'start_date' => $data['start_date'],
-            'end_date' => $data['end_date'],
-            'days' => $balance->daysBetween($data['start_date'], $data['end_date']),
-            'status' => LeaveRequest::STATUS_PENDING,
-            'reason' => $data['reason'] ?? null,
-        ]);
+            $this->assertNoOverlap((int) $business->getKey(), (int) $employee->getKey(), $start, $end);
+            LeaveRequest::query()->create([
+                'business_id' => $business->getKey(),
+                'employee_id' => $employee->getKey(),
+                'type' => $data['type'],
+                'start_date' => $start,
+                'end_date' => $end,
+                'days' => $balance->daysBetween($start, $end),
+                'status' => LeaveRequest::STATUS_PENDING,
+                'reason' => $data['reason'] ?? null,
+            ]);
+        });
 
         return back()->with('success', trans('hr.leave_created'));
     }
@@ -129,17 +137,34 @@ final class LeavesController extends Controller
 
         abort_unless(in_array($decision, ['approve', 'reject'], true), 404);
 
-        $row = LeaveRequest::query()
-            ->where('business_id', $business->getKey())
-            ->findOrFail($leave);
+        DB::transaction(function () use ($business, $leave, $decision, $request): void {
+            $row = LeaveRequest::query()->where('business_id', $business->getKey())->findOrFail($leave);
+            Employee::query()->where('business_id', $business->getKey())->lockForUpdate()->findOrFail($row->employee_id);
+            $row->refresh();
+            if ($decision === 'approve') {
+                $this->assertNoOverlap((int) $business->getKey(), (int) $row->employee_id,
+                    $row->start_date->toDateString(), $row->end_date->toDateString(), $leave, true);
+            }
 
-        $row->update([
-            'status' => $decision === 'approve' ? LeaveRequest::STATUS_APPROVED : LeaveRequest::STATUS_REJECTED,
-            'decided_by' => $request->user()?->getKey(),
-            'decided_at' => CarbonImmutable::now(),
-        ]);
+            $row->update([
+                'status' => $decision === 'approve' ? LeaveRequest::STATUS_APPROVED : LeaveRequest::STATUS_REJECTED,
+                'decided_by' => $request->user()?->getKey(),
+                'decided_at' => CarbonImmutable::now(),
+            ]);
+        });
 
         return back()->with('success', $decision === 'approve' ? trans('hr.leave_approved') : trans('hr.leave_rejected'));
+    }
+
+    private function assertNoOverlap(int $businessId, int $employeeId, string $start, string $end, ?int $except = null, bool $approvedOnly = false): void
+    {
+        $overlap = LeaveRequest::query()->where('business_id', $businessId)->where('employee_id', $employeeId)
+            ->whereIn('status', $approvedOnly ? [LeaveRequest::STATUS_APPROVED] : [LeaveRequest::STATUS_APPROVED, LeaveRequest::STATUS_PENDING])
+            ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $start)
+            ->when($except !== null, fn ($query) => $query->whereKeyNot($except))->exists();
+        if ($overlap) {
+            throw ValidationException::withMessages(['end_date' => trans('hr.leave_overlap')]);
+        }
     }
 
     public function destroy(int $business, int $leave, Request $request): RedirectResponse

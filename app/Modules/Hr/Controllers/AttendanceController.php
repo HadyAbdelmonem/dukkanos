@@ -13,6 +13,7 @@ use App\Modules\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -116,6 +117,16 @@ final class AttendanceController extends Controller
             'records.*.notes' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $timeErrors = [];
+        foreach ($data['records'] as $index => $row) {
+            if (isset($row['check_in'], $row['check_out']) && $row['check_out'] < $row['check_in']) {
+                $timeErrors["records.{$index}.check_out"] = trans('hr.attendance_time_order');
+            }
+        }
+        if ($timeErrors !== []) {
+            throw ValidationException::withMessages($timeErrors);
+        }
+
         $allowed = Employee::query()
             ->where('business_id', $business->getKey())
             ->pluck('id')
@@ -151,9 +162,9 @@ final class AttendanceController extends Controller
             $values = [
                 'business_id' => $business->getKey(),
                 'status' => $status,
-                'check_in' => $row['check_in'] ?: null,
-                'check_out' => $row['check_out'] ?: null,
-                'notes' => $row['notes'] ?: null,
+                'check_in' => $row['check_in'] ?? null,
+                'check_out' => $row['check_out'] ?? null,
+                'notes' => $row['notes'] ?? null,
                 'created_by' => $request->user()?->getKey(),
             ];
 
