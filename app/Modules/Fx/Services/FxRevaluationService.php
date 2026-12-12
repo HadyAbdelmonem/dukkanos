@@ -334,7 +334,7 @@ final class FxRevaluationService
             $recorded = BigDecimal::of((string) JournalEntryLine::query()
                 ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
                 ->where('journal_entries.business_id', $business->getKey())
-                ->where('journal_entries.status', JournalEntry::STATUS_POSTED)
+                ->whereIn('journal_entries.status', [JournalEntry::STATUS_POSTED, JournalEntry::STATUS_REVERSED])
                 ->where('journal_entry_lines.gl_account_id', $glAccount->getKey())
                 ->where('journal_entry_lines.currency', $currency)
                 ->selectRaw('COALESCE(SUM(base_debit) - SUM(base_credit), 0) as balance')

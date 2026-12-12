@@ -773,3 +773,30 @@ it('keeps revaluations tenant-isolated', function (): void {
 
     expect(FxRevaluation::query()->where('business_id', $otherBusiness->getKey())->count())->toBe(0);
 });
+
+it('revalues foreign cash on the true recorded balance after a reversed foreign manual journal', function (string $usd): void {
+    [$business, $owner] = fxcBusiness();
+    fxcRate($business, $owner, 'USD', '48.50000000', '2026-12-01');
+    $customer = Customer::factory()->create(['business_id' => $business->getKey()]);
+    $usdAccount = fxcCashAccount($business, 'USD', '0.0000');
+    fxcPay($business, $owner, [
+        'payment_type' => 'receipt', 'party_type' => 'customer', 'party_id' => $customer->getKey(),
+        'total_amount' => '100', 'currency' => 'USD',
+    ], fxcSplits($business, $usdAccount, '100'), [], 'fxc-rev-'.$usd);
+
+    $cash = AccountMappingResolver::accountFor($business, 'cashbox');
+    $sales = AccountMappingResolver::accountFor($business, 'sales');
+    $original = app(\App\Modules\Accounting\Actions\CreateManualJournalAction::class)(
+        $business, CarbonImmutable::now(), 'USD', '48.50000000', null, [
+            ['gl_account_id' => (int) $cash->getKey(), 'debit' => $usd, 'credit' => '0'],
+            ['gl_account_id' => (int) $sales->getKey(), 'debit' => '0', 'credit' => $usd],
+        ], $owner);
+    app(\App\Modules\Accounting\Actions\ReverseJournalEntryAction::class)($original, CarbonImmutable::now(), $owner);
+
+    fxcRate($business, $owner, 'USD', '50.25000000', '2026-12-31');
+    $result = app(FxRevaluationService::class)->revalue($business, CarbonImmutable::parse('2026-12-31'), $owner);
+    $journal = $result['revaluations'][0]->journalEntry;
+
+    expect(fxcRoleTotals($business, $journal, 'cash'))->toBe(['debit' => '175.0000', 'credit' => '0.0000'])
+        ->and(fxcRoleTotals($business, $journal, 'fx_gain'))->toBe(['debit' => '0.0000', 'credit' => '175.0000']);
+})->with(['10', '25', '7.5', '40', '3']);
