@@ -696,3 +696,24 @@ it('excludes a cancelled invoice from payment allocation and from credit outstan
         ->and(AllocatableDocumentRegistry::listForParty($business, 'customer', (int) $customer->getKey()))->toBe([])
         ->and(app(CreditControlService::class)->outstandingFor($business, $customer)->__toString())->toBe('0');
 });
+
+it('reverses the receipt of a cancelled sale against the posted cash leg and the reclassified advance', function (string $paid) {
+    [$business, $owner, $cashier, $manager, $product, $piece, $branch, $warehouse, $quarantine, $customer] = canBusiness();
+    $invoice = canPostedInvoice($business, $customer, $warehouse, $product, $piece, '10', $paid);
+    $original = Payment::query()->where('business_id', $business->id)->firstOrFail();
+    canCancel($business, $invoice->id, ['cancel_reason' => 'Isolated QA'])->assertOk();
+    $receipt = \App\Modules\Accounting\Models\JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'payment')->where('source_id', $original->id)->firstOrFail();
+    $cash = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'cashbox');
+    // Deliberately change the current role mapping. The actual historical
+    // cash posting must remain the source even after the mapping changes.
+    $bank = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'bank_account');
+    \App\Modules\Accounting\Models\AccountMapping::query()->where('business_id', $business->id)->where('system_role', 'cashbox')->update(['gl_account_id' => $bank->id]);
+    $reversed = app(\App\Modules\Payments\Actions\ReversePaymentAction::class)($business, $original->fresh(), $owner);
+    $reversal = \App\Modules\Accounting\Models\JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'payment')->where('source_id', $reversed->id)->firstOrFail();
+    expect($receipt->lines()->where('gl_account_id', $cash->id)->sum('debit'))->toEqual((float) $paid)
+        ->and($reversal->lines()->where('gl_account_id', $cash->id)->sum('credit'))->toEqual((float) $paid)
+        ->and($reversal->lines()->where('gl_account_id', $bank->id)->count())->toBe(0)
+        ->and(canGlDebitBalance($business, 'receivables'))->toBe('0.0000')
+        ->and(canGlBalance($business, 'customer_advances'))->toBe('0.0000')
+        ->and(app(\App\Modules\Parties\Services\PartyBalanceService::class)->forParty($business, 'customer', $customer->id)['balance'])->toBe('0.0000');
+})->with(['114.00', '57.00', '20.00', '100.00', '10.00']);

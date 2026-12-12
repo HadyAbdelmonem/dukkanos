@@ -18,7 +18,10 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * Financial statements (F11.1). Read-only over posted journals:
  * every figure is a sum of `journal_entry_lines.base_debit /
- * base_credit` for entries with `status = posted` (D1). Entry
+ * base_credit` for entries that were posted — `posted` and
+ * `reversed` alike, because a reversed journal stays part of the
+ * history it happened in and its correction is a separate posted
+ * entry dated when it was made (D1). Entry
  * date is `journal_entries.created_at` (UTC), bounded by
  * Cairo-day ranges computed by the caller (D2). Amounts are
  * base amounts in the business currency (D3).
@@ -367,7 +370,7 @@ final class FinancialStatementService
             ->with(['entry', 'account'])
             ->whereHas('entry', function ($query) use ($business, $from, $to, $branchId): void {
                 $query->where('business_id', $business->getKey())
-                    ->where('status', JournalEntry::STATUS_POSTED);
+                    ->whereIn('status', [JournalEntry::STATUS_POSTED, JournalEntry::STATUS_REVERSED]);
                 if ($from !== null) {
                     $query->where('created_at', '>=', $from);
                 }
@@ -391,11 +394,15 @@ final class FinancialStatementService
         /** @var Collection<int, JournalEntryLine> $lines */
         $lines = $query->get();
 
-        // Deterministic order: entry date, then entry, then line.
+        // Deterministic order: entry date, then entry, then line. A bare
+        // closure in this list is read as a COMPARATOR, so each entry has
+        // to return a comparison result — a key extractor there leaves the
+        // lines unordered and the running balance accumulating backwards.
         return $lines->sortBy([
-            fn (JournalEntryLine $l): string => $l->entry->created_at->format('Y-m-d H:i:s.u'),
-            fn (JournalEntryLine $l): int => (int) $l->journal_entry_id,
-            fn (JournalEntryLine $l): int => (int) $l->getKey(),
+            fn (JournalEntryLine $a, JournalEntryLine $b): int => $a->entry->created_at->format('Y-m-d H:i:s.u')
+                <=> $b->entry->created_at->format('Y-m-d H:i:s.u'),
+            fn (JournalEntryLine $a, JournalEntryLine $b): int => (int) $a->journal_entry_id <=> (int) $b->journal_entry_id,
+            fn (JournalEntryLine $a, JournalEntryLine $b): int => (int) $a->getKey() <=> (int) $b->getKey(),
         ])->values();
     }
 

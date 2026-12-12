@@ -17,6 +17,7 @@ return [
     'variance' => 'الفرق',
     'opening_balance' => 'رصيد افتتاحي',
     'document' => 'مستند',
+    'payment_reversal' => 'عكس دفعة',
     'sales_return' => 'مرتجع مبيعات',
     'document_cancelled' => 'إلغاء فاتورة',
     'refund' => 'استرداد نقدي',

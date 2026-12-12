@@ -356,7 +356,7 @@ final class ReconciliationService
             ->with(['entry', 'account'])
             ->whereHas('entry', function ($query) use ($business, $asOfEnd, $branchId): void {
                 $query->where('business_id', $business->getKey())
-                    ->where('status', JournalEntry::STATUS_POSTED)
+                    ->whereIn('status', [JournalEntry::STATUS_POSTED, JournalEntry::STATUS_REVERSED])
                     ->where('created_at', '<', $asOfEnd);
                 if ($branchId !== null) {
                     $query->where('branch_id', $branchId);

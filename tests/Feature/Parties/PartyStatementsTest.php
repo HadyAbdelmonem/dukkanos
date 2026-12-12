@@ -319,3 +319,47 @@ it('returns a valid PDF through the statement download endpoint', function () {
     $redirect->assertOk()->assertHeader('content-type', 'application/pdf');
     expect($redirect->baseResponse->getFile()->getSize())->toBeGreaterThan(1024);
 });
+
+it('shows a payment and its reversal on their actual periods without shifting the party or cash balance', function (int $attempt, string $partyType, string $paymentType) {
+    [$business, $owner] = statementsBusiness();
+    $id = $partyType === 'customer'
+        ? statementsCustomer($business, $owner, '500.0000')
+        : \App\Modules\Parties\Models\Supplier::factory()->create(['business_id' => $business->id, 'opening_balance' => '500'])->id;
+    $account = CashAccount::factory()->create(['business_id' => $business->id, 'type' => CashAccount::TYPE_CASHBOX, 'opening_balance' => '1000']);
+    $method = PaymentMethod::query()->where('business_id', $business->id)->where('code', 'cash')->firstOrFail();
+    CarbonImmutable::setTestNow('2026-10-15 12:00:00');
+    try {
+        $payment = app(RecordPaymentAction::class)($business, [
+            'payment_type' => $paymentType, 'party_type' => $partyType, 'party_id' => $id, 'total_amount' => '100.0000',
+        ], [['payment_method_id' => $method->id, 'cash_account_id' => $account->id, 'amount' => '100.0000']], [], 'statement-reversal-'.$attempt, $owner);
+        CarbonImmutable::setTestNow('2026-11-10 14:00:00');
+        $reverse = app(\App\Modules\Payments\Actions\ReversePaymentAction::class);
+        $reversal = $reverse($business, $payment->fresh(), $owner);
+        expect(fn () => $reverse($business, $payment->fresh(), $owner))->toThrow(ValidationException::class)
+            ->and(fn () => $reverse($business, $reversal->fresh(), $owner))->toThrow(ValidationException::class);
+        $statements = app(PartyStatementService::class);
+        $build = fn (string $from, string $to) => $statements->forParty($business, $partyType, $id, CarbonImmutable::parse($from), CarbonImmutable::parse($to));
+        $october = $build('2026-10-01', '2026-10-31');
+        $november = $build('2026-11-01', '2026-11-30');
+        $whole = $build('2026-10-01', '2026-11-30');
+        $priorBalance = $partyType === 'customer' && $paymentType === 'payment' ? '600.0000' : '400.0000';
+        expect($october['lines'][1]['number'] ?? null)->toBe($payment->document_number)
+            ->and($october['closing_balance'])->toBe($priorBalance)
+            ->and($november['opening_balance'])->toBe($priorBalance)
+            ->and($november['lines'][1]['number'])->toBe($reversal->document_number)
+            ->and($november['lines'][1]['type'])->toBe('payment_reversal')
+            ->and($november['closing_balance'])->toBe('500.0000')
+            ->and($whole['closing_balance'])->toBe('500.0000')
+            ->and(app(\App\Modules\Parties\Services\PartyBalanceService::class)->forParty($business, $partyType, $id)['balance'])->toBe('500.0000')
+            ->and(\App\Modules\Business\Models\CashAccountMovement::balanceFor($account))->toBe('1000.0000')
+            ->and(\App\Modules\Payments\Models\Payment::query()->where('business_id', $business->id)->count())->toBe(2);
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+})->with(function () {
+    foreach ([['customer', 'receipt'], ['customer', 'payment'], ['supplier', 'payment']] as [$party, $type]) {
+        foreach (range(1, 5) as $attempt) {
+            yield [$attempt, $party, $type];
+        }
+    }
+});

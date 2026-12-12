@@ -1186,6 +1186,7 @@ it('sends the business default customer credit limit to the invoice form', funct
 });
 
 it('reports sales validation errors in Arabic with Arabic attribute names', function () {
+    $this->withSession(['locale' => 'ar']);
     [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
 
     // The legacy amount key alongside type+value is prohibited —

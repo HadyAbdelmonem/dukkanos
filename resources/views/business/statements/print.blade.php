@@ -36,7 +36,7 @@
                         <td>{{ \Carbon\CarbonImmutable::parse($line['date'])->format('d/m/Y') }}</td>
                         <td>
                             {{ $line['number'] ?? __('statements.' . $line['type']) }}
-                            @if ($line['number'] && in_array($line['type'], ['document_cancelled', 'refund', 'sales_return'], true))
+                            @if ($line['number'] && in_array($line['type'], ['document_cancelled', 'refund', 'sales_return', 'payment_reversal'], true))
                                 <br>{{ __('statements.' . $line['type']) }}
                             @endif
                         </td>

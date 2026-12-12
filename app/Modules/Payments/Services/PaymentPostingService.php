@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Services;
 
 use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Services\MatrixPostingService;
+use App\Modules\Accounting\Services\PostingService;
+use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Accounting\Support\PostingMatrix;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
@@ -92,11 +95,30 @@ final class PaymentPostingService
         return $journal;
     }
 
+    /** Cash-role names: the roles whose account a payment moves money in or out of. */
+    private const CASH_ROLES = [
+        'cashbox',
+        'bank_account',
+        'instapay',
+        'vodafone_cash',
+        'wallet',
+        'card_clearing',
+        'custody_account',
+    ];
+
     /**
      * Posts the reversal journal (E5.10): the original payment's lines
      * with every side flipped — a reversal is an undo, not a refund.
      * Deriving the movement from the reversal's own (opposite) type
      * would post the wrong accounts.
+     *
+     * The cash legs take their account from the ORIGINAL journal, so a
+     * later remapping of a cash role cannot move the money out of a
+     * different account than the one it came in through. The control
+     * legs (receivables / payables / advances) follow the payment's
+     * current allocation state: when the invoice a receipt settled was
+     * cancelled, the paid amount was reclassified into customer
+     * advances, so the reversal has to clear advances, not receivables.
      */
     public function postReversalForPayment(Business $business, Payment $original, Payment $reversal, User $actor, CarbonImmutable $at): JournalEntry
     {
@@ -108,17 +130,17 @@ final class PaymentPostingService
             'amount' => $line['amount'],
         ], $this->linesFor($business, $original, $movement, $original->withholdingDeduction));
 
-        $journal = app(MatrixPostingService::class)->postMultiLine(
+        $journal = app(PostingService::class)->post(
             $business,
-            $flipped,
-            $reversal->currency,
-            $reversal->exchange_rate,
-            $at,
             'payment',
             (int) $reversal->getKey(),
             $reversal->document_number,
-            $actor,
+            $reversal->currency,
+            $reversal->exchange_rate,
+            $at,
+            $this->reversalLines($business, $original, $movement, $flipped),
             $reversal->branch_id,
+            $actor,
         );
 
         // F14.3: the reversal flips the original's realized FX
@@ -126,6 +148,129 @@ final class PaymentPostingService
         app(RealizedFxService::class)->reverseForPayment($business, $original, $reversal, $actor, $at);
 
         return $journal;
+    }
+
+    /**
+     * Turns the flipped role lines into engine lines, resolving each
+     * cash leg to the account the original journal actually used.
+     *
+     * @param  array<int, array{role: string, side: string, amount: string}>  $flipped
+     * @return array<int, array{gl_account_id: int, debit: string, credit: string, party_id: int|null, party_type: string|null}>
+     */
+    private function reversalLines(Business $business, Payment $original, string $movement, array $flipped): array
+    {
+        $originalEntry = JournalEntry::query()
+            ->where('business_id', $business->getKey())
+            ->where('source_type', 'payment')
+            ->where('source_id', (int) $original->getKey())
+            ->with('lines')
+            ->first();
+
+        // The original's cash legs sit on the movement's cash side:
+        // the debit side of a receipt, the credit side of a payment out.
+        $cashSide = $movement === 'customer_receipt' ? 'debit' : 'credit';
+
+        /** @var array<int, JournalEntryLine> $candidates */
+        $candidates = $originalEntry === null
+            ? []
+            : $originalEntry->lines
+                ->filter(fn (JournalEntryLine $line): bool => BigDecimal::of((string) $line->{$cashSide})->isPositive())
+                ->values()
+                ->all();
+
+        // A line already on a currently mapped cash account is the
+        // likeliest cash leg; the amount match alone can also pick up a
+        // withholding leg of the same amount, which is not cash.
+        $cashAccounts = [];
+
+        foreach (self::CASH_ROLES as $role) {
+            $account = AccountMappingResolver::accountFor($business, $role);
+
+            if ($account !== null) {
+                $cashAccounts[(int) $account->getKey()] = true;
+            }
+        }
+
+        $engineLines = [];
+        $debits = BigDecimal::zero();
+        $credits = BigDecimal::zero();
+
+        foreach ($flipped as $line) {
+            $amount = BigDecimal::of($line['amount'])->toScale(4, RoundingMode::HalfUp);
+            $accountId = null;
+            $partyId = null;
+            $partyType = null;
+
+            if (in_array($line['role'], self::CASH_ROLES, true) && $candidates !== []) {
+                $match = null;
+
+                foreach ([true, false] as $preferMapped) {
+                    foreach ($candidates as $index => $candidate) {
+                        $value = BigDecimal::of((string) $candidate->debit)
+                            ->plus(BigDecimal::of((string) $candidate->credit));
+
+                        if ($value->compareTo($amount) !== 0) {
+                            continue;
+                        }
+
+                        if ($preferMapped && ! isset($cashAccounts[(int) $candidate->gl_account_id])) {
+                            continue;
+                        }
+
+                        $match = [$index, $candidate];
+                        break 2;
+                    }
+                }
+
+                if ($match !== null) {
+                    [$index, $candidate] = $match;
+                    $accountId = (int) $candidate->gl_account_id;
+                    $partyId = $candidate->party_id === null ? null : (int) $candidate->party_id;
+                    $partyType = $candidate->party_type;
+                    unset($candidates[$index]);
+                }
+            }
+
+            if ($accountId === null) {
+                $account = AccountMappingResolver::accountFor($business, $line['role']);
+
+                if ($account === null) {
+                    throw ValidationException::withMessages([
+                        'movement' => trans('accounting.opening_unmapped_role', ['role' => $line['role']]),
+                    ]);
+                }
+
+                $accountId = (int) $account->getKey();
+            }
+
+            if ($line['side'] === 'debit') {
+                $debits = $debits->plus($amount);
+                $engineLines[] = [
+                    'gl_account_id' => $accountId,
+                    'debit' => (string) $amount,
+                    'credit' => '0.0000',
+                    'party_id' => $partyId,
+                    'party_type' => $partyType,
+                ];
+            } else {
+                $credits = $credits->plus($amount);
+                $engineLines[] = [
+                    'gl_account_id' => $accountId,
+                    'debit' => '0.0000',
+                    'credit' => (string) $amount,
+                    'party_id' => $partyId,
+                    'party_type' => $partyType,
+                ];
+            }
+        }
+
+        if ($debits->compareTo($credits) !== 0) {
+            throw ValidationException::withMessages([
+                'lines' => trans('accounting.matrix_lines_unbalanced'),
+            ]);
+        }
+
+        return $engineLines;
     }
 
     /**

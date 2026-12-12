@@ -105,12 +105,23 @@ final class PartyStatementService
             ->where('business_id', $business->getKey())
             ->where('party_type', $partyType)
             ->where('party_id', $partyId)
-            ->where('status', Payment::STATUS_POSTED)
+            // A reversed original is still a historical cash event; its
+            // posted reversal is the opposite event on the later date.
+            ->where(function ($query): void {
+                $query->where('status', Payment::STATUS_POSTED)
+                    ->orWhere(fn ($original) => $original->where('status', Payment::STATUS_REVERSED)->whereNotNull('reversed_by_id'));
+            })
             ->where('created_at', '<=', $to->endOfDay())
             ->orderBy('created_at')->orderBy('id')->get();
         foreach ($payments as $payment) {
-            $outboundToCustomer = $partyType === 'customer' && $payment->payment_type !== Payment::TYPE_RECEIPT;
-            $add($payment->created_at->toDateTimeString(), $outboundToCustomer ? 'refund' : 'payment', $payment->document_number, $payment->total_amount, $payment->currency, $outboundToCustomer, $payment->payment_type !== Payment::TYPE_RECEIPT);
+            $receipt = $payment->payment_type === Payment::TYPE_RECEIPT;
+            $increases = $partyType === 'customer' ? ! $receipt : $receipt;
+            $type = match (true) {
+                $payment->reverses_payment_id !== null => 'payment_reversal',
+                $increases && $partyType === 'customer' => 'refund',
+                default => 'payment',
+            };
+            $add($payment->created_at->toDateTimeString(), $type, $payment->document_number, $payment->total_amount, $payment->currency, $increases, ! $receipt);
         }
 
         usort($entries, static fn (array $a, array $b): int => strcmp($a['at'], $b['at']));

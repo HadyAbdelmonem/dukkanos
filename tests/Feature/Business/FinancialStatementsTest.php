@@ -484,3 +484,33 @@ function fstOwnerTransaction(Business $business, User $user, CashAccount $accoun
         'occurred_at' => '2026-12-02',
     ])->assertRedirect();
 }
+
+test('keeps a reversed manual journal in its original reporting month, with the correction in the next', function (int $day): void {
+    [$business, $owner] = fstSetup();
+    $cash = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'cashbox');
+    $sales = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'sales');
+    $at = CarbonImmutable::parse(sprintf('2026-10-%02d 12:00:00', $day));
+    CarbonImmutable::setTestNow($at);
+    $original = app(\App\Modules\Accounting\Actions\CreateManualJournalAction::class)($business, $at, (string) $business->base_currency, '1', null, [
+        ['gl_account_id' => (int) $cash->getKey(), 'debit' => '50', 'credit' => '0'],
+        ['gl_account_id' => (int) $sales->getKey(), 'debit' => '0', 'credit' => '50'],
+    ], $owner);
+    CarbonImmutable::setTestNow('2026-11-11 12:00:00');
+    $reversal = app(\App\Modules\Accounting\Actions\ReverseJournalEntryAction::class)($original, CarbonImmutable::now(), $owner);
+    $service = app(\App\Modules\Accounting\Services\FinancialStatementService::class);
+    $report = fn (string $from, string $to): array => $service->trialBalance($business, CarbonImmutable::parse($from), CarbonImmutable::parse($to), null, $from, $to);
+    $octRows = $report('2026-10-01', '2026-11-01')['rows'];
+    $novRows = $report('2026-11-01', '2026-12-01')['rows'];
+    $ledger = $service->generalLedger($business, CarbonImmutable::parse('2026-10-01'), CarbonImmutable::parse('2026-12-01'), null, (int) $cash->getKey());
+
+    $oct = fstFindRow($octRows, $cash->code);
+    $nov = fstFindRow($novRows, $cash->code);
+
+    expect($oct)->not->toBeNull()->and($nov)->not->toBeNull()
+        ->and($oct['debit'])->toBe('50.0000')->and($oct['closing_debit'])->toBe('50.0000')
+        ->and($nov['opening_debit'])->toBe('50.0000')->and($nov['credit'])->toBe('50.0000')
+        ->and($nov['closing_debit'])->toBe('0.0000')->and($nov['closing_credit'])->toBe('0.0000')
+        ->and(array_column($ledger['rows'], 'balance'))->toBe(['0.0000', '50.0000', '0.0000'])
+        ->and(array_column($ledger['rows'], 'entry'))->toBe([null, $original->document_number, $reversal->document_number])
+        ->and($reversal->source_id)->toBe($original->id);
+})->with([1, 4, 5, 15, 30]);
