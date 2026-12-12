@@ -98,6 +98,8 @@ return [
     'payroll_closed' => 'Run closed and posted to the statements.',
     'payroll_already_closed' => 'This run is already closed.',
     'payroll_deleted' => 'Run deleted.',
+    'payroll_refresh' => 'Refresh draft',
+    'payroll_refreshed' => 'Draft refreshed: :added new payslip(s), :updated updated.',
     'payroll_locked' => 'This run is closed and cannot be edited.',
     'payslip_updated' => 'Payslip updated.',
     'confirm_delete_run' => 'Delete this run? Its payslips go with it.',

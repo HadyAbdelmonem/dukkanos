@@ -53,6 +53,9 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/hr/payroll/{run}/close', [PayrollController::class, 'close'])
         ->whereNumber('run')
         ->name('businesses.hr.payroll.close');
+    Route::post('/businesses/{business}/hr/payroll/{run}/refresh', [PayrollController::class, 'refresh'])
+        ->whereNumber('run')
+        ->name('businesses.hr.payroll.refresh');
     Route::delete('/businesses/{business}/hr/payroll/{run}', [PayrollController::class, 'destroy'])
         ->whereNumber('run')
         ->name('businesses.hr.payroll.destroy');

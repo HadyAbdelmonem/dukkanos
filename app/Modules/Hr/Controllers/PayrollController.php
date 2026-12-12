@@ -14,6 +14,7 @@ use App\Modules\Hr\Models\EmployeeTransaction;
 use App\Modules\Hr\Models\PayrollRun;
 use App\Modules\Hr\Models\Payslip;
 use App\Modules\Hr\Services\PayrollCalculator;
+use App\Modules\Hr\Services\PayrollDraftRefresher;
 use App\Modules\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -259,6 +260,29 @@ final class PayrollController extends Controller
         $this->recalculateTotals($record);
 
         return back()->with('success', trans('hr.payslip_updated'));
+    }
+
+    public function refresh(int $business, int $run, Request $request): RedirectResponse
+    {
+        $business = $this->accessibleBusiness($business);
+        $this->authorizeManage($request, $business);
+
+        $record = PayrollRun::query()
+            ->where('business_id', $business->getKey())
+            ->findOrFail($run);
+
+        abort_if($record->isClosed(), 403, trans('hr.payroll_locked'));
+
+        $result = app(PayrollDraftRefresher::class)->refresh(
+            $business,
+            $record,
+            app(PayrollCalculator::class),
+        );
+
+        return back()->with('success', trans('hr.payroll_refreshed', [
+            'added' => $result['added'],
+            'updated' => $result['updated'],
+        ]));
     }
 
     public function close(int $business, int $run, Request $request): RedirectResponse

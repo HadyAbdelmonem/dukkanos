@@ -32,7 +32,7 @@ final class StampDutyService
         $totals = JournalEntryLine::query()
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->where('journal_entries.business_id', $business->getKey())
-            ->where('journal_entries.status', 'posted')
+            ->whereIn('journal_entries.status', ['posted', 'reversed'])
             ->where('journal_entry_lines.gl_account_id', $account->getKey())
             ->selectRaw('COALESCE(SUM(base_debit), 0) as debit, COALESCE(SUM(base_credit), 0) as credit')
             ->first();

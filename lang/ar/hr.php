@@ -98,6 +98,8 @@ return [
     'payroll_closed' => 'تم إغلاق المسير وترحيل المبالغ على كشوف الحساب.',
     'payroll_already_closed' => 'المسير مغلق بالفعل.',
     'payroll_deleted' => 'تم حذف المسير.',
+    'payroll_refresh' => 'تحديث المسودة',
+    'payroll_refreshed' => 'اتحدّثت المسودة: :added قسيمة جديدة، و:updated قسيمة اتحدّثت.',
     'payroll_locked' => 'المسير مغلق، مش هينفع يتعدل.',
     'payslip_updated' => 'تم تحديث القسيمة.',
     'confirm_delete_run' => 'حذف المسير؟ القسائم هتتمسح معاه.',

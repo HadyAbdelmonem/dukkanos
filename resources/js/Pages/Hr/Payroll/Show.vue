@@ -104,6 +104,14 @@ function saveSlip(slip: PayslipRow): void {
     );
 }
 
+function refreshDraft(): void {
+    router.post(
+        `/businesses/${props.business.id}/hr/payroll/${props.run.id}/refresh`,
+        {},
+        { preserveScroll: true },
+    );
+}
+
 function close(): void {
     if (!window.confirm(trans("hr.close_confirm"))) {
         return;
@@ -141,6 +149,9 @@ function destroy(): void {
                     >
                         {{ $t("hr.download_pdf") }}
                     </a>
+                    <button v-if="!closed" type="button" class="btn-ghost" @click="refreshDraft">
+                        {{ $t("hr.payroll_refresh") }}
+                    </button>
                     <button v-if="!closed" type="button" class="btn-primary" @click="close">
                         {{ $t("hr.close_run") }}
                     </button>
