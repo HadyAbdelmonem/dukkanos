@@ -964,7 +964,7 @@ function onCustomerBlur(): void {
 // and partial are disabled for them, and the
 // form switches back to cash automatically.
 watch(isWalkIn, (walkIn) => {
-    if (walkIn && form.payment_type !== "cash") {
+    if (walkIn && form.payment_type === "credit") {
         form.payment_type = "cash";
     }
 });
@@ -1105,11 +1105,19 @@ const walkInSplitsShort = computed(
         form.splits.length > 0 &&
         splitsTotal.value < totalNumber.value,
 );
-const partialValid = computed(
-    () =>
-        form.payment_type !== "partial" ||
-        (Number(form.paid_amount || 0) > 0 && Number(form.paid_amount || 0) < totalNumber.value),
-);
+const partialValid = computed(() => {
+    if (form.payment_type !== "partial") {
+        return true;
+    }
+
+    // Legs are the paid amount once any exist: covering the whole invoice
+    // from several places is a valid partial-tab entry, not an invalid one.
+    if (form.splits.length > 0) {
+        return splitsTotal.value > 0 && splitsTotal.value <= totalNumber.value;
+    }
+
+    return Number(form.paid_amount || 0) > 0 && Number(form.paid_amount || 0) < totalNumber.value;
+});
 
 // The pricing preview (F8.1): display only,
 // debounced 400ms after every change. A line
@@ -2431,7 +2439,6 @@ void fetchPreview();
                                     ? 'bg-slate-900 text-white'
                                     : 'bg-white text-slate-700 hover:bg-slate-50'
                             "
-                            :disabled="isWalkIn"
                             @click="form.payment_type = 'partial'"
                         >
                             {{ $t("sales.payment_partial") }}
