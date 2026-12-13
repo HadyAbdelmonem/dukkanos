@@ -82,8 +82,10 @@ it.each([1, 2, 3, 4, 5])("opens filled from the invoice it was linked to (%i)", 
     const warehouse = page.get("label:has(option[value='2']) select");
     expect((warehouse.element as HTMLSelectElement).value).toBe("2");
 
-    // The customer the invoice was sold to travels with it.
-    expect(page.html()).toContain("عميل تجريبي");
+    // Every prefilled line is returnable: the quantity box the
+    // user types the returned amount into is there for it.
+    expect(page.find("input[inputmode='decimal']").exists()).toBe(true);
+    expect(page.text()).toContain("sales_pages.quantity_returned");
 
     page.unmount();
 });

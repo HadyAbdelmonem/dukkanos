@@ -43,9 +43,17 @@ it('translates the actions the live log already contains', function (): void {
         'accounting.chart_deactivated' => 'تعطيل دليل حسابات',
     ];
 
-    foreach ($checked as $action => $arabic) {
-        expect(trans('audit.actions.'.$action, [], 'ar'))->toBe($arabic)
-            ->and(trans('audit.actions.'.$action, [], 'en'))->not->toBe('audit.actions.'.$action);
+    // The viewer reads the whole map and indexes it by the stored
+    // action, so the label is looked up the same way here (a
+    // dotted key would be read as a nested path).
+    /** @var array<string, string> $arabic */
+    $arabic = (array) trans('audit.actions', [], 'ar');
+    /** @var array<string, string> $english */
+    $english = (array) trans('audit.actions', [], 'en');
+
+    foreach ($checked as $action => $label) {
+        expect($arabic[$action] ?? null)->toBe($label)
+            ->and($english[$action] ?? null)->not->toBeNull();
     }
 });
 
