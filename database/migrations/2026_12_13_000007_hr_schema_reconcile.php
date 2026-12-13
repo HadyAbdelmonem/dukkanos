@@ -64,7 +64,7 @@ return new class extends Migration
     private function addUniqueIfClean(string $table, array $columns, string $index): void
     {
         $exists = collect(Schema::getIndexes($table))
-            ->contains(fn (array $i): bool => ($i['name'] ?? null) === $index);
+            ->contains(fn (array $i): bool => $i['name'] === $index);
         if (! $exists) {
             Schema::table($table, function (Blueprint $blueprint) use ($columns, $index): void {
                 $blueprint->unique($columns, $index);
