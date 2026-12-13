@@ -17,6 +17,7 @@ return [
     'opened_by' => 'Opened by',
     'closed_by' => 'Closed by',
     'voided_by' => 'Voided by',
+    'creator_deleted' => 'Creator account no longer exists',
     'not_posted_yet' => 'Not posted yet',
     'backfilled' => 'Inferred from the creator before attribution tracking; not observed at posting time',
     'backfilled_short' => 'Inferred',

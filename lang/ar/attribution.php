@@ -17,6 +17,7 @@ return [
     'opened_by' => 'فتحه',
     'closed_by' => 'أغلقه',
     'voided_by' => 'أبطله',
+    'creator_deleted' => 'حساب المنشئ لم يعد موجوداً',
     'not_posted_yet' => 'لم يُرحَّل بعد',
     'backfilled' => 'قيمة مُستنتجة من المنشئ قبل تفعيل التتبع، وليست مُسجلة وقت الترحيل',
     'backfilled_short' => 'مُستنتج',

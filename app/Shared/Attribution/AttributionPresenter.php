@@ -109,6 +109,7 @@ final class AttributionPresenter
             ],
             'at' => self::iso($entry['at']),
             'backfilled' => $entry['backfilled'],
+            'user_deleted' => $entry['user_id'] !== null && ! isset($names[$entry['user_id']]),
             'document_number' => $entry['document_number'],
         ], $pending);
     }

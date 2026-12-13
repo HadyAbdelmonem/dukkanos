@@ -75,21 +75,33 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Guarded per column so a run that failed mid-way (DDL is
+        // not transactional) can simply be run again.
         foreach ($this->postedTables as $table => [, , $hasPostedAt]) {
-            Schema::table($table, function (Blueprint $blueprint) use ($hasPostedAt): void {
-                $blueprint->foreignId('posted_by')->nullable()->constrained('users')->nullOnDelete();
-                if (! $hasPostedAt) {
+            if (! Schema::hasColumn($table, 'posted_by')) {
+                Schema::table($table, function (Blueprint $blueprint): void {
+                    $blueprint->foreignId('posted_by')->nullable()->constrained('users')->nullOnDelete();
+                    $blueprint->index('posted_by');
+                });
+            }
+            if (! $hasPostedAt && ! Schema::hasColumn($table, 'posted_at')) {
+                Schema::table($table, function (Blueprint $blueprint): void {
                     $blueprint->timestamp('posted_at')->nullable();
-                }
-                $blueprint->timestamp('posted_by_backfilled_at')->nullable();
-                $blueprint->index('posted_by');
-            });
+                });
+            }
+            if (! Schema::hasColumn($table, 'posted_by_backfilled_at')) {
+                Schema::table($table, function (Blueprint $blueprint): void {
+                    $blueprint->timestamp('posted_by_backfilled_at')->nullable();
+                });
+            }
         }
 
         foreach ($this->approvedAtTables as $table) {
-            Schema::table($table, function (Blueprint $blueprint): void {
-                $blueprint->timestamp('approved_at')->nullable();
-            });
+            if (! Schema::hasColumn($table, 'approved_at')) {
+                Schema::table($table, function (Blueprint $blueprint): void {
+                    $blueprint->timestamp('approved_at')->nullable();
+                });
+            }
         }
 
         $this->backfill();
@@ -126,12 +138,17 @@ return new class extends Migration
         $now = now();
         /** @var array<int, array<string, int>> $countsByBusiness */
         $countsByBusiness = [];
+        $skippedByBusiness = [];
 
         foreach ($this->postedTables as $table => [$statusColumn, $effective]) {
+            // A document whose creator account was deleted keeps
+            // posted_by null by design: copying an orphaned id
+            // would violate the new foreign key.
             $rows = DB::table($table)
                 ->whereIn($statusColumn, $effective)
                 ->whereNull('posted_by')
                 ->whereNotNull('created_by')
+                ->whereIn('created_by', DB::table('users')->select('id'))
                 ->get(['id', 'business_id']);
 
             foreach ($rows as $row) {
@@ -139,10 +156,22 @@ return new class extends Migration
                 $countsByBusiness[$businessId][$table] = ($countsByBusiness[$businessId][$table] ?? 0) + 1;
             }
 
+            $skipped = DB::table($table)
+                ->whereIn($statusColumn, $effective)
+                ->whereNull('posted_by')
+                ->whereNotNull('created_by')
+                ->whereNotIn('created_by', DB::table('users')->select('id'))
+                ->get(['business_id']);
+            foreach ($skipped as $row) {
+                $businessId = (int) $row->business_id;
+                $skippedByBusiness[$businessId][$table] = ($skippedByBusiness[$businessId][$table] ?? 0) + 1;
+            }
+
             DB::table($table)
                 ->whereIn($statusColumn, $effective)
                 ->whereNull('posted_by')
                 ->whereNotNull('created_by')
+                ->whereIn('created_by', DB::table('users')->select('id'))
                 ->update([
                     'posted_by' => DB::raw('created_by'),
                     'posted_by_backfilled_at' => $now,
@@ -156,6 +185,7 @@ return new class extends Migration
             DB::table($table)
                 ->whereNull('approved_by')
                 ->whereNotNull('created_by')
+                ->whereIn('created_by', DB::table('users')->select('id'))
                 ->update([
                     'approved_by' => DB::raw('created_by'),
                     'approved_at' => DB::raw('created_at'),
@@ -166,7 +196,8 @@ return new class extends Migration
             return;
         }
 
-        foreach ($countsByBusiness as $businessId => $counts) {
+        foreach (array_keys($countsByBusiness + $skippedByBusiness) as $businessId) {
+            $counts = $countsByBusiness[$businessId] ?? [];
             DB::table('audit_logs')->insert([
                 'business_id' => $businessId,
                 'user_id' => null,
@@ -175,6 +206,7 @@ return new class extends Migration
                 'action' => 'attribution.backfilled',
                 'changes' => json_encode([
                     'posted_by_backfilled' => $counts,
+                    'skipped_creator_deleted' => $skippedByBusiness[$businessId] ?? [],
                     'total' => array_sum($counts),
                 ]),
                 'ip_address' => null,

@@ -7,10 +7,10 @@
 | Field               | Value                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Project             | DukkanOS — accounting + POS + inventory for Egyptian shops (pilot: electrical supplies)                           |
-| Date of this update | 1 Dec 2026                                                                                                        |
-| Current phase       | **Phase 1 — Repository, CI, app shell, cloud hosting: F1.1 (Scaffold) IN PROGRESS** (Phase 0 APPROVED 1 Dec 2026) |
-| Application code    | **None. No scaffold, no migrations, no PHP/Vue files exist yet.**                                                 |
-| Next phase          | F1.2 (Quality tooling) — only after F1.1 is fully verified per Roadmap §0.1 and E1.1                              |
+| Date of this update | 13 Dec 2026 (platform branch; historical Phase 0 text below)                                                                                                        |
+| Current phase       | **Platform Roadmap Phases 17–21 implemented on `dukkanos-platform`; rendered gates + owner approval pending** |
+| Application code    | **Built Laravel + Vue application; see appended phase reports below.**                                                 |
+| Next phase          | Rendered Appendix B gates, real mail transport, platform-owner seeding on live, then owner merge decision |
 | Canonical roadmap   | `DukkanOS_ROADMAP_v3.4.2.md`                                                                                      |
 | Companion docs      | `00_AI_AGENT_RULES.md`, `DukkanOS_TECHNICAL_BASELINE_v1.0.md`                                                     |
 
@@ -6408,3 +6408,27 @@ live sessions have no history rows until their next sign-in
 shop is his, per P21-ADR-01). The phase is not complete until
 the rendered gate, CI and Hady's approval pass.
 FEATURE_LEDGER Phase 21 rows: all `Implemented (unverified)`.
+
+
+## Platform branch defect fixes + deploy notes (13 Dec 2026)
+
+- Attribution migration is re-runnable (per-column guards) and
+  backfills only creators that still exist; documents whose
+  creator was deleted keep `posted_by`/`approved_by` null by
+  design, counted as `skipped_creator_deleted` in the
+  `attribution.backfilled` audit payload, and the screen words
+  it explicitly. CI #52 green 9/9 on real MySQL 8.4.
+- Shop address transport live: `/s/<slug>` path prefix (not a
+  subdomain). Moving to `shop.<domain>` needs wildcard DNS +
+  wildcard TLS + site mapping; middleware contract unchanged.
+- Required post-deploy: back up DB, migrate on a copy first,
+  set `PLATFORM_OWNER_EMAIL` to Hady's account email and run
+  `php artisan db:seed --class=PlatformOwnerSeeder` (safe to
+  re-run; grants only that account), configure real mail
+  (SMTP on alwaysdata or dukkan-api + verified From domain),
+  `php artisan optimize:clear`.
+- Existing sessions have no login-history row until next
+  sign-in; team screen may look empty until members sign in.
+- Route registration is doubled by design (legacy + shop
+  prefix); future non-business routes must respect
+  `ShopAddress::$registeringPrefixedRoutes`.
