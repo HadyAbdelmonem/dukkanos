@@ -5,6 +5,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import Pagination from "../../../Components/Pagination.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Audit log viewer (F2.6). Read-only: filters + paginated list.
 // All values render with text interpolation only — never v-html —
@@ -15,6 +16,7 @@ interface AuditRow {
     action_label: string;
     actor: { id: number; name: string; email: string } | null;
     entity_type: string | null;
+    entity_label: string | null;
     entity_id: number | null;
     created_at: string;
 }
@@ -181,24 +183,14 @@ function clearFilters(): void {
                             <label for="date_from" class="block text-sm font-medium text-slate-700">
                                 {{ $t("audit.filter_date_from") }}
                             </label>
-                            <input
-                                id="date_from"
-                                v-model="filterForm.date_from"
-                                type="date"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
+                            <DateField id="date_from" v-model="filterForm.date_from" />
                             <FieldError :message="filterForm.errors.date_from" />
                         </div>
                         <div class="flex-1">
                             <label for="date_to" class="block text-sm font-medium text-slate-700">
                                 {{ $t("audit.filter_date_to") }}
                             </label>
-                            <input
-                                id="date_to"
-                                v-model="filterForm.date_to"
-                                type="date"
-                                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                            />
+                            <DateField id="date_to" v-model="filterForm.date_to" />
                             <FieldError :message="filterForm.errors.date_to" />
                         </div>
                     </div>
@@ -275,7 +267,7 @@ function clearFilters(): void {
                             </td>
                             <td class="px-4 py-2 text-slate-500">
                                 <template v-if="log.entity_type">
-                                    {{ log.entity_type }} #{{ log.entity_id }}
+                                    {{ log.entity_label }} #{{ log.entity_id }}
                                 </template>
                                 <template v-else>—</template>
                             </td>

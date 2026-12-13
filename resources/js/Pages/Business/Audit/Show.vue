@@ -7,6 +7,7 @@ import EmptyState from "../../../components/ui/EmptyState.vue";
 // containing markup is shown as literal text.
 interface DiffRow {
     field: string;
+    field_label: string;
     old: string;
     new: string;
     changed: boolean;
@@ -18,6 +19,7 @@ interface AuditLog {
     action_label: string;
     actor: { id: number; name: string; email: string } | null;
     entity_type: string | null;
+    entity_label: string | null;
     entity_id: number | null;
     created_at: string;
     ip_address: string | null;
@@ -74,7 +76,7 @@ const props = defineProps<{
                         <dt class="font-medium text-slate-500">{{ $t("audit.entity") }}</dt>
                         <dd class="mt-1">
                             <template v-if="props.log.entity_type">
-                                {{ props.log.entity_type }} #{{ props.log.entity_id }}
+                                {{ props.log.entity_label }} #{{ props.log.entity_id }}
                             </template>
                             <template v-else>—</template>
                         </dd>
@@ -114,7 +116,7 @@ const props = defineProps<{
                             class="border-b border-slate-100 last:border-0"
                             :class="row.changed ? 'bg-amber-50' : ''"
                         >
-                            <td class="px-4 py-2 font-medium">{{ row.field }}</td>
+                            <td class="px-4 py-2 font-medium">{{ row.field_label }}</td>
                             <td class="px-4 py-2 text-slate-500">{{ row.old }}</td>
                             <td class="px-4 py-2">{{ row.new }}</td>
                         </tr>

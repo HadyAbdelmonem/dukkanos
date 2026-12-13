@@ -2,6 +2,7 @@
 
 use App\Models\AuditLog;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Models\Permission;
 use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Identity\Models\User;
@@ -276,4 +277,21 @@ it('escapes markup in change values in the served page', function () {
     $response->assertOk();
     $response->assertSee('\u003Cscript\u003E', false);
     $response->assertDontSee('<script>alert', false);
+});
+
+it('shows Arabic entity labels, never the raw class name', function () {
+    [, $business] = auditBusiness();
+    app()->setLocale('ar');
+    makeLog($business->getKey(), [
+        'action' => 'business.settings_updated',
+        'auditable_type' => BusinessSettings::class,
+        'auditable_id' => 1,
+    ]);
+
+    get("/businesses/{$business->getKey()}/audit")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('logs.data.0.entity_label', 'إعدادات الشركة')
+            ->where('entityTypes.0.label', 'إعدادات الشركة')
+            ->where('entityTypes.0.value', BusinessSettings::class));
 });

@@ -128,8 +128,8 @@ test('every static trans/__ key used in PHP/Blade exists in both locales', funct
 
         foreach ($matches as $match) {
             [, $namespace, $key] = $match;
-            if ($namespace === 'audit' && $key === 'actions') {
-                continue; // Deliberate PHP-only lookup of the complete audit label map.
+            if ($namespace === 'audit' && in_array($key, ['actions', 'entities', 'fields'], true)) {
+                continue; // Deliberate PHP-only lookup of the complete audit label maps.
             }
             if (! locHas($namespace, $key, 'ar') || ! locHas($namespace, $key, 'en')) {
                 $missing[] = "{$namespace}.{$key} (in ".basename($file->getPathname()).')';

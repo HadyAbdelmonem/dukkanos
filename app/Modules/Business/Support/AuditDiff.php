@@ -17,7 +17,7 @@ namespace App\Modules\Business\Support;
  *   empty, new = the value).
  *
  * Values are scalarised to plain strings here: `null` → `—`,
- * bool → `yes`/`no`, array → comma-joined items. The viewer
+ * bool → translated yes/no, array → comma-joined items. The viewer
  * renders these strings with Vue text interpolation only —
  * never as HTML (see the escaping rule in the F2.6 plan).
  */
@@ -25,7 +25,7 @@ final class AuditDiff
 {
     /**
      * @param  array<string, mixed>|null  $changes
-     * @return array<int, array{field: string, old: string, new: string, changed: bool}>
+     * @return array<int, array{field: string, field_label: string, old: string, new: string, changed: bool}>
      */
     public static function rows(?array $changes): array
     {
@@ -39,6 +39,7 @@ final class AuditDiff
             if (is_array($value) && array_key_exists('old', $value) && array_key_exists('new', $value)) {
                 $rows[] = [
                     'field' => (string) $field,
+                    'field_label' => self::fieldLabel((string) $field),
                     'old' => self::stringify($value['old']),
                     'new' => self::stringify($value['new']),
                     'changed' => $value['old'] !== $value['new'],
@@ -49,6 +50,7 @@ final class AuditDiff
 
             $rows[] = [
                 'field' => (string) $field,
+                'field_label' => self::fieldLabel((string) $field),
                 'old' => '',
                 'new' => self::stringify($value),
                 'changed' => false,
@@ -58,6 +60,19 @@ final class AuditDiff
         return $rows;
     }
 
+    /** Translated field name (audit.fields); unknown keys humanised. */
+    private static function fieldLabel(string $field): string
+    {
+        if (! function_exists('app') || ! app()->bound('translator')) {
+            return ucfirst(str_replace('_', ' ', $field));
+        }
+
+        /** @var array<string, string> $map */
+        $map = (array) trans('audit.fields');
+
+        return $map[$field] ?? ucfirst(str_replace('_', ' ', $field));
+    }
+
     private static function stringify(mixed $value): string
     {
         if ($value === null) {
@@ -65,7 +80,10 @@ final class AuditDiff
         }
 
         if (is_bool($value)) {
-            return $value ? 'yes' : 'no';
+            $yes = function_exists('app') && app()->bound('translator') ? trans('audit.yes') : 'Yes';
+            $no = function_exists('app') && app()->bound('translator') ? trans('audit.no') : 'No';
+
+            return $value ? $yes : $no;
         }
 
         if (is_array($value)) {

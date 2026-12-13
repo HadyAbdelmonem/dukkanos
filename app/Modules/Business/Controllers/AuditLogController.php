@@ -196,6 +196,7 @@ final class AuditLogController
                     ? ['id' => (int) $log->user_id, 'name' => $this->retiredActorLabel((int) $log->user_id), 'email' => '']
                     : null),
             'entity_type' => $log->auditable_type !== null ? class_basename($log->auditable_type) : null,
+            'entity_label' => $log->auditable_type !== null ? $this->entityLabel($log->auditable_type) : null,
             'entity_id' => $log->auditable_id,
             'created_at' => $log->created_at->setTimezone($tz)->format('Y-m-d H:i'),
         ];
@@ -271,9 +272,25 @@ final class AuditLogController
     }
 
     /**
+     * The translated name of an audited entity type. The stored
+     * value is the morph class; the user sees its Arabic label
+     * (audit.entities), never the raw class name. Unknown types
+     * fall back to a humanised class name, not the raw string.
+     */
+    private function entityLabel(string $auditableType): string
+    {
+        $base = class_basename($auditableType);
+
+        /** @var array<string, string> $map */
+        $map = (array) trans('audit.entities');
+
+        return $map[$base] ?? trim((string) preg_replace('/(?<!^)([A-Z])/', ' $1', $base));
+    }
+
+    /**
      * Entity-type filter options: the stored value is the full
      * morph class (what the filter queries on); the label is the
-     * short class name (what the user sees).
+     * translated entity name (what the user sees).
      *
      * @return array<int, array{value: string, label: string}>
      */
@@ -285,7 +302,7 @@ final class AuditLogController
             ->distinct()
             ->orderBy('auditable_type')
             ->pluck('auditable_type')
-            ->map(fn ($value) => ['value' => (string) $value, 'label' => class_basename((string) $value)])
+            ->map(fn ($value) => ['value' => (string) $value, 'label' => $this->entityLabel((string) $value)])
             ->values()
             ->all();
     }
