@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Sales orders (F8.8): the list (with
@@ -354,6 +356,43 @@ final class SalesOrdersController extends Controller
             'business' => $businessModel,
             'order' => $orderModel,
         ]);
+    }
+
+    /**
+     * The same document as the print view, rendered to a PDF
+     * (the F8.7 quotation pattern): one HTML source, so the
+     * paper copy and the file can never disagree.
+     */
+    public function pdf(int $business, int $order): BinaryFileResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $orderModel = $this->orderInBusiness((int) $businessModel->getKey(), $order);
+
+        Gate::authorize('view', [SalesOrder::class, $businessModel, $orderModel]);
+
+        $orderModel->load([
+            'customer:id,name,code,phone',
+            'branch:id,name_ar',
+            'salesperson:id,name',
+            'warehouse:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+            'deposits.payment:id,document_number,total_amount',
+        ]);
+
+        $html = view('sales.orders.print', [
+            'business' => $businessModel,
+            'order' => $orderModel,
+            'pdf' => true,
+        ])->render();
+
+        $path = app(DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, $orderModel->document_number.'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
     }
 
     public function destroy(int $business, int $order): RedirectResponse

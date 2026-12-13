@@ -95,8 +95,10 @@
             <p>{{ __('sales.notes') }}: {{ $order->notes }}</p>
         @endif
 
-        <div class="no-print">
-            <button type="button" onclick="window.print()">{{ __('sales.order_print') }}</button>
-        </div>
+        @unless ($pdf ?? false)
+            <div class="no-print">
+                <button type="button" onclick="window.print()">{{ __('sales.order_print') }}</button>
+            </div>
+        @endunless
     </body>
 </html>

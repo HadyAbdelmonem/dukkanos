@@ -142,6 +142,8 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.orders.cancel');
     Route::get('/businesses/{business}/sales/orders/{order}/print', [SalesOrdersController::class, 'print'])
         ->name('businesses.sales.orders.print');
+    Route::get('/businesses/{business}/sales/orders/{order}/pdf', [SalesOrdersController::class, 'pdf'])
+        ->name('businesses.sales.orders.pdf');
     Route::delete('/businesses/{business}/sales/orders/{order}', [SalesOrdersController::class, 'destroy'])
         ->name('businesses.sales.orders.destroy');
 

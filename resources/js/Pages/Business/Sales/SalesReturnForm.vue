@@ -71,6 +71,14 @@ const props = defineProps<{
         return_type: string;
         lines: StoredLine[];
     } | null;
+    prefillInvoice: {
+        id: number;
+        document_number: string;
+        customer_id: number;
+        warehouse_id: number | null;
+        total_amount: string;
+        lines: InvoiceLineRow[];
+    } | null;
     customers: {
         id: number;
         name: string;
@@ -102,17 +110,21 @@ const props = defineProps<{
 }>();
 
 const isEdit = props.salesReturn !== null;
+// The invoice the form was opened for (`?sales_invoice_id=`):
+// the server already resolved it with every line's returnable
+// quantity, so the form opens filled instead of blank.
+const prefill = props.prefillInvoice;
 const mode = ref<string>(props.salesReturn !== null ? props.salesReturn.return_type : "linked");
-const selectedInvoiceId = ref<number | null>(props.salesReturn?.sales_invoice_id ?? null);
-const invoiceLines = ref<InvoiceLineRow[]>([]);
-const invoiceCustomerId = ref<number | null>(null);
+const selectedInvoiceId = ref<number | null>(props.salesReturn?.sales_invoice_id ?? prefill?.id ?? null);
+const invoiceLines = ref<InvoiceLineRow[]>(prefill?.lines ?? []);
+const invoiceCustomerId = ref<number | null>(prefill?.customer_id ?? null);
 const returnableError = ref<string | null>(null);
 const quantities = ref<Record<number, string>>({});
 
 const form = useForm({
     sales_invoice_id: selectedInvoiceId.value,
-    customer_id: props.salesReturn?.customer_id ?? 0,
-    warehouse_id: props.salesReturn?.warehouse_id ?? 0,
+    customer_id: props.salesReturn?.customer_id ?? prefill?.customer_id ?? 0,
+    warehouse_id: props.salesReturn?.warehouse_id ?? prefill?.warehouse_id ?? 0,
     quarantine_warehouse_id: props.salesReturn?.quarantine_warehouse_id ?? null,
     disposition: props.salesReturn?.disposition ?? "restock",
     reason: props.salesReturn?.reason ?? "",
@@ -189,7 +201,9 @@ watch(selectedInvoiceId, (value) => {
     if (value !== null) void fetchReturnable(value);
 });
 
-if (selectedInvoiceId.value !== null) void fetchReturnable(selectedInvoiceId.value);
+if (selectedInvoiceId.value !== null && invoiceLines.value.length === 0) {
+    void fetchReturnable(selectedInvoiceId.value);
+}
 
 function addFreeRow(): void {
     freeRows.value.push({

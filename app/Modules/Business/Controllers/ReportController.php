@@ -74,7 +74,36 @@ final class ReportController extends Controller
         // Link reports already exist as pages — the library is
         // their index, so send the viewer straight there.
         if ($definition['kind'] === 'link') {
-            return redirect('/businesses/'.$businessModel->getKey().$definition['url']);
+            // The linked pages name their period `date_from`/
+            // `date_to` while the library and every runner name it
+            // `from`/`to`. Carry the period (and any other filter)
+            // across, so a report link opens on the dates the
+            // viewer asked for instead of the page's own default.
+            $carried = [];
+
+            foreach ($request->query() as $key => $value) {
+                if (! is_scalar($value) || (string) $value === '') {
+                    continue;
+                }
+
+                if ($key === 'from') {
+                    $carried['date_from'] = (string) $value;
+
+                    continue;
+                }
+
+                if ($key === 'to') {
+                    $carried['date_to'] = (string) $value;
+
+                    continue;
+                }
+
+                $carried[$key] = (string) $value;
+            }
+
+            $url = '/businesses/'.$businessModel->getKey().$definition['url'];
+
+            return redirect($carried === [] ? $url : $url.'?'.http_build_query($carried));
         }
 
         abort_if($definition['kind'] !== 'runner', 404);

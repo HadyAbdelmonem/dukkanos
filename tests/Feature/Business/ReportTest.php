@@ -831,6 +831,15 @@ it('lists the library with unavailable reports greyed, and enforces access', fun
     getJson("/businesses/{$business->getKey()}/reports/account_statement")->assertRedirect("/businesses/{$business->getKey()}/cash-accounts");
     getJson("/businesses/{$business->getKey()}/reports/movements_by_document")->assertRedirect("/businesses/{$business->getKey()}/cash/search");
 
+    // The period the viewer asked for travels with the link: the
+    // linked pages name it date_from/date_to, so `from`/`to` are
+    // renamed on the way and the ledger opens filtered instead of
+    // on its own default period.
+    getJson("/businesses/{$business->getKey()}/reports/movements_by_document?from=2026-12-01&to=2026-12-02")
+        ->assertRedirect("/businesses/{$business->getKey()}/cash/search?date_from=2026-12-01&date_to=2026-12-02");
+    getJson("/businesses/{$business->getKey()}/reports/account_statement?from=2026-12-01&to=2026-12-02&q=cash")
+        ->assertRedirect("/businesses/{$business->getKey()}/cash-accounts?date_from=2026-12-01&date_to=2026-12-02&q=cash");
+
     // Unknown report, future period, and access rules.
     getJson("/businesses/{$business->getKey()}/reports/no_such_report")->assertNotFound();
     getJson("/businesses/{$business->getKey()}/reports/sales_summary?from=2026-12-04&to=2026-12-05")->assertStatus(422);

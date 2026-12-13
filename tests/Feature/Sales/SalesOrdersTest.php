@@ -861,3 +861,35 @@ it('lets a cashier create, confirm, fulfill and record a deposit, but not cancel
     // The cashier cannot cancel — only owner + manager hold sales.cancel_order.
     ordCancel($business, $orderId, ['reason' => 'لا'])->assertForbidden();
 });
+
+it('downloads the order as a PDF from the same print view', function (): void {
+    [$business, $owner, , , , $product, $piece, $branch, $warehouse, $customer] = ordBusiness();
+
+    $orderId = (int) ordCreate($business, ordPayload($business, $branch, $warehouse, $customer, $product, $piece))
+        ->assertCreated()
+        ->json('order.id');
+
+    $order = SalesOrder::find($orderId);
+
+    actingAs($owner);
+    $response = get("/businesses/{$business->getKey()}/sales/orders/{$orderId}/pdf");
+
+    $response->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($response->headers->get('content-disposition'))->toContain($order->document_number.'.pdf');
+
+    // The print view is the single source: the PDF carries the
+    // document number and no print button.
+    $html = view('sales.orders.print', [
+        'business' => $business,
+        'order' => $order->load('lines.product', 'lines.unit', 'customer', 'branch', 'warehouse', 'salesperson', 'deposits.payment'),
+        'pdf' => true,
+    ])->render();
+
+    expect($html)->toContain($order->document_number)
+        ->and($html)->not->toContain('window.print()');
+
+    // A stranger never reaches the file.
+    $stranger = createUser();
+    actingAs($stranger);
+    get("/businesses/{$business->getKey()}/sales/orders/{$orderId}/pdf")->assertNotFound();
+});

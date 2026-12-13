@@ -233,6 +233,7 @@ return [
     'order_confirmed_at' => 'Confirmed at',
     'order_cancelled_at' => 'Cancelled at',
     'order_print' => 'Print',
+    'order_pdf' => 'Download PDF',
     'return_print' => 'Print',
     'order_deposit_record' => 'Record deposit',
     'refund_payment_method' => 'Refund payment method',

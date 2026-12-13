@@ -233,6 +233,7 @@ return [
     'order_confirmed_at' => 'تاريخ التأكيد',
     'order_cancelled_at' => 'تاريخ الإلغاء',
     'order_print' => 'طباعة',
+    'order_pdf' => 'تنزيل PDF',
     'return_print' => 'طباعة',
     'order_deposit_record' => 'تسجيل الدفعة',
     'refund_payment_method' => 'طريقة دفع الرد',
