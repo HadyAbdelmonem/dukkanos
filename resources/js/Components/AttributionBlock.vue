@@ -42,7 +42,9 @@ const props = withDefaults(
                     </span>
                 </dt>
                 <dd class="mt-0.5 font-semibold text-slate-800">
-                    <template v-if="entry.user_deleted">{{ $t("attribution.creator_deleted") }}</template>
+                    <template v-if="entry.user_deleted">{{
+                        $t("attribution.creator_deleted")
+                    }}</template>
                     <template v-else-if="entry.user">
                         {{ entry.user.name }}
                         <span v-if="entry.user.role" class="text-xs font-normal text-slate-500">
