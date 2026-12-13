@@ -96,7 +96,7 @@ function confirmArchive(): void {
                 >
                     <div>
                         <a
-                            :href="business.shop_address ?? `/businesses/${business.id}`"
+                            :href="`/businesses/${business.id}/dashboard`"
                             class="text-base font-semibold text-slate-900 hover:underline"
                         >
                             {{ business.name }}

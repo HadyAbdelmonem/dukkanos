@@ -385,8 +385,15 @@ function groupIcon(key: string): Component {
 // with a minimal usePage mock, and a missing url must not crash it.
 const currentUrl = computed(() => page.url ?? "");
 
+// A business page can be reached at the legacy path or at the shop
+// address (/s/<slug>/businesses/<id>/...). Both describe the same
+// shop, so the shell reads the id from either one: the full sidebar
+// and the shop name must not depend on which link the user came in
+// through.
 const businessId = computed<number | null>(() => {
-    const match = currentUrl.value.match(/^\/businesses\/(\d+)/);
+    const match = currentUrl.value.match(
+        /^(?:\/s\/[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9]))?\/businesses\/(\d+)/,
+    );
     return match ? Number(match[1]) : null;
 });
 const businessName = computed(() => page.props.business?.name ?? null);

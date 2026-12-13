@@ -2,11 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import AppLayout from "../Layouts/AppLayout.vue";
 
-const mockPage: { url: string; permissions?: string[] } = { url: "/" };
+const mockPage: {
+    url: string;
+    permissions?: string[];
+    business?: { id: number; name: string } | null;
+} = { url: "/" };
 
 vi.mock("@inertiajs/vue3", () => ({
     usePage: () => ({
-        props: { locale: "ar", dir: "rtl", permissions: mockPage.permissions },
+        props: {
+            locale: "ar",
+            dir: "rtl",
+            permissions: mockPage.permissions,
+            business: mockPage.business,
+        },
         url: mockPage.url,
     }),
     router: { post: vi.fn() },
@@ -59,6 +68,41 @@ describe("AppLayout", () => {
 
         mockPage.url = "/";
         mockPage.permissions = undefined;
+    });
+
+    it("renders the full business sidebar and the shop name at the shop address", () => {
+        // Same shop, reached through /s/<slug>: the sidebar and the shop
+        // name must not depend on which link the user came in through.
+        mockPage.url = "/s/shop-one/businesses/1/products";
+        mockPage.business = { id: 1, name: "Shop One" };
+        mockPage.permissions = [
+            "dashboard.view",
+            "catalog.view",
+            "warehouse.view",
+            "stock.manage",
+            "cash_account.view",
+            "sales.view",
+            "purchase.view",
+            "accounting.manage",
+            "business.settings.view",
+            "business.view",
+        ];
+
+        const wrapper = mount(AppLayout, {
+            global: { mocks: { $t: (key: string) => key } },
+            slots: { default: "Hello" },
+        });
+
+        expect(wrapper.text()).toContain("Shop One");
+        expect(wrapper.text()).toContain("catalog.catalog");
+        expect(wrapper.text()).toContain("business.nav_inventory");
+        expect(wrapper.text()).toContain("sales.title");
+        expect(wrapper.text()).toContain("business.nav_purchasing");
+        expect(wrapper.text()).toContain("business.nav_accounting");
+
+        mockPage.url = "/";
+        mockPage.permissions = undefined;
+        mockPage.business = null;
     });
 
     it("fails closed on a business page without shared permissions", () => {
