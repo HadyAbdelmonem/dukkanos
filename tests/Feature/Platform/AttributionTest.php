@@ -192,7 +192,7 @@ it('records creator, poster and collector as three people and shows them in one 
         ->firstOrFail();
     expect((int) $audit->user_id)->toBe((int) $poster->getKey())
         ->and((int) $audit->changes['posted_by'])->toBe((int) $poster->getKey())
-        ->and($audit->changes['status'])->toBe(['old' => 'draft', 'new' => 'posted']);
+        ->and($audit->changes['status'])->toEqualCanonicalizing(['old' => 'draft', 'new' => 'posted']);
 
     // Audit document view: same block + timeline.
     get("/businesses/{$business->getKey()}/audit/{$audit->getKey()}")

@@ -223,9 +223,9 @@ it('lets an owner without 2fa log in normally when enforcement is off', function
     config(['two_factor.owner_enforced' => false]);
 
     $owner = createUser(['password' => Hash::make('secret123')]);
-    createBusinessFor($owner);
+    $business = createBusinessFor($owner);
 
-    login2fa($owner)->assertRedirect('/businesses/1/dashboard');
+    login2fa($owner)->assertRedirect("/businesses/{$business->getKey()}/dashboard");
 
     actingAs($owner);
 
