@@ -7,6 +7,7 @@ namespace Database\Factories;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
+use App\Modules\Identity\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -38,7 +39,10 @@ final class CashAccountMovementFactory extends Factory
             'transaction_at' => now(),
             'recorded_at' => now(),
             'posting_status' => CashAccountMovement::STATUS_POSTED,
-            'created_by' => 1,
+            // Real user, never a literal id: MySQL auto-increment
+            // survives rolled-back test transactions, so user 1
+            // may not exist when a later test runs (CI #49).
+            'created_by' => User::factory(),
         ];
     }
 }

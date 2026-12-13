@@ -6,6 +6,7 @@ namespace Database\Factories;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\InternalTransfer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -30,7 +31,7 @@ final class InternalTransferFactory extends Factory
             'currency' => 'EGP',
             'in_transit' => false,
             'status' => InternalTransfer::STATUS_APPROVED,
-            'created_by' => 1,
+            'created_by' => User::factory(),
         ];
     }
 }
