@@ -236,7 +236,7 @@ it('auto-approves below the threshold and requires approval at or above it (E5.1
     // the transfer is dispatched at once and ends completed.
     expect($approved->status)->toBe(InternalTransfer::STATUS_COMPLETED);
 
-    $movements = \App\Modules\Business\Models\CashAccountMovement::query()
+    $movements = CashAccountMovement::query()
         ->whereIn('cash_account_id', [$from->getKey(), $to->getKey()])->count();
 
     // A second approval is refused and posts nothing more.
@@ -247,7 +247,7 @@ it('auto-approves below the threshold and requires approval at or above it (E5.1
         expect($e->errors())->toHaveKey('status');
     }
 
-    expect(\App\Modules\Business\Models\CashAccountMovement::query()
+    expect(CashAccountMovement::query()
         ->whereIn('cash_account_id', [$from->getKey(), $to->getKey()])->count())->toBe($movements);
 });
 

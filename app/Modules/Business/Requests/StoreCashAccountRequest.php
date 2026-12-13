@@ -27,7 +27,7 @@ final class StoreCashAccountRequest extends FormRequest
             'currency' => ['required', 'string', Rule::in(array_keys(Currencies::LIST))],
             'status' => ['nullable', 'string', 'in:'.CashAccount::STATUS_ACTIVE.','.CashAccount::STATUS_FROZEN],
             'masked_identifier' => ['nullable', 'string', 'max:64'],
-            'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'opening_date' => ['nullable', 'date'],
             'reconciliation_policy' => ['nullable', 'string', 'in:'.implode(',', CashAccount::RECONCILIATION_POLICIES)],
             'overdraft_allowed' => ['nullable', 'boolean'],

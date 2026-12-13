@@ -17,6 +17,31 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The employer's insurance share is shown for the owner's cost picture
  * but never comes out of the employee's pay.
  */
+/**
+ * @property int $id
+ * @property int $business_id
+ * @property int $payroll_run_id
+ * @property int $employee_id
+ * @property string $period
+ * @property string $basic
+ * @property string $bonuses
+ * @property string $advances
+ * @property string $deductions
+ * @property string $absence_days
+ * @property string $absence_deduction
+ * @property string $allowance_monthly
+ * @property string $attended_days
+ * @property string $allowance_days
+ * @property string $day_rate
+ * @property string $allowance_adjustment
+ * @property string $gross
+ * @property string $insurance_employee
+ * @property string $insurance_employer
+ * @property bool $insurance_from_employee
+ * @property string $tax
+ * @property string $net
+ * @property string|null $notes
+ */
 final class Payslip extends Model
 {
     protected $fillable = [

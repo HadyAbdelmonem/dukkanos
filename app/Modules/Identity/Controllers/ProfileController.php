@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Identity\Actions\ChangePasswordAction;
 use App\Modules\Identity\Actions\UpdateProfileAction;
-use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Requests\ChangePasswordRequest;
 use App\Modules\Identity\Requests\UpdateProfileRequest;

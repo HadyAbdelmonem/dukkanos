@@ -22,13 +22,21 @@ use Brick\Math\RoundingMode;
 final class InventoryValuationService
 {
     /**
+     * $warehouseIds, when given, is the caller's viewable-warehouse
+     * scope: rows AND the total are restricted to it (empty matches
+     * nothing); null keeps the legacy unrestricted behaviour for
+     * internal callers (e.g. GL reconciliation).
+     *
+     * @param  list<int>|null  $warehouseIds
      * @return array{rows: list<array{warehouse_id: int, product_id: int, variant_id: int|null, on_hand: string, average_cost: string, value: string}>, total: string}
      */
-    public function valuation(Business $business, ?int $warehouseId = null): array
+    public function valuation(Business $business, ?int $warehouseId = null, ?array $warehouseIds = null): array
     {
+        $scopeIds = $warehouseIds ?? ($warehouseId !== null ? [$warehouseId] : null);
+
         $balances = StockBalance::query()
             ->where('business_id', $business->getKey())
-            ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))
+            ->when($scopeIds !== null, fn ($query) => $query->whereIn('warehouse_id', $scopeIds))
             ->where('on_hand', '!=', '0.000')
             ->orderBy('warehouse_id')
             ->orderBy('product_id')

@@ -26,7 +26,7 @@ final class StoreOwnerTransactionRequest extends FormRequest
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
             'gl_account_id' => ['required_if:kind,other_income', 'nullable', 'integer', 'exists:chart_of_accounts,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'occurred_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

@@ -20,7 +20,7 @@ final class RecordActualsRequest extends FormRequest
         return [
             'actuals' => ['required', 'array'],
             'actuals.*.cash_account_id' => ['required', 'integer'],
-            'actuals.*.actual_close' => ['nullable', 'numeric'],
+            'actuals.*.actual_close' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 }

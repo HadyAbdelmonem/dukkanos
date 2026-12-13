@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * A stock adjustment (F6.4): the audit
@@ -39,6 +40,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $stock_movement_id
  * @property int|null $journal_entry_id
  * @property string|null $notes
+ * @property Carbon|null $reversed_at
+ * @property string|null $reversal_reason
+ * @property int|null $reversed_by
+ * @property int|null $reversal_journal_entry_id
+ * @property int|null $reversal_movement_id
  */
 #[Fillable(['business_id', 'warehouse_id', 'product_id', 'variant_id', 'quantity', 'unit_cost', 'value', 'reason', 'status', 'created_by', 'approved_by', 'stock_movement_id', 'journal_entry_id', 'notes', 'reversed_at', 'reversal_reason', 'reversed_by', 'reversal_journal_entry_id', 'reversal_movement_id'])]
 final class StockAdjustment extends Model

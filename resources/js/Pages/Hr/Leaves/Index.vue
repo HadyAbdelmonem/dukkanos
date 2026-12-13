@@ -65,7 +65,12 @@ function decide(row: LeaveRow, decision: "approve" | "reject"): void {
     router.post(
         `/businesses/${props.business.id}/hr/leaves/${row.id}/${decision}`,
         {},
-        { preserveScroll: true, onError: (errors) => { decisionError.value = errors; } },
+        {
+            preserveScroll: true,
+            onError: (errors) => {
+                decisionError.value = errors;
+            },
+        },
     );
 }
 
@@ -96,7 +101,9 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-4">
-            <div class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div
+                class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+            >
                 <div>
                     <h1 class="text-ink text-xl font-bold sm:text-2xl">{{ $t("hr.leaves") }}</h1>
                     <p class="text-ink-muted mt-1 text-sm">{{ $t("hr.leaves_subtitle") }}</p>
@@ -115,7 +122,11 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <label class="text-ink-soft flex flex-col text-sm font-medium">
                         {{ $t("hr.name") }}
                         <select v-model="form.employee_id" :class="inputClass">
-                            <option v-for="employee in employees" :key="employee.id" :value="employee.id">
+                            <option
+                                v-for="employee in employees"
+                                :key="employee.id"
+                                :value="employee.id"
+                            >
                                 {{ employee.name }} — {{ employee.code }}
                             </option>
                         </select>
@@ -156,25 +167,46 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-surface-alt text-start">
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.name") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.leave_type") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.from_date") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.to_date") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.days") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.status") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                ></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -186,7 +218,9 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                                     >
                                         {{ row.employee_name }}
                                     </a>
-                                    <div class="text-ink-muted text-xs">{{ row.employee_code }}</div>
+                                    <div class="text-ink-muted text-xs">
+                                        {{ row.employee_code }}
+                                    </div>
                                 </td>
                                 <td class="px-3 py-2">{{ $t(`hr.type_${row.type}`) }}</td>
                                 <td class="px-3 py-2">{{ formatDate(row.start_date, locale) }}</td>
@@ -205,7 +239,8 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                                         <button
                                             v-if="row.status === 'pending'"
                                             type="button"
-                                            class="text-xs font-semibold text-[var(--in)] hover:underline"
+                                            class="min-h-11 text-xs font-semibold text-[var(--in)] hover:underline"
+                                            :aria-label="`${$t('hr.approve')} — ${row.employee_name ?? ''}`"
                                             @click="decide(row, 'approve')"
                                         >
                                             {{ $t("hr.approve") }}
@@ -213,14 +248,16 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                                         <button
                                             v-if="row.status === 'pending'"
                                             type="button"
-                                            class="text-xs font-semibold text-[var(--out)] hover:underline"
+                                            class="min-h-11 text-xs font-semibold text-[var(--out)] hover:underline"
+                                            :aria-label="`${$t('hr.reject')} — ${row.employee_name ?? ''}`"
                                             @click="decide(row, 'reject')"
                                         >
                                             {{ $t("hr.reject") }}
                                         </button>
                                         <button
                                             type="button"
-                                            class="text-ink-muted text-xs font-semibold hover:underline"
+                                            class="text-ink-muted min-h-11 text-xs font-semibold hover:underline"
+                                            :aria-label="`${$t('hr.delete')} — ${row.employee_name ?? ''}`"
                                             @click="destroy(row)"
                                         >
                                             {{ $t("hr.delete") }}
@@ -239,22 +276,40 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-surface-alt text-start">
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.name") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.leave_entitlement") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.leave_used") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.status_pending") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.leave_remaining") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.leave_years") }}
                                 </th>
                             </tr>

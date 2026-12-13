@@ -83,8 +83,14 @@ function seed(): void {
 
 function setActive(accountId: number, isActive: boolean): void {
     const account = props.accounts.find((row) => row.id === accountId);
-    if (!isActive && account && Number(account.balance) !== 0 &&
-        !window.confirm(trans("accounting.chart_deactivate_balance", { balance: money(account.balance, null) }))) {
+    if (
+        !isActive &&
+        account &&
+        Number(account.balance) !== 0 &&
+        !window.confirm(
+            trans("accounting.chart_deactivate_balance", { balance: money(account.balance, null) }),
+        )
+    ) {
         return;
     }
     router.patch(
@@ -204,7 +210,8 @@ function setActive(accountId: number, isActive: boolean): void {
                                     ? $t("accounting.chart_active")
                                     : $t("accounting.chart_inactive")
                             }}
-                            — {{ $t("accounting.chart_balance") }}: {{ money(account.balance, null) }}
+                            — {{ $t("accounting.chart_balance") }}:
+                            {{ money(account.balance, null) }}
                         </span>
                     </p>
                     <button

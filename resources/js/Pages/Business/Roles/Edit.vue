@@ -28,8 +28,9 @@ const form = useForm({
 });
 
 function submit(): void {
-    form.transform((data) => props.role.is_template ? { permissions: data.permissions } : data)
-        .patch(`/businesses/${props.business.id}/roles/${props.role.id}`);
+    form.transform((data) =>
+        props.role.is_template ? { permissions: data.permissions } : data,
+    ).patch(`/businesses/${props.business.id}/roles/${props.role.id}`);
 }
 </script>
 
@@ -47,6 +48,7 @@ function submit(): void {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>

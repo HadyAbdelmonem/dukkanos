@@ -73,11 +73,7 @@ function parse(value: string): string | null {
         return null;
     }
     const date = new Date(Date.UTC(y, m - 1, d));
-    if (
-        date.getUTCFullYear() !== y ||
-        date.getUTCMonth() !== m - 1 ||
-        date.getUTCDate() !== d
-    ) {
+    if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
         return null;
     }
     return `${year}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -127,8 +123,8 @@ function openPicker(): void {
 <template>
     <span class="relative mt-1 flex w-full items-stretch">
         <input
-            type="text"
             :id="props.id"
+            type="text"
             inputmode="numeric"
             dir="ltr"
             :value="text"

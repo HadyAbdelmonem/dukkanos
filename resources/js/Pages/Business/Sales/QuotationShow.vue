@@ -273,7 +273,7 @@ function confirmPending(): void {
                 "
             />
 
-            <div class="rounded-xl border border-brand-200 bg-white">
+            <div class="border-brand-200 rounded-xl border bg-white">
                 <table class="w-full table-fixed border-collapse text-sm">
                     <thead>
                         <tr class="bg-brand-700 text-white">
@@ -432,6 +432,7 @@ function confirmPending(): void {
                     props.quotation.converted_order_id === null
                 "
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="convert"
             >
                 <SalesFormErrors :errors="convertForm.errors" />
@@ -504,6 +505,7 @@ function confirmPending(): void {
                     props.quotation.converted_order_id === null
                 "
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="convertToOrder"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_convert_to_order") }}</h2>

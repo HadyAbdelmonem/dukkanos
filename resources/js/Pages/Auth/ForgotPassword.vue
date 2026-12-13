@@ -20,7 +20,7 @@ function submit(): void {
             <h1 class="text-2xl font-bold">{{ $t("auth.forgot_heading") }}</h1>
             <p class="mt-2 text-sm text-slate-600">{{ $t("auth.forgot_description") }}</p>
 
-            <form class="mt-6 flex flex-col gap-4" @submit.prevent="submit">
+            <form class="mt-6 flex flex-col gap-4" novalidate @submit.prevent="submit">
                 <div>
                     <label for="email" class="block text-sm font-medium text-slate-700">
                         {{ $t("auth.email") }}

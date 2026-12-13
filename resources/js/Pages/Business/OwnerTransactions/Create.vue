@@ -75,6 +75,7 @@ function submit() {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>

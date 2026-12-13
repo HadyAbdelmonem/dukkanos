@@ -369,6 +369,18 @@ final class RoleTemplates
                 'scope' => 'tenant',
                 'description' => 'Manage customers and suppliers (enforced at F5.1).',
             ],
+            'hr.view' => [
+                'scope' => 'tenant',
+                'description' => 'View employees, attendance, leave and payroll.',
+            ],
+            'hr.manage' => [
+                'scope' => 'tenant',
+                'description' => 'Manage employees, attendance, leave and employee money movements.',
+            ],
+            'hr.payroll' => [
+                'scope' => 'tenant',
+                'description' => 'Create, edit, refresh and close payroll runs.',
+            ],
             'parties.export_customer_data' => [
                 'scope' => 'tenant',
                 'description' => 'Export a customer\'s personal data on request (enforced at F12.10).',
@@ -599,6 +611,9 @@ final class RoleTemplates
                 'accounting.manage',
                 'parties.manage',
                 'parties.export_customer_data',
+                'hr.view',
+                'hr.manage',
+                'hr.payroll',
                 'cash_account.manage',
                 'product.view',
                 'price_history.view',
@@ -749,6 +764,11 @@ final class RoleTemplates
             ],
             'projects' => [
                 'projects.manage',
+            ],
+            'hr' => [
+                'hr.view',
+                'hr.manage',
+                'hr.payroll',
             ],
             'settings' => [
                 'business.view',

@@ -127,7 +127,7 @@ const paymentForm = useForm({
     customer_id: props.customer.id,
     amount: props.outstanding,
     payment_method_id: props.paymentMethods[0]?.id ?? null,
-    cash_account_id: props.cashAccounts.length === 1 ? props.cashAccounts[0]?.id ?? null : null,
+    cash_account_id: props.cashAccounts.length === 1 ? (props.cashAccounts[0]?.id ?? null) : null,
     allocations: props.outstandingInvoices.map((invoice) => ({
         sales_invoice_id: invoice.id,
         amount: "0",
@@ -273,6 +273,7 @@ const cancelPromise = (promiseId: number): void => {
                 <form
                     v-else
                     class="mt-3 grid grid-cols-2 gap-3 text-sm"
+                    novalidate
                     @submit.prevent="confirmPaymentOpen = true"
                 >
                     <div>
@@ -319,7 +320,9 @@ const cancelPromise = (promiseId: number): void => {
                             required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
                         >
-                            <option :value="null" disabled>{{ $t("cash_accounts.choose_receiving_account") }}</option>
+                            <option :value="null" disabled>
+                                {{ $t("cash_accounts.choose_receiving_account") }}
+                            </option>
                             <option
                                 v-for="account in props.cashAccounts"
                                 :key="account.id"

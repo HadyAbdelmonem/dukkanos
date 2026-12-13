@@ -237,7 +237,8 @@ function isOpen(row: InstallmentRow): boolean {
                     {{ $t("installments.installment_count") }}: {{ props.plan.installment_count }} ·
                     {{ $t("installments.interval") }}:
                     {{ $t(`installments.interval_${props.plan.interval}`) }} ·
-                    {{ $t("installments.start_date") }}: {{ $date(dateOnly(props.plan.start_date)) }}
+                    {{ $t("installments.start_date") }}:
+                    {{ $date(dateOnly(props.plan.start_date)) }}
                 </p>
                 <p>
                     {{ $t("installments.status") }}:

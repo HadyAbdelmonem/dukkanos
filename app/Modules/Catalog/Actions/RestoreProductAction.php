@@ -33,7 +33,7 @@ final class RestoreProductAction extends Action
             throw ValidationException::withMessages(['product' => trans('catalog.restore_merged_product')]);
         }
 
-        if ($product->category_id !== null && ! Category::query()->whereKey($product->category_id)
+        if (! Category::query()->whereKey($product->category_id)
             ->where('business_id', $product->business_id)->where('status', Category::STATUS_ACTIVE)->exists()) {
             throw ValidationException::withMessages(['product' => trans('catalog.restore_product_category_first')]);
         }

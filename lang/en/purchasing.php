@@ -379,6 +379,9 @@ return [
     'already_cancelled' => 'This invoice is already cancelled.',
     'not_posted' => 'This invoice is not posted, so there is nothing to cancel.',
     'cancel_no_journal' => 'This invoice has no posted journal, so there is nothing to cancel.',
+    'cancel_credit_note_refused' => 'This invoice cannot be cancelled because a supplier credit note is applied to it. Deal with the credit note first.',
+    'cancel_withholding_refused' => 'This invoice cannot be cancelled because a payment allocated to it carries a withholding deduction. Deal with the deduction or reverse the payment first.',
+    'total_not_positive' => 'The purchase invoice total is zero or negative. Adjust the lines or discount before posting.',
     'cancel_consignment_refused' => 'A consignment invoice cannot be cancelled here.',
     'cancel_landed_cost_refused' => 'A posted landed-cost document capitalised onto the receipt of this invoice. Cancel that document first, then cancel the invoice.',
 

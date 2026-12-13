@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'supplier' => 'Supplier',
     'warehouse_foreign' => 'The warehouse does not belong to this business.',
     'product_foreign' => 'The product does not belong to this business.',
     'type_unknown' => 'Unknown movement type.',

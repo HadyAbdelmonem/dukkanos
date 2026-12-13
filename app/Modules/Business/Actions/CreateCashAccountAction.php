@@ -109,6 +109,7 @@ final class CreateCashAccountAction extends Action
             if (! BusinessMember::query()
                 ->where('business_id', $businessId)
                 ->where('user_id', $userId)
+                ->where('status', BusinessMember::STATUS_ACTIVE)
                 ->exists()) {
                 throw ValidationException::withMessages([
                     'assigned_user_ids' => trans('cash_accounts.assigned_user_foreign'),

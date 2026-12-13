@@ -29,12 +29,12 @@ final class StoreStampDutyRuleRequest extends FormRequest
         return [
             'document_type' => ['required', 'string', 'in:'.implode(',', StampDutyRule::DOCUMENT_TYPES)],
             'calculation' => ['required', 'string', 'in:'.implode(',', StampDutyRule::CALCULATIONS)],
-            'amount' => ['required_if:calculation,fixed', 'nullable', 'numeric', 'min:0'],
+            'amount' => ['required_if:calculation,fixed', 'nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'rate' => ['required_if:calculation,percentage', 'nullable', 'numeric', 'min:0', 'max:100'],
             'effective_from' => ['required', 'date'],
             'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],
-            'minimum_amount' => ['nullable', 'numeric', 'min:0'],
-            'maximum_amount' => ['nullable', 'numeric', 'min:0'],
+            'minimum_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
+            'maximum_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
         ];
     }
 }

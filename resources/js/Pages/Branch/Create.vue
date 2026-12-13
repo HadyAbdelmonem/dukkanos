@@ -49,7 +49,12 @@ function submit(): void {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <p v-if="form.errors.name_ar" id="name-ar-error" role="alert" class="mt-1 text-sm text-red-600">
+                    <p
+                        v-if="form.errors.name_ar"
+                        id="name-ar-error"
+                        role="alert"
+                        class="mt-1 text-sm text-red-600"
+                    >
                         {{ form.errors.name_ar }}
                     </p>
                 </div>
@@ -67,7 +72,12 @@ function submit(): void {
                         required
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <p v-if="form.errors.name_en" id="name-en-error" role="alert" class="mt-1 text-sm text-red-600">
+                    <p
+                        v-if="form.errors.name_en"
+                        id="name-en-error"
+                        role="alert"
+                        class="mt-1 text-sm text-red-600"
+                    >
                         {{ form.errors.name_en }}
                     </p>
                 </div>

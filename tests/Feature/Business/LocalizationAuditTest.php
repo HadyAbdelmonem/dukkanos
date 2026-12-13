@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\File;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
+use function Pest\Laravel\withSession;
 
 /**
  * Localization QA (F12.1, E12.1): the audit that runs on every
@@ -185,7 +186,7 @@ test('buttons in layouts and ui components have text or an aria-label', function
 });
 
 test('html dir follows the locale: rtl for Arabic, ltr for English', function (): void {
-    $this->withSession(['locale' => 'ar']);
+    withSession(['locale' => 'ar']);
     get('/login')->assertOk()->assertSee('dir="rtl"', false);
 
     post('/locale/en')->assertRedirect();

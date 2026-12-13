@@ -247,10 +247,13 @@ it('stores transfer date and notes, filters the list, and records the reversal r
     ])->assertRedirect();
 
     $transfer = InternalTransfer::query()->firstOrFail();
+    // No approval rule: saving executes the transfer at once, so it
+    // lands completed (money moved), never parked at approved.
     expect($transfer->transfer_date?->toDateString())->toBe('2026-12-05')
-        ->and($transfer->notes)->toBe('تغذية حساب البنك');
+        ->and($transfer->notes)->toBe('تغذية حساب البنك')
+        ->and($transfer->status)->toBe(InternalTransfer::STATUS_COMPLETED);
 
-    get("/businesses/{$business->getKey()}/internal-transfers?q=تغذية&status=approved&account_id={$to->getKey()}&date_from=2026-12-01&date_to=2026-12-31")
+    get("/businesses/{$business->getKey()}/internal-transfers?q=تغذية&status=completed&account_id={$to->getKey()}&date_from=2026-12-01&date_to=2026-12-31")
         ->assertOk()
         ->assertInertia(fn ($page) => $page->has('transfers.data', 1)
             ->where('canCreate', true)
@@ -260,8 +263,7 @@ it('stores transfer date and notes, filters the list, and records the reversal r
         ->assertOk()
         ->assertInertia(fn ($page) => $page->has('transfers.data', 0));
 
-    post("/businesses/{$business->getKey()}/internal-transfers/{$transfer->getKey()}/dispatch")
-        ->assertRedirect();
+    // Already dispatched by the store above: reverse it directly.
     post("/businesses/{$business->getKey()}/internal-transfers/{$transfer->getKey()}/reverse", [
         'reversal_reason' => 'حوّل بالخطأ',
     ])->assertRedirect();

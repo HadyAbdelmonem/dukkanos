@@ -225,8 +225,8 @@ function confirmHandover(handoverId: number) {
 
             <form
                 v-if="isPending && props.canReview"
-                @submit.prevent="submitReview"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                @submit.prevent="submitReview"
             >
                 <h2 class="font-semibold">{{ $t("cash_sessions.review") }}</h2>
                 <div class="flex gap-4 text-sm">
@@ -289,8 +289,9 @@ function confirmHandover(handoverId: number) {
                         </p>
                         <form
                             v-if="handover.status === 'pending' && props.canManage"
-                            @submit.prevent="confirmHandover(handover.id)"
                             class="mt-2 flex flex-wrap items-end gap-2"
+                            novalidate
+                            @submit.prevent="confirmHandover(handover.id)"
                         >
                             <div class="min-w-44 flex-1">
                                 <label class="block text-xs font-medium text-slate-700">
@@ -317,8 +318,9 @@ function confirmHandover(handoverId: number) {
                 </ul>
                 <form
                     v-if="isOpen && !pendingHandover && props.canManage"
-                    @submit.prevent="submitHandover"
                     class="mt-3 flex flex-wrap items-end gap-2"
+                    novalidate
+                    @submit.prevent="submitHandover"
                 >
                     <div class="min-w-44 flex-1">
                         <label

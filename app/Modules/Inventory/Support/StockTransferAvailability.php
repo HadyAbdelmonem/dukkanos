@@ -28,7 +28,11 @@ final class StockTransferAvailability
         StockBalanceLocker::lockKeys($business, array_values($keys));
         foreach ($keys as $key => [$warehouse, $product, $variant]) {
             $balance = ReservedStock::lockBalance($business, $warehouse, $product, $variant);
-            if ($totals[$key]->isGreaterThan($balance->on_hand)) {
+            // ع9: available = on_hand − reserved; reserved stock
+            // belongs to orders and must not be transferred away.
+            $available = BigDecimal::of((string) $balance->on_hand)
+                ->minus(BigDecimal::of((string) ($balance->reserved ?? '0.000')));
+            if ($totals[$key]->isGreaterThan($available)) {
                 throw ValidationException::withMessages([
                     'lines' => trans('stock.transfer_insufficient_on_hand'),
                 ]);

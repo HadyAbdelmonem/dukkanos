@@ -60,7 +60,8 @@ const props = defineProps<{
             </p>
             <p>{{ $t("installments.invoice") }}: {{ props.plan.document_number }}</p>
             <p v-if="props.plan.posted_at">
-                {{ $t("installments.invoice_date") }}: {{ $datetime(dateOnly(props.plan.posted_at)) }}
+                {{ $t("installments.invoice_date") }}:
+                {{ $datetime(dateOnly(props.plan.posted_at)) }}
             </p>
             <p>
                 {{ $t("installments.status") }}:

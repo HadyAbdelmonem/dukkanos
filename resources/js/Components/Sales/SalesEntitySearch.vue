@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
+import { isComboboxNavKey, nextActiveIndex } from "../../utils/combobox";
 
 // Live entity search combobox (Batch E): type to filter the
 // already-loaded options by label/sublabel (name, code, phone,
@@ -32,6 +33,8 @@ const emit = defineEmits<{
 
 const query = ref("");
 const open = ref(false);
+const active = ref(-1);
+const listboxId = useId();
 
 const selected = computed(
     () => props.options.find((option) => option.id === props.modelValue) ?? null,
@@ -64,6 +67,23 @@ function pick(option: EntityOption): void {
     emit("update:modelValue", option.id);
     query.value = option.label;
     open.value = false;
+    active.value = -1;
+}
+
+function onKeydown(event: KeyboardEvent): void {
+    if (isComboboxNavKey(event.key)) {
+        event.preventDefault();
+        open.value = true;
+        active.value = nextActiveIndex(active.value, filtered.value.length, event.key);
+    } else if (event.key === "Enter" && open.value && active.value >= 0) {
+        event.preventDefault();
+        const option = filtered.value[active.value];
+        if (option) {
+            pick(option);
+        }
+    } else if (event.key === "Escape") {
+        open.value = false;
+    }
 }
 
 function clear(): void {
@@ -87,15 +107,29 @@ function onBlur(): void {
         <input
             v-model="query"
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            :aria-controls="listboxId"
+            :aria-expanded="open"
+            :aria-activedescendant="
+                active >= 0 && filtered[active] ? `${listboxId}-${filtered[active].id}` : undefined
+            "
+            :aria-label="props.placeholder || undefined"
             :placeholder="props.placeholder"
             :disabled="props.disabled"
             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
             @focus="open = true"
-            @input="open = true"
+            @input="
+                open = true;
+                active = -1;
+            "
+            @keydown="onKeydown"
             @blur="onBlur"
         />
         <ul
             v-if="open && !props.disabled && filtered.length > 0"
+            :id="listboxId"
+            role="listbox"
             class="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
         >
             <li v-if="props.allowClear">
@@ -107,10 +141,18 @@ function onBlur(): void {
                     —
                 </button>
             </li>
-            <li v-for="option in filtered" :key="option.id">
+            <li
+                v-for="(option, index) in filtered"
+                :id="`${listboxId}-${option.id}`"
+                :key="option.id"
+                role="option"
+                :aria-selected="index === active"
+            >
                 <button
                     type="button"
+                    tabindex="-1"
                     class="w-full px-3 py-2 text-start text-sm hover:bg-slate-50"
+                    :class="index === active ? 'bg-brand-soft' : ''"
                     @mousedown.prevent="pick(option)"
                 >
                     {{ option.label }}

@@ -90,9 +90,10 @@ const restoreForm = useForm({});
 
 function restore(id: number): void {
     if (restoreForm.processing) return;
-    restoreForm.post(`/businesses/${props.business.id}/products/${id}/restore`, { preserveScroll: true });
+    restoreForm.post(`/businesses/${props.business.id}/products/${id}/restore`, {
+        preserveScroll: true,
+    });
 }
-
 </script>
 
 <template>
@@ -275,8 +276,18 @@ function restore(id: number): void {
                                     {{ product.name_ar }}
                                 </a>
                             </td>
-                            <td class="px-4 py-2"><bdi class="min-w-0 max-w-full [overflow-wrap:anywhere] xl:whitespace-nowrap">{{ product.sku }}</bdi></td>
-                            <td class="px-4 py-2"><span class="min-w-0 max-w-full [overflow-wrap:anywhere] xl:whitespace-nowrap">{{ product.category?.name_ar ?? "—" }}</span></td>
+                            <td class="px-4 py-2">
+                                <bdi
+                                    class="max-w-full min-w-0 [overflow-wrap:anywhere] xl:whitespace-nowrap"
+                                    >{{ product.sku }}</bdi
+                                >
+                            </td>
+                            <td class="px-4 py-2">
+                                <span
+                                    class="max-w-full min-w-0 [overflow-wrap:anywhere] xl:whitespace-nowrap"
+                                    >{{ product.category?.name_ar ?? "—" }}</span
+                                >
+                            </td>
                             <td class="px-4 py-2">{{ product.brand?.name ?? "—" }}</td>
                             <td class="px-4 py-2">{{ product.stock_on_hand }}</td>
                             <td class="px-4 py-2">{{ money(product.sale_price, null) }}</td>

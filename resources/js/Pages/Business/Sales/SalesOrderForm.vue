@@ -163,8 +163,7 @@ const form = useForm({
     invoice_adjustment_direction: (props.order?.invoice_adjustment_direction === "addition"
         ? "addition"
         : "discount") as "discount" | "addition",
-    is_tax_inclusive:
-        props.order?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
+    is_tax_inclusive: props.order?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
     notes: props.order?.notes ?? "",
     approval: null as { approver_email: string; approver_password: string; reason: string } | null,
     lines: (props.order !== null
@@ -434,7 +433,7 @@ void fetchPreview();
                 :subtitle="$t('sales_pages.order_confirm_note')"
             />
 
-            <form class="flex flex-col gap-4" @submit.prevent="submit">
+            <form class="flex flex-col gap-4" novalidate @submit.prevent="submit">
                 <SalesFormErrors :errors="form.errors" />
                 <div class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.customer") }}

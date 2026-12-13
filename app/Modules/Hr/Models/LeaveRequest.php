@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Hr\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,6 +12,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A leave request (HR, Dec 2026). Annual leave draws from the yearly
  * balance the Labor Law gives; unpaid and sick leave are recorded but
  * do not touch the annual balance.
+ */
+/**
+ * @property int $id
+ * @property int $business_id
+ * @property int $employee_id
+ * @property string $type
+ * @property CarbonImmutable $start_date
+ * @property CarbonImmutable $end_date
+ * @property string $days
+ * @property string $status
+ * @property string|null $reason
+ * @property int|null $decided_by
+ * @property CarbonImmutable|null $decided_at
  */
 final class LeaveRequest extends Model
 {

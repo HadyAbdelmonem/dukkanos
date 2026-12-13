@@ -154,6 +154,7 @@ return [
     'leave_approved' => 'تمت الموافقة على الإجازة.',
     'leave_rejected' => 'تم رفض الإجازة.',
     'leave_deleted' => 'تم حذف الطلب.',
+    'leave_already_decided' => 'طلب الإجازة ده اتبتّ فيه خلاص، مش هينفع يتغيّر قراره.',
     'confirm_delete_leave' => 'حذف طلب الإجازة؟',
 
     // End of service (Dec 2026).
@@ -179,6 +180,8 @@ return [
     'next_day' => 'اليوم التالي',
     'today' => 'النهاردة',
     'mark_all' => 'حدد الكل:',
+    'mark_all_confirm' => 'ده هيغيّر حالة كل الموظفين في اليوم ده. تكمل؟',
+    'attendance_unsaved_confirm' => 'فيه تعديلات لسه ما اتحفظتش في اليوم ده. تتنقل ليوم تاني وتضيع؟',
     'clear_all' => 'مسح الكل',
     'check_in' => 'من',
     'check_out' => 'إلى',
@@ -204,4 +207,19 @@ return [
     'saving' => 'جاري الحفظ…',
     'save_failed' => 'الحفظ ماحصلش. الأسباب:',
     'attended' => 'حضور',
+
+    // HR fixes (Dec 13, 2026).
+    'period_invalid' => 'شهر المسير لازم يكون بصيغة سنة-شهر وشهر من 01 لـ 12.',
+    'payroll_negative_net' => 'في قسيمة صافيها سالب. عدّل القسيمة الأول وبعدين أغلق المسير.',
+    'payslip_negative_gross' => 'خصم الغياب أكبر من إجمالي القسيمة.',
+    'payroll_gl_not_ready' => 'دليل الحسابات أو ربط حسابات الرواتب مش جاهز، فالمسير مش هيتقفل من غير قيد. جهّز دليل الحسابات الأول.',
+    'payroll_allowance_bonus_note' => 'بدل أيام إجازة غير مستخدمة — :period',
+    'payroll_allowance_deduction_note' => 'خصم أيام فوق الإجازة المسموحة — :period',
+    'transaction_locked' => 'الحركة دي من مسير مرتبات مقفول، مش هينفع تتمسح.',
+    'national_id_taken' => 'الرقم القومي ده مسجل لموظف تاني في نفس الشركة.',
+    'attendance_employee_invalid' => 'في موظف في كشف الحضور مش من موظفين الشركة.',
+    'salary_cycle' => 'دورة المرتب',
+    'cycle_monthly' => 'شهري',
+    'cycle_weekly' => 'أسبوعي',
+    'cycle_daily' => 'يومي',
 ];

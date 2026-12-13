@@ -221,7 +221,8 @@ function exportUrl(): string {
                     >
                         {{ row.count_number }} — {{ row.warehouse }} —
                         {{ $t("stock.lines_count") }}: {{ row.variance_lines }} —
-                        {{ $t("stock.gain") }}: {{ money(row.gain, null) }} — {{ $t("stock.loss") }}:
+                        {{ $t("stock.gain") }}: {{ money(row.gain, null) }} —
+                        {{ $t("stock.loss") }}:
                         {{ money(row.loss, null) }}
                         <span
                             class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700"

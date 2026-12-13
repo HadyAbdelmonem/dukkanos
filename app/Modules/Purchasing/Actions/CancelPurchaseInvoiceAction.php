@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Actions;
 use App\Actions\Action;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Services\PostingService;
+use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\ChequeAllocation;
 use App\Modules\Identity\Models\User;
@@ -19,7 +20,9 @@ use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseOrder;
 use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Models\PurchaseReturnLine;
+use App\Modules\Purchasing\Models\SupplierCredit;
 use App\Modules\Purchasing\Services\PurchaseOrderStatusService;
+use App\Modules\Tax\Models\WithholdingDeduction;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Concurrency\DeadlockRetry;
 use Brick\Math\BigDecimal;
@@ -135,6 +138,36 @@ final class CancelPurchaseInvoiceAction extends Action
                     ]);
                 }
 
+                // ع7: a supplier credit note already reduced this
+                // payable outside the invoice journal; cancelling
+                // would double-count it. Refuse until it is dealt
+                // with (the RMA/credit path owns that reversal).
+                if (SupplierCredit::query()->where('business_id', $businessId)->where('purchase_invoice_id', $invoice->getKey())->exists()) {
+                    throw ValidationException::withMessages([
+                        'invoice' => trans('purchasing.cancel_credit_note_refused'),
+                    ]);
+                }
+
+                // ع7: withholding on a payment allocated to this
+                // invoice is a tax position tied to settling it;
+                // cancelling the invoice must not orphan it.
+                $withheld = WithholdingDeduction::query()
+                    ->where('business_id', $businessId)
+                    ->where('status', '!=', WithholdingDeduction::STATUS_REVERSED)
+                    ->whereIn('payment_id', PaymentAllocation::query()
+                        ->join('payments', 'payments.id', '=', 'payment_allocations.payment_id')
+                        ->where('payments.business_id', $businessId)
+                        ->where('payment_allocations.allocatable_type', 'purchase_invoice')
+                        ->where('payment_allocations.allocatable_id', (string) $invoice->getKey())
+                        ->select('payment_allocations.payment_id'))
+                    ->exists();
+
+                if ($withheld) {
+                    throw ValidationException::withMessages([
+                        'invoice' => trans('purchasing.cancel_withholding_refused'),
+                    ]);
+                }
+
                 $keys = [];
 
                 foreach ($lines as $line) {
@@ -143,6 +176,17 @@ final class CancelPurchaseInvoiceAction extends Action
                         (int) $line->product_id,
                         $line->variant_id !== null ? (int) $line->variant_id : null,
                     ];
+                }
+
+                $invoiceMovements = StockMovement::query()
+                    ->where('business_id', $businessId)
+                    ->where('source_type', 'purchase_invoice')
+                    ->where('source_id', $invoice->getKey())
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($invoiceMovements as $movement) {
+                    $keys[] = [(int) $movement->warehouse_id, (int) $movement->product_id, $movement->variant_id !== null ? (int) $movement->variant_id : null];
                 }
 
                 StockBalanceLocker::lockKeys($business, $keys);
@@ -181,6 +225,8 @@ final class CancelPurchaseInvoiceAction extends Action
 
                 $addEffect($original);
 
+                $returnJournals = collect();
+
                 if ($postedReturnIds->isNotEmpty()) {
                     $returnJournals = JournalEntry::query()
                         ->where('business_id', $businessId)
@@ -192,6 +238,24 @@ final class CancelPurchaseInvoiceAction extends Action
                     foreach ($returnJournals as $returnJournal) {
                         $addEffect($returnJournal);
                     }
+                }
+
+                // ع6: party data per account — copy whatever the
+                // original/return legs carried, and attach the
+                // supplier to the payables leg even when the
+                // original posting omitted it, so the supplier
+                // subledger sees the reversal.
+                $partyByAccount = [];
+                foreach (array_merge([$original], $returnJournals->all()) as $entry) {
+                    foreach ($entry->lines as $line) {
+                        if ($line->party_id !== null) {
+                            $partyByAccount[(int) $line->gl_account_id] = [(int) $line->party_id, $line->party_type];
+                        }
+                    }
+                }
+                $payablesAccount = AccountMappingResolver::accountFor($business, 'payables');
+                if ($payablesAccount !== null) {
+                    $partyByAccount[(int) $payablesAccount->getKey()] ??= [(int) $invoice->supplier_id, 'supplier'];
                 }
 
                 $journalLines = [];
@@ -209,6 +273,8 @@ final class CancelPurchaseInvoiceAction extends Action
                         'gl_account_id' => (int) $account,
                         'debit' => $net->isNegative() ? $amount : '0.0000',
                         'credit' => $net->isPositive() ? $amount : '0.0000',
+                        'party_id' => $partyByAccount[(int) $account][0] ?? null,
+                        'party_type' => $partyByAccount[(int) $account][1] ?? null,
                     ];
                 }
 
@@ -238,30 +304,6 @@ final class CancelPurchaseInvoiceAction extends Action
                     ->pluck('reversal_id')
                     ->all();
 
-                $received = [];
-
-                $invoiceMovements = StockMovement::query()
-                    ->where('business_id', $businessId)
-                    ->where('source_type', 'purchase_invoice')
-                    ->where('source_id', $invoice->getKey())
-                    ->orderBy('id')
-                    ->get();
-
-                foreach ($invoiceMovements as $movement) {
-                    if ($movement->reversal_id !== null || in_array($movement->getKey(), $reversedMovementIds, true)) {
-                        continue;
-                    }
-
-                    $key = $movement->product_id.':'.($movement->variant_id ?? 0);
-
-                    if (! isset($received[$key])) {
-                        $received[$key] = ['base' => BigDecimal::zero(), 'movement' => $movement];
-                    }
-
-                    $received[$key]['base'] = $received[$key]['base']->plus(BigDecimal::of((string) $movement->base_quantity));
-                    $received[$key]['movement'] = $movement;
-                }
-
                 $returned = [];
 
                 if ($postedReturnIds->isNotEmpty()) {
@@ -276,14 +318,23 @@ final class CancelPurchaseInvoiceAction extends Action
                     }
                 }
 
+                // ع8: reverse EACH original receipt movement at its
+                // own warehouse and cost. Returned quantities are
+                // consumed FIFO across that product's movements.
                 $movementWriter = app(RecordStockMovementAction::class);
                 $reversedBase = BigDecimal::zero();
 
-                foreach ($received as $key => $info) {
-                    /** @var StockMovement $movement */
-                    $movement = $info['movement'];
+                foreach ($invoiceMovements as $movement) {
+                    if ($movement->reversal_id !== null || in_array($movement->getKey(), $reversedMovementIds, true)) {
+                        continue;
+                    }
 
-                    $remaining = $info['base']->minus($returned[$key] ?? BigDecimal::zero());
+                    $key = $movement->product_id.':'.($movement->variant_id ?? 0);
+                    $base = BigDecimal::of((string) $movement->base_quantity);
+                    $alreadyReturned = $returned[$key] ?? BigDecimal::zero();
+                    $consumed = $alreadyReturned->isGreaterThan($base) ? $base : $alreadyReturned;
+                    $returned[$key] = $alreadyReturned->minus($consumed);
+                    $remaining = $base->minus($consumed);
 
                     if (! $remaining->isPositive()) {
                         continue;
@@ -309,12 +360,14 @@ final class CancelPurchaseInvoiceAction extends Action
                 // The money already paid stays with the business as
                 // unapplied credit; only the allocation is reversed.
                 PaymentAllocation::query()
+                    ->whereIn('payment_id', DB::table('payments')->where('business_id', $businessId)->select('id'))
                     ->where('allocatable_type', 'purchase_invoice')
                     ->where('allocatable_id', (string) $invoice->getKey())
                     ->where('status', PaymentAllocation::STATUS_ACTIVE)
                     ->update(['status' => PaymentAllocation::STATUS_REVERSED]);
 
                 ChequeAllocation::query()
+                    ->whereIn('cheque_id', DB::table('cheques')->where('business_id', $businessId)->select('id'))
                     ->where('allocatable_type', 'purchase_invoice')
                     ->where('allocatable_id', (string) $invoice->getKey())
                     ->where('status', ChequeAllocation::STATUS_ACTIVE)

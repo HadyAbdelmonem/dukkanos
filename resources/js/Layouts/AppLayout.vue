@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
-import { computed, ref, watch, type Component } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from "vue";
 import {
     ArrowLeftRight,
     ArrowRightLeft,
@@ -20,6 +20,7 @@ import {
     CalendarRange,
     CheckCheck,
     ChevronDown,
+    Clock,
     CircleDollarSign,
     CircleHelp,
     ClipboardCheck,
@@ -166,12 +167,60 @@ function switchLocale(): void {
     );
 }
 
-
 // Sidebar navigation: the menus live on the side, grouped and
 // collapsible, instead of one long row across the top (which overflowed
 // on narrow screens). On mobile the sidebar is a slide-over behind the
 // menu toggle; from md up it is always visible.
 const sidebarOpen = ref(false);
+const sidebarEl = ref<HTMLElement | null>(null);
+const menuButtonEl = ref<HTMLButtonElement | null>(null);
+
+// The phone drawer is a modal dialog: Esc closes it, Tab stays
+// inside it, and focus returns to the menu button on close.
+function onDrawerKeydown(event: KeyboardEvent): void {
+    if (!sidebarOpen.value || window.innerWidth >= 768) {
+        return;
+    }
+    if (event.key === "Escape") {
+        sidebarOpen.value = false;
+        return;
+    }
+    if (event.key !== "Tab" || sidebarEl.value === null) {
+        return;
+    }
+    const focusable = Array.from(
+        sidebarEl.value.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+    ).filter((el) => el.getClientRects().length > 0);
+    if (focusable.length === 0) {
+        return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+watch(sidebarOpen, async (open) => {
+    if (open) {
+        document.addEventListener("keydown", onDrawerKeydown);
+        await nextTick();
+        sidebarEl.value?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+    } else {
+        document.removeEventListener("keydown", onDrawerKeydown);
+        if (window.innerWidth < 768) {
+            menuButtonEl.value?.focus();
+        }
+    }
+});
+
+onBeforeUnmount(() => document.removeEventListener("keydown", onDrawerKeydown));
 
 // Desktop rail: icons + labels, or icons only. Remembered in a cookie
 // so the choice survives navigation and reloads (same mechanism as the
@@ -190,7 +239,8 @@ const collapsed = ref(readCollapsed());
 
 function toggleCollapsed(): void {
     collapsed.value = !collapsed.value;
-    document.cookie = `${SIDEBAR_COOKIE}=${collapsed.value ? "collapsed" : "expanded"}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    const secure = window.location.protocol === "https:" ? "; secure" : "";
+    document.cookie = `${SIDEBAR_COOKIE}=${collapsed.value ? "collapsed" : "expanded"}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
 }
 
 // One icon set for the whole menu: every entry maps to a lucide glyph,
@@ -246,6 +296,7 @@ const ICONS: Record<string, Component> = {
     "business.nav_customer_aging": Hourglass,
     "business.nav_supplier_aging": Hourglass,
     "hr.title": IdCard,
+    "hr.attendance": Clock,
     "hr.payroll": Wallet,
     "hr.leaves": CalendarDays,
     "cash_accounts.title": Wallet,
@@ -313,6 +364,7 @@ const GROUP_ICONS: Record<string, Component> = {
     "business.nav_inventory": Warehouse,
     "catalog.catalog": Package,
     "business.nav_parties": Users,
+    "business.nav_hr": IdCard,
     "business.nav_finance_treasury": Wallet,
     "business.nav_accounting": BookOpen,
     "business.nav_tax": Percent,
@@ -343,6 +395,7 @@ interface NavItem {
     href: string;
     label: string;
     permission?: string;
+    exact?: boolean;
 }
 
 interface NavGroup {
@@ -364,9 +417,13 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
         return [];
     }
     const item = (path: string, label: string, permission: string): NavItem => ({
-        href: `/businesses/${id}/${path}`,
+        // The branches entry is the business page itself: no trailing
+        // slash, and it must match exactly — as a prefix it lit up on
+        // every business page and never on its own.
+        href: path === "" ? `/businesses/${id}` : `/businesses/${id}/${path}`,
         label,
         permission,
+        exact: path === "",
     });
 
     return [
@@ -453,10 +510,10 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
             // customers group, instead of sitting inside it.
             title: "business.nav_hr",
             items: [
-                item("hr/employees", "hr.title", "parties.manage"),
-                item("hr/attendance", "hr.attendance", "parties.manage"),
-                item("hr/payroll", "hr.payroll", "parties.manage"),
-                item("hr/leaves", "hr.leaves", "parties.manage"),
+                item("hr/employees", "hr.title", "hr.view"),
+                item("hr/attendance", "hr.attendance", "hr.view"),
+                item("hr/payroll", "hr.payroll", "hr.payroll"),
+                item("hr/leaves", "hr.leaves", "hr.view"),
             ],
         },
         {
@@ -546,12 +603,13 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
 });
 
 // Permission gating: shared props carry the user's permission names
-// for the current business. Undefined (non-business pages / unit
-// tests) keeps every link; an array filters strictly.
+// for the current business. On a business page, missing permissions
+// fail closed (no links) instead of leaking the whole menu; the
+// server still guards every route either way.
 const businessGroups = computed<NavGroup[]>(() => {
     const permissions = page.props.permissions;
     if (permissions === undefined) {
-        return allBusinessGroups.value;
+        return [];
     }
     const allowed = new Set(permissions);
     return allBusinessGroups.value
@@ -585,7 +643,7 @@ const activeBusinessHref = computed<string | null>(() => {
     let best: string | null = null;
     for (const group of businessGroups.value) {
         for (const item of group.items) {
-            if (url === item.href || url.startsWith(`${item.href}/`)) {
+            if (url === item.href || (!item.exact && url.startsWith(`${item.href}/`))) {
                 if (best === null || item.href.length > best.length) {
                     best = item.href;
                 }
@@ -652,7 +710,11 @@ function isActive(href: string, exact = false): boolean {
         return url === href;
     }
     // Business links use longest-match; other links keep prefix matching.
-    if (businessId.value !== null && href.startsWith(`/businesses/${businessId.value}/`)) {
+    if (
+        businessId.value !== null &&
+        (href === `/businesses/${businessId.value}` ||
+            href.startsWith(`/businesses/${businessId.value}/`))
+    ) {
         return href === activeBusinessHref.value;
     }
     return url === href || url.startsWith(`${href}/`);
@@ -678,6 +740,11 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
         />
 
         <aside
+            id="app-sidebar"
+            ref="sidebarEl"
+            :role="sidebarOpen ? 'dialog' : undefined"
+            :aria-modal="sidebarOpen ? 'true' : undefined"
+            :aria-label="$t('app.nav.menu')"
             :class="[sidebarOpen ? 'flex' : 'hidden', collapsed ? 'md:w-16' : 'md:w-60']"
             class="app-sidebar fixed inset-y-0 start-0 z-40 w-72 max-w-[85vw] shrink-0 flex-col overflow-y-auto border-e md:sticky md:top-0 md:z-auto md:flex md:h-screen md:max-w-none md:self-start"
         >
@@ -690,7 +757,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                     :aria-label="$t('app.nav.expand_menu')"
                     @click="toggleCollapsed"
                 >
-                    <PanelLeftOpen class="h-4 w-4" />
+                    <PanelLeftOpen class="h-4 w-4 rtl:-scale-x-100" />
                 </button>
             </div>
             <div
@@ -716,7 +783,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                     :aria-label="$t('app.nav.collapse_menu')"
                     @click="toggleCollapsed"
                 >
-                    <PanelLeftClose class="h-4 w-4" />
+                    <PanelLeftClose class="h-4 w-4 rtl:-scale-x-100" />
                 </button>
                 <button
                     type="button"
@@ -797,7 +864,13 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                                 </span>
                                 <ChevronDown
                                     class="h-3.5 w-3.5 shrink-0 transition-transform"
-                                    :class="isGroupOpen(group.title) ? '' : 'rotate-90'"
+                                    :class="
+                                        isGroupOpen(group.title)
+                                            ? ''
+                                            : locale === 'ar'
+                                              ? 'rotate-90'
+                                              : '-rotate-90'
+                                    "
                                 />
                             </button>
                             <div v-show="isGroupOpen(group.title)" class="mt-0.5 flex flex-col">
@@ -875,6 +948,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                             :class="collapsed ? 'justify-center' : ''"
                             :aria-current="isActive('/profile', true) ? 'page' : undefined"
                             :title="collapsed ? user.name : undefined"
+                            :aria-label="user.name"
                             @click="sidebarOpen = false"
                         >
                             <ShieldCheck class="hidden h-3.5 w-3.5 shrink-0 md:block" />
@@ -890,6 +964,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                             :class="collapsed ? 'justify-center' : ''"
                             :aria-current="isActive(item.href, true) ? 'page' : undefined"
                             :title="collapsed ? $t(item.label) : undefined"
+                            :aria-label="$t(item.label)"
                             @click="sidebarOpen = false"
                         >
                             <component
@@ -909,6 +984,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                     class="app-sidebar-link"
                     :class="collapsed ? 'justify-center' : ''"
                     :title="collapsed ? $t('auth.login') : undefined"
+                    :aria-label="$t('auth.login')"
                     @click="sidebarOpen = false"
                 >
                     <span class="truncate" :class="collapsed ? 'md:hidden' : ''">
@@ -928,6 +1004,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                     class="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--sidebar-ink)] hover:bg-white/10"
                     :class="collapsed ? 'justify-center md:px-0' : ''"
                     :title="$t('auth.profile_title')"
+                    :aria-label="user.name"
                     :aria-current="isActive('/profile', true) ? 'page' : undefined"
                     @click="sidebarOpen = false"
                 >
@@ -958,9 +1035,12 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
                 <div class="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
                     <div class="flex min-w-0 items-center gap-2">
                         <button
+                            ref="menuButtonEl"
                             type="button"
                             class="icon-btn md:hidden"
                             :aria-label="$t('app.nav.menu')"
+                            :aria-expanded="sidebarOpen"
+                            aria-controls="app-sidebar"
                             @click="sidebarOpen = !sidebarOpen"
                         >
                             <Menu class="h-4 w-4" />

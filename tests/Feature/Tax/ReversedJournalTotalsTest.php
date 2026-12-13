@@ -8,6 +8,8 @@ use App\Modules\Accounting\Actions\ReverseJournalEntryAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Support\AccountMappingResolver;
+use App\Modules\Business\Models\Business;
+use App\Modules\Identity\Models\User;
 use App\Modules\Tax\Services\StampDutyService;
 use App\Modules\Tax\Services\VatReturnService;
 use App\Modules\Tax\Services\WithholdingService;
@@ -26,6 +28,7 @@ afterEach(function (): void {
     CarbonImmutable::setTestNow();
 });
 
+/** @return array{0: Business, 1: User} */
 function rjtBusiness(): array
 {
     $owner = actingAsOwner();
@@ -42,7 +45,7 @@ function rjtBusiness(): array
  * Posts a manual journal against a system role and then reverses it, so
  * the account's true movement over the period is zero.
  */
-function rjtPostAndReverse($business, $owner, string $role, string $side, string $amount): void
+function rjtPostAndReverse(Business $business, User $owner, string $role, string $side, string $amount): void
 {
     $account = AccountMappingResolver::accountFor($business, $role);
     $cash = AccountMappingResolver::accountFor($business, 'cashbox');

@@ -22,7 +22,7 @@ final class RecordDepositRequest extends FormRequest
         return [
             'payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'idempotency_key' => ['nullable', 'string', 'max:64'],
         ];

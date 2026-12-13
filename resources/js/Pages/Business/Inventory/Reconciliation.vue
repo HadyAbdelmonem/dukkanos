@@ -117,12 +117,16 @@ function rebuild(): void {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
                 <p>
                     {{ $t("stock.valuation") }}:
-                    <span class="font-medium">{{ money(props.report.valuation_total, null) }}</span> —
-                    {{ $t("stock.gl_inventory") }}:
-                    <span class="font-medium">{{ money(props.report.gl_inventory_balance, null) }}</span>
+                    <span class="font-medium">{{ money(props.report.valuation_total, null) }}</span>
+                    — {{ $t("stock.gl_inventory") }}:
+                    <span class="font-medium">{{
+                        money(props.report.gl_inventory_balance, null)
+                    }}</span>
                     —
                     {{ $t("stock.difference") }}:
-                    <span class="font-medium">{{ money(props.report.valuation_difference, null) }}</span>
+                    <span class="font-medium">{{
+                        money(props.report.valuation_difference, null)
+                    }}</span>
                 </p>
 
                 <p class="mt-2">

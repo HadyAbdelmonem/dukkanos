@@ -92,10 +92,13 @@ final class ReportService
         private readonly InstallmentStatusService $installments,
     ) {}
 
+    /** Max rows shipped to the screen; totals still cover every row. Exports pass $capRows=false. */
+    public const MAX_SCREEN_ROWS = 1000;
+
     /**
-     * @return array{id: string, basis: string, currency: string, from: string, to: string, branch_id: int|null, columns: list<array{key: string, label: string}>, rows: list<array<string, mixed>>, totals: array<string, string>, note: string|null}
+     * @return array{id: string, basis: string, currency: string, from: string, to: string, branch_id: int|null, columns: list<array{key: string, label: string}>, rows: list<array<string, mixed>>, totals: array<string, string>, note: string|null, rows_total?: int, rows_truncated?: bool}
      */
-    public function run(Business $business, string $reportId, string $from, string $to, ?int $branchId, User $viewer, ?int $accountId = null): array
+    public function run(Business $business, string $reportId, string $from, string $to, ?int $branchId, User $viewer, ?int $accountId = null, bool $capRows = true): array
     {
         $definition = ReportRegistry::find($reportId);
 
@@ -174,6 +177,21 @@ final class ReportService
             'tax_stamp_duty' => $this->tax->stampDuty($business, $start, $end),
             default => throw new InvalidArgumentException("Unknown report: {$reportId}"),
         };
+
+        // Unbounded reports: cap screen rows server-side (the UI
+        // paginates client-side over what it receives). Totals
+        // were computed over the full set before this cap.
+        if ($capRows && count($result['rows']) > self::MAX_SCREEN_ROWS) {
+            $totalRows = count($result['rows']);
+            $result['rows'] = array_slice($result['rows'], 0, self::MAX_SCREEN_ROWS);
+            $result['rows_total'] = $totalRows;
+            $result['rows_truncated'] = true;
+            $truncationNote = trans('reports.rows_truncated', ['shown' => self::MAX_SCREEN_ROWS, 'total' => $totalRows]);
+            $existingNote = $result['note'] ?? null;
+            $result['note'] = $existingNote !== null && $existingNote !== ''
+                ? $existingNote.' '.$truncationNote
+                : $truncationNote;
+        }
 
         return array_merge([
             'id' => $reportId,

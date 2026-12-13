@@ -13,8 +13,8 @@ use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesReturn;
 use Brick\Math\BigDecimal;
-use Illuminate\Support\Collection;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -140,6 +140,7 @@ final class PartyStatementService
             $currencyTotals[$currency]['closing'] = $currencyTotals[$currency]['closing']->plus($delta);
             if ($date < $fromDate) {
                 $opening = $running;
+
                 continue;
             }
             $bucket = $entry['increases'] ? 'charges' : 'payments';
@@ -172,6 +173,7 @@ final class PartyStatementService
         ];
     }
 
+    /** @return Collection<int, SalesReturn> */
     private function postedSalesReturns(Business $business, int $customer, CarbonImmutable $to): Collection
     {
         return SalesReturn::query()

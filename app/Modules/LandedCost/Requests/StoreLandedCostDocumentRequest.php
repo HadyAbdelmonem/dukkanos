@@ -31,7 +31,7 @@ final class StoreLandedCostDocumentRequest extends FormRequest
             'notes' => ['nullable', 'string'],
             'components' => ['required', 'array', 'min:1'],
             'components.*.component_type' => ['required', 'string', Rule::in(LandedCostDocument::COMPONENT_TYPES)],
-            'components.*.amount' => ['required', 'numeric', 'min:0'],
+            'components.*.amount' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
             'components.*.description' => ['nullable', 'string'],
             'receipt_ids' => ['required', 'array', 'min:1'],
             'receipt_ids.*' => ['required', 'integer', 'exists:purchase_receipts,id'],

@@ -165,9 +165,12 @@ function applyPeriod(): void {
                                 <span
                                     v-if="
                                         line.number &&
-                                        ['document_cancelled', 'refund', 'sales_return', 'payment_reversal'].includes(
-                                            line.type,
-                                        )
+                                        [
+                                            'document_cancelled',
+                                            'refund',
+                                            'sales_return',
+                                            'payment_reversal',
+                                        ].includes(line.type)
                                     "
                                     class="block text-xs text-slate-600"
                                 >

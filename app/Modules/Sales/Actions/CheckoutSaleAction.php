@@ -91,7 +91,7 @@ final class CheckoutSaleAction extends Action
 
             if (! $amount->isPositive()) {
                 throw ValidationException::withMessages([
-                    'splits' => trans(BigDecimal::of((string) $invoice->total_amount)->isZero()
+                    'splits' => trans(! BigDecimal::of((string) $invoice->total_amount)->isPositive()
                         ? 'sales.checkout_zero_total'
                         : 'sales.split_positive'),
                 ]);

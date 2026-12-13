@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\AuditLog;
 use App\Modules\Accounting\Actions\CloseAccountingPeriodAction;
 use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
@@ -45,6 +46,7 @@ use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
+use function Pest\Laravel\withSession;
 
 /**
  * The F8.2 POS setup (same business):
@@ -803,7 +805,7 @@ it('rolls back the draft and its audit entry when a combined create and post is 
     }
 
     expect(SalesInvoice::query()->where('business_id', $business->getKey())->count())->toBe(0)
-        ->and(\App\Models\AuditLog::query()->where('business_id', $business->getKey())->where('action', 'sales.invoice_created')->count())->toBe(0);
+        ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'sales.invoice_created')->count())->toBe(0);
 });
 
 it('posts a partial invoice from the form and leaves the remainder outstanding', function () {
@@ -1186,7 +1188,7 @@ it('sends the business default customer credit limit to the invoice form', funct
 });
 
 it('reports sales validation errors in Arabic with Arabic attribute names', function () {
-    $this->withSession(['locale' => 'ar']);
+    withSession(['locale' => 'ar']);
     [$business, $owner, $product, $piece, $carton, $warehouse, $customer] = invBusiness();
 
     // The legacy amount key alongside type+value is prohibited —
@@ -1380,6 +1382,52 @@ it('posts a sales invoice paid by split payments and round-trips draft splits', 
     expect($payment->splits)->toHaveCount(2)
         ->and($payment->total_amount)->toBe('2000.0000')
         ->and($draft->fresh()->outstandingAmount())->toBe('0.0000');
+});
+
+it('lets a walk-in customer pay by partial legs covering the total, never on credit', function () {
+    [$business, $owner, $product, $piece, $carton, $warehouse] = invBusiness();
+    $walkIn = app(EnsureWalkInCustomerAction::class)($business);
+    $cashMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'cash')->firstOrFail();
+    $instapayMethod = PaymentMethod::query()->where('business_id', $business->getKey())->where('code', 'instapay')->firstOrFail();
+    $cashbox = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_CASHBOX)->firstOrFail();
+    $instapay = CashAccount::query()->where('business_id', $business->getKey())->where('type', CashAccount::TYPE_INSTAPAY)->firstOrFail();
+
+    $base = [
+        'customer_id' => $walkIn->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'payment_type' => 'partial',
+        'is_tax_inclusive' => true,
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'unit_id' => $piece->getKey(),
+            'unit_quantity' => '2',
+            'unit_price_override' => '1000',
+            'is_tax_inclusive' => true,
+        ]],
+    ];
+
+    // Partial tab, several legs, remainder zero: accepted.
+    postJson("/businesses/{$business->getKey()}/sales/invoices", array_merge($base, [
+        'paid_amount' => '2000',
+        'splits' => [
+            ['payment_method_id' => $cashMethod->getKey(), 'cash_account_id' => $cashbox->getKey(), 'amount' => '1000'],
+            ['payment_method_id' => $instapayMethod->getKey(), 'cash_account_id' => $instapay->getKey(), 'amount' => '1000', 'external_reference' => 'IP-9'],
+        ],
+    ]))->assertCreated();
+    expect(SalesInvoice::query()->latest('id')->firstOrFail()->payment_type)->toBe('cash');
+
+    // Legs leaving a remainder are credit: refused.
+    postJson("/businesses/{$business->getKey()}/sales/invoices", array_merge($base, [
+        'paid_amount' => '1000',
+        'splits' => [
+            ['payment_method_id' => $cashMethod->getKey(), 'cash_account_id' => $cashbox->getKey(), 'amount' => '1000'],
+        ],
+    ]))->assertStatus(422)->assertJsonValidationErrors('customer_id');
+
+    // Plain credit stays refused for the walk-in customer.
+    postJson("/businesses/{$business->getKey()}/sales/invoices", array_merge($base, [
+        'payment_type' => 'credit',
+    ]))->assertStatus(422)->assertJsonValidationErrors('customer_id');
 });
 
 it('refuses split payments whose sum mismatches or account is foreign or reference missing', function () {

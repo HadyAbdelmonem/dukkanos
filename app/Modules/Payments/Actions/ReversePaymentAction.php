@@ -16,6 +16,7 @@ use App\Modules\Payments\Services\PaymentPostingService;
 use App\Modules\Tax\Models\WithholdingDeduction;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -129,7 +130,7 @@ final class ReversePaymentAction extends Action
             $reversalSplits = $reversal->splits->sortBy('cash_account_id')->values();
 
             foreach ($reversalSplits as $split) {
-                $account = CashAccount::query()->where('id', $split->cash_account_id)->firstOrFail();
+                $account = CashAccount::query()->where('business_id', $business->getKey())->where('id', $split->cash_account_id)->firstOrFail();
 
                 $reversalMovements[] = app(RecordCashMovementAction::class)(
                     $business,
@@ -157,17 +158,31 @@ final class ReversePaymentAction extends Action
                 );
             }
 
+            // م5: link each original movement to the reversal
+            // movement of the SAME cash account and amount (by
+            // movement identity), never by list position.
             $originals = CashAccountMovement::query()
+                ->where('business_id', $business->getKey())
                 ->where('source_type', 'payment')
                 ->where('source_id', (string) $payment->getKey())
                 ->where('posting_status', CashAccountMovement::STATUS_POSTED)
                 ->orderBy('id')
                 ->get();
 
-            foreach ($originals as $index => $original) {
+            $unlinked = $reversalMovements;
+            foreach ($originals as $original) {
+                $link = null;
+                foreach ($unlinked as $i => $candidate) {
+                    if ((int) $candidate->cash_account_id === (int) $original->cash_account_id
+                        && BigDecimal::of((string) $candidate->signed_amount)->abs()->compareTo(BigDecimal::of((string) $original->signed_amount)->abs()) === 0) {
+                        $link = $candidate;
+                        unset($unlinked[$i]);
+                        break;
+                    }
+                }
                 $original->update([
                     'posting_status' => CashAccountMovement::STATUS_REVERSED,
-                    'reversal_id' => $reversalMovements[$index]?->getKey(),
+                    'reversal_id' => $link?->getKey(),
                 ]);
             }
 

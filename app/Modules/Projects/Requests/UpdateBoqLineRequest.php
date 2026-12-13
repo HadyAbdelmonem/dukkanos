@@ -25,8 +25,8 @@ final class UpdateBoqLineRequest extends FormRequest
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
             'description' => ['required', 'string', 'max:500'],
             'unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'quantity' => ['required', 'numeric', 'gt:0'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
+            'quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
+            'unit_price' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
         ];
     }
 }

@@ -86,7 +86,9 @@ function post(): void {
 const cancelForm = useForm({
     cancel_reason: "",
 });
-const cancelInvoiceError = computed(() => (cancelForm.errors as Record<string, string | undefined>).invoice);
+const cancelInvoiceError = computed(
+    () => (cancelForm.errors as Record<string, string | undefined>).invoice,
+);
 
 function cancelInvoice(): void {
     cancelForm.post(
@@ -397,7 +399,10 @@ function deleteAttachment(attachmentId: number): void {
                 </p>
             </section>
 
-            <section v-if="props.canCancel" class="rounded-xl border border-red-200 bg-white px-4 py-4">
+            <section
+                v-if="props.canCancel"
+                class="rounded-xl border border-red-200 bg-white px-4 py-4"
+            >
                 <h2 class="text-base font-semibold">{{ $t("purchasing.cancel_invoice") }}</h2>
                 <p class="mt-1 text-sm text-slate-600">
                     {{ $t("purchasing.cancel_invoice_message") }}

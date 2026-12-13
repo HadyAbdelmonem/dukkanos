@@ -29,7 +29,7 @@ final class FulfillSalesOrderRequest extends FormRequest
             'approval.reason' => ['required_with:approval', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.sales_order_line_id' => ['required', 'integer', 'exists:sales_order_lines,id'],
-            'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
+            'lines.*.unit_quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'lines.*.cable_roll_id' => ['nullable', 'integer', 'exists:cable_rolls,id'],
         ];
     }

@@ -15,7 +15,7 @@ final class StoreStockReservationRequest extends FormRequest
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
-            'quantity' => ['required', 'numeric', 'gt:0'],
+            'quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'source_type' => ['nullable', 'string', 'max:64'],
             'source_id' => ['nullable', 'integer'],
             'source_number' => ['nullable', 'string', 'max:64'],

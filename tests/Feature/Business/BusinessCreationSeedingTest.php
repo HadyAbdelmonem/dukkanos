@@ -19,13 +19,16 @@ it('seeds the chart, mappings and current-year periods when a business is create
 
     $accounts = ChartOfAccount::query()->where('business_id', $businessId)->get();
 
-    expect($accounts)->toHaveCount(66)
+    expect($accounts)->toHaveCount(67)
+        ->and($accounts->where('code', '2130')->first()->name_ar)->toBe('رواتب مستحقة')
         ->and($accounts->where('code', '1310')->first()->name_ar)->toBe('مخزون البضائع')
         ->and($accounts->where('code', '3300')->first()->name_ar)->toBe('حساب التسوية الافتتاحية');
 
     $mappings = AccountMapping::query()->where('business_id', $businessId)->get();
 
-    expect($mappings)->toHaveCount(46)
+    expect($mappings)->toHaveCount(48)
+        ->and($mappings->where('system_role', 'salaries_payable')->first()->gl_account_id)
+        ->toBe($accounts->where('code', '2130')->first()->getKey())
         ->and($mappings->where('system_role', 'inventory')->first()->gl_account_id)
         ->toBe($accounts->where('code', '1310')->first()->getKey())
         ->and($mappings->where('system_role', 'opening_balance_equity')->first()->gl_account_id)

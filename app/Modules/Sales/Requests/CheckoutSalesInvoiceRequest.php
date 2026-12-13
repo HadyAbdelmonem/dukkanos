@@ -26,9 +26,9 @@ final class CheckoutSalesInvoiceRequest extends FormRequest
             'splits' => ['nullable', 'array'],
             'splits.*.payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'splits.*.cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'splits.*.amount' => ['required', 'numeric', 'gt:0'],
+            'splits.*.amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'splits.*.external_reference' => ['nullable', 'string', 'max:128'],
-            'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'cash_tendered' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             // F8.5: the inline manager approval
             // (approver login + reason). Present

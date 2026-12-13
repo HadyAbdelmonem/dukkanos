@@ -5,20 +5,33 @@ declare(strict_types=1);
 use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
+use App\Modules\Accounting\Models\AccountingPeriod;
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Actions\CreateCustomerAction;
+use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Services\AgingService;
+use App\Modules\Parties\Services\PartyBalanceService;
 use App\Modules\Parties\Services\PartyStatementService;
 use App\Modules\Payments\Actions\RecordPaymentAction;
+use App\Modules\Payments\Actions\ReversePaymentAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
+use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesReturn;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 use function Pest\Laravel\get;
 
@@ -239,23 +252,23 @@ it('renders the statement and aging pages', function (): void {
 it('itemizes customer sales returns and cancellation at actual dates without changing the owed balance', function (int $attempt, string $scenario) {
     [$business, $owner] = statementsBusiness();
     $customer = statementsCustomer($business, $owner, '0');
-    $invoice = \App\Modules\Sales\Models\SalesInvoice::factory()->create([
+    $invoice = SalesInvoice::factory()->create([
         'business_id' => $business->id, 'customer_id' => $customer,
         'document_number' => 'INV-QA', 'total_amount' => '34.2000', 'currency' => 'EGP',
         'status' => $scenario === 'returned' || $scenario === 'refunded' ? 'posted' : 'cancelled',
         'posted_at' => '2026-10-04 16:00:00',
         'cancelled_at' => $scenario === 'returned' || $scenario === 'refunded' ? null : '2026-11-11 09:00:00',
     ]);
-    $entry = static fn (string $type, int $id, string $at) => \App\Modules\Accounting\Models\JournalEntry::query()->forceCreate([
+    $entry = static fn (string $type, int $id, string $at) => JournalEntry::query()->forceCreate([
         'business_id' => $business->id,
         'source_type' => $type, 'source_id' => $id, 'document_number' => 'GL-QA',
         'currency' => 'EGP', 'exchange_rate' => '1', 'status' => 'posted', 'created_by' => $owner->id,
-        'period_id' => \App\Modules\Accounting\Models\AccountingPeriod::query()->where('business_id', $business->id)->firstOrFail()->id,
+        'period_id' => AccountingPeriod::query()->where('business_id', $business->id)->firstOrFail()->id,
         'payload_hash' => str_repeat('a', 64), 'created_at' => $at, 'updated_at' => $at,
     ]);
     if (in_array($scenario, ['returned', 'refunded', 'partial-then-cancelled'], true)) {
-        $warehouse = \App\Modules\Inventory\Models\Warehouse::factory()->create(['business_id' => $business->id]);
-        $return = \App\Modules\Sales\Models\SalesReturn::factory()->create([
+        $warehouse = Warehouse::factory()->create(['business_id' => $business->id]);
+        $return = SalesReturn::factory()->create([
             'business_id' => $business->id, 'customer_id' => $customer, 'sales_invoice_id' => $invoice->id,
             'warehouse_id' => $warehouse->id, 'total_amount' => '17.1000', 'status' => 'posted',
             'document_number' => 'SRT-QA', 'created_at' => '2026-10-30 08:00:00',
@@ -271,7 +284,7 @@ it('itemizes customer sales returns and cancellation at actual dates without cha
         }
     }
     if ($scenario === 'refunded') {
-        \App\Modules\Payments\Models\Payment::query()->forceCreate([
+        Payment::query()->forceCreate([
             'business_id' => $business->id, 'party_type' => 'customer', 'party_id' => $customer,
             'payment_type' => 'payment', 'status' => 'posted', 'document_number' => 'REF-QA',
             'idempotency_key' => 'statement-refund-fixture', 'request_hash' => str_repeat('b', 64),
@@ -289,6 +302,7 @@ it('itemizes customer sales returns and cancellation at actual dates without cha
         'paid-cancelled' => ['0.0000', '-34.2000', ['document_cancelled']],
         'unpaid-cancelled' => ['34.2000', '0.0000', ['document_cancelled']],
         'partial-then-cancelled' => ['34.2000', '0.0000', ['sales_return', 'document_cancelled']],
+        default => throw new InvalidArgumentException("Unknown scenario: {$scenario}"),
     };
     expect($whole['lines'][1]['date'])->toBe('2026-10-04')
         ->and($whole['lines'][1]['debit'])->toBe('34.2000')
@@ -315,6 +329,7 @@ it('returns a valid PDF through the statement download endpoint', function () {
     [$business, $owner] = statementsBusiness();
     $customer = statementsCustomer($business, $owner);
     registerInvoice($customer, '34.2000', '2026-10-04', '2026-10-20');
+    /** @var TestResponse<BinaryFileResponse> $redirect */
     $redirect = get("/businesses/{$business->id}/parties/customer/{$customer}/statement/pdf?from=2026-10-01&to=2026-11-30");
     $redirect->assertOk()->assertHeader('content-type', 'application/pdf');
     expect($redirect->baseResponse->getFile()->getSize())->toBeGreaterThan(1024);
@@ -324,7 +339,7 @@ it('shows a payment and its reversal on their actual periods without shifting th
     [$business, $owner] = statementsBusiness();
     $id = $partyType === 'customer'
         ? statementsCustomer($business, $owner, '500.0000')
-        : \App\Modules\Parties\Models\Supplier::factory()->create(['business_id' => $business->id, 'opening_balance' => '500'])->id;
+        : Supplier::factory()->create(['business_id' => $business->id, 'opening_balance' => '500'])->id;
     $account = CashAccount::factory()->create(['business_id' => $business->id, 'type' => CashAccount::TYPE_CASHBOX, 'opening_balance' => '1000']);
     $method = PaymentMethod::query()->where('business_id', $business->id)->where('code', 'cash')->firstOrFail();
     CarbonImmutable::setTestNow('2026-10-15 12:00:00');
@@ -333,7 +348,7 @@ it('shows a payment and its reversal on their actual periods without shifting th
             'payment_type' => $paymentType, 'party_type' => $partyType, 'party_id' => $id, 'total_amount' => '100.0000',
         ], [['payment_method_id' => $method->id, 'cash_account_id' => $account->id, 'amount' => '100.0000']], [], 'statement-reversal-'.$attempt, $owner);
         CarbonImmutable::setTestNow('2026-11-10 14:00:00');
-        $reverse = app(\App\Modules\Payments\Actions\ReversePaymentAction::class);
+        $reverse = app(ReversePaymentAction::class);
         $reversal = $reverse($business, $payment->fresh(), $owner);
         expect(fn () => $reverse($business, $payment->fresh(), $owner))->toThrow(ValidationException::class)
             ->and(fn () => $reverse($business, $reversal->fresh(), $owner))->toThrow(ValidationException::class);
@@ -350,9 +365,9 @@ it('shows a payment and its reversal on their actual periods without shifting th
             ->and($november['lines'][1]['type'])->toBe('payment_reversal')
             ->and($november['closing_balance'])->toBe('500.0000')
             ->and($whole['closing_balance'])->toBe('500.0000')
-            ->and(app(\App\Modules\Parties\Services\PartyBalanceService::class)->forParty($business, $partyType, $id)['balance'])->toBe('500.0000')
-            ->and(\App\Modules\Business\Models\CashAccountMovement::balanceFor($account))->toBe('1000.0000')
-            ->and(\App\Modules\Payments\Models\Payment::query()->where('business_id', $business->id)->count())->toBe(2);
+            ->and(app(PartyBalanceService::class)->forParty($business, $partyType, $id)['balance'])->toBe('500.0000')
+            ->and(CashAccountMovement::balanceFor($account))->toBe('1000.0000')
+            ->and(Payment::query()->where('business_id', $business->id)->count())->toBe(2);
     } finally {
         CarbonImmutable::setTestNow();
     }

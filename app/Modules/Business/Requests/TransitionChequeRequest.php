@@ -25,8 +25,8 @@ final class TransitionChequeRequest extends FormRequest
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'allocations' => ['nullable', 'array'],
             'allocations.*.invoice_id' => ['required_with:allocations', 'integer'],
-            'allocations.*.amount' => ['required_with:allocations', 'numeric', 'gt:0'],
-            'fee_amount' => ['nullable', 'numeric', 'min:0'],
+            'allocations.*.amount' => ['required_with:allocations', 'numeric', 'max:99999999999999', 'gt:0'],
+            'fee_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ];
     }

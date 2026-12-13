@@ -26,7 +26,7 @@ final class UpdateCustomerRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:255'],
             'tax_id' => ['nullable', 'string', 'max:64'],
-            'credit_limit' => ['nullable', 'numeric', 'min:0'],
+            'credit_limit' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'default_price_list_id' => ['nullable', 'integer', 'exists:price_lists,id'],
             'status' => ['nullable', 'string', 'in:'.Customer::STATUS_ACTIVE.','.Customer::STATUS_BLOCKED],

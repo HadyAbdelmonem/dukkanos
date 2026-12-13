@@ -19,7 +19,7 @@ final class DisposeFixedAssetRequest extends FormRequest
     {
         return [
             'disposal_date' => ['required', 'date'],
-            'sale_amount' => ['required', 'numeric', 'min:0'],
+            'sale_amount' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
             'cash_account_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

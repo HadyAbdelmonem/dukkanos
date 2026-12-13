@@ -8,6 +8,8 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\PayrollRun;
 use App\Modules\Hr\Models\Payslip;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -32,7 +34,7 @@ final class PayrollDraftRefresher
             ]);
         }
 
-        [, $to] = $calculator->periodBounds($run->period);
+        [$from, $to] = $calculator->periodBounds($run->period);
 
         $employees = Employee::query()
             ->where('business_id', $business->getKey())
@@ -40,10 +42,25 @@ final class PayrollDraftRefresher
             ->where(function ($query) use ($to): void {
                 $query->whereNull('hire_date')->orWhereDate('hire_date', '<=', $to->toDateString());
             })
+            ->where(function ($query) use ($from): void {
+                $query->whereNull('end_date')->orWhereDate('end_date', '>=', $from->toDateString());
+            })
             ->orderBy('name')
             ->get();
 
         return DB::transaction(function () use ($business, $run, $calculator, $employees): array {
+            // Lock the run so a refresh cannot race a close.
+            $locked = PayrollRun::query()
+                ->where('business_id', $business->getKey())
+                ->lockForUpdate()
+                ->findOrFail($run->getKey());
+
+            if ($locked->isClosed()) {
+                throw ValidationException::withMessages([
+                    'run' => trans('hr.payroll_locked'),
+                ]);
+            }
+
             $existing = $run->payslips()->get()->keyBy(
                 fn (Payslip $slip): int => (int) $slip->employee_id,
             );
@@ -58,10 +75,10 @@ final class PayrollDraftRefresher
                 // Only the owner's typed figures are carried over. Every
                 // other number is derived from live data and is recomputed.
                 $entry = $slip === null ? [] : [
-                    'absence_days' => (float) $slip->absence_days,
-                    'absence_deduction' => (float) $slip->absence_deduction,
-                    'insurance' => (float) $slip->insurance_employee,
-                    'tax' => (float) $slip->tax,
+                    'absence_days' => (string) $slip->absence_days,
+                    'absence_deduction' => (string) $slip->absence_deduction,
+                    'insurance' => (string) $slip->insurance_employee,
+                    'tax' => (string) $slip->tax,
                 ];
 
                 $values = $calculator->compute($employee, $run->period, $entry);
@@ -79,15 +96,17 @@ final class PayrollDraftRefresher
                 }
             }
 
-            $slips = $run->payslips()->get();
+            $sum = fn (string $column): string => (string) BigDecimal::of(
+                (string) $run->payslips()->sum($column)
+            )->toScale(4, RoundingMode::HalfUp);
 
             $run->update([
-                'employees_count' => $slips->count(),
-                'gross_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->gross), 2),
-                'insurance_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->insurance_employee), 2),
-                'employer_insurance_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->insurance_employer), 2),
-                'tax_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->tax), 2),
-                'net_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->net), 2),
+                'employees_count' => $run->payslips()->count(),
+                'gross_total' => $sum('gross'),
+                'insurance_total' => $sum('insurance_employee'),
+                'employer_insurance_total' => $sum('insurance_employer'),
+                'tax_total' => $sum('tax'),
+                'net_total' => $sum('net'),
             ]);
 
             return ['added' => $added, 'updated' => $updated];

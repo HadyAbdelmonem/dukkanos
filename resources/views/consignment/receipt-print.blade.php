@@ -37,7 +37,7 @@
                 @foreach ($receipt->lines as $line)
                     <tr>
                         <td>
-                            {{ $line->product?->name_ar }}
+                            {{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}
                             @if ($line->product?->sku) ({{ $line->product->sku }}) @endif
                         </td>
                         <td>{{ $line->quantity }}</td>

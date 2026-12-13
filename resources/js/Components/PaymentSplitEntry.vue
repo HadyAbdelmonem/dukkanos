@@ -2,6 +2,12 @@
 import { computed, onMounted, ref } from "vue";
 import { trans } from "laravel-vue-i18n";
 import { money as formatMoneyValue } from "../utils/format";
+import {
+    accountTypeForMethodCode,
+    isValidSplitAmount,
+    matchingCashAccount,
+} from "../utils/paymentAccounts";
+import { localizedName } from "../utils/localizedName";
 
 export interface PaymentSplit {
     payment_method_id: number;
@@ -14,7 +20,7 @@ const props = defineProps<{
     splits: PaymentSplit[];
     remaining: number;
     paymentMethods: { id: number; name: string; code?: string; requires_reference?: boolean }[];
-    cashAccounts: { id: number; name_ar: string; type?: string }[];
+    cashAccounts: { id: number; name_ar: string; name_en?: string | null; type?: string }[];
     error?: string | null;
 }>();
 
@@ -31,7 +37,10 @@ const defaultMethod =
 
 const entry = ref({
     payment_method_id: defaultMethod?.id ?? (null as number | null),
-    cash_account_id: props.cashAccounts[0]?.id ?? (null as number | null),
+    // Start on the account that matches the default method's type;
+    // the first account overall may be a bank/InstaPay account.
+    cash_account_id:
+        matchingCashAccount(props.cashAccounts, defaultMethod?.code)?.id ?? (null as number | null),
     amount: "",
     external_reference: "",
 });
@@ -40,6 +49,16 @@ const entryError = ref<string | null>(null);
 const selectedMethod = computed(
     () =>
         props.paymentMethods.find((method) => method.id === entry.value.payment_method_id) ?? null,
+);
+// No account of the chosen method's type exists: say so loudly and
+// block adding, instead of silently keeping the previous account
+// (InstaPay money landing in the drawer).
+const accountMismatch = computed(
+    () =>
+        selectedMethod.value !== null &&
+        accountTypeForMethodCode(selectedMethod.value.code) !== undefined &&
+        matchingCashAccount(props.cashAccounts, selectedMethod.value.code) === null &&
+        entry.value.cash_account_id === null,
 );
 const entryAmount = computed(() =>
     entry.value.amount === "" ? Math.max(0, props.remaining) : Number(entry.value.amount || 0),
@@ -63,29 +82,24 @@ onMounted(reportMethod);
 
 function pickMethod(method: { id: number; code?: string }): void {
     entry.value.payment_method_id = method.id;
-    const typeByCode: Record<string, string> = {
-        cash: "cashbox",
-        instapay: "instapay",
-        vodafone_cash: "vodafone_cash",
-        bank: "bank",
-        bank_transfer: "bank",
-        wallet: "wallet",
-        card: "card_clearing",
-    };
-    const wanted = method.code !== undefined ? typeByCode[method.code] : undefined;
-    const account = props.cashAccounts.find((item) => item.type === wanted);
-    if (account !== undefined) {
-        entry.value.cash_account_id = account.id;
-    }
+    entryError.value = null;
+    const account = matchingCashAccount(props.cashAccounts, method.code);
+    // No matching account: clear the choice so the mismatch warning
+    // shows and the user picks deliberately — never keep the old one.
+    entry.value.cash_account_id = account?.id ?? null;
     reportMethod();
 }
 
 function addSplit(): void {
-    if (
-        entry.value.payment_method_id === null ||
-        entry.value.cash_account_id === null ||
-        entryAmount.value <= 0
-    ) {
+    if (entry.value.payment_method_id === null || entry.value.cash_account_id === null) {
+        entryError.value = trans("sales.split_account_mismatch");
+        return;
+    }
+    // NaN (non-numeric typing) and over-remaining amounts never
+    // become a split: they poisoned the form totals / showed
+    // "fully paid" with a negative remainder.
+    if (!isValidSplitAmount(entryAmount.value, props.remaining)) {
+        entryError.value = trans("sales.split_amount_invalid");
         return;
     }
     if (selectedMethod.value?.requires_reference && entry.value.external_reference.trim() === "") {
@@ -119,7 +133,7 @@ function methodName(id: number): string {
 
 function accountName(id: number): string {
     const account = props.cashAccounts.find((account) => account.id === id);
-    return account ? `${account.name_ar} (#${account.id})` : "";
+    return account ? `${localizedName(account)} (#${account.id})` : "";
 }
 </script>
 
@@ -131,6 +145,7 @@ function accountName(id: number): string {
                 :key="method.id"
                 type="button"
                 class="rounded-lg border px-3 py-2 text-sm font-medium"
+                :aria-pressed="entry.payment_method_id === method.id"
                 :class="
                     entry.payment_method_id === method.id
                         ? 'border-brand-700 bg-brand-700 text-white'
@@ -154,7 +169,7 @@ function accountName(id: number): string {
                         :key="account.id"
                         :value="account.id"
                     >
-                        {{ account.name_ar }} (#{{ account.id }})
+                        {{ localizedName(account) }} (#{{ account.id }})
                     </option>
                 </select>
             </label>
@@ -185,15 +200,22 @@ function accountName(id: number): string {
             <div class="flex items-end">
                 <button
                     type="button"
-                    class="w-full rounded-lg bg-brand-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
-                    :disabled="props.remaining <= 0 || entryAmount <= 0"
+                    class="bg-brand-700 w-full rounded-lg px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+                    :disabled="
+                        props.remaining <= 0 ||
+                        entry.cash_account_id === null ||
+                        !isValidSplitAmount(entryAmount, props.remaining)
+                    "
                     @click="addSplit"
                 >
                     {{ $t("sales.add_payment_split") }}
                 </button>
             </div>
         </div>
-        <p v-if="entryError" class="mt-1 text-sm text-red-700">{{ entryError }}</p>
+        <p v-if="accountMismatch" class="mt-2 text-sm font-medium text-amber-700" role="alert">
+            {{ $t("sales.split_account_mismatch") }}
+        </p>
+        <p v-if="entryError" class="mt-1 text-sm text-red-700" role="alert">{{ entryError }}</p>
         <ul v-if="props.splits.length > 0" class="mt-3 flex flex-col gap-1.5">
             <li
                 v-for="(split, index) in props.splits"
@@ -226,6 +248,9 @@ function accountName(id: number): string {
         >
             <template v-if="props.remaining > 0">
                 {{ $t("sales.remaining_after_splits") }}: {{ money(props.remaining) }}
+            </template>
+            <template v-else-if="props.remaining < -0.005">
+                {{ $t("sales.splits_over_total") }}: {{ money(-props.remaining) }}
             </template>
             <template v-else>{{ $t("sales.fully_paid") }}</template>
         </p>

@@ -27,7 +27,7 @@ final class StoreExchangeRateRequest extends FormRequest
     {
         return [
             'currency' => ['required', 'string', 'size:3', 'in:'.implode(',', Currencies::codes())],
-            'rate' => ['required', 'numeric', 'gt:0'],
+            'rate' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'effective_from' => ['required', 'date'],
         ];
     }

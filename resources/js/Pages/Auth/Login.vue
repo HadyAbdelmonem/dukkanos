@@ -101,7 +101,7 @@ function submit(): void {
                     <h1 class="text-ink text-xl font-bold">{{ $t("auth.login_heading") }}</h1>
                     <p class="text-ink-muted mt-1 text-sm">{{ $t("auth.login_subheading") }}</p>
 
-                    <form class="mt-6 flex flex-col gap-4" @submit.prevent="submit">
+                    <form class="mt-6 flex flex-col gap-4" novalidate @submit.prevent="submit">
                         <div>
                             <label for="email" class="text-ink-soft block text-xs font-semibold">
                                 {{ $t("auth.email") }}

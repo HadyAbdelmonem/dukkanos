@@ -144,7 +144,9 @@ function statusClass(status: string): string {
                                     </span>
                                 </td>
                                 <td class="px-4 py-2">{{ $datetime(document.created_at) }}</td>
-                                <td class="px-4 py-2">{{ $datetime(document.posted_at ?? "—") }}</td>
+                                <td class="px-4 py-2">
+                                    {{ $datetime(document.posted_at ?? "—") }}
+                                </td>
                             </tr>
                         </tbody>
                     </table>

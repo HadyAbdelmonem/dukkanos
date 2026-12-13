@@ -103,11 +103,14 @@ function reverse(): void {
                         {{ $t("accounting.journal_description") }}: {{ props.entry.description }}
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ $t("accounting.journal_posted_at") }}: {{ $datetime(props.entry.posted_at) }} —
-                        {{ $t("accounting.journal_created_at") }}: {{ $datetime(props.entry.created_at) }}
+                        {{ $t("accounting.journal_posted_at") }}:
+                        {{ $datetime(props.entry.posted_at) }} —
+                        {{ $t("accounting.journal_created_at") }}:
+                        {{ $datetime(props.entry.created_at) }}
                     </p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ $t("accounting.journal_filter_period") }}: {{ props.entry.period.fiscal_year }} ·
+                        {{ $t("accounting.journal_filter_period") }}:
+                        {{ props.entry.period.fiscal_year }} ·
                         {{ $date(props.entry.period.period_start) }} →
                         {{ $date(props.entry.period.period_end) }}
                     </p>

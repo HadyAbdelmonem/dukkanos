@@ -25,7 +25,7 @@
             <p>{{ __('purchasing.warehouse') }}: {{ $order->warehouse->name }}</p>
         @endif
         @if ($order->branch)
-            <p>{{ __('purchasing.branch') }}: {{ $order->branch->name_ar }}</p>
+            <p>{{ __('purchasing.branch') }}: {{ (app()->getLocale() === 'en' && $order->branch?->name_en ? $order->branch->name_en : $order->branch->name_ar) }}</p>
         @endif
         <p>{{ __('purchasing.order_date') }}: {{ $order->created_at?->toDateString() }}</p>
         @if ($order->expected_delivery_date)
@@ -52,11 +52,11 @@
                 @foreach ($order->lines as $line)
                     <tr>
                         <td>
-                            {{ $line->product?->name_ar }}
+                            {{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}
                             @if ($line->product?->sku) ({{ $line->product->sku }}) @endif
                             @if ($line->variant) — {{ $line->variant->name }} @endif
                         </td>
-                        <td>{{ $line->unit?->name_ar }}</td>
+                        <td>{{ (app()->getLocale() === 'en' && $line->unit?->name_en ? $line->unit->name_en : $line->unit?->name_ar) }}</td>
                         <td>{{ $line->unit_quantity }}</td>
                         <td>{{ $lineProgress[$line->id]['received_quantity'] ?? '0.000' }}</td>
                         <td>{{ $lineProgress[$line->id]['remaining_quantity'] ?? $line->unit_quantity }}</td>

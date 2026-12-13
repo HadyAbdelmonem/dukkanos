@@ -76,13 +76,17 @@ function submitSetting(key: string): void {
 
 function unarchive(): void {
     if (props.canUnarchiveBranch && !statusForm.processing) {
-        statusForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/unarchive`, { preserveScroll: true });
+        statusForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/unarchive`, {
+            preserveScroll: true,
+        });
     }
 }
 
 function confirmArchive(): void {
     if (props.canArchiveBranch && !statusForm.processing) {
-        statusForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/archive`, { preserveScroll: true });
+        statusForm.post(`/businesses/${props.business.id}/branches/${props.branch.id}/archive`, {
+            preserveScroll: true,
+        });
     }
     archiveBranch.value = false;
 }

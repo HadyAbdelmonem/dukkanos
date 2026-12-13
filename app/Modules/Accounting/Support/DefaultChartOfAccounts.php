@@ -59,6 +59,7 @@ final class DefaultChartOfAccounts
             ['code' => '2100', 'parent' => '2000', 'name_ar' => 'الموردون', 'name_en' => 'Payables', 'account_type' => $l, 'normal_balance' => $c],
             ['code' => '2110', 'parent' => '2100', 'name_ar' => 'موردون', 'name_en' => 'Suppliers', 'account_type' => $l, 'normal_balance' => $c],
             ['code' => '2120', 'parent' => '2100', 'name_ar' => 'مصروفات مستحقة', 'name_en' => 'Accrued expenses', 'account_type' => $l, 'normal_balance' => $c],
+            ['code' => '2130', 'parent' => '2100', 'name_ar' => 'رواتب مستحقة', 'name_en' => 'Salaries payable', 'account_type' => $l, 'normal_balance' => $c],
             ['code' => '2200', 'parent' => '2000', 'name_ar' => 'دفعات مقدمة من العملاء', 'name_en' => 'Customer advances', 'account_type' => $l, 'normal_balance' => $c],
             ['code' => '2210', 'parent' => '2200', 'name_ar' => 'دفعات عملاء مقدمة', 'name_en' => 'Customer deposits', 'account_type' => $l, 'normal_balance' => $c],
             ['code' => '2300', 'parent' => '2000', 'name_ar' => 'شيكات مستحقة الدفع', 'name_en' => 'Cheques payable', 'account_type' => $l, 'normal_balance' => $c],

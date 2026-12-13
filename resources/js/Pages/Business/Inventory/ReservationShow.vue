@@ -63,8 +63,9 @@ function post(action: string, withQuantity = false): void {
                     </span>
                     — {{ $t("stock.warehouse") }}:
                     <span class="font-medium">{{ props.reservation.warehouse?.name ?? "—" }}</span>
-                    — {{ $t("stock.expires_at") }}: {{ $datetime(props.reservation.expires_at ?? "—") }} —
-                    {{ $t("stock.source") }}: {{ props.reservation.source_type }}
+                    — {{ $t("stock.expires_at") }}:
+                    {{ $datetime(props.reservation.expires_at ?? "—") }} — {{ $t("stock.source") }}:
+                    {{ props.reservation.source_type }}
                     <span v-if="props.reservation.source_number">
                         ({{ props.reservation.source_number }})
                     </span>

@@ -19,7 +19,7 @@ final class StoreStockTransferRequest extends FormRequest
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'lines.*.quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

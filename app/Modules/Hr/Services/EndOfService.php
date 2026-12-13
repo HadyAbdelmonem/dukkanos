@@ -24,14 +24,13 @@ final class EndOfService
 {
     public function __construct(
         private readonly PayrollCalculator $payroll,
-        private readonly LeaveBalance $leave,
     ) {}
 
     /** Gratuity in money for the years of service, at the last salary. */
     public function gratuity(Employee $employee): float
     {
         $years = $this->serviceYears($employee);
-        $salary = (float) $employee->salary;
+        $salary = (float) (string) $this->payroll->monthlyEquivalent($employee);
 
         $first = min($years, (float) config('hr.end_of_service.first_years'));
         $after = max(0.0, $years - $first);
@@ -57,17 +56,17 @@ final class EndOfService
             return 0.0;
         }
 
-        return round($hire->floatDiffInYears($end), 2);
+        return round($hire->diffInDays($end) / 365.2425, 2);
     }
 
     /**
      * @param  array{accrued: float, taken: float, balance: float, months: int}  $standing
-     * @param  array{entitlement: int, used: float, pending: float, remaining: float, years: int}  $leave
+     * @param  array{entitlement: float, used: float, pending: float, remaining: float, years: int}  $leave
      * @return array<string, float|int|bool>
      */
     public function settlement(Employee $employee, array $standing, array $leave): array
     {
-        $dailyWage = $this->payroll->dailyWage((float) $employee->salary);
+        $dailyWage = $this->payroll->dailyWage((float) (string) $this->payroll->monthlyEquivalent($employee));
         $leaveDays = max(0.0, (float) $leave['remaining']);
         $leavePay = round($dailyWage * $leaveDays, 2);
 

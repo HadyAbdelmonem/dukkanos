@@ -3,6 +3,7 @@ import { useForm } from "@inertiajs/vue3";
 import { computed, ref } from "vue";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import { scrollBehavior } from "../../../utils/scroll";
 
 // Business settings (F2.3): currency, timezone, fiscal year, negative
 // stock, return/shortage policies, rounding, approval threshold. The
@@ -134,7 +135,7 @@ const searchMatches = computed(() => {
 });
 function jumpTo(id: string): void {
     const el = document.getElementById(id);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     el?.focus();
 }
 const errorMessages = computed(() => Object.values(form.errors));
@@ -151,6 +152,7 @@ const errorMessages = computed(() => Object.values(form.errors));
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>

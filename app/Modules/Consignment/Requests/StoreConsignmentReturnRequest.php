@@ -29,7 +29,7 @@ final class StoreConsignmentReturnRequest extends FormRequest
             'reason' => ['nullable', 'string', 'max:1000'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.consignment_receipt_line_id' => ['required', 'integer', 'exists:consignment_receipt_lines,id'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'lines.*.quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
         ];
     }
 }

@@ -6,6 +6,7 @@ namespace App\Modules\Hr\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\LeaveRequest;
@@ -35,7 +36,7 @@ final class LeavesController extends Controller
     public function index(int $business, Request $request, LeaveBalance $balance): Response
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.view', 'hr.manage']);
 
         $year = (int) CarbonImmutable::now()->year;
 
@@ -64,8 +65,11 @@ final class LeavesController extends Controller
                 'reason' => $row->reason,
             ]);
 
-        $balances = $employees->map(function (Employee $employee) use ($balance, $year): array {
-            $summary = $balance->summary($employee, $year);
+        // One grouped query for every balance (was one per employee).
+        $summaries = $balance->summariesFor($employees, $year);
+
+        $balances = $employees->map(function (Employee $employee) use ($summaries): array {
+            $summary = $summaries[(int) $employee->getKey()];
 
             return [
                 'id' => (int) $employee->getKey(),
@@ -96,7 +100,7 @@ final class LeavesController extends Controller
     public function store(int $business, Request $request, LeaveBalance $balance): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.manage']);
 
         $data = $request->validate([
             'employee_id' => ['required', 'integer'],
@@ -133,7 +137,7 @@ final class LeavesController extends Controller
     public function decide(int $business, int $leave, string $decision, Request $request): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.manage']);
 
         abort_unless(in_array($decision, ['approve', 'reject'], true), 404);
 
@@ -141,6 +145,14 @@ final class LeavesController extends Controller
             $row = LeaveRequest::query()->where('business_id', $business->getKey())->findOrFail($leave);
             Employee::query()->where('business_id', $business->getKey())->lockForUpdate()->findOrFail($row->employee_id);
             $row->refresh();
+
+            // Only a pending request is decidable: re-deciding an
+            // approved/rejected one would silently flip the outcome
+            // (and the balance it draws from).
+            if ($row->status !== LeaveRequest::STATUS_PENDING) {
+                throw ValidationException::withMessages(['leave' => trans('hr.leave_already_decided')]);
+            }
+
             if ($decision === 'approve') {
                 $this->assertNoOverlap((int) $business->getKey(), (int) $row->employee_id,
                     $row->start_date->toDateString(), $row->end_date->toDateString(), $leave, true);
@@ -170,7 +182,7 @@ final class LeavesController extends Controller
     public function destroy(int $business, int $leave, Request $request): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.manage']);
 
         LeaveRequest::query()
             ->where('business_id', $business->getKey())
@@ -180,14 +192,16 @@ final class LeavesController extends Controller
         return back()->with('success', trans('hr.leave_deleted'));
     }
 
-    private function authorizeManage(Request $request, $business): void
+    /** @param list<string> $permissions any one of them grants access */
+    private function authorizeHr(Request $request, Business $business, array $permissions): void
     {
         /** @var User|null $user */
         $user = $request->user();
 
-        abort_unless(
-            $user !== null && app(PermissionService::class)->userCan($user, $business, 'parties.manage'),
-            403,
+        $allowed = $user !== null && collect($permissions)->contains(
+            fn (string $permission): bool => app(PermissionService::class)->userCan($user, $business, $permission),
         );
+
+        abort_unless($allowed, 403);
     }
 }

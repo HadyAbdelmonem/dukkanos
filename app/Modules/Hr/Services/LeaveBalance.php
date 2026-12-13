@@ -18,9 +18,9 @@ use Carbon\CarbonImmutable;
  */
 final class LeaveBalance
 {
-    public function entitlement(Employee $employee, ?int $year = null): int
+    public function entitlement(Employee $employee, ?int $year = null): float
     {
-        return (int) ($employee->leave_days_per_year ?? 0);
+        return round((float) ($employee->leave_days_per_year ?? 0), 2);
     }
 
     /** A hint only: the days the Labor Law would give at this service length. */
@@ -58,28 +58,61 @@ final class LeaveBalance
     }
 
     /**
-     * @return array{entitlement: int, used: float, pending: float, remaining: float, years: int}
+     * @return array{entitlement: float, used: float, pending: float, remaining: float, years: int}
      */
     public function summary(Employee $employee, ?int $year = null): array
     {
+        return $this->summariesFor([$employee], $year)[(int) $employee->getKey()];
+    }
+
+    /**
+     * Summaries for many employees in one grouped query — the leaves
+     * page used to run one query per employee.
+     *
+     * @param  iterable<Employee>  $employees
+     * @return array<int, array{entitlement: float, used: float, pending: float, remaining: float, years: int}>
+     */
+    public function summariesFor(iterable $employees, ?int $year = null): array
+    {
         $year ??= (int) CarbonImmutable::now()->year;
+        $employees = collect($employees);
+        $ids = $employees->map(fn (Employee $employee): int => (int) $employee->getKey())->all();
 
-        $rows = $employee->leaveRequests()
-            ->whereYear('start_date', $year)
-            ->where('type', LeaveRequest::TYPE_ANNUAL)
-            ->get();
+        $used = [];
+        $pending = [];
+        if ($ids !== []) {
+            $rows = LeaveRequest::query()
+                ->whereIn('employee_id', $ids)
+                ->whereYear('start_date', $year)
+                ->where('type', LeaveRequest::TYPE_ANNUAL)
+                ->whereIn('status', [LeaveRequest::STATUS_APPROVED, LeaveRequest::STATUS_PENDING])
+                ->selectRaw('employee_id, status, SUM(days) as total')
+                ->groupBy('employee_id', 'status')
+                ->get();
 
-        $used = round((float) $rows->where('status', LeaveRequest::STATUS_APPROVED)->sum('days'), 2);
-        $pending = round((float) $rows->where('status', LeaveRequest::STATUS_PENDING)->sum('days'), 2);
-        $entitlement = $this->entitlement($employee, $year);
+            foreach ($rows as $row) {
+                if ($row->status === LeaveRequest::STATUS_APPROVED) {
+                    $used[(int) $row->employee_id] = round((float) $row->getAttribute('total'), 2);
+                } else {
+                    $pending[(int) $row->employee_id] = round((float) $row->getAttribute('total'), 2);
+                }
+            }
+        }
 
-        return [
-            'entitlement' => $entitlement,
-            'used' => $used,
-            'pending' => $pending,
-            'remaining' => round($entitlement - $used - $pending, 2),
-            'years' => $this->completedYears($employee, $year),
-        ];
+        $result = [];
+        foreach ($employees as $employee) {
+            $id = (int) $employee->getKey();
+            $entitlement = $this->entitlement($employee, $year);
+            $result[$id] = [
+                'entitlement' => $entitlement,
+                'used' => $used[$id] ?? 0.0,
+                'pending' => $pending[$id] ?? 0.0,
+                'remaining' => round($entitlement - ($used[$id] ?? 0.0) - ($pending[$id] ?? 0.0), 2),
+                'years' => $this->completedYears($employee, $year),
+            ];
+        }
+
+        return $result;
     }
 
     public function daysBetween(string $from, string $to): float

@@ -5,8 +5,9 @@ describe("format", () => {
     it("formats dates and numbers per locale", () => {
         const instant = "2026-12-01T10:30:00Z";
 
-        expect(formatDate(instant, "en")).toContain("2026");
-        expect(formatDate(instant, "ar")).not.toBe(formatDate(instant, "en"));
+        // One date shape everywhere: dd/mm/yyyy in both languages.
+        expect(formatDate(instant, "en")).toBe("01/12/2026");
+        expect(formatDate(instant, "ar")).toBe("01/12/2026");
         expect(formatNumber(1234567, "en")).toBe("1,234,567");
         // Owner's instruction (Dec 2026): every number is written with
         // Western digits in both languages, so the Arabic locale keeps

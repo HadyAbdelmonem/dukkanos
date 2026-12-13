@@ -83,6 +83,7 @@ function submitRegenerate(): void {
                     </p>
                     <form
                         class="mt-4 flex flex-col gap-3"
+                        novalidate
                         @submit.prevent="confirmRegenerateOpen = true"
                     >
                         <div>
@@ -126,6 +127,7 @@ function submitRegenerate(): void {
                     </p>
                     <form
                         class="mt-4 flex flex-col gap-3"
+                        novalidate
                         @submit.prevent="confirmDisableOpen = true"
                     >
                         <div>

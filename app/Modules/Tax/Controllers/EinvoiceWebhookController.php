@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Log;
  * submission UUID is refused (422) and logged; an unknown
  * status is logged and ignored (200, no change); a
  * duplicate (the same UUID + the same status) is a no-op.
+ * Cleared and rejected are terminal: a later webhook naming the
+ * other status never flips a final submission (logged, 200 no-op
+ * so the ETA does not retry a state that will not move).
  */
 final class EinvoiceWebhookController extends Controller
 {
@@ -79,6 +82,25 @@ final class EinvoiceWebhookController extends Controller
         }
 
         $external = strtolower($externalStatus);
+
+        $targetStatus = match ($external) {
+            'cleared', 'valid' => EinvoiceSubmission::STATUS_CLEARED,
+            'rejected', 'invalid' => EinvoiceSubmission::STATUS_REJECTED,
+            default => null,
+        };
+
+        if ($targetStatus !== null
+            && $submission->status !== $targetStatus
+            && in_array($submission->status, [EinvoiceSubmission::STATUS_CLEARED, EinvoiceSubmission::STATUS_REJECTED], true)) {
+            Log::warning('einvoice.webhook_terminal_transition', [
+                'business_id' => $business,
+                'submission_uuid' => $submissionUuid,
+                'current_status' => $submission->status,
+                'external_status' => $external,
+            ]);
+
+            return response()->json(['message' => 'Already final.']);
+        }
 
         if ($external === 'cleared' || $external === 'valid') {
             if ($submission->status === EinvoiceSubmission::STATUS_CLEARED) {

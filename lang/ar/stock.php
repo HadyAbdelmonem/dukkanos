@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'supplier' => 'المورد',
     'warehouse_foreign' => 'المخزن لا ينتمي إلى هذا النشاط.',
     'product_foreign' => 'الصنف لا ينتمي إلى هذا النشاط.',
     'type_unknown' => 'نوع الحركة غير معروف.',

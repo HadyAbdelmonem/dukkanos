@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounting\Actions\CreateManualJournalAction;
 use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
+use App\Modules\Accounting\Actions\ReverseJournalEntryAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Accounting\Services\FinancialStatementService;
+use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
@@ -487,17 +491,17 @@ function fstOwnerTransaction(Business $business, User $user, CashAccount $accoun
 
 test('keeps a reversed manual journal in its original reporting month, with the correction in the next', function (int $day): void {
     [$business, $owner] = fstSetup();
-    $cash = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'cashbox');
-    $sales = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'sales');
+    $cash = AccountMappingResolver::accountFor($business, 'cashbox');
+    $sales = AccountMappingResolver::accountFor($business, 'sales');
     $at = CarbonImmutable::parse(sprintf('2026-10-%02d 12:00:00', $day));
     CarbonImmutable::setTestNow($at);
-    $original = app(\App\Modules\Accounting\Actions\CreateManualJournalAction::class)($business, $at, (string) $business->base_currency, '1', null, [
+    $original = app(CreateManualJournalAction::class)($business, $at, (string) $business->base_currency, '1', null, [
         ['gl_account_id' => (int) $cash->getKey(), 'debit' => '50', 'credit' => '0'],
         ['gl_account_id' => (int) $sales->getKey(), 'debit' => '0', 'credit' => '50'],
     ], $owner);
     CarbonImmutable::setTestNow('2026-11-11 12:00:00');
-    $reversal = app(\App\Modules\Accounting\Actions\ReverseJournalEntryAction::class)($original, CarbonImmutable::now(), $owner);
-    $service = app(\App\Modules\Accounting\Services\FinancialStatementService::class);
+    $reversal = app(ReverseJournalEntryAction::class)($original, CarbonImmutable::now(), $owner);
+    $service = app(FinancialStatementService::class);
     $report = fn (string $from, string $to): array => $service->trialBalance($business, CarbonImmutable::parse($from), CarbonImmutable::parse($to), null, $from, $to);
     $octRows = $report('2026-10-01', '2026-11-01')['rows'];
     $novRows = $report('2026-11-01', '2026-12-01')['rows'];

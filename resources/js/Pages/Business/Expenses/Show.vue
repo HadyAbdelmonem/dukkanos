@@ -191,6 +191,7 @@ function submitAttach() {
             <form
                 v-if="canPay"
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitPay"
             >
                 <h2 class="text-base font-semibold">{{ $t("expenses.pay_expense") }}</h2>
@@ -266,6 +267,7 @@ function submitAttach() {
                 <form
                     v-if="props.canManage"
                     class="mt-3 flex items-center gap-2"
+                    novalidate
                     @submit.prevent="submitAttach"
                 >
                     <input
@@ -296,7 +298,8 @@ function submitAttach() {
                             {{ attachment.original_name }}
                         </a>
                         <span class="text-xs text-slate-500">
-                            · {{ attachment.uploaded_by ?? "" }} · {{ $datetime(attachment.created_at) }}
+                            · {{ attachment.uploaded_by ?? "" }} ·
+                            {{ $datetime(attachment.created_at) }}
                         </span>
                     </li>
                 </ul>
@@ -305,6 +308,7 @@ function submitAttach() {
             <form
                 v-if="canCancel"
                 class="flex flex-col gap-4 rounded-xl border border-red-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitCancel"
             >
                 <h2 class="text-base font-semibold">{{ $t("expenses.cancel") }}</h2>

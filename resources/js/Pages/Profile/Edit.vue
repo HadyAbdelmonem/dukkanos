@@ -61,14 +61,18 @@ function signOut(): void {
                     </span>
                     <div class="min-w-0">
                         <h1 class="truncate text-xl font-bold">{{ props.user.name }}</h1>
-                        <p class="truncate text-sm text-slate-600" dir="ltr">{{ props.user.email }}</p>
+                        <p class="truncate text-sm text-slate-600" dir="ltr">
+                            {{ props.user.email }}
+                        </p>
                     </div>
                 </div>
 
                 <dl class="mt-4 grid grid-cols-1 gap-2 border-t border-slate-200 pt-4 text-sm">
                     <div class="flex items-center justify-between gap-3">
                         <dt class="text-slate-500">{{ $t("auth.member_since") }}</dt>
-                        <dd class="font-medium text-slate-900">{{ $date(props.user.created_at) }}</dd>
+                        <dd class="font-medium text-slate-900">
+                            {{ $date(props.user.created_at) }}
+                        </dd>
                     </div>
                     <div class="flex items-center justify-between gap-3">
                         <dt class="text-slate-500">{{ $t("auth.email") }}</dt>
@@ -105,7 +109,9 @@ function signOut(): void {
                         :key="index"
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm"
                     >
-                        <span class="font-medium text-slate-900">{{ membership.business ?? "—" }}</span>
+                        <span class="font-medium text-slate-900">{{
+                            membership.business ?? "—"
+                        }}</span>
                         <span class="text-slate-600">
                             {{ $t("auth.roles") }}: {{ membership.roles.join("، ") || "—" }}
                         </span>
@@ -117,7 +123,7 @@ function signOut(): void {
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("auth.account_details") }}</h2>
 
-                <form class="mt-4 flex flex-col gap-4" @submit.prevent="submitProfile">
+                <form class="mt-4 flex flex-col gap-4" novalidate @submit.prevent="submitProfile">
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">
                             {{ $t("auth.name") }}
@@ -167,9 +173,12 @@ function signOut(): void {
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("auth.change_password") }}</h2>
 
-                <form class="mt-4 flex flex-col gap-4" @submit.prevent="submitPassword">
+                <form class="mt-4 flex flex-col gap-4" novalidate @submit.prevent="submitPassword">
                     <div>
-                        <label for="current_password" class="block text-sm font-medium text-slate-700">
+                        <label
+                            for="current_password"
+                            class="block text-sm font-medium text-slate-700"
+                        >
                             {{ $t("auth.current_password") }}
                         </label>
                         <input

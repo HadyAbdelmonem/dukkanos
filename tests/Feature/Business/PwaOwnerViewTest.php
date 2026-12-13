@@ -50,7 +50,9 @@ function pwaBusiness(): array
     app(GenerateFiscalYearPeriodsAction::class)($business, 2026, $owner);
     app(SeedDefaultPaymentMethodsAction::class)($business);
 
-    $cashbox = CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_CASHBOX]);
+    // Funded: approving a transfer now dispatches it in the same
+    // step, and the paired movements refuse an overdrawn source.
+    $cashbox = CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_CASHBOX, 'opening_balance' => '1000.0000']);
     $bank = CashAccount::factory()->create(['business_id' => $business->getKey(), 'type' => CashAccount::TYPE_BANK]);
 
     return [$business, $owner, $cashbox, $bank];
@@ -120,7 +122,7 @@ test('the manifest is served with installable fields', function (): void {
     /** @var array<string, mixed> $manifest */
     $manifest = $response->json();
 
-    expect($manifest['name'])->toBe('DukkanOS')
+    expect($manifest['name'])->toBe('Dukkan')
         ->and($manifest['display'])->toBe('standalone')
         ->and($manifest['start_url'])->toBe('/');
 
@@ -192,7 +194,9 @@ test('approving a pending transfer works from the mobile home’s URL', function
     post("/businesses/{$business->getKey()}/internal-transfers/{$transfer->getKey()}/approve")
         ->assertRedirect();
 
-    expect($transfer->fresh()->status)->toBe(InternalTransfer::STATUS_APPROVED);
+    // Approval moves the money at once: the transfer ends completed,
+    // not parked at approved awaiting a separate dispatch.
+    expect($transfer->fresh()->status)->toBe(InternalTransfer::STATUS_COMPLETED);
 });
 
 test('the mobile home is closed to roles without dashboard.view, and the cashier cannot approve', function (): void {

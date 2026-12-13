@@ -20,6 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // The ETA e-invoice webhook is a machine-to-machine POST with
+        // no session/CSRF token — its HMAC signature is the
+        // authentication (EinvoiceWebhookController).
+        $middleware->validateCsrfTokens(except: ['einvoice/webhooks/*']);
+
         // Two-factor enforcement on protected routes (F2.2).
         $middleware->alias([
             'two-factor' => EnsureTwoFactorSatisfied::class,
@@ -61,8 +66,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // A POST-only URL opened with GET (an old bookmark, a
             // typo) is not a real page: show the app's 404 rather than
-            // the framework's English 405 page.
-            if ($status === 405) {
+            // the framework's English 405 page. A write method on a
+            // read-only URI keeps its real 405 — the URI exists, the
+            // method is refused (the audit viewer relies on this).
+            if ($status === 405 && $request->isMethodSafe()) {
                 return Inertia::render('Errors/404', [
                     'status' => 404,
                     'requestId' => null,

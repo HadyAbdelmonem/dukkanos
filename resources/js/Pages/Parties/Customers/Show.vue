@@ -194,13 +194,15 @@ function anonymize(): void {
                     {{ $t("parties.customer_price_list") }}: {{ customer.price_list_name }}
                 </p>
                 <p class="text-sm text-slate-600">
-                    {{ $t("parties.customer_credit_limit") }}: {{ money(customer.credit_limit, null) }}
+                    {{ $t("parties.customer_credit_limit") }}:
+                    {{ money(customer.credit_limit, null) }}
                 </p>
                 <p class="text-sm text-slate-600">
                     {{ $t("parties.customer_payment_terms") }}: {{ customer.payment_terms_days }}
                 </p>
                 <p class="text-sm text-slate-600">
-                    {{ $t("parties.customer_opening_balance") }}: {{ money(customer.opening_balance, null) }}
+                    {{ $t("parties.customer_opening_balance") }}:
+                    {{ money(customer.opening_balance, null) }}
                 </p>
                 <p v-if="customer.notes" class="text-sm text-slate-600">{{ customer.notes }}</p>
                 <p v-if="customer.tags" class="text-sm text-slate-600">
@@ -224,14 +226,20 @@ function anonymize(): void {
             >
                 <h2 class="text-base font-semibold">{{ $t("statements.aging") }}</h2>
                 <p class="text-sm text-slate-600">
-                    {{ $t("statements.bucket_current") }}: {{ money(aging.buckets.current, null) }} ·
-                    {{ $t("statements.bucket_days_1_30") }}: {{ money(aging.buckets.days_1_30, null) }} ·
-                    {{ $t("statements.bucket_days_31_60") }}: {{ money(aging.buckets.days_31_60, null) }} ·
-                    {{ $t("statements.bucket_days_61_90") }}: {{ money(aging.buckets.days_61_90, null) }} ·
-                    {{ $t("statements.bucket_days_90_plus") }}: {{ money(aging.buckets.days_90_plus, null) }}
+                    {{ $t("statements.bucket_current") }}:
+                    {{ money(aging.buckets.current, null) }} ·
+                    {{ $t("statements.bucket_days_1_30") }}:
+                    {{ money(aging.buckets.days_1_30, null) }} ·
+                    {{ $t("statements.bucket_days_31_60") }}:
+                    {{ money(aging.buckets.days_31_60, null) }} ·
+                    {{ $t("statements.bucket_days_61_90") }}:
+                    {{ money(aging.buckets.days_61_90, null) }} ·
+                    {{ $t("statements.bucket_days_90_plus") }}:
+                    {{ money(aging.buckets.days_90_plus, null) }}
                 </p>
                 <p class="text-sm font-semibold">
-                    {{ $t("statements.total_outstanding") }}: {{ money(aging.total_outstanding, null) }}
+                    {{ $t("statements.total_outstanding") }}:
+                    {{ money(aging.total_outstanding, null) }}
                 </p>
                 <Link
                     :href="`/businesses/${business.id}/parties/customer/aging`"

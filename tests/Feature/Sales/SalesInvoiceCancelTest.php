@@ -7,6 +7,8 @@ use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Models\AccountingPeriod;
+use App\Modules\Accounting\Models\AccountMapping;
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Branch;
@@ -25,6 +27,8 @@ use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Services\PartyBalanceService;
+use App\Modules\Payments\Actions\ReversePaymentAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentAllocation;
@@ -702,18 +706,18 @@ it('reverses the receipt of a cancelled sale against the posted cash leg and the
     $invoice = canPostedInvoice($business, $customer, $warehouse, $product, $piece, '10', $paid);
     $original = Payment::query()->where('business_id', $business->id)->firstOrFail();
     canCancel($business, $invoice->id, ['cancel_reason' => 'Isolated QA'])->assertOk();
-    $receipt = \App\Modules\Accounting\Models\JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'payment')->where('source_id', $original->id)->firstOrFail();
-    $cash = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'cashbox');
+    $receipt = JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'payment')->where('source_id', $original->id)->firstOrFail();
+    $cash = AccountMappingResolver::accountFor($business, 'cashbox');
     // Deliberately change the current role mapping. The actual historical
     // cash posting must remain the source even after the mapping changes.
-    $bank = \App\Modules\Accounting\Support\AccountMappingResolver::accountFor($business, 'bank_account');
-    \App\Modules\Accounting\Models\AccountMapping::query()->where('business_id', $business->id)->where('system_role', 'cashbox')->update(['gl_account_id' => $bank->id]);
-    $reversed = app(\App\Modules\Payments\Actions\ReversePaymentAction::class)($business, $original->fresh(), $owner);
-    $reversal = \App\Modules\Accounting\Models\JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'payment')->where('source_id', $reversed->id)->firstOrFail();
+    $bank = AccountMappingResolver::accountFor($business, 'bank_account');
+    AccountMapping::query()->where('business_id', $business->id)->where('system_role', 'cashbox')->update(['gl_account_id' => $bank->id]);
+    $reversed = app(ReversePaymentAction::class)($business, $original->fresh(), $owner);
+    $reversal = JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'payment')->where('source_id', $reversed->id)->firstOrFail();
     expect($receipt->lines()->where('gl_account_id', $cash->id)->sum('debit'))->toEqual((float) $paid)
         ->and($reversal->lines()->where('gl_account_id', $cash->id)->sum('credit'))->toEqual((float) $paid)
         ->and($reversal->lines()->where('gl_account_id', $bank->id)->count())->toBe(0)
         ->and(canGlDebitBalance($business, 'receivables'))->toBe('0.0000')
         ->and(canGlBalance($business, 'customer_advances'))->toBe('0.0000')
-        ->and(app(\App\Modules\Parties\Services\PartyBalanceService::class)->forParty($business, 'customer', $customer->id)['balance'])->toBe('0.0000');
+        ->and(app(PartyBalanceService::class)->forParty($business, 'customer', $customer->id)['balance'])->toBe('0.0000');
 })->with(['114.00', '57.00', '20.00', '100.00', '10.00']);

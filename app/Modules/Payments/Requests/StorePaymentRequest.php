@@ -26,7 +26,7 @@ final class StorePaymentRequest extends FormRequest
             // today (the engine refuses a future date in the
             // business timezone).
             'payment_date' => ['nullable', 'date_format:Y-m-d'],
-            'total_amount' => ['required', 'numeric', 'gt:0'],
+            'total_amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'currency' => ['nullable', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'refunds_payment_id' => ['nullable', 'integer', 'min:1', 'exists:payments,id'],
@@ -34,12 +34,12 @@ final class StorePaymentRequest extends FormRequest
             'splits' => ['present', 'array'],
             'splits.*.payment_method_id' => ['required', 'integer', 'min:1', 'exists:payment_methods,id'],
             'splits.*.cash_account_id' => ['required', 'integer', 'min:1', 'exists:cash_accounts,id'],
-            'splits.*.amount' => ['required', 'numeric', 'gt:0'],
+            'splits.*.amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'splits.*.external_reference' => ['nullable', 'string', 'max:128'],
             'allocations' => ['present', 'array'],
             'allocations.*.allocatable_type' => ['required', 'string', 'max:64'],
             'allocations.*.allocatable_id' => ['required'],
-            'allocations.*.allocated_amount' => ['required', 'numeric', 'gt:0'],
+            'allocations.*.allocated_amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             // F13.2: the optional withholding block — the rule to
             // apply and an optional base override (the base
             // defaults to the allocations-derived net, excluding
@@ -48,7 +48,7 @@ final class StorePaymentRequest extends FormRequest
             // wrong direction, a rule out of force).
             'withholding' => ['nullable', 'array'],
             'withholding.rule_id' => ['nullable', 'integer', 'min:1', 'exists:withholding_rules,id'],
-            'withholding.base_amount' => ['nullable', 'numeric', 'gt:0'],
+            'withholding.base_amount' => ['nullable', 'numeric', 'max:99999999999999', 'gt:0'],
         ];
     }
 }

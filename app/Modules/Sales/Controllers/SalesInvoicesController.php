@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Controllers;
 
 use App\Modules\Business\Controllers\ResolvesBusiness;
-use App\Shared\Money\MoneyFormatter;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
@@ -42,6 +41,7 @@ use App\Modules\Sales\Services\CreditControlService;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Modules\Sales\Services\SalesProfitService;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
+use App\Shared\Money\MoneyFormatter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;

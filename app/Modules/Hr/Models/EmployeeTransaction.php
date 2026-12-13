@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Hr\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,6 +16,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `insurance` and `tax` are written by a closed payroll run, so the
  * statement shows the two amounts the state takes next to the cash the
  * employee actually received.
+ */
+/**
+ * @property int $id
+ * @property int $business_id
+ * @property int $employee_id
+ * @property string $type
+ * @property CarbonImmutable $transaction_date
+ * @property string $amount
+ * @property string|null $period
+ * @property string|null $notes
+ * @property int|null $created_by
+ * @property int|null $payroll_run_id
  */
 final class EmployeeTransaction extends Model
 {
@@ -72,5 +85,11 @@ final class EmployeeTransaction extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /** @return BelongsTo<PayrollRun, $this> */
+    public function payrollRun(): BelongsTo
+    {
+        return $this->belongsTo(PayrollRun::class);
     }
 }

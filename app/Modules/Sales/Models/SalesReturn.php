@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A sales return (F8.9): goods a customer
@@ -57,6 +58,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $tax_amount
  * @property string $applied_amount
  * @property int|null $created_by
+ * @property Carbon|null $posted_at Posting-journal timestamp; only present when selected as a query alias.
+ * @property string|null $currency Posting-journal currency; only present when selected as a query alias.
  */
 #[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'project_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by'])]
 final class SalesReturn extends Model

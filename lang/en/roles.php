@@ -51,6 +51,7 @@ return [
         'tax' => 'Taxes',
         'reports' => 'Reports',
         'projects' => 'Projects',
+        'hr' => 'Employees & payroll',
         'settings' => 'Settings',
     ],
     // Permission labels, keyed by the catalog permission name
@@ -204,6 +205,11 @@ return [
         ],
         'reports' => [
             'view' => 'View reports',
+        ],
+        'hr' => [
+            'view' => 'View employees, attendance, leave and payroll',
+            'manage' => 'Manage employees, attendance, leave and their money movements',
+            'payroll' => 'Create and close payroll runs',
         ],
         'projects' => [
             'manage' => 'Manage projects and BOQ',

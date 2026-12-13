@@ -56,10 +56,10 @@ final class CreateProductRequest extends FormRequest
             ],
             'tax_class' => ['sometimes', 'string', Rule::in(TaxCalculator::CLASSES)],
             'product_type' => ['sometimes', 'string', Rule::in(Product::TYPES)],
-            'minimum_stock' => ['nullable', 'numeric', 'min:0'],
-            'reorder_quantity' => ['nullable', 'numeric', 'min:0'],
-            'weight_kg' => ['nullable', 'numeric', 'min:0'],
-            'volume_m3' => ['nullable', 'numeric', 'min:0'],
+            'minimum_stock' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
+            'reorder_quantity' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
+            'weight_kg' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
+            'volume_m3' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'default_supplier_id' => [
                 'nullable',
                 'integer',
@@ -76,7 +76,7 @@ final class CreateProductRequest extends FormRequest
                 'integer',
                 Rule::exists('units', 'id')->where('business_id', $businessId),
             ],
-            'sale_price' => ['nullable', 'numeric', 'decimal:0,4', 'min:0'],
+            'sale_price' => ['nullable', 'numeric', 'max:99999999999999', 'decimal:0,4', 'min:0'],
         ];
     }
 }

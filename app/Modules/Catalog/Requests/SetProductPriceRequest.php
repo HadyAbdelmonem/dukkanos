@@ -41,10 +41,10 @@ final class SetProductPriceRequest extends FormRequest
                 'integer',
                 Rule::exists('price_lists', 'id')->where('business_id', $businessId),
             ],
-            'price' => ['required', 'numeric', 'decimal:0,4', 'min:0'],
-            'minimum_price' => ['nullable', 'numeric', 'decimal:0,4', 'min:0'],
+            'price' => ['required', 'numeric', 'max:99999999999999', 'decimal:0,4', 'min:0'],
+            'minimum_price' => ['nullable', 'numeric', 'max:99999999999999', 'decimal:0,4', 'min:0'],
             'target_margin_percent' => ['nullable', 'numeric', 'decimal:0,4', 'min:0', 'max:100'],
-            'min_quantity' => ['sometimes', 'numeric', 'decimal:0,3', 'min:1'],
+            'min_quantity' => ['sometimes', 'numeric', 'max:99999999999999', 'decimal:0,3', 'min:1'],
             'reason' => ['nullable', 'string', 'max:500'],
         ];
     }

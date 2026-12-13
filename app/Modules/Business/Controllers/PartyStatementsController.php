@@ -10,15 +10,16 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Services\AgingService;
 use App\Modules\Parties\Services\PartyStatementService;
+use App\Shared\Money\MoneyFormatter;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use App\Shared\Money\MoneyFormatter;
 
 /**
  * Party statements and aging (F5.9,
@@ -36,8 +37,8 @@ final class PartyStatementsController
 
         Gate::authorize('viewAny', [Customer::class, $businessModel]);
 
-        $from = CarbonImmutable::parse((string) $request->query('from', now()->startOfMonth()->toDateString()));
-        $to = CarbonImmutable::parse((string) $request->query('to', now()->toDateString()));
+        $from = $this->parseDate($request->query('from')) ?? now()->startOfMonth()->toImmutable();
+        $to = $this->parseDate($request->query('to')) ?? now()->startOfDay()->toImmutable();
 
         $statement = app(PartyStatementService::class)->forParty($businessModel, $partyType, $partyId, $from, $to);
 
@@ -65,8 +66,8 @@ final class PartyStatementsController
 
         Gate::authorize('viewAny', [Customer::class, $businessModel]);
 
-        $from = CarbonImmutable::parse((string) $request->query('from', now()->startOfMonth()->toDateString()));
-        $to = CarbonImmutable::parse((string) $request->query('to', now()->toDateString()));
+        $from = $this->parseDate($request->query('from')) ?? now()->startOfMonth()->toImmutable();
+        $to = $this->parseDate($request->query('to')) ?? now()->startOfDay()->toImmutable();
 
         $statement = app(PartyStatementService::class)->forParty($businessModel, $partyType, $partyId, $from, $to);
 
@@ -135,13 +136,13 @@ final class PartyStatementsController
 
         Gate::authorize('viewAny', [Customer::class, $businessModel]);
 
-        $asOf = CarbonImmutable::parse((string) $request->query('as_of', now()->toDateString()));
+        $asOf = $this->parseDate($request->query('as_of')) ?? now()->startOfDay()->toImmutable();
 
         $parties = app(AgingService::class)->forBusiness($businessModel, $partyType, $asOf);
 
         // Batch B: search by party name/code, bucket totals over
         // the whole filtered set, then a 15-per-page cap.
-        $q = trim((string) $request->query('q', ''));
+        $q = is_string($request->query('q')) ? trim($request->query('q')) : '';
 
         if ($q !== '') {
             $parties = array_values(array_filter(
@@ -168,7 +169,7 @@ final class PartyStatementsController
                 ->plus(BigDecimal::of($party['total_outstanding']));
         }
 
-        $page = max(1, (int) $request->query('page', '1'));
+        $page = max(1, is_numeric($request->query('page')) ? (int) $request->query('page') : 1);
         $paginator = new LengthAwarePaginator(
             array_slice($parties, ($page - 1) * 15, 15),
             count($parties),
@@ -188,5 +189,23 @@ final class PartyStatementsController
                 $totals,
             ),
         ]);
+    }
+
+    /**
+     * An unparseable or non-string (array) date query value is
+     * ignored in favour of the caller's default instead of
+     * 500ing a read page (the CashSessionsController pattern).
+     */
+    private function parseDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value);
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 }

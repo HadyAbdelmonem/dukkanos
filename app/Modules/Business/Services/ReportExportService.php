@@ -139,6 +139,8 @@ final class ReportExportService
             $params['to'],
             $params['branch_id'] ?? null,
             $requester,
+            null,
+            false, // exports are never row-capped
         );
     }
 

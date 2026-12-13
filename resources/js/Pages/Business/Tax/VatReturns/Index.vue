@@ -100,7 +100,8 @@ function applyFilters(): void {
                                 {{ props.current.period_start }} — {{ props.current.period_end }}
                             </div>
                             <div class="text-sm text-slate-500">
-                                {{ $t("vat_returns.due_date") }}: {{ $date(props.current.due_date) }}
+                                {{ $t("vat_returns.due_date") }}:
+                                {{ $date(props.current.due_date) }}
                             </div>
                         </div>
                         <div>

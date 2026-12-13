@@ -27,7 +27,7 @@ final class StoreStampDutyAssessmentRequest extends FormRequest
         return [
             'rule_id' => ['required', 'integer'],
             'document_type' => ['required', 'string', 'in:'.StampDutyRule::DOCUMENT_RECEIPT.','.StampDutyRule::DOCUMENT_CONTRACT],
-            'base_amount' => ['required', 'numeric', 'min:0'],
+            'base_amount' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
             'reference' => ['nullable', 'string', 'max:255'],
         ];
     }

@@ -29,14 +29,14 @@ final class StoreChequeRequest extends FormRequest
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'bank_name' => ['required', 'string', 'max:128'],
             'cheque_number' => ['required', 'string', 'max:64'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'received_at' => ['required_if:direction,received', 'nullable', 'date'],
             'issued_at' => ['required_if:direction,issued', 'nullable', 'date'],
             'due_date' => ['required', 'date'],
             'issued_from_account_id' => ['required_if:direction,issued', 'nullable', 'integer', 'exists:cash_accounts,id'],
             'allocations' => ['nullable', 'array'],
             'allocations.*.invoice_id' => ['required_with:allocations', 'integer'],
-            'allocations.*.amount' => ['required_with:allocations', 'numeric', 'gt:0'],
+            'allocations.*.amount' => ['required_with:allocations', 'numeric', 'max:99999999999999', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

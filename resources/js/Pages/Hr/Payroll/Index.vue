@@ -46,7 +46,9 @@ function monthLabel(period: string): string {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-4">
-            <div class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div
+                class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+            >
                 <div>
                     <h1 class="text-ink text-xl font-bold sm:text-2xl">{{ $t("hr.payroll") }}</h1>
                     <p class="text-ink-muted mt-1 text-sm">{{ $t("hr.payroll_subtitle") }}</p>
@@ -84,7 +86,7 @@ function monthLabel(period: string): string {
                 <button type="submit" class="btn-primary" :disabled="form.processing">
                     {{ $t("hr.new_run") }}
                 </button>
-                <p v-if="form.errors.period" class="text-[var(--out)] text-sm">
+                <p v-if="form.errors.period" class="text-sm text-[var(--out)]" role="alert">
                     {{ form.errors.period }}
                 </p>
             </form>
@@ -97,25 +99,28 @@ function monthLabel(period: string): string {
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-surface-alt text-start">
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.run_period") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.run_status") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.employees_in_run") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.insurance_employee") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.tax") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.net_total") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium"></th>
+                            <th
+                                scope="col"
+                                class="text-ink-muted px-4 py-2 text-start font-medium"
+                            ></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -128,7 +133,8 @@ function monthLabel(period: string): string {
                                     {{ monthLabel(run.period) }}
                                 </a>
                                 <div v-if="run.closed_at" class="text-ink-muted text-xs">
-                                    {{ $t("hr.run_closed_at") }} {{ formatDate(run.closed_at, locale) }}
+                                    {{ $t("hr.run_closed_at") }}
+                                    {{ formatDate(run.closed_at, locale) }}
                                 </div>
                             </td>
                             <td class="px-4 py-2">
@@ -144,7 +150,9 @@ function monthLabel(period: string): string {
                                 </span>
                             </td>
                             <td class="px-4 py-2">{{ run.employees_count }}</td>
-                            <td class="px-4 py-2">{{ money(run.insurance_total, "EGP", locale) }}</td>
+                            <td class="px-4 py-2">
+                                {{ money(run.insurance_total, "EGP", locale) }}
+                            </td>
                             <td class="px-4 py-2">{{ money(run.tax_total, "EGP", locale) }}</td>
                             <td class="px-4 py-2 font-semibold">
                                 {{ money(run.net_total, "EGP", locale) }}

@@ -96,9 +96,9 @@ final class CashAccountController
 
         // Batch C filters: name search + type/status/branch,
         // applied to the already permission-scoped id list.
-        $search = trim((string) $request->query('q', ''));
-        $type = (string) $request->query('type', '');
-        $status = (string) $request->query('status', '');
+        $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
+        $type = is_string($request->query('type')) ? $request->query('type') : '';
+        $status = is_string($request->query('status')) ? $request->query('status') : '';
         $branchId = $request->integer('branch_id');
 
         $rows = CashAccount::query()
@@ -209,17 +209,22 @@ final class CashAccountController
     {
         $now = CarbonImmutable::now('Africa/Cairo');
 
+        // A non-string (array) value is unparseable too: it falls
+        // back to the month bound like an invalid date string.
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
+
         try {
-            $from = $request->query('date_from') !== null
-                ? CarbonImmutable::parse($request->query('date_from'), 'Africa/Cairo')->startOfDay()
+            $from = is_string($dateFrom) && trim($dateFrom) !== ''
+                ? CarbonImmutable::parse($dateFrom, 'Africa/Cairo')->startOfDay()
                 : $now->startOfMonth();
         } catch (InvalidFormatException) {
             $from = $now->startOfMonth();
         }
 
         try {
-            $to = $request->query('date_to') !== null
-                ? CarbonImmutable::parse($request->query('date_to'), 'Africa/Cairo')->endOfDay()
+            $to = is_string($dateTo) && trim($dateTo) !== ''
+                ? CarbonImmutable::parse($dateTo, 'Africa/Cairo')->endOfDay()
                 : $now->endOfMonth();
         } catch (InvalidFormatException) {
             $to = $now->endOfMonth();

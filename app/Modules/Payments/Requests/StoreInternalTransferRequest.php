@@ -26,8 +26,8 @@ final class StoreInternalTransferRequest extends FormRequest
         return [
             'from_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
             'to_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
-            'fee_amount' => ['nullable', 'numeric', 'gte:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
+            'fee_amount' => ['nullable', 'numeric', 'max:99999999999999', 'gte:0'],
             'currency' => ['nullable', 'string', 'size:3'],
             'in_transit' => ['nullable', 'boolean'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],

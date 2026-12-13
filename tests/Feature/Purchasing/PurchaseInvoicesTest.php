@@ -26,8 +26,10 @@ use App\Modules\Parties\Models\Supplier;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentMethod;
+use App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseReceipt;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Testing\TestResponse;
 
@@ -859,14 +861,14 @@ it('settles the supplier with split payments entered on the purchase invoice', f
 
 it('posts the purchase journal in the actual posting month, not the supplier bill month', function (int $day) {
     $at = sprintf('2026-12-%02d 12:30:00', $day);
-    \Carbon\CarbonImmutable::setTestNow($at);
+    CarbonImmutable::setTestNow($at);
     try {
         [$business, $owner, $warehouse] = purchaseBusiness();
         $supplier = purchaseSupplier($business);
         $product = purchaseProduct($business);
         $draft = createDraft($business, invoicePayload($supplier->id, $warehouse->id,
             [invoiceLine($product->id)], ['supplier_invoice_date' => '2026-11-29']));
-        $invoice = app(\App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction::class)($business, $draft, 'qa-post-date-'.$day, $owner);
+        $invoice = app(PostPurchaseInvoiceAction::class)($business, $draft, 'qa-post-date-'.$day, $owner);
         $journal = JournalEntry::query()->where('business_id', $business->id)->where('source_type', 'purchase_invoice')->where('source_id', $invoice->id)->firstOrFail();
 
         expect($invoice->supplier_invoice_date?->toDateString())->toBe('2026-11-29')
@@ -875,6 +877,6 @@ it('posts the purchase journal in the actual posting month, not the supplier bil
             ->and($journal->period->period_start->toDateString())->toBe('2026-12-01')
             ->and($journal->period->period_end->toDateString())->toBe('2026-12-31');
     } finally {
-        \Carbon\CarbonImmutable::setTestNow();
+        CarbonImmutable::setTestNow();
     }
 })->with([1, 3, 9, 12, 30]);

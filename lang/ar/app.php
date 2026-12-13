@@ -25,8 +25,8 @@ return [
     'none' => 'بدون',
 
     'nav' => [
-    'collapse_menu' => 'تصغير القائمة',
-    'expand_menu' => 'توسيع القائمة',
+        'collapse_menu' => 'تصغير القائمة',
+        'expand_menu' => 'توسيع القائمة',
         'home' => 'الرئيسية',
         'dashboard' => 'لوحة التحكم',
         'general' => 'عام',

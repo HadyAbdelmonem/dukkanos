@@ -318,7 +318,7 @@ test('the statement page carries a WhatsApp link with the closing balance', func
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('whatsappUrl', fn ($url) => is_string($url)
                 && str_starts_with($url, 'https://wa.me/01012345678?text=')
-                && str_contains(rawurldecode($url), '12.8000')));
+                && str_contains(rawurldecode($url), '12.80')));
 });
 
 test('PDF downloads are permission-scoped: cashier can, strangers cannot', function (): void {

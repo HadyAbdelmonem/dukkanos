@@ -25,7 +25,7 @@ final class CollectInstallmentRowRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
         ];

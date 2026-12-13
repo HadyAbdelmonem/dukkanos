@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { trans } from "laravel-vue-i18n";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -78,7 +79,28 @@ function save(): void {
     form.post(`/businesses/${props.business.id}/hr/attendance`, { preserveScroll: true });
 }
 
+// Unsaved edits must not vanish silently when the day changes.
+const isDirty = computed(() =>
+    rows.value.some((row, index) => {
+        const saved = props.sheet[index];
+        return (
+            saved === undefined ||
+            row.status !== saved.status ||
+            row.check_in !== saved.check_in ||
+            row.check_out !== saved.check_out ||
+            row.notes !== saved.notes
+        );
+    }),
+);
+
 function goDate(value: string): void {
+    if (
+        value !== props.date &&
+        isDirty.value &&
+        !window.confirm(trans("hr.attendance_unsaved_confirm"))
+    ) {
+        return;
+    }
     router.get(
         `/businesses/${props.business.id}/hr/attendance`,
         { date: value },
@@ -87,6 +109,12 @@ function goDate(value: string): void {
 }
 
 function markAll(status: string): void {
+    if (
+        rows.value.some((row) => row.status !== status) &&
+        !window.confirm(trans("hr.mark_all_confirm"))
+    ) {
+        return;
+    }
     rows.value.forEach((row) => {
         row.status = status;
     });
@@ -94,10 +122,10 @@ function markAll(status: string): void {
 
 function statusTone(status: string): string {
     if (status === "present") {
-        return "bg-[var(--in)] text-white border-[var(--in)]";
+        return "bg-[var(--in-solid)] text-white border-[var(--in-solid)]";
     }
     if (status === "absent") {
-        return "bg-[var(--out)] text-white border-[var(--out)]";
+        return "bg-[var(--out-solid)] text-white border-[var(--out-solid)]";
     }
     if (status === "leave") {
         return "bg-brand text-white border-brand";
@@ -116,9 +144,13 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-4">
-            <div class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div
+                class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+            >
                 <div>
-                    <h1 class="text-ink text-xl font-bold sm:text-2xl">{{ $t("hr.attendance") }}</h1>
+                    <h1 class="text-ink text-xl font-bold sm:text-2xl">
+                        {{ $t("hr.attendance") }}
+                    </h1>
                     <p class="text-ink-muted mt-1 text-sm">{{ $t("hr.attendance_subtitle") }}</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -165,7 +197,11 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
                 </div>
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                     <span class="text-ink-muted text-xs">{{ $t("hr.mark_all") }}</span>
-                    <button type="button" class="btn-ghost !py-1 text-xs" @click="markAll('present')">
+                    <button
+                        type="button"
+                        class="btn-ghost !py-1 text-xs"
+                        @click="markAll('present')"
+                    >
                         {{ $t("hr.status_present") }}
                     </button>
                     <button type="button" class="btn-ghost !py-1 text-xs" @click="markAll('rest')">
@@ -201,12 +237,17 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
                                     <span v-if="row.job_title"> · {{ row.job_title }}</span>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap gap-1">
+                            <div
+                                class="flex flex-wrap gap-1"
+                                role="group"
+                                :aria-label="row.name ?? undefined"
+                            >
                                 <button
                                     v-for="status in statuses"
                                     :key="status"
                                     type="button"
-                                    class="rounded-lg border px-2 py-1 text-xs font-semibold"
+                                    class="min-h-11 rounded-lg border px-2 py-1 text-xs font-semibold"
+                                    :aria-pressed="row.status === status"
                                     :class="row.status === status ? statusTone(status) : idleClass"
                                     @click="row.status = row.status === status ? '' : status"
                                 >
@@ -218,11 +259,23 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
                         <div class="mt-2 grid gap-2 sm:grid-cols-3">
                             <label class="text-ink-muted flex flex-col text-xs">
                                 {{ $t("hr.check_in") }}
-                                <input v-model="row.check_in" type="time" :class="inputClass" class="mt-1" />
+                                <input
+                                    v-model="row.check_in"
+                                    type="time"
+                                    :class="inputClass"
+                                    class="mt-1"
+                                    :aria-label="`${$t('hr.check_in')} — ${row.name ?? ''}`"
+                                />
                             </label>
                             <label class="text-ink-muted flex flex-col text-xs">
                                 {{ $t("hr.check_out") }}
-                                <input v-model="row.check_out" type="time" :class="inputClass" class="mt-1" />
+                                <input
+                                    v-model="row.check_out"
+                                    type="time"
+                                    :class="inputClass"
+                                    class="mt-1"
+                                    :aria-label="`${$t('hr.check_out')} — ${row.name ?? ''}`"
+                                />
                             </label>
                             <label class="text-ink-muted flex flex-col text-xs">
                                 {{ $t("hr.notes") }}
@@ -238,16 +291,25 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3">
-                        <button type="button" class="btn-primary" :disabled="form.processing" @click="save">
+                        <button
+                            type="button"
+                            class="btn-primary"
+                            :disabled="form.processing"
+                            @click="save"
+                        >
                             {{ $t("hr.save") }}
                         </button>
-                        <span class="text-ink-muted text-xs">{{ $t("hr.attendance_save_note") }}</span>
+                        <span class="text-ink-muted text-xs">{{
+                            $t("hr.attendance_save_note")
+                        }}</span>
                     </div>
                 </div>
             </section>
 
             <section class="border-line bg-surface rounded-xl border px-4 py-4">
-                <h2 class="card-title">{{ $t("hr.attendance_summary") }} — {{ formatDate(month_start, locale) }}</h2>
+                <h2 class="card-title">
+                    {{ $t("hr.attendance_summary") }} — {{ formatDate(month_start, locale) }}
+                </h2>
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
                     <div
                         v-for="row in summary"
@@ -257,16 +319,24 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
                         <div class="text-ink truncate font-semibold">{{ row.name }}</div>
                         <div class="text-ink-muted text-xs">{{ row.code }}</div>
                         <div class="mt-2 flex flex-wrap gap-2 text-xs">
-                            <span class="bg-[var(--in)]/10 text-[var(--in)] rounded-full px-2 py-0.5 font-semibold">
+                            <span
+                                class="rounded-full bg-[var(--in)]/10 px-2 py-0.5 font-semibold text-[var(--in)]"
+                            >
                                 {{ $t("hr.status_present") }} {{ row.present }}
                             </span>
-                            <span class="bg-[var(--out)]/10 text-[var(--out)] rounded-full px-2 py-0.5 font-semibold">
+                            <span
+                                class="rounded-full bg-[var(--out)]/10 px-2 py-0.5 font-semibold text-[var(--out)]"
+                            >
                                 {{ $t("hr.status_absent") }} {{ row.absent }}
                             </span>
-                            <span class="bg-brand/10 text-brand-ink rounded-full px-2 py-0.5 font-semibold">
+                            <span
+                                class="bg-brand/10 text-brand-ink rounded-full px-2 py-0.5 font-semibold"
+                            >
                                 {{ $t("hr.status_leave") }} {{ row.leave }}
                             </span>
-                            <span class="bg-surface-alt text-ink-soft rounded-full px-2 py-0.5 font-semibold">
+                            <span
+                                class="bg-surface-alt text-ink-soft rounded-full px-2 py-0.5 font-semibold"
+                            >
                                 {{ $t("hr.status_rest") }} {{ row.rest }}
                             </span>
                         </div>

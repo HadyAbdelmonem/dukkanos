@@ -14,7 +14,7 @@ final class PayExpenseRequest extends FormRequest
     {
         return [
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
         ];
     }
 }

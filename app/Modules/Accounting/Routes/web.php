@@ -47,10 +47,13 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/accounting/periods/generate', [AccountingPeriodsController::class, 'generate'])
         ->name('businesses.accounting.periods.generate');
     Route::patch('/businesses/{business}/accounting/periods/{period}/close', [AccountingPeriodsController::class, 'close'])
+        ->whereNumber('period')
         ->name('businesses.accounting.periods.close');
     Route::patch('/businesses/{business}/accounting/periods/{period}/reopen', [AccountingPeriodsController::class, 'reopen'])
+        ->whereNumber('period')
         ->name('businesses.accounting.periods.reopen');
     Route::post('/businesses/{business}/accounting/periods/{period}/year-end-close', [AccountingPeriodsController::class, 'yearEndClose'])
+        ->whereNumber('period')
         ->name('businesses.accounting.periods.year-end-close');
 
     // Reconciliation center (F11.3): read-only tie-out of

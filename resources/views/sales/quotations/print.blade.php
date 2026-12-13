@@ -20,7 +20,7 @@
         <p>{{ $business->name }}</p>
         <p>{{ __('sales.customer') }}: {{ $quotation->customer?->name }}</p>
         @if ($quotation->branch)
-            <p>{{ __('sales.branch') }}: {{ $quotation->branch->name_ar }}</p>
+            <p>{{ __('sales.branch') }}: {{ (app()->getLocale() === 'en' && $quotation->branch?->name_en ? $quotation->branch->name_en : $quotation->branch->name_ar) }}</p>
         @endif
         @if ($quotation->salesperson)
             <p>{{ __('sales.salesperson') }}: {{ $quotation->salesperson->name }}</p>
@@ -43,9 +43,9 @@
                 @foreach ($quotation->lines as $line)
                     <tr>
                         <td>
-                            {{ $line->product?->name_ar }}
+                            {{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}
                             @if ($line->variant) — {{ $line->variant->name }} @endif
-                            @if ($line->unit) ({{ $line->unit->name_ar }}) @endif
+                            @if ($line->unit) ({{ (app()->getLocale() === 'en' && $line->unit?->name_en ? $line->unit->name_en : $line->unit->name_ar) }}) @endif
                         </td>
                         <td>{{ $line->unit_quantity }}</td>
                         <td>@money($line->unit_price)</td>

@@ -61,7 +61,10 @@ const props = defineProps<{
 // The numbers the owner types on a payslip. Nothing here is calculated
 // for him: what he leaves at zero is simply not applied.
 const entry = ref<
-    Record<number, { absence_days: string; absence_deduction: string; insurance: string; tax: string }>
+    Record<
+        number,
+        { absence_days: string; absence_deduction: string; insurance: string; tax: string }
+    >
 >(
     Object.fromEntries(
         props.payslips.map((slip) => [
@@ -154,7 +157,9 @@ function destroy(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-4">
-            <div class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div
+                class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+            >
                 <div>
                     <h1 class="text-ink text-xl font-bold sm:text-2xl">
                         {{ $t("hr.payroll") }} — {{ monthLabel(run.period) }}
@@ -225,7 +230,7 @@ function destroy(): void {
                 <p class="font-semibold text-[var(--out)]">{{ $t("hr.double_payment_title") }}</p>
                 <p class="text-ink-soft mt-1 text-xs">
                     {{ $t("hr.double_payment_hint") }}
-                    {{ doublePaid.map((slip) => slip.name).join("، ") }}
+                    {{ doublePaid.map((slip) => slip.name).join(locale === "ar" ? "، " : ", ") }}
                 </p>
             </div>
 
@@ -235,169 +240,204 @@ function destroy(): void {
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-surface-alt text-start">
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.name") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.basic") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.bonuses") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.absence_days") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.absence_deduction") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.advances_and_deductions") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.insurance_employee") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.tax") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-3 py-2 text-start font-medium">
                                 {{ $t("hr.net") }}
                             </th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium">{{ $t("hr.net") }}</th>
-                            <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
+                            <th
+                                scope="col"
+                                class="text-ink-muted px-3 py-2 text-start font-medium"
+                            ></th>
                         </tr>
                     </thead>
                     <tbody>
                         <template v-for="slip in payslips" :key="slip.id">
-                        <tr class="border-line border-t">
-                            <td class="px-3 py-2">
-                                <a
-                                    :href="`/businesses/${business.id}/hr/employees/${slip.employee_id}`"
-                                    class="text-brand-ink font-semibold hover:underline"
-                                >
-                                    {{ slip.name }}
-                                </a>
-                                <div class="text-ink-muted text-xs">
-                                    {{ slip.code }}
-                                    <span v-if="slip.job_title"> · {{ slip.job_title }}</span>
-                                </div>
-                            </td>
-                            <td class="px-3 py-2">{{ money(slip.basic, "EGP", locale) }}</td>
-                            <td class="px-3 py-2">{{ money(slip.bonuses, "EGP", locale) }}</td>
-                            <td class="px-3 py-2">
-                                <input
-                                    v-model="entry[slip.id].absence_days"
-                                    type="number"
-                                    min="0"
-                                    max="31"
-                                    step="0.5"
-                                    :disabled="closed"
-                                    class="w-16 rounded-lg border px-2 py-1 text-sm"
-                                />
-                                <div class="text-ink-muted mt-1 text-xs">
-                                    {{ $t("hr.daily_wage") }}: {{ money(slip.daily_wage, "EGP", locale) }}
-                                </div>
-                                <div v-if="slip.attendance_absent_days > 0" class="text-ink-muted mt-1 text-xs">
-                                    {{ $t("hr.attendance_absent_hint") }} {{ slip.attendance_absent_days }}
-                                </div>
-                            </td>
-                            <td class="px-3 py-2">
-                                <input
-                                    v-model="entry[slip.id].absence_deduction"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    :disabled="closed"
-                                    class="w-24 rounded-lg border px-2 py-1 text-sm"
-                                />
-                            </td>
-                            <td class="px-3 py-2">
-                                {{ money(Number(slip.advances) + Number(slip.deductions), "EGP", locale) }}
-                            </td>
-                            <td class="px-3 py-2">
-                                <input
-                                    v-model="entry[slip.id].insurance"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    :disabled="closed"
-                                    class="w-24 rounded-lg border px-2 py-1 text-sm"
-                                />
-                                <div class="text-ink-muted mt-1 text-xs">
-                                    {{ $t("hr.hint_insurance") }}
-                                    {{ money(slip.suggested_insurance, "EGP", locale) }}
-                                </div>
-                            </td>
-                            <td class="px-3 py-2">
-                                <input
-                                    v-model="entry[slip.id].tax"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    :disabled="closed"
-                                    class="w-24 rounded-lg border px-2 py-1 text-sm"
-                                />
-                                <div class="text-ink-muted mt-1 text-xs">
-                                    {{ $t("hr.hint_tax") }} {{ money(slip.suggested_tax, "EGP", locale) }}
-                                </div>
-                            </td>
-                            <td class="px-3 py-2 font-semibold">
-                                {{ money(slip.net, "EGP", locale) }}
-                            </td>
-                            <td class="px-3 py-2">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button
-                                        v-if="!closed"
-                                        type="button"
-                                        class="btn-ghost !py-1 text-xs"
-                                        :disabled="busy === slip.id"
-                                        @click="saveSlip(slip)"
-                                    >
-                                        {{ busy === slip.id ? $t("hr.saving") : $t("hr.save_row") }}
-                                    </button>
+                            <tr class="border-line border-t">
+                                <td class="px-3 py-2">
                                     <a
-                                        :href="`/businesses/${business.id}/hr/payslips/${slip.id}/pdf`"
-                                        class="text-brand-ink text-xs font-semibold hover:underline"
+                                        :href="`/businesses/${business.id}/hr/employees/${slip.employee_id}`"
+                                        class="text-brand-ink font-semibold hover:underline"
                                     >
-                                        {{ $t("hr.payslip") }}
+                                        {{ slip.name }}
                                     </a>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr v-if="Number(slip.allowance_monthly) > 0" class="border-line">
-                            <td colspan="12" class="text-ink-muted px-3 pb-2 text-start text-xs">
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <span>
-                                        {{ $t("hr.allowance_days_label") }}:
-                                        {{ Number(slip.allowance_monthly) }} ×
-                                        ({{ $t("hr.attended") }} {{ Number(slip.attended_days) }} ÷
-                                        {{ slip.days_in_month }}) = {{ Number(slip.allowance_days) }}
-                                    </span>
-                                    <span>·</span>
-                                    <span>
-                                        {{ $t("hr.daily_wage") }}: {{ money(slip.day_rate, "EGP", locale) }}
-                                    </span>
-                                    <template v-if="Number(slip.allowance_adjustment) !== 0">
-                                        <span>·</span>
-                                        <span
-                                            class="font-semibold"
-                                            :class="
-                                                Number(slip.allowance_adjustment) > 0
-                                                    ? 'text-[var(--in)]'
-                                                    : 'text-[var(--out)]'
-                                            "
+                                    <div class="text-ink-muted text-xs">
+                                        {{ slip.code }}
+                                        <span v-if="slip.job_title"> · {{ slip.job_title }}</span>
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2">{{ money(slip.basic, "EGP", locale) }}</td>
+                                <td class="px-3 py-2">{{ money(slip.bonuses, "EGP", locale) }}</td>
+                                <td class="px-3 py-2">
+                                    <input
+                                        v-model="entry[slip.id].absence_days"
+                                        :aria-label="`${$t('hr.absence_days')} — ${slip.name ?? ''}`"
+                                        type="number"
+                                        min="0"
+                                        max="31"
+                                        step="0.5"
+                                        :disabled="closed"
+                                        class="w-16 rounded-lg border px-2 py-1 text-sm"
+                                    />
+                                    <div class="text-ink-muted mt-1 text-xs">
+                                        {{ $t("hr.daily_wage") }}:
+                                        {{ money(slip.daily_wage, "EGP", locale) }}
+                                    </div>
+                                    <div
+                                        v-if="slip.attendance_absent_days > 0"
+                                        class="text-ink-muted mt-1 text-xs"
+                                    >
+                                        {{ $t("hr.attendance_absent_hint") }}
+                                        {{ slip.attendance_absent_days }}
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <input
+                                        v-model="entry[slip.id].absence_deduction"
+                                        :aria-label="`${$t('hr.absence_deduction')} — ${slip.name ?? ''}`"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        :disabled="closed"
+                                        class="w-24 rounded-lg border px-2 py-1 text-sm"
+                                    />
+                                </td>
+                                <td class="px-3 py-2">
+                                    {{
+                                        money(
+                                            Number(slip.advances) + Number(slip.deductions),
+                                            "EGP",
+                                            locale,
+                                        )
+                                    }}
+                                </td>
+                                <td class="px-3 py-2">
+                                    <input
+                                        v-model="entry[slip.id].insurance"
+                                        :aria-label="`${$t('hr.insurance_employee')} — ${slip.name ?? ''}`"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        :disabled="closed"
+                                        class="w-24 rounded-lg border px-2 py-1 text-sm"
+                                    />
+                                    <div class="text-ink-muted mt-1 text-xs">
+                                        {{ $t("hr.hint_insurance") }}
+                                        {{ money(slip.suggested_insurance, "EGP", locale) }}
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <input
+                                        v-model="entry[slip.id].tax"
+                                        :aria-label="`${$t('hr.tax')} — ${slip.name ?? ''}`"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        :disabled="closed"
+                                        class="w-24 rounded-lg border px-2 py-1 text-sm"
+                                    />
+                                    <div class="text-ink-muted mt-1 text-xs">
+                                        {{ $t("hr.hint_tax") }}
+                                        {{ money(slip.suggested_tax, "EGP", locale) }}
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2 font-semibold">
+                                    {{ money(slip.net, "EGP", locale) }}
+                                </td>
+                                <td class="px-3 py-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button
+                                            v-if="!closed"
+                                            type="button"
+                                            class="btn-ghost !py-1 text-xs"
+                                            :disabled="busy === slip.id"
+                                            @click="saveSlip(slip)"
                                         >
                                             {{
-                                                Number(slip.allowance_adjustment) > 0
-                                                    ? $t("hr.allowance_bonus")
-                                                    : $t("hr.allowance_deduction")
-                                            }}:
-                                            {{ money(Math.abs(Number(slip.allowance_adjustment)), "EGP", locale) }}
+                                                busy === slip.id
+                                                    ? $t("hr.saving")
+                                                    : $t("hr.save_row")
+                                            }}
+                                        </button>
+                                        <a
+                                            :href="`/businesses/${business.id}/hr/payslips/${slip.id}/pdf`"
+                                            class="text-brand-ink text-xs font-semibold hover:underline"
+                                        >
+                                            {{ $t("hr.payslip") }}
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="Number(slip.allowance_monthly) > 0" class="border-line">
+                                <td
+                                    colspan="10"
+                                    class="text-ink-muted px-3 pb-2 text-start text-xs"
+                                >
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span>
+                                            {{ $t("hr.allowance_days_label") }}:
+                                            {{ Number(slip.allowance_monthly) }} × ({{
+                                                $t("hr.attended")
+                                            }}
+                                            {{ Number(slip.attended_days) }} ÷
+                                            {{ slip.days_in_month }}) =
+                                            {{ Number(slip.allowance_days) }}
                                         </span>
-                                    </template>
-                                </div>
-                            </td>
-                        </tr>
-                    </template>
+                                        <span>·</span>
+                                        <span>
+                                            {{ $t("hr.daily_wage") }}:
+                                            {{ money(slip.day_rate, "EGP", locale) }}
+                                        </span>
+                                        <template v-if="Number(slip.allowance_adjustment) !== 0">
+                                            <span>·</span>
+                                            <span
+                                                class="font-semibold"
+                                                :class="
+                                                    Number(slip.allowance_adjustment) > 0
+                                                        ? 'text-[var(--in)]'
+                                                        : 'text-[var(--out)]'
+                                                "
+                                            >
+                                                {{
+                                                    Number(slip.allowance_adjustment) > 0
+                                                        ? $t("hr.allowance_bonus")
+                                                        : $t("hr.allowance_deduction")
+                                                }}:
+                                                {{
+                                                    money(
+                                                        Math.abs(Number(slip.allowance_adjustment)),
+                                                        "EGP",
+                                                        locale,
+                                                    )
+                                                }}
+                                            </span>
+                                        </template>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
                     </tbody>
                 </table>
             </div>

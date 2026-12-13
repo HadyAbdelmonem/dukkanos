@@ -43,8 +43,8 @@ class BulkPricePreviewRequest extends FormRequest
                 Rule::exists('products', 'id')->where('business_id', $businessId),
             ],
             'mode' => ['required', 'string', Rule::in(['percentage', 'fixed'])],
-            'amount' => ['required', 'numeric'],
-            'rounding_step' => ['required', 'numeric', Rule::in(['0.01', '0.05', '0.25', '0.5', '1'])],
+            'amount' => ['required', 'numeric', 'max:99999999999999'],
+            'rounding_step' => ['required', 'numeric', 'max:99999999999999', Rule::in(['0.01', '0.05', '0.25', '0.5', '1'])],
             'reason' => ['nullable', 'string', 'max:500'],
         ];
     }

@@ -20,7 +20,7 @@ final class UpdateApprovalRuleRequest extends FormRequest
     {
         return [
             'action' => ['required', 'string', Rule::in(ApprovalRule::ACTIONS)],
-            'threshold_amount' => ['nullable', 'numeric', 'min:0'],
+            'threshold_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'maker_checker' => ['sometimes', 'boolean'],
             'enabled' => ['sometimes', 'boolean'],
         ];

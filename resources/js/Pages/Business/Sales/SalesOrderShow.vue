@@ -271,7 +271,8 @@ const depositsTotal = computed(() =>
             >
                 <p>{{ $t("sales.customer") }}: {{ props.order.customer?.name }}</p>
                 <p v-if="props.order.delivery_date">
-                    {{ $t("sales.delivery_date") }}: {{ $date(props.order.delivery_date.slice(0, 10)) }}
+                    {{ $t("sales.delivery_date") }}:
+                    {{ $date(props.order.delivery_date.slice(0, 10)) }}
                 </p>
                 <p v-if="props.order.branch">
                     {{ $t("sales.branch") }}: {{ props.order.branch.name_ar }}
@@ -292,10 +293,12 @@ const depositsTotal = computed(() =>
                     </a>
                 </p>
                 <p v-if="props.order.confirmed_at">
-                    {{ $t("sales.order_confirmed_at") }}: {{ $datetime(dateTime(props.order.confirmed_at)) }}
+                    {{ $t("sales.order_confirmed_at") }}:
+                    {{ $datetime(dateTime(props.order.confirmed_at)) }}
                 </p>
                 <p v-if="props.order.cancelled_at">
-                    {{ $t("sales.order_cancelled_at") }}: {{ $datetime(dateTime(props.order.cancelled_at)) }}
+                    {{ $t("sales.order_cancelled_at") }}:
+                    {{ $datetime(dateTime(props.order.cancelled_at)) }}
                     <span v-if="props.order.cancel_reason">— {{ props.order.cancel_reason }}</span>
                 </p>
                 <p v-if="props.order.notes">{{ $t("sales.notes") }}: {{ props.order.notes }}</p>
@@ -425,6 +428,7 @@ const depositsTotal = computed(() =>
             <form
                 v-if="props.canDeposit && orderOpen"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="recordDeposit"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_deposit") }}</h2>
@@ -575,6 +579,7 @@ const depositsTotal = computed(() =>
                     fulfillableLines.length > 0
                 "
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="fulfill"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_fulfill") }}</h2>
@@ -699,6 +704,7 @@ const depositsTotal = computed(() =>
             <form
                 v-if="props.canCancel && orderOpen"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="requestCancellation"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.order_cancel") }}</h2>
@@ -721,9 +727,9 @@ const depositsTotal = computed(() =>
                         aria-required="true"
                         aria-describedby="order-cancel-reason-error"
                         :aria-invalid="!!cancelForm.errors.reason"
-                        @input="cancelForm.clearErrors('reason')"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         rows="2"
+                        @input="cancelForm.clearErrors('reason')"
                     />
                 </label>
                 <div class="flex flex-wrap gap-2">
@@ -760,7 +766,12 @@ const depositsTotal = computed(() =>
                         </select>
                     </label>
                 </div>
-                <p v-if="cancelForm.errors.reason" id="order-cancel-reason-error" class="text-sm text-red-700" role="alert">
+                <p
+                    v-if="cancelForm.errors.reason"
+                    id="order-cancel-reason-error"
+                    class="text-sm text-red-700"
+                    role="alert"
+                >
                     {{ cancelForm.errors.reason }}
                 </p>
                 <button

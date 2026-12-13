@@ -30,7 +30,7 @@ final class StoreWithholdingRuleRequest extends FormRequest
             'rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'effective_from' => ['required', 'date'],
             'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],
-            'minimum_amount' => ['nullable', 'numeric', 'min:0'],
+            'minimum_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
         ];
     }
 }

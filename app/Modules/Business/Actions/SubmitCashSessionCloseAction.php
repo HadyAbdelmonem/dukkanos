@@ -99,7 +99,7 @@ final class SubmitCashSessionCloseAction extends Action
             $session->update([
                 'closed_by' => $actor->getKey(),
                 'closed_at' => $now,
-                'close_mode' => $business->settings->cash_session_blind_close
+                'close_mode' => $business->settings?->cash_session_blind_close
                     ? CashSession::CLOSE_BLIND
                     : CashSession::CLOSE_STANDARD,
                 'counted_closing' => (string) $countedAmount->toScale(4),

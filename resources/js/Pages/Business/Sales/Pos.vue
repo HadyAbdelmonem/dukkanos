@@ -11,6 +11,12 @@ import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { dateOnly, money, quantity } from "../../../Components/Sales/salesFormat";
+import {
+    accountTypeForMethodCode,
+    isValidSplitAmount,
+    matchingCashAccount,
+} from "../../../utils/paymentAccounts";
+import { localizedName } from "../../../utils/localizedName";
 
 // POS screen (F8.2): scan/search, cart,
 // held carts, customer, checkout. The cart
@@ -188,7 +194,7 @@ const props = defineProps<{
     canEditPrice?: boolean;
     walkInCustomer: { id: number; name: string; code: string; is_walk_in: boolean };
     warehouses: { id: number; name: string }[];
-    branches: { id: number; name_ar: string }[];
+    branches: { id: number; name_ar: string; name_en?: string | null }[];
     cashAccounts: {
         id: number;
         name_ar: string;
@@ -269,10 +275,14 @@ const invoiceDiscountAmount = ref<string>(
 function defaultSalespersonId(): number | null {
     const user = (usePage().props as { auth?: { user?: { id: number } } }).auth?.user;
 
-    return user && (props.salespeople ?? []).some((person) => person.id === user.id) ? user.id : null;
+    return user && (props.salespeople ?? []).some((person) => person.id === user.id)
+        ? user.id
+        : null;
 }
 
-const salespersonId = ref<number | null>(props.activeCart?.salesperson_id ?? defaultSalespersonId());
+const salespersonId = ref<number | null>(
+    props.activeCart?.salesperson_id ?? defaultSalespersonId(),
+);
 const isTaxInclusive = ref<boolean>(
     props.activeCart?.is_tax_inclusive ?? props.defaultTaxInclusive ?? false,
 );
@@ -388,7 +398,7 @@ async function fetchPreview(): Promise<void> {
                 is_tax_inclusive: isTaxInclusive.value,
             }),
         });
-        const next = response.ok ? (await response.json()) as Preview : null;
+        const next = response.ok ? ((await response.json()) as Preview) : null;
         const error = response.ok ? null : await firstError(response);
         if (sequence === previewSequence) {
             preview.value = next;
@@ -588,7 +598,7 @@ function addProduct(product: LookupProduct, unit: LookupUnit | undefined, quanti
         is_tax_inclusive: null,
         cable_roll_id: null,
         use_last_price: false,
-        product_name: product.name_ar,
+        product_name: localizedName(product),
         unit_name: unit?.name_ar ?? null,
         variant_name: null,
         units: product.units,
@@ -917,6 +927,28 @@ const checkoutState = ref<"idle" | "submitting" | "failed">("idle");
 // for a new draft (see openCheckout) or a new cart (see newCart).
 const checkoutDraftId = ref<number | null>(null);
 
+// The account a method's money belongs in (shared with
+// PaymentSplitEntry): never simply the first account in the list.
+function accountForMethod(methodId: number): number {
+    const method = props.paymentMethods.find((item) => item.id === methodId);
+    return matchingCashAccount(props.cashAccounts, method?.code)?.id ?? 0;
+}
+
+function splitAccountMismatch(split: SplitInput): boolean {
+    const method = props.paymentMethods.find((item) => item.id === split.payment_method_id);
+    return (
+        accountTypeForMethodCode(method?.code) !== undefined &&
+        matchingCashAccount(props.cashAccounts, method?.code) === null &&
+        split.cash_account_id === 0
+    );
+}
+
+function onSplitMethodChange(split: SplitInput): void {
+    split.cash_account_id = accountForMethod(split.payment_method_id);
+}
+
+const checkoutError = ref<string | null>(null);
+
 function openCheckout(): void {
     if (checkoutBlockReason.value !== null) {
         return;
@@ -926,10 +958,11 @@ function openCheckout(): void {
         checkoutForm.idempotency_key = crypto.randomUUID();
     }
     checkoutState.value = "idle";
+    checkoutError.value = null;
     checkoutForm.splits = [
         {
             payment_method_id: defaultPaymentMethodId(),
-            cash_account_id: props.cashAccounts[0]?.id ?? 0,
+            cash_account_id: accountForMethod(defaultPaymentMethodId()),
             amount: savedTotal.value ?? "0",
             external_reference: "",
         },
@@ -941,9 +974,10 @@ function openCheckout(): void {
 }
 
 function addSplit(): void {
+    const methodId = defaultPaymentMethodId();
     checkoutForm.splits.push({
-        payment_method_id: props.paymentMethods[0]?.id ?? 0,
-        cash_account_id: props.cashAccounts[0]?.id ?? 0,
+        payment_method_id: methodId,
+        cash_account_id: accountForMethod(methodId),
         amount: "",
         external_reference: "",
     });
@@ -959,6 +993,31 @@ function confirmCheckout(): void {
     if (savedDraftId.value === null || checkoutState.value === "submitting") {
         return;
     }
+    // Same guards as PaymentSplitEntry: a required reference, a
+    // chosen account, and finite amounts that never exceed the total.
+    const total = Number(savedTotal.value ?? 0);
+    for (const split of checkoutForm.splits) {
+        if (split.cash_account_id === 0) {
+            checkoutError.value = trans("sales.split_account_mismatch");
+            return;
+        }
+        if (
+            methodRequiresReference(split.payment_method_id) &&
+            split.external_reference.trim() === ""
+        ) {
+            checkoutError.value = trans("payments.reference_required");
+            return;
+        }
+        if (!isValidSplitAmount(Number(split.amount), total)) {
+            checkoutError.value = trans("sales.split_amount_invalid");
+            return;
+        }
+    }
+    if (splitTotal.value > total + 0.005) {
+        checkoutError.value = trans("sales.splits_over_total");
+        return;
+    }
+    checkoutError.value = null;
     checkoutForm.approval = creditNeedsApproval.value ? { ...checkoutApprovalForm.value } : null;
     // The key is NOT regenerated here: a retry after a lost response
     // must carry the same key (see checkoutDraftId above).
@@ -992,12 +1051,13 @@ function methodRequiresReference(id: number): boolean {
 }
 
 function methodName(id: number): string {
-    return props.paymentMethods.find((item) => item.id === id)?.name_ar ?? "";
+    const method = props.paymentMethods.find((item) => item.id === id);
+    return method ? localizedName(method) : "";
 }
 
 function accountName(id: number): string {
     const account = props.cashAccounts.find((item) => item.id === id);
-    return account ? `${account.name_ar} (#${account.id})` : "";
+    return account ? `${localizedName(account)} (#${account.id})` : "";
 }
 
 // Keyboard-first (documented on the page):
@@ -1019,6 +1079,8 @@ function onKeydown(event: KeyboardEvent): void {
         requestNewCart();
     } else if (event.key === "Escape" && checkoutOpen.value) {
         checkoutOpen.value = false;
+    } else if (event.key === "Escape" && approvalOpen.value) {
+        approvalOpen.value = false;
     }
 }
 
@@ -1112,7 +1174,7 @@ onUnmounted(() => {
                             :key="branch.id"
                             :value="branch.id"
                         >
-                            {{ branch.name_ar }}
+                            {{ localizedName(branch) }}
                         </option>
                     </select>
                 </label>
@@ -1144,7 +1206,7 @@ onUnmounted(() => {
                         class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
                     >
                         <button type="button" class="text-start" @click="pickResult(product)">
-                            {{ product.name_ar }} ({{ product.sku }})
+                            {{ localizedName(product) }} ({{ product.sku }})
                             <span v-if="product.unit_price !== undefined">
                                 · {{ $t("sales.unit_price") }}: {{ money(product.unit_price) }}
                             </span>
@@ -1374,7 +1436,9 @@ onUnmounted(() => {
                         class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                 </label>
-                <label class="flex w-full basis-full flex-col gap-1 text-sm sm:w-auto sm:min-w-56 sm:flex-1 sm:basis-auto">
+                <label
+                    class="flex w-full basis-full flex-col gap-1 text-sm sm:w-auto sm:min-w-56 sm:flex-1 sm:basis-auto"
+                >
                     {{ $t("sales.notes") }}
                     <input
                         v-model="notes"
@@ -1479,10 +1543,17 @@ onUnmounted(() => {
 
             <div
                 v-if="approvalOpen"
-                class="fixed inset-0 flex items-center justify-center bg-black/40 p-4"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
             >
-                <div class="flex w-full max-w-md flex-col gap-4 rounded-xl bg-white p-6">
-                    <h2 class="text-base font-semibold">{{ $t("sales.price_approval_title") }}</h2>
+                <div
+                    class="flex w-full max-w-md flex-col gap-4 rounded-xl bg-white p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="pos-approval-title"
+                >
+                    <h2 id="pos-approval-title" class="text-base font-semibold">
+                        {{ $t("sales.price_approval_title") }}
+                    </h2>
                     <p class="text-sm text-slate-600">{{ $t("sales.price_approval_required") }}</p>
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("sales.price_approval_approver") }}
@@ -1567,14 +1638,26 @@ onUnmounted(() => {
 
             <div
                 v-if="checkoutOpen"
-                class="fixed inset-0 flex items-center justify-center bg-black/40 p-4"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
             >
                 <div
                     class="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-auto rounded-xl bg-white p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="pos-checkout-title"
                 >
                     <div class="flex items-center justify-between">
-                        <h2 class="text-base font-semibold">{{ $t("sales.checkout") }}</h2>
-                        <button type="button" @click="checkoutOpen = false">✕</button>
+                        <h2 id="pos-checkout-title" class="text-base font-semibold">
+                            {{ $t("sales.checkout") }}
+                        </h2>
+                        <button
+                            type="button"
+                            class="grid h-11 w-11 place-items-center rounded-lg"
+                            :aria-label="$t('app.actions.close')"
+                            @click="checkoutOpen = false"
+                        >
+                            ✕
+                        </button>
                     </div>
 
                     <p>
@@ -1590,8 +1673,8 @@ onUnmounted(() => {
                     >
                         {{
                             $t("sales.credit_limit_warning", {
-                                outstanding: preview.credit.outstanding,
-                                limit: preview.credit.limit,
+                                outstanding: money(preview.credit.outstanding),
+                                limit: money(preview.credit.limit),
                             })
                         }}
                     </p>
@@ -1601,7 +1684,7 @@ onUnmounted(() => {
                     >
                         {{
                             $t("sales.credit_overdue_blocked", {
-                                overdue: preview.credit.overdue_outstanding,
+                                overdue: money(preview.credit.overdue_outstanding),
                             })
                         }}
                     </p>
@@ -1663,13 +1746,14 @@ onUnmounted(() => {
                                 <select
                                     v-model="split.payment_method_id"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    @change="onSplitMethodChange(split)"
                                 >
                                     <option
                                         v-for="method in props.paymentMethods"
                                         :key="method.id"
                                         :value="method.id"
                                     >
-                                        {{ method.name_ar }}
+                                        {{ localizedName(method) }}
                                     </option>
                                 </select>
                             </label>
@@ -1679,12 +1763,13 @@ onUnmounted(() => {
                                     v-model="split.cash_account_id"
                                     class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                 >
+                                    <option :value="0">—</option>
                                     <option
                                         v-for="account in props.cashAccounts"
                                         :key="account.id"
                                         :value="account.id"
                                     >
-                                        {{ account.name_ar }} (#{{ account.id }})
+                                        {{ localizedName(account) }} (#{{ account.id }})
                                     </option>
                                 </select>
                             </label>
@@ -1727,6 +1812,16 @@ onUnmounted(() => {
                         </button>
                     </div>
 
+                    <p
+                        v-if="checkoutForm.splits.some((split) => splitAccountMismatch(split))"
+                        class="text-sm font-medium text-amber-700"
+                        role="alert"
+                    >
+                        {{ $t("sales.split_account_mismatch") }}
+                    </p>
+                    <p v-if="checkoutError" class="text-sm font-medium text-red-700" role="alert">
+                        {{ checkoutError }}
+                    </p>
                     <p>{{ $t("sales.remaining") }}: {{ money(remaining) }}</p>
 
                     <label class="flex items-center gap-2">

@@ -58,4 +58,21 @@ trait ResolvesViewableWarehouses
 
         return $warehouse;
     }
+
+    /**
+     * The warehouse scope a report query must be restricted to:
+     * the selected warehouse, or — when none is selected — every
+     * viewable warehouse (never all warehouses in the business).
+     *
+     * @param  Collection<int, Warehouse>  $viewable
+     * @return list<int>
+     */
+    private function scopedWarehouseIds(Collection $viewable, ?Warehouse $selected): array
+    {
+        if ($selected !== null) {
+            return [(int) $selected->getKey()];
+        }
+
+        return $viewable->map(fn (Warehouse $warehouse): int => (int) $warehouse->getKey())->values()->all();
+    }
 }

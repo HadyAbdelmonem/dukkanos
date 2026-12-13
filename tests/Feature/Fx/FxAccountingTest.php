@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounting\Actions\CreateManualJournalAction;
 use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
+use App\Modules\Accounting\Actions\ReverseJournalEntryAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Accounting\Models\JournalEntry;
@@ -786,12 +788,12 @@ it('revalues foreign cash on the true recorded balance after a reversed foreign 
 
     $cash = AccountMappingResolver::accountFor($business, 'cashbox');
     $sales = AccountMappingResolver::accountFor($business, 'sales');
-    $original = app(\App\Modules\Accounting\Actions\CreateManualJournalAction::class)(
+    $original = app(CreateManualJournalAction::class)(
         $business, CarbonImmutable::now(), 'USD', '48.50000000', null, [
             ['gl_account_id' => (int) $cash->getKey(), 'debit' => $usd, 'credit' => '0'],
             ['gl_account_id' => (int) $sales->getKey(), 'debit' => '0', 'credit' => $usd],
         ], $owner);
-    app(\App\Modules\Accounting\Actions\ReverseJournalEntryAction::class)($original, CarbonImmutable::now(), $owner);
+    app(ReverseJournalEntryAction::class)($original, CarbonImmutable::now(), $owner);
 
     fxcRate($business, $owner, 'USD', '50.25000000', '2026-12-31');
     $result = app(FxRevaluationService::class)->revalue($business, CarbonImmutable::parse('2026-12-31'), $owner);

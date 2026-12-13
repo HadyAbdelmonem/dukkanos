@@ -35,13 +35,18 @@ function submit(): void {
                 <h1 class="text-2xl font-bold">{{ $t("warehouses.create_warehouse") }}</h1>
             </div>
 
-            <div v-if="props.branches.length === 0" class="rounded-xl border border-slate-200 bg-white p-4" role="status">
+            <div
+                v-if="props.branches.length === 0"
+                class="rounded-xl border border-slate-200 bg-white p-4"
+                role="status"
+            >
                 <p>{{ $t("warehouses.no_branch_for_warehouse") }}</p>
                 <a
                     v-if="props.canCreateBranch"
                     :href="`/businesses/${props.business.id}/branches/create`"
                     class="mt-2 inline-block font-medium underline"
-                >{{ $t("business.create_branch") }}</a>
+                    >{{ $t("business.create_branch") }}</a
+                >
             </div>
 
             <form

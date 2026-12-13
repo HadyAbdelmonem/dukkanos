@@ -19,7 +19,7 @@ final class SettleCustodyRequest extends FormRequest
     {
         return [
             'gl_account_id' => ['required', 'integer', 'exists:chart_of_accounts,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'description' => ['required', 'string', 'max:500'],
             'receipt_number' => ['nullable', 'string', 'max:64'],
             'settled_at' => ['required', 'date'],

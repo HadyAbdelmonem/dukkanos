@@ -26,12 +26,12 @@ final class StoreCollectionPaymentRequest extends FormRequest
     {
         return [
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
             'allocations' => ['required', 'array', 'min:1'],
             'allocations.*.sales_invoice_id' => ['required', 'integer', 'exists:sales_invoices,id'],
-            'allocations.*.amount' => ['required', 'numeric', 'min:0'],
+            'allocations.*.amount' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

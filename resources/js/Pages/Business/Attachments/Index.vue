@@ -122,6 +122,7 @@ function formatSize(bytes: number): string {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                novalidate
                 @submit.prevent="submitUpload"
             >
                 <h2 class="text-base font-semibold">{{ $t("attachments.upload") }}</h2>

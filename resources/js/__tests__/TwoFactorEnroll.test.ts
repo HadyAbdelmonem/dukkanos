@@ -19,7 +19,7 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 const qrUrl =
-    "otpauth://totp/DukkanOS:owner%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=DukkanOS&algorithm=SHA1&digits=6&period=30";
+    "otpauth://totp/Dukkan:owner%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Dukkan&algorithm=SHA1&digits=6&period=30";
 
 function mountEnroll() {
     return mount(Enroll, {

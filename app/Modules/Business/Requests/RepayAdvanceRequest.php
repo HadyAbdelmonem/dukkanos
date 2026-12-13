@@ -18,7 +18,7 @@ final class RepayAdvanceRequest extends FormRequest
     {
         return [
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'repaid_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

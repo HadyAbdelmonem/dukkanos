@@ -59,7 +59,7 @@ final class SalesPosController
         $drafts = SalesInvoice::query()
             ->where('business_id', $businessId)
             ->where('status', SalesInvoice::STATUS_DRAFT)
-            ->with(['customer:id,name,code,is_walk_in', 'lines.product:id,name_ar,sku', 'lines.variant:id,name', 'lines.unit:id,name_ar'])
+            ->with(['customer:id,name,code,is_walk_in', 'lines.product:id,name_ar,name_en,sku', 'lines.variant:id,name', 'lines.unit:id,name_ar,name_en'])
             ->orderByDesc('id')
             ->limit(20)
             ->get();
@@ -80,7 +80,7 @@ final class SalesPosController
                 ->all(),
             'walkInCustomer' => app(EnsureWalkInCustomerAction::class)($businessModel),
             'warehouses' => $businessModel->warehouses()->orderBy('id')->get(['id', 'name'])->all(),
-            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar'])->all(),
+            'branches' => $businessModel->branches()->orderBy('id')->get(['id', 'name_ar', 'name_en'])->all(),
             'cashAccounts' => CashAccount::query()
                 ->where('business_id', $businessId)
                 ->where('status', CashAccount::STATUS_ACTIVE)
@@ -139,7 +139,7 @@ final class SalesPosController
         $pricing = app(SalesPricingService::class);
 
         $products = $results->getCollection()->map(function (Product $product) use ($businessModel, $warehouseId, $pricing): array {
-            $product->loadMissing(['productUnits.unit:id,name_ar', 'variants:id,product_id,name']);
+            $product->loadMissing(['productUnits.unit:id,name_ar,name_en', 'variants:id,product_id,name']);
 
             $onHand = null;
 
@@ -178,6 +178,7 @@ final class SalesPosController
                 'units' => $product->productUnits->map(fn ($productUnit): array => [
                     'unit_id' => (int) $productUnit->unit_id,
                     'name_ar' => $productUnit->unit !== null ? $productUnit->unit->name_ar : null,
+                    'name_en' => $productUnit->unit !== null ? $productUnit->unit->name_en : null,
                     'conversion_factor' => (string) $productUnit->conversion_factor,
                     'unit_role' => $productUnit->unit_role,
                 ])->all(),
@@ -223,12 +224,13 @@ final class SalesPosController
         // without a second lookup.
         $baseUnit = $result->product->productUnits()
             ->where('unit_role', ProductUnit::ROLE_BASE)
-            ->with('unit:id,name_ar')
+            ->with('unit:id,name_ar,name_en')
             ->first();
 
         return response()->json([
             'product_id' => $result->product->getKey(),
             'product_name' => $result->product->name_ar,
+            'product_name_en' => $result->product->name_en,
             'item_code' => $result->itemCode,
             'value_field' => $result->valueField,
             'value' => $result->value,
@@ -236,6 +238,7 @@ final class SalesPosController
             'line_total' => $result->lineTotal,
             'unit_id' => $baseUnit !== null ? (int) $baseUnit->unit_id : null,
             'unit_name' => $baseUnit !== null && $baseUnit->unit !== null ? $baseUnit->unit->name_ar : null,
+            'unit_name_en' => $baseUnit !== null && $baseUnit->unit !== null ? $baseUnit->unit->name_en : null,
         ]);
     }
 

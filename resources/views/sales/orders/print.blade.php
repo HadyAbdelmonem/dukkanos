@@ -20,7 +20,7 @@
         <p>{{ $business->name }}</p>
         <p>{{ __('sales.customer') }}: {{ $order->customer?->name }}</p>
         @if ($order->branch)
-            <p>{{ __('sales.branch') }}: {{ $order->branch->name_ar }}</p>
+            <p>{{ __('sales.branch') }}: {{ (app()->getLocale() === 'en' && $order->branch?->name_en ? $order->branch->name_en : $order->branch->name_ar) }}</p>
         @endif
         @if ($order->salesperson)
             <p>{{ __('sales.salesperson') }}: {{ $order->salesperson->name }}</p>
@@ -45,9 +45,9 @@
                 @foreach ($order->lines as $line)
                     <tr>
                         <td>
-                            {{ $line->product?->name_ar }}
+                            {{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}
                             @if ($line->variant) — {{ $line->variant->name }} @endif
-                            @if ($line->unit) ({{ $line->unit->name_ar }}) @endif
+                            @if ($line->unit) ({{ (app()->getLocale() === 'en' && $line->unit?->name_en ? $line->unit->name_en : $line->unit->name_ar) }}) @endif
                             @if ($line->awaiting_arrival) — {{ __('sales.awaiting_arrival') }} @endif
                         </td>
                         <td>{{ $line->unit_quantity }}</td>

@@ -28,9 +28,9 @@ final class UpdateSalesInvoiceRequest extends FormRequest
             // the customer/warehouse checks.
             'salesperson_id' => ['nullable', 'integer', 'exists:users,id'],
             'currency' => ['nullable', 'string', 'size:3'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => ['nullable', 'numeric', 'max:99999999999999', 'gt:0'],
             'payment_type' => ['nullable', 'string', Rule::in(SalesInvoice::PAYMENT_TYPES)],
-            'paid_amount' => ['nullable', 'numeric', 'min:0', function (string $attribute, mixed $value, Closure $fail): void {
+            'paid_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0', function (string $attribute, mixed $value, Closure $fail): void {
                 if ($this->input('payment_type') === SalesInvoice::PAYMENT_PARTIAL && ((float) $value) <= 0) {
                     $fail(trans('sales.paid_amount_positive'));
                 }
@@ -45,7 +45,7 @@ final class UpdateSalesInvoiceRequest extends FormRequest
             'splits' => ['nullable', 'array'],
             'splits.*.payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'splits.*.cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'splits.*.amount' => ['required', 'numeric', 'gt:0'],
+            'splits.*.amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'splits.*.external_reference' => ['nullable', 'string', 'max:128'],
             'invoice_discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount']), 'prohibits:invoice_discount_percent,invoice_discount_amount'],
             'invoice_adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
@@ -67,12 +67,12 @@ final class UpdateSalesInvoiceRequest extends FormRequest
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
+            'lines.*.unit_quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'lines.*.discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount'])],
             'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
-            'lines.*.unit_price_override' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.unit_price_override' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'lines.*.is_tax_inclusive' => ['nullable', 'boolean'],
             'lines.*.use_last_price' => ['nullable', 'boolean'],
             'lines.*.cable_roll_id' => ['nullable', 'integer', 'exists:cable_rolls,id'],

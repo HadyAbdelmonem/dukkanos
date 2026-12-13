@@ -19,7 +19,7 @@ final class CutCableRollRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'length_m' => ['required', 'numeric', 'gt:0'],
+            'length_m' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
         ];
     }
 }

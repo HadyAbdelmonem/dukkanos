@@ -137,11 +137,15 @@ function statusBadgeClass(status: string): string {
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <div class="text-sm text-slate-500">{{ $t("withholding.remitted_at") }}</div>
-                    <div class="font-semibold">{{ $datetime(props.deduction.remitted_at ?? "—") }}</div>
+                    <div class="font-semibold">
+                        {{ $datetime(props.deduction.remitted_at ?? "—") }}
+                    </div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <div class="text-sm text-slate-500">{{ $t("withholding.claimed_at") }}</div>
-                    <div class="font-semibold">{{ $datetime(props.deduction.claimed_at ?? "—") }}</div>
+                    <div class="font-semibold">
+                        {{ $datetime(props.deduction.claimed_at ?? "—") }}
+                    </div>
                 </div>
             </div>
 

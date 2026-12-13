@@ -15,7 +15,7 @@ final class SetStockCostRequest extends FormRequest
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
-            'new_average_cost' => ['required', 'numeric', 'gte:0'],
+            'new_average_cost' => ['required', 'numeric', 'max:99999999999999', 'gte:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

@@ -289,7 +289,7 @@ it('gate open: connect stores encrypted tokens, creates the folder, and the back
 
     expect($connection->isConnected())->toBeTrue()
         ->and($connection->drive_folder_id)->toBe('drv-folder-1')
-        ->and($connection->drive_folder_name)->toBe("DukkanOS Backups/{$business->name}")
+        ->and($connection->drive_folder_name)->toBe("Dukkan Backups/{$business->name}")
         // The stored value is ciphertext, never the plaintext token.
         ->and($connection->getRawOriginal('access_token'))->not->toBe('drv-access-1')
         ->and($connection->getRawOriginal('refresh_token'))->not->toBe('drv-refresh-1')
@@ -320,7 +320,7 @@ it('gate open: connect stores encrypted tokens, creates the folder, and the back
         ->assertDontSee('drv-refresh-1')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('drive.connected', true)
-            ->where('drive.folderName', "DukkanOS Backups/{$business->name}")
+            ->where('drive.folderName', "Dukkan Backups/{$business->name}")
             ->where('drive.quota.used', 123456)
             ->where('drive.quota.limit', 16106127360));
 });

@@ -383,7 +383,8 @@ function confirmCancel(): void {
             >
                 <h2 class="text-base font-semibold text-red-800">{{ $t("sales.cancelled") }}</h2>
                 <p v-if="props.invoice.cancelled_at">
-                    {{ $t("sales.cancelled_at") }}: {{ $datetime(dateTime(props.invoice.cancelled_at)) }}
+                    {{ $t("sales.cancelled_at") }}:
+                    {{ $datetime(dateTime(props.invoice.cancelled_at)) }}
                 </p>
                 <p v-if="props.cancelledBy">
                     {{ $t("sales.cancelled_by") }}: {{ props.cancelledBy.name }}
@@ -677,7 +678,7 @@ function confirmCancel(): void {
                         })
                     }}
                 </p>
-                <form class="flex flex-col gap-3" @submit.prevent="post">
+                <form class="flex flex-col gap-3" novalidate @submit.prevent="post">
                     <div
                         v-if="creditNeedsApproval"
                         class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
@@ -746,6 +747,7 @@ function confirmCancel(): void {
             <form
                 v-if="props.canCancel && props.invoice.status === 'posted'"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="askCancel('cancel')"
             >
                 <h2 class="text-base font-semibold">{{ $t("sales.cancel_invoice") }}</h2>

@@ -46,16 +46,17 @@ final class StockReportsController
         }
 
         $reports = app(StockReportService::class);
+        $warehouseIds = $this->scopedWarehouseIds($viewable, $selected);
 
         return Inertia::render('Business/Inventory/Reports', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
             'warehouses' => $viewable->map(fn ($warehouse) => ['id' => $warehouse->getKey(), 'name' => $warehouse->name])->all(),
             'warehouseId' => $warehouseId,
             'needsWarehouse' => false,
-            'onHand' => $reports->onHand($businessModel, $warehouseId),
-            'lowStock' => $reports->lowStock($businessModel, $warehouseId),
-            'valuation' => app(InventoryValuationService::class)->valuation($businessModel, $warehouseId),
-            'countVariances' => $reports->countVariances($businessModel, $warehouseId),
+            'onHand' => $reports->onHand($businessModel, $warehouseId, $warehouseIds),
+            'lowStock' => $reports->lowStock($businessModel, $warehouseId, $warehouseIds),
+            'valuation' => app(InventoryValuationService::class)->valuation($businessModel, $warehouseId, $warehouseIds),
+            'countVariances' => $reports->countVariances($businessModel, $warehouseId, $warehouseIds),
         ]);
     }
 
@@ -69,6 +70,7 @@ final class StockReportsController
         $rows = app(StockReportService::class)->onHand(
             $businessModel,
             $selected !== null ? (int) $selected->getKey() : null,
+            $this->scopedWarehouseIds($viewable, $selected),
         );
 
         return response()->streamDownload(function () use ($rows): void {

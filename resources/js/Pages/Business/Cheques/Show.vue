@@ -393,6 +393,7 @@ function submitAttach() {
             <form
                 v-if="canDeposit"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitDeposit"
             >
                 <h2 class="text-base font-semibold">{{ $t("cheques.deposit") }}</h2>
@@ -438,6 +439,7 @@ function submitAttach() {
             <form
                 v-if="canBounce"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitBounce"
             >
                 <h2 class="text-base font-semibold">{{ $t("cheques.bounce") }}</h2>
@@ -478,6 +480,7 @@ function submitAttach() {
             <form
                 v-if="canReturn"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitReturn"
             >
                 <h2 class="text-base font-semibold">{{ $t("cheques.return") }}</h2>
@@ -505,6 +508,7 @@ function submitAttach() {
             <form
                 v-if="canEndorse"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitEndorse"
             >
                 <h2 class="text-base font-semibold">{{ $t("cheques.endorse") }}</h2>
@@ -590,6 +594,7 @@ function submitAttach() {
             <form
                 v-if="canCancel"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitCancel"
             >
                 <h2 class="text-base font-semibold">{{ $t("cheques.cancel") }}</h2>

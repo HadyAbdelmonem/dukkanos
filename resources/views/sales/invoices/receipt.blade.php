@@ -6,11 +6,11 @@
         <title>{{ $invoice->document_number }} — {{ $business->name }}</title>
         <style>
             @page { size: 80mm auto; margin: 0; }
-            body { font-family: sans-serif; width: 80mm; margin: 0 auto; padding: 2mm 3mm; color: #111; font-size: 12px; }
+            body { font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', Tahoma, Arial, sans-serif; width: 80mm; margin: 0 auto; padding: 2mm 3mm; color: #111; font-size: 12px; }
             h1 { font-size: 1.1rem; margin: 0.25rem 0; text-align: center; }
             p { margin: 0.15rem 0; }
             .center { text-align: center; }
-            .row { display: flex; justify-content: space-between; }
+            .row { display: flex; justify-content: space-between; break-inside: avoid; }
             hr { border: none; border-top: 1px dashed #999; margin: 0.4rem 0; }
             .footer { margin-top: 0.6rem; text-align: center; }
             .cancelled { text-align: center; font-weight: bold; border: 1px solid #111; padding: 0.2rem; margin: 0.4rem 0; }
@@ -23,7 +23,7 @@
         <p class="center">{{ __('sales.invoice') }} {{ $invoice->document_number }}</p>
         <p class="center">{{ $invoice->created_at->setTimezone($settings->timezone ?? 'Africa/Cairo')->format('Y-m-d H:i') }}</p>
         @if ($invoice->branch)
-            <p class="center">{{ $invoice->branch->name_ar }}</p>
+            <p class="center">{{ (app()->getLocale() === 'en' && $invoice->branch?->name_en ? $invoice->branch->name_en : $invoice->branch->name_ar) }}</p>
         @endif
         @if ($invoice->salesperson)
             <p class="center">{{ __('sales.salesperson') }}: {{ $invoice->salesperson->name }}</p>
@@ -36,7 +36,7 @@
         <hr />
 
         @foreach ($invoice->lines as $line)
-            <p>{{ $line->product?->name_ar }}</p>
+            <p>{{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}</p>
             <p class="row"><span>{{ $line->unit_quantity }} × @money($line->unit_price)</span><span>@money($line->line_total)</span></p>
         @endforeach
 
@@ -53,9 +53,9 @@
                 @foreach ($payment->splits as $split)
                     <p class="row">
                         <span>
-                            {{ $split->method?->name_ar ?? '—' }}
+                            {{ (app()->getLocale() === 'en' && $split->method?->name_en ? $split->method->name_en : $split->method?->name_ar) ?? '—' }}
                             @if ($split->account)
-                                — {{ $split->account->name_ar }}
+                                — {{ (app()->getLocale() === 'en' && $split->account?->name_en ? $split->account->name_en : $split->account->name_ar) }}
                                 @if ($split->account->masked_identifier)
                                     {{ $split->account->masked_identifier }}
                                 @endif

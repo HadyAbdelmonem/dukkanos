@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'warehouse' => 'Warehouse',
     'title' => 'Landed cost',
     'subtitle' => 'Freight, customs, clearing and insurance costs are allocated across receipts and capitalized into inventory through the Landed Cost Clearing account.',
     'document' => 'Document',

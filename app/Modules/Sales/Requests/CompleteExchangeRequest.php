@@ -25,7 +25,7 @@ final class CompleteExchangeRequest extends FormRequest
             'splits' => ['nullable', 'array'],
             'splits.*.payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'splits.*.cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'splits.*.amount' => ['required', 'numeric', 'gt:0'],
+            'splits.*.amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'splits.*.external_reference' => ['nullable', 'string', 'max:255'],
             'approval' => ['nullable', 'array'],
             'approval.approver_email' => ['required_with:approval', 'string', 'email', 'max:255'],

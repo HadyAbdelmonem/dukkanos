@@ -5,21 +5,29 @@ declare(strict_types=1);
 namespace App\Modules\Hr\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Accounting\Services\PostingService;
+use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\DocumentPdfService;
 use App\Modules\Business\Services\PermissionService;
-use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\AttendanceRecord;
+use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\EmployeeTransaction;
 use App\Modules\Hr\Models\PayrollRun;
 use App\Modules\Hr\Models\Payslip;
 use App\Modules\Hr\Services\PayrollCalculator;
 use App\Modules\Hr\Services\PayrollDraftRefresher;
 use App\Modules\Identity\Models\User;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -32,8 +40,18 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * advances and deductions, any absence days, the 11% employee
  * insurance, the payroll tax and the net. While the run is a draft the
  * numbers can be recalculated; closing it writes the money into each
- * employee statement (payment, insurance, tax) so the statement and
- * the payslip can never disagree.
+ * employee statement (payment, insurance, tax, absence and leave
+ * allowance) and posts the accrual journal — Dr salaries expense /
+ * Cr salaries payable (net, insurance and tax as separate credit
+ * lines) — so the statement, the payslip and the books can never
+ * disagree. There is no separate payroll payment action yet, so no
+ * cash moves at close: settling the payable against a cash account
+ * is the follow-up that needs a cash-account picker in the UI.
+ * Advances and manual deductions are already netted in the payslip
+ * net and their manual movements carry no journal, so the expense
+ * recognised here is net of those two.
+ *
+ * Access is hr.view (read) / hr.payroll (create, edit, close).
  */
 final class PayrollController extends Controller
 {
@@ -42,7 +60,7 @@ final class PayrollController extends Controller
     public function index(int $business, Request $request): Response
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.view', 'hr.payroll']);
 
         $runs = PayrollRun::query()
             ->where('business_id', $business->getKey())
@@ -75,17 +93,13 @@ final class PayrollController extends Controller
     public function store(int $business, Request $request, PayrollCalculator $calculator): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.payroll']);
 
         $data = $request->validate([
-            'period' => ['required', 'regex:/^\d{4}-\d{2}$/'],
-        ], [], ['period' => trans('hr.period')]);
+            'period' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+        ], ['period.regex' => trans('hr.period_invalid')], ['period' => trans('hr.period')]);
 
         $period = (string) $data['period'];
-
-        if (PayrollRun::query()->where('business_id', $business->getKey())->where('period', $period)->exists()) {
-            return back()->withErrors(['period' => trans('hr.payroll_exists')]);
-        }
 
         [$from, $to] = $calculator->periodBounds($period);
 
@@ -95,6 +109,10 @@ final class PayrollController extends Controller
             ->where(function ($query) use ($to): void {
                 $query->whereNull('hire_date')->orWhereDate('hire_date', '<=', $to->toDateString());
             })
+            ->where(function ($query) use ($from): void {
+                // Service that ended before this month earns nothing in it.
+                $query->whereNull('end_date')->orWhereDate('end_date', '>=', $from->toDateString());
+            })
             ->orderBy('name')
             ->get();
 
@@ -102,28 +120,41 @@ final class PayrollController extends Controller
             return back()->withErrors(['period' => trans('hr.payroll_no_employees')]);
         }
 
-        $run = DB::transaction(function () use ($business, $period, $employees, $calculator, $request): PayrollRun {
-            $run = PayrollRun::query()->create([
-                'business_id' => $business->getKey(),
-                'period' => $period,
-                'status' => PayrollRun::STATUS_DRAFT,
-                'created_by' => $request->user()?->getKey(),
-            ]);
+        try {
+            $run = DB::transaction(function () use ($business, $period, $employees, $calculator, $request): PayrollRun {
+                // Serialise run creation per business so two concurrent
+                // creates for one period cannot both pass the check.
+                Business::query()
+                    ->whereKey($business->getKey())->lockForUpdate()->firstOrFail();
 
-            foreach ($employees as $employee) {
-                $values = $calculator->compute($employee, $period);
+                if (PayrollRun::query()->where('business_id', $business->getKey())->where('period', $period)->exists()) {
+                    throw ValidationException::withMessages(['period' => trans('hr.payroll_exists')]);
+                }
 
-                Payslip::query()->create(array_merge($values, [
+                $run = PayrollRun::query()->create([
                     'business_id' => $business->getKey(),
-                    'payroll_run_id' => $run->getKey(),
-                    'employee_id' => $employee->getKey(),
-                ]));
-            }
+                    'period' => $period,
+                    'status' => PayrollRun::STATUS_DRAFT,
+                    'created_by' => $request->user()?->getKey(),
+                ]);
 
-            $this->recalculateTotals($run);
+                foreach ($employees as $employee) {
+                    $values = $calculator->compute($employee, $period);
 
-            return $run;
-        });
+                    Payslip::query()->create(array_merge($values, [
+                        'business_id' => $business->getKey(),
+                        'payroll_run_id' => $run->getKey(),
+                        'employee_id' => $employee->getKey(),
+                    ]));
+                }
+
+                $this->recalculateTotals($run);
+
+                return $run;
+            });
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
 
         return redirect()
             ->route('businesses.hr.payroll.show', [$business->getKey(), $run->getKey()])
@@ -133,7 +164,7 @@ final class PayrollController extends Controller
     public function show(int $business, int $run, Request $request, PayrollCalculator $calculator): Response
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.view', 'hr.payroll']);
 
         $record = PayrollRun::query()
             ->where('business_id', $business->getKey())
@@ -171,7 +202,7 @@ final class PayrollController extends Controller
                 'allowance_days' => (string) $slip->allowance_days,
                 'day_rate' => (string) $slip->day_rate,
                 'allowance_adjustment' => (string) $slip->allowance_adjustment,
-                'days_in_month' => CarbonImmutable::createFromFormat('Y-m', $record->period)->daysInMonth,
+                'days_in_month' => $calculator->periodBounds($record->period)[0]->daysInMonth,
                 'gross' => (string) $slip->gross,
                 'insurance_employee' => (string) $slip->insurance_employee,
                 'tax' => (string) $slip->tax,
@@ -227,18 +258,7 @@ final class PayrollController extends Controller
         PayrollCalculator $calculator,
     ): RedirectResponse {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
-
-        $record = PayrollRun::query()
-            ->where('business_id', $business->getKey())
-            ->findOrFail($run);
-
-        abort_if($record->isClosed(), 403, trans('hr.payroll_locked'));
-
-        $slip = Payslip::query()
-            ->where('business_id', $business->getKey())
-            ->where('payroll_run_id', $record->getKey())
-            ->findOrFail($payslip);
+        $this->authorizeHr($request, $business, ['hr.payroll']);
 
         $data = $request->validate([
             'absence_days' => ['nullable', 'numeric', 'min:0', 'max:31'],
@@ -247,17 +267,36 @@ final class PayrollController extends Controller
             'tax' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $employee = $slip->employee;
+        DB::transaction(function () use ($business, $run, $payslip, $data, $calculator): void {
+            // Lock the run so an edit cannot race a close.
+            $record = PayrollRun::query()
+                ->where('business_id', $business->getKey())
+                ->lockForUpdate()
+                ->findOrFail($run);
 
-        $values = $calculator->compute($employee, $record->period, [
-            'absence_days' => (float) ($data['absence_days'] ?? 0),
-            'absence_deduction' => (float) ($data['absence_deduction'] ?? 0),
-            'insurance' => (float) ($data['insurance'] ?? 0),
-            'tax' => (float) ($data['tax'] ?? 0),
-        ]);
+            abort_if($record->isClosed(), 403, trans('hr.payroll_locked'));
 
-        $slip->update($values);
-        $this->recalculateTotals($record);
+            $slip = Payslip::query()
+                ->where('business_id', $business->getKey())
+                ->where('payroll_run_id', $record->getKey())
+                ->findOrFail($payslip);
+
+            $values = $calculator->compute($slip->employee, $record->period, [
+                'absence_days' => (string) ($data['absence_days'] ?? 0),
+                'absence_deduction' => (string) ($data['absence_deduction'] ?? 0),
+                'insurance' => (string) ($data['insurance'] ?? 0),
+                'tax' => (string) ($data['tax'] ?? 0),
+            ]);
+
+            if (BigDecimal::of($values['gross'])->isNegative()) {
+                throw ValidationException::withMessages([
+                    'absence_deduction' => trans('hr.payslip_negative_gross'),
+                ]);
+            }
+
+            $slip->update($values);
+            $this->recalculateTotals($record);
+        });
 
         return back()->with('success', trans('hr.payslip_updated'));
     }
@@ -265,7 +304,7 @@ final class PayrollController extends Controller
     public function refresh(int $business, int $run, Request $request): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.payroll']);
 
         $record = PayrollRun::query()
             ->where('business_id', $business->getKey())
@@ -288,22 +327,44 @@ final class PayrollController extends Controller
     public function close(int $business, int $run, Request $request): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.payroll']);
 
-        $record = PayrollRun::query()
+        $calculator = app(PayrollCalculator::class);
+        $period = PayrollRun::query()
             ->where('business_id', $business->getKey())
-            ->findOrFail($run);
+            ->whereKey($run)
+            ->value('period');
+        abort_if($period === null, 404);
+        $label = $calculator->periodLabel((string) $period, app()->getLocale());
 
-        if ($record->isClosed()) {
-            return back()->with('success', trans('hr.payroll_already_closed'));
-        }
+        // The closed check happens after lockForUpdate inside the
+        // transaction: two concurrent closes serialise on the run
+        // row and the second one sees the closed status instead of
+        // writing every money line twice.
+        $alreadyClosed = DB::transaction(function () use ($business, $run, $request, $calculator, $label): bool {
+            $record = PayrollRun::query()
+                ->where('business_id', $business->getKey())
+                ->lockForUpdate()
+                ->findOrFail($run);
 
-        $label = app(PayrollCalculator::class)->periodLabel($record->period, app()->getLocale());
+            if ($record->isClosed()) {
+                return true;
+            }
 
-        DB::transaction(function () use ($record, $business, $request, $label): void {
-            $date = CarbonImmutable::createFromFormat('Y-m', $record->period)->endOfMonth()->toDateString();
+            $slips = $record->payslips()->with('employee')->get();
 
-            foreach ($record->payslips()->with('employee')->get() as $slip) {
+            foreach ($slips as $slip) {
+                if (BigDecimal::of((string) $slip->net)->isNegative()) {
+                    throw ValidationException::withMessages([
+                        'run' => trans('hr.payroll_negative_net'),
+                    ]);
+                }
+            }
+
+            [, $to] = $calculator->periodBounds($record->period);
+            $date = $to->toDateString();
+
+            foreach ($slips as $slip) {
                 $common = [
                     'business_id' => $business->getKey(),
                     'employee_id' => $slip->employee_id,
@@ -313,58 +374,162 @@ final class PayrollController extends Controller
                     'payroll_run_id' => $record->getKey(),
                 ];
 
+                $allowance = BigDecimal::of((string) $slip->allowance_adjustment);
+
                 $lines = [
-                    [EmployeeTransaction::TYPE_PAYMENT, (float) $slip->net, trans('hr.payroll_payment_note', ['period' => $label])],
-                    [EmployeeTransaction::TYPE_INSURANCE, (float) $slip->insurance_employee, trans('hr.payroll_insurance_note', ['period' => $label])],
-                    [EmployeeTransaction::TYPE_TAX, (float) $slip->tax, trans('hr.payroll_tax_note', ['period' => $label])],
+                    [EmployeeTransaction::TYPE_PAYMENT, (string) $slip->net, trans('hr.payroll_payment_note', ['period' => $label])],
+                    [EmployeeTransaction::TYPE_INSURANCE, (string) $slip->insurance_employee, trans('hr.payroll_insurance_note', ['period' => $label])],
+                    [EmployeeTransaction::TYPE_TAX, (string) $slip->tax, trans('hr.payroll_tax_note', ['period' => $label])],
+                    [EmployeeTransaction::TYPE_DEDUCTION, (string) $slip->absence_deduction, trans('hr.payroll_absence_note', ['period' => $label, 'days' => rtrim(rtrim((string) $slip->absence_days, '0'), '.')])],
+                    // The leave allowance is part of the net, so it
+                    // gets its own statement line; without it the
+                    // employee balance drifts by the allowance.
+                    $allowance->isPositive()
+                        ? [EmployeeTransaction::TYPE_BONUS, (string) $allowance, trans('hr.payroll_allowance_bonus_note', ['period' => $label])]
+                        : [EmployeeTransaction::TYPE_DEDUCTION, (string) $allowance->abs(), trans('hr.payroll_allowance_deduction_note', ['period' => $label])],
                 ];
 
-                if ((float) $slip->absence_deduction > 0) {
-                    $lines[] = [
-                        EmployeeTransaction::TYPE_DEDUCTION,
-                        (float) $slip->absence_deduction,
-                        trans('hr.payroll_absence_note', ['period' => $label, 'days' => rtrim(rtrim((string) $slip->absence_days, '0'), '.')]),
-                    ];
-                }
-
                 foreach ($lines as [$type, $amount, $note]) {
-                    if ($amount <= 0) {
+                    if (! BigDecimal::of($amount)->isPositive()) {
                         continue;
                     }
 
                     EmployeeTransaction::query()->create(array_merge($common, [
                         'type' => $type,
-                        'amount' => $amount,
+                        'amount' => (string) BigDecimal::of($amount)->toScale(4, RoundingMode::HalfUp),
                         'notes' => $note,
                     ]));
                 }
             }
 
+            $journal = $this->postPayrollJournal($business, $record, $slips, $to, $request, $label);
+
             $record->update([
                 'status' => PayrollRun::STATUS_CLOSED,
                 'closed_at' => CarbonImmutable::now(),
+                'closed_by' => $request->user()?->getKey(),
+                'journal_entry_id' => $journal?->getKey(),
             ]);
+
+            return false;
         });
 
+        if ($alreadyClosed) {
+            return back()->with('success', trans('hr.payroll_already_closed'));
+        }
+
         return redirect()
-            ->route('businesses.hr.payroll.show', [$business->getKey(), $record->getKey()])
+            ->route('businesses.hr.payroll.show', [$business->getKey(), $run])
             ->with('success', trans('hr.payroll_closed'));
+    }
+
+    /**
+     * The accrual journal: Dr salaries expense / Cr salaries payable
+     * split into net pay, insurance (employee + employer shares) and
+     * tax. No cash moves — there is no payroll payment action yet.
+     * Refuses with an Arabic message when the chart/mappings are not
+     * ready instead of closing silently without books.
+     *
+     * @param  iterable<Payslip>  $slips
+     */
+    private function postPayrollJournal(Business $business, PayrollRun $record, iterable $slips, CarbonImmutable $at, Request $request, string $label): ?JournalEntry
+    {
+        $net = BigDecimal::zero();
+        $insurance = BigDecimal::zero();
+        $tax = BigDecimal::zero();
+
+        foreach ($slips as $slip) {
+            $net = $net->plus(BigDecimal::of((string) $slip->net));
+            $insurance = $insurance->plus(BigDecimal::of((string) $slip->insurance_employee))
+                ->plus(BigDecimal::of((string) $slip->insurance_employer));
+            $tax = $tax->plus(BigDecimal::of((string) $slip->tax));
+        }
+
+        $total = $net->plus($insurance)->plus($tax)->toScale(4, RoundingMode::HalfUp);
+
+        if (! $total->isPositive()) {
+            return null;
+        }
+
+        // Businesses seeded before these roles existed fall back to
+        // the chart's own salaries account / accrued expenses.
+        $expense = AccountMappingResolver::accountFor($business, 'salaries_expense')
+            ?? ChartOfAccount::query()
+                ->where('business_id', $business->getKey())
+                ->where('code', '5230')
+                ->where('is_active', true)
+                ->first()
+            ?? AccountMappingResolver::accountFor($business, 'expenses');
+        $payable = AccountMappingResolver::accountFor($business, 'salaries_payable')
+            ?? AccountMappingResolver::accountFor($business, 'expense_payables');
+
+        if ($expense === null || $payable === null) {
+            throw ValidationException::withMessages([
+                'run' => trans('hr.payroll_gl_not_ready'),
+            ]);
+        }
+
+        $lines = [[
+            'gl_account_id' => (int) $expense->getKey(),
+            'debit' => (string) $total,
+            'credit' => '0',
+            'description' => trans('hr.payroll_payment_note', ['period' => $label]),
+        ]];
+
+        foreach ([
+            [$net, trans('hr.payroll_payment_note', ['period' => $label])],
+            [$insurance, trans('hr.payroll_insurance_note', ['period' => $label])],
+            [$tax, trans('hr.payroll_tax_note', ['period' => $label])],
+        ] as [$amount, $description]) {
+            $amount = $amount->toScale(4, RoundingMode::HalfUp);
+            if ($amount->isPositive()) {
+                $lines[] = [
+                    'gl_account_id' => (int) $payable->getKey(),
+                    'debit' => '0',
+                    'credit' => (string) $amount,
+                    'description' => $description,
+                ];
+            }
+        }
+
+        return app(PostingService::class)->post(
+            $business,
+            'payroll_run',
+            (int) $record->getKey(),
+            'PAY-'.$record->period,
+            (string) ($business->base_currency ?: 'EGP'),
+            '1',
+            $at,
+            $lines,
+            null,
+            $request->user() ?? throw new \RuntimeException('Payroll close requires an authenticated user.'),
+            trans('hr.payroll_payment_note', ['period' => $label]),
+        );
     }
 
     public function destroy(int $business, int $run, Request $request): RedirectResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.payroll']);
 
-        $record = PayrollRun::query()
-            ->where('business_id', $business->getKey())
-            ->findOrFail($run);
+        DB::transaction(function () use ($business, $run): void {
+            $record = PayrollRun::query()
+                ->where('business_id', $business->getKey())
+                ->lockForUpdate()
+                ->findOrFail($run);
 
-        if ($record->isClosed()) {
-            return back()->withErrors(['run' => trans('hr.payroll_locked')]);
-        }
+            if ($record->isClosed()) {
+                throw ValidationException::withMessages([
+                    'run' => trans('hr.payroll_locked'),
+                ]);
+            }
 
-        $record->delete();
+            // Draft payslips are calculations, deleted explicitly;
+            // the restrict foreign keys stop anything else (a closed
+            // run's money lines) from being orphaned.
+            $record->payslips()->delete();
+            $record->delete();
+        });
 
         return redirect()
             ->route('businesses.hr.payroll.index', [$business->getKey()])
@@ -374,7 +539,7 @@ final class PayrollController extends Controller
     public function pdf(int $business, int $run, Request $request, DocumentPdfService $pdf): BinaryFileResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.view', 'hr.payroll']);
 
         $record = PayrollRun::query()
             ->where('business_id', $business->getKey())
@@ -397,7 +562,7 @@ final class PayrollController extends Controller
     public function payslipPdf(int $business, int $payslip, Request $request, DocumentPdfService $pdf): BinaryFileResponse
     {
         $business = $this->accessibleBusiness($business);
-        $this->authorizeManage($request, $business);
+        $this->authorizeHr($request, $business, ['hr.view', 'hr.payroll']);
 
         $slip = Payslip::query()
             ->where('business_id', $business->getKey())
@@ -415,32 +580,36 @@ final class PayrollController extends Controller
         $file = $pdf->render($html);
 
         return response()
-            ->download($file, 'payslip-'.($slip->employee?->code ?? 'employee').'-'.$slip->period.'.pdf')
+            ->download($file, 'payslip-'.$slip->employee->code.'-'.$slip->period.'.pdf')
             ->deleteFileAfterSend(true);
     }
 
     private function recalculateTotals(PayrollRun $run): void
     {
-        $slips = $run->payslips()->get();
+        $sum = fn (string $column): string => (string) BigDecimal::of(
+            (string) $run->payslips()->sum($column)
+        )->toScale(4, RoundingMode::HalfUp);
 
         $run->update([
-            'employees_count' => $slips->count(),
-            'gross_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->gross), 2),
-            'insurance_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->insurance_employee), 2),
-            'employer_insurance_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->insurance_employer), 2),
-            'tax_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->tax), 2),
-            'net_total' => round((float) $slips->sum(fn (Payslip $slip): float => (float) $slip->net), 2),
+            'employees_count' => $run->payslips()->count(),
+            'gross_total' => $sum('gross'),
+            'insurance_total' => $sum('insurance_employee'),
+            'employer_insurance_total' => $sum('insurance_employer'),
+            'tax_total' => $sum('tax'),
+            'net_total' => $sum('net'),
         ]);
     }
 
-    private function authorizeManage(Request $request, $business): void
+    /** @param list<string> $permissions any one of them grants access */
+    private function authorizeHr(Request $request, Business $business, array $permissions): void
     {
         /** @var User|null $user */
         $user = $request->user();
 
-        abort_unless(
-            $user !== null && app(PermissionService::class)->userCan($user, $business, 'parties.manage'),
-            403,
+        $allowed = $user !== null && collect($permissions)->contains(
+            fn (string $permission): bool => app(PermissionService::class)->userCan($user, $business, $permission),
         );
+
+        abort_unless($allowed, 403);
     }
 }

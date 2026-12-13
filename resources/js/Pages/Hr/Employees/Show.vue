@@ -108,7 +108,9 @@ function submit(): void {
 const deleting = ref<number | null>(null);
 
 function remove(movement: Movement): void {
-    if (!window.confirm(`${trans(useTypeLabel(movement.type))} · ${money(movement.amount, null)}`)) {
+    if (
+        !window.confirm(`${trans(useTypeLabel(movement.type))} · ${money(movement.amount, null)}`)
+    ) {
         return;
     }
     deleting.value = movement.id;
@@ -254,7 +256,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
 
                 <section class="border-line bg-surface rounded-xl border px-4 py-4">
                     <h2 class="card-title">{{ $t("hr.add_movement") }}</h2>
-                    <form class="mt-3 flex flex-col gap-3" @submit.prevent="submit">
+                    <form class="mt-3 flex flex-col gap-3" novalidate @submit.prevent="submit">
                         <label class="text-ink-soft text-sm font-medium">
                             {{ $t("hr.movement_type") }}
                             <select v-model="form.type" :class="inputClass">
@@ -345,26 +347,48 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-surface-alt text-start">
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.period") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.gross") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.insurance_employee") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.tax") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.net") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                ></th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="slip in payslips" :key="slip.id" class="border-line border-t">
+                            <tr
+                                v-for="slip in payslips"
+                                :key="slip.id"
+                                class="border-line border-t"
+                            >
                                 <td class="px-3 py-2 font-medium">{{ monthLabel(slip.period) }}</td>
                                 <td class="px-3 py-2">{{ money(slip.gross, "EGP", locale) }}</td>
                                 <td class="px-3 py-2">
@@ -400,13 +424,17 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     </div>
                     <div>
                         <dt class="text-ink-muted">{{ $t("hr.balance") }}</dt>
-                        <dd class="font-semibold">{{ money(settlement.balance, "EGP", locale) }}</dd>
+                        <dd class="font-semibold">
+                            {{ money(settlement.balance, "EGP", locale) }}
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-ink-muted">
                             {{ $t("hr.leave_pay") }} ({{ settlement.leave_days }})
                         </dt>
-                        <dd class="font-semibold">{{ money(settlement.leave_pay, "EGP", locale) }}</dd>
+                        <dd class="font-semibold">
+                            {{ money(settlement.leave_pay, "EGP", locale) }}
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-ink-muted">{{ $t("hr.gratuity") }}</dt>
@@ -433,19 +461,34 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-surface-alt text-start">
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.period") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.salary") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.type_bonus") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.taken") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.remaining") }}
                                 </th>
                             </tr>
@@ -487,19 +530,34 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-surface-alt text-start">
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.date") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.type") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.amount") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium">
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                >
                                     {{ $t("hr.notes") }}
                                 </th>
-                                <th class="text-ink-muted px-3 py-2 text-start font-medium"></th>
+                                <th
+                                    scope="col"
+                                    class="text-ink-muted px-3 py-2 text-start font-medium"
+                                ></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -524,10 +582,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                                 </td>
                                 <td class="text-ink-soft px-3 py-2">{{ movement.notes ?? "—" }}</td>
                                 <td class="px-3 py-2">
-                                    <span
-                                        v-if="movement.locked"
-                                        class="text-ink-muted text-xs"
-                                    >
+                                    <span v-if="movement.locked" class="text-ink-muted text-xs">
                                         {{ $t("hr.from_payroll") }}
                                     </span>
                                     <button

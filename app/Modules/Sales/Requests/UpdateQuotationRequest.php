@@ -45,14 +45,14 @@ final class UpdateQuotationRequest extends FormRequest
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
+            'lines.*.unit_quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'lines.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'lines.*.discount_type' => ['nullable', 'string', Rule::in(['percent', 'amount'])],
             'lines.*.discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.adjustment_direction' => ['nullable', 'string', Rule::in(['discount', 'addition'])],
             // An explicit negotiated unit price; the pricing
             // engine enforces `sales.edit_price` for it.
-            'lines.*.unit_price_override' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.unit_price_override' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'lines.*.is_tax_inclusive' => ['nullable', 'boolean'],
         ];
     }

@@ -39,7 +39,7 @@ function seedChart(int $businessId): void
     post("/businesses/{$businessId}/accounting/chart/seed")->assertRedirect();
 }
 
-it('seeds all 46 default mappings to the right template accounts', function () {
+it('seeds all 48 default mappings to the right template accounts', function () {
     [$business, $owner] = mappingsBusiness();
     actingAs($owner);
 
@@ -47,7 +47,7 @@ it('seeds all 46 default mappings to the right template accounts', function () {
 
     $mappings = AccountMapping::query()->where('business_id', $business->getKey())->get();
 
-    expect($mappings)->toHaveCount(46)
+    expect($mappings)->toHaveCount(48)
         ->and($mappings->where('system_role', 'sales')->first()->gl_account_id)
         ->toBe(ChartOfAccount::query()->where('business_id', $business->getKey())->where('code', '4100')->value('id'))
         ->and($mappings->where('system_role', 'vat_input')->first()->gl_account_id)
@@ -76,11 +76,11 @@ it('seeds the mappings twice without duplicates', function () {
 
     seedChart($business->getKey());
 
-    expect(AccountMapping::query()->where('business_id', $business->getKey())->count())->toBe(46);
+    expect(AccountMapping::query()->where('business_id', $business->getKey())->count())->toBe(48);
 
     post(mappingsUrl($business->getKey()).'/seed')->assertRedirect();
 
-    expect(AccountMapping::query()->where('business_id', $business->getKey())->count())->toBe(46)
+    expect(AccountMapping::query()->where('business_id', $business->getKey())->count())->toBe(48)
         ->and(AuditLog::query()->where('business_id', $business->getKey())->where('action', 'accounting.mappings_seeded')->count())->toBe(1);
 });
 
@@ -201,12 +201,12 @@ it('resolves a mapped account and returns null when unmapped', function () {
     app(SeedDefaultChartOfAccountsAction::class)($business, $owner);
     $created = app(SeedDefaultAccountMappingsAction::class)($business, $owner);
 
-    expect($created)->toHaveCount(46)
+    expect($created)->toHaveCount(48)
         ->and(AccountMappingResolver::accountFor($business, 'sales')?->code)->toBe('4100')
         ->and(AccountMappingResolver::accountFor($business, 'custody')?->code)->toBe('1421');
 });
 
-it('lists all 46 roles on the page', function () {
+it('lists all 48 roles on the page', function () {
     [$business, $owner] = mappingsBusiness();
     actingAs($owner);
 
@@ -215,16 +215,16 @@ it('lists all 46 roles on the page', function () {
     get(mappingsUrl($business->getKey()))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('roles', 46)
+            ->has('roles', 48)
             ->where('roles.0.key', 'cash')
-            ->has('accounts', 66));
+            ->has('accounts', 67));
 });
 
 it('has exactly the registry roles and no duplicates', function () {
     $keys = SystemAccountRole::keys();
 
-    expect($keys)->toHaveCount(46)
-        ->and(array_unique($keys))->toHaveCount(46)
+    expect($keys)->toHaveCount(48)
+        ->and(array_unique($keys))->toHaveCount(48)
         ->and(SystemAccountRole::find('sales')['default_code'])->toBe('4100')
         ->and(SystemAccountRole::find('nope'))->toBeNull();
 });

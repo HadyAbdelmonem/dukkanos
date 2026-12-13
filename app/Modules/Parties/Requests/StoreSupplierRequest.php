@@ -26,7 +26,7 @@ final class StoreSupplierRequest extends FormRequest
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'status' => ['nullable', 'string', 'in:'.Supplier::STATUS_ACTIVE.','.Supplier::STATUS_BLOCKED],
             'notes' => ['nullable', 'string'],
-            'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:64'],
             'contacts' => ['nullable', 'array'],

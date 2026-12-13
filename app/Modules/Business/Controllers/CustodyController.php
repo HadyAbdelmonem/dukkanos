@@ -62,7 +62,7 @@ final class CustodyController extends Controller
         $this->authorizeView($businessModel);
 
         $today = CarbonImmutable::now($businessModel->timezone)->toDateString();
-        $alertDays = (int) ($businessModel->settings->old_custody_alert_days ?? 30);
+        $alertDays = (int) ($businessModel->settings()->value('old_custody_alert_days') ?? 30);
         $alertDate = CarbonImmutable::parse($today)->subDays($alertDays)->toDateString();
 
         $rows = [];
@@ -409,7 +409,8 @@ final class CustodyController extends Controller
         return User::query()
             ->whereIn('id', function ($query) use ($business) {
                 $query->select('user_id')->from('business_members')
-                    ->where('business_id', $business->getKey());
+                    ->where('business_id', $business->getKey())
+                    ->where('status', BusinessMember::STATUS_ACTIVE);
             })
             ->select(['id', 'name'])
             ->orderBy('name')

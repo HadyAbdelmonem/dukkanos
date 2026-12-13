@@ -87,6 +87,13 @@
     --color-money-in: var(--in);
     --color-money-out: var(--out);
     --color-money-warn: var(--warn);
+    /* Solid fills that carry white text. The plain --in/--out/--warn
+       tokens are *text* colours: in dark mode they are deliberately
+       pale, so white on them was ~2:1. Anything filled uses these. */
+    --color-money-in-solid: var(--in-solid);
+    --color-money-out-solid: var(--out-solid);
+    --color-money-warn-solid: var(--warn-solid);
+    --color-brand-strong: var(--brand-strong);
 }
 
 :root {
@@ -100,8 +107,8 @@
 
     --ink: #0d1b2b;
     --ink-soft: #37485d;
-    --ink-muted: #64768b;
-    --ink-faint: #93a2b4;
+    --ink-muted: #55687d;
+    --ink-faint: #5f7186;
 
     --line: #e3e9f1;
     --line-strong: #cbd6e3;
@@ -112,6 +119,7 @@
     --brand: #0d6f9e;
     --brand-ink: #0b5c84;
     --brand-strong: #0b5c84;
+    --brand-strong-hover: #094e70;
     --brand-soft: #e9f3fa;
     --brand-line: #bcdcee;
 
@@ -122,6 +130,7 @@
 
     --out: #b3261e;
     --out-solid: #b3261e;
+    --out-solid-hover: #8f1d17;
     --out-bg: #fdecea;
     --out-line: #f3c3bf;
 
@@ -162,7 +171,7 @@
     --ink: #e8eef6;
     --ink-soft: #b5c3d2;
     --ink-muted: #8b9aab;
-    --ink-faint: #6d7c8d;
+    --ink-faint: #7d8fa3;
 
     --line: #21303f;
     --line-strong: #33465a;
@@ -173,6 +182,7 @@
     --brand: #63bce6;
     --brand-ink: #7cc9ee;
     --brand-strong: #1b6a94;
+    --brand-strong-hover: #1f739e;
     --brand-soft: #12293a;
     --brand-line: #1f4356;
 
@@ -183,6 +193,7 @@
 
     --out: #ff938b;
     --out-solid: #a32b23;
+    --out-solid-hover: #8f241d;
     --out-bg: #2a1414;
     --out-line: #4a2422;
 
@@ -298,9 +309,68 @@
     /* Printing (invoices, quotations, labels) always on white paper,
        whatever the screen theme is. */
     @media print {
+        /* Paper is always light: reset every token to its light value
+           so a dark-mode screen does not print near-white text on
+           white paper (the bridge classes resolve through these). */
+        :root,
+        .dark {
+            color-scheme: light;
+            --canvas: #ffffff;
+            --surface: #ffffff;
+            --surface-alt: #f7f9fc;
+            --surface-sunken: #edf1f7;
+            --field: #ffffff;
+            --ink: #0d1b2b;
+            --ink-soft: #37485d;
+            --ink-muted: #55687d;
+            --ink-faint: #5f7186;
+            --line: #e3e9f1;
+            --line-strong: #cbd6e3;
+            --solid: #10304d;
+            --solid-hover: #0b2439;
+            --brand: #0d6f9e;
+            --brand-ink: #0b5c84;
+            --brand-strong: #0b5c84;
+            --brand-strong-hover: #094e70;
+            --brand-soft: #e9f3fa;
+            --brand-line: #bcdcee;
+            --in: #0b7350;
+            --in-solid: #0b7350;
+            --in-bg: #e8f6f0;
+            --in-line: #b6e2d0;
+            --out: #b3261e;
+            --out-solid: #b3261e;
+            --out-solid-hover: #8f1d17;
+            --out-bg: #fdecea;
+            --out-line: #f3c3bf;
+            --warn: #96570a;
+            --warn-solid: #b45309;
+            --warn-bg: #fdf4e4;
+            --warn-line: #efd9ab;
+            --info: #0d6f9e;
+            --info-bg: #e9f3fa;
+            --info-line: #bcdcee;
+            --overlay: rgb(9 18 30 / 0.45);
+            --veil: rgb(15 27 45 / 0.05);
+            --glass: #ffffff;
+            --row-hover: #ffffff;
+            --shadow-card: none;
+            --shadow-panel: none;
+        }
+
         body {
             background: #fff !important;
+            background-image: none !important;
             color: #000 !important;
+        }
+
+        tr,
+        .totals {
+            break-inside: avoid;
+        }
+
+        thead {
+            display: table-header-group;
         }
 
         .app-sidebar,
@@ -436,6 +506,7 @@
         gap: 0.5rem;
         border-radius: 0.5rem;
         padding: 0.35rem 0.6rem;
+        min-height: 2.25rem;
         font-size: 0.8125rem;
         line-height: 1.5;
         color: var(--sidebar-ink);
@@ -465,6 +536,7 @@
         gap: 0.5rem;
         border-radius: 0.5rem;
         padding: 0.35rem 0.6rem;
+        min-height: 2.25rem;
         font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.01em;
@@ -488,8 +560,8 @@
         align-items: center;
         justify-content: center;
         gap: 0.4rem;
-        height: 2.25rem;
-        min-width: 2.25rem;
+        height: 2.75rem;
+        min-width: 2.75rem;
         border-radius: 0.625rem;
         border: 1px solid var(--line-strong);
         background-color: var(--surface);
@@ -547,14 +619,28 @@
    Unlayered on purpose: the selects carry the `px-3` utility, and
    un-layered rules beat layered utilities, so the right padding that
    keeps the text clear of the chevron actually applies. */
-select:not([multiple]) {
+:where(select:not([multiple])) {
     appearance: none;
     -webkit-appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.75rem center;
+    background-position: right 0.5rem center;
     background-size: 1rem 1rem;
-    padding-right: 2.5rem;
+    /* Logical end padding: the chevron sits at the physical right in
+       both directions, which is the inline end in LTR and the inline
+       start in RTL — padding-inline-end alone would put the room on
+       the wrong side in Arabic, so keep physical right but let a
+       page's own smaller padding win via :where() specificity. */
+    padding-right: 1.75rem;
+}
+
+@media (forced-colors: active) {
+    select:not([multiple]) {
+        appearance: auto;
+        -webkit-appearance: auto;
+        background-image: none;
+        padding-right: 0.75rem;
+    }
 }
 
 .dark select:not([multiple]) {
@@ -726,6 +812,67 @@ select:not([multiple]) {
     border-color: var(--brand);
 }
 
+/* Bridge additions from the Dec 2026 colour audit: every colour class
+   actually used in resources/js that the allow-list above missed.
+   (bg-white/10, hover:bg-white/10, border-white/10 and text-white are
+   deliberately NOT bridged: they only appear on the navy sidebar,
+   which is dark in both themes.) */
+.text-brand-700 {
+    color: var(--brand-ink);
+}
+.border-brand-200 {
+    border-color: var(--brand-line);
+}
+.border-brand {
+    border-color: var(--brand-strong);
+}
+.bg-brand {
+    background-color: var(--brand-strong);
+}
+.bg-brand\/10 {
+    background-color: color-mix(in srgb, var(--brand) 10%, transparent);
+}
+.bg-red-600 {
+    background-color: var(--out-solid);
+}
+.bg-sky-50 {
+    background-color: var(--info-bg);
+}
+.text-sky-900 {
+    color: var(--info);
+}
+.text-slate-300 {
+    color: var(--ink-faint);
+}
+.bg-slate-50\/60 {
+    background-color: color-mix(in srgb, var(--surface-alt) 60%, transparent);
+}
+.border-cyan-600 {
+    border-color: var(--brand);
+}
+.focus\:border-brand-700:focus {
+    border-color: var(--brand);
+}
+.focus\:ring-brand-700:focus {
+    --tw-ring-color: var(--brand);
+}
+.ring-brand-700 {
+    --tw-ring-color: var(--brand);
+}
+.hover\:bg-brand:hover,
+.hover\:bg-brand-ink:hover {
+    background-color: var(--brand-strong-hover);
+}
+.hover\:bg-red-700:hover {
+    background-color: var(--out-solid-hover);
+}
+.dark .dark\:bg-amber-900\/40 {
+    background-color: var(--warn-bg);
+}
+.dark .dark\:text-amber-200 {
+    color: var(--warn);
+}
+
 /* Interaction states — the same tokens, one variant deeper. */
 .hover\:bg-slate-50:hover,
 .hover\:bg-slate-50\/60:hover {
@@ -806,12 +953,53 @@ select:not([multiple]) {
         width: 100%;
     }
 
+    /* Visually hidden, not display:none — screen readers keep the
+       column headings the cards only show as generated content. */
     table[data-mobile-cards] > thead {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 
     table[data-mobile-cards] > tbody {
         display: block;
+    }
+
+    /* Paginated reports hide off-page rows with Tailwind's `hidden`;
+       the card rule must never resurrect them. */
+    table[data-mobile-cards] > tbody > tr.hidden,
+    table[data-mobile-cards] > tbody > tr[hidden] {
+        display: none;
+    }
+
+    table[data-mobile-cards] > tfoot {
+        display: block;
+    }
+
+    table[data-mobile-cards] > tfoot > tr {
+        display: block;
+        margin-bottom: 0.55rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background-color: var(--surface-alt);
+        overflow: hidden;
+        font-weight: 600;
+    }
+
+    table[data-mobile-cards] > tfoot > tr > td,
+    table[data-mobile-cards] > tfoot > tr > th {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.4rem 0.7rem;
+        border-bottom: 1px solid var(--line);
+        white-space: normal;
+        text-align: start;
+        font-size: 0.8125rem;
     }
 
     table[data-mobile-cards] > tbody > tr {
@@ -854,6 +1042,23 @@ select:not([multiple]) {
         display: none;
     }
 
+    /* Editable cells (POS cart, payroll): the control gets the room,
+       the label shrinks — an input squeezed into 55% is unusable. */
+    table[data-mobile-cards] > tbody > tr > td:has(> input, > select, > textarea) {
+        align-items: center;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td:has(> input, > select, > textarea)::before {
+        flex-basis: 32%;
+    }
+
+    table[data-mobile-cards] > tbody > tr > td > :where(input, select, textarea) {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: 100%;
+        min-height: 2.75rem;
+    }
+
     /* Totals rows and other full-width cells keep their own layout. */
     table[data-mobile-cards] > tbody > tr > td[colspan] {
         display: block;
@@ -878,5 +1083,25 @@ select:not([multiple]) {
     /* Fixed minimum widths (pickers, POS search) collapse to fit. */
     :where(.min-w-56, .min-w-48, .min-w-40) {
         min-width: 0;
+    }
+}
+
+/* Reduced motion: no smooth scroll, no transitions/animations for
+   users who ask the OS for stillness. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+@media (pointer: coarse) {
+    .app-sidebar-link,
+    .app-sidebar-group {
+        min-height: 2.75rem;
     }
 }

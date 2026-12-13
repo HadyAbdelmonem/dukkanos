@@ -102,7 +102,7 @@ it('shows the enroll page and stores the secret encrypted, unconfirmed', functio
             ->component('TwoFactor/Enroll')
             ->has('qrUrl')
             ->has('secret')
-            ->where('qrUrl', fn (string $url) => str_starts_with($url, 'otpauth://totp/DukkanOS:')),
+            ->where('qrUrl', fn (string $url) => str_starts_with($url, 'otpauth://totp/Dukkan:')),
     );
 
     $fresh = $user->fresh();

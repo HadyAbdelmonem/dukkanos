@@ -114,22 +114,25 @@ function balanceTone(balance: number): string {
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-surface-alt text-start">
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.name") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.job_title") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.salary") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.taken") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium">
+                            <th scope="col" class="text-ink-muted px-4 py-2 text-start font-medium">
                                 {{ $t("hr.balance") }}
                             </th>
-                            <th class="text-ink-muted px-4 py-2 text-start font-medium"></th>
+                            <th
+                                scope="col"
+                                class="text-ink-muted px-4 py-2 text-start font-medium"
+                            ></th>
                         </tr>
                     </thead>
                     <tbody>

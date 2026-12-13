@@ -49,7 +49,7 @@ function submit(): void {
                 <p class="mt-1 text-xs text-slate-500">{{ $t("two_factor.secret_help") }}</p>
             </div>
 
-            <form class="mt-6 flex flex-col gap-4" @submit.prevent="submit">
+            <form class="mt-6 flex flex-col gap-4" novalidate @submit.prevent="submit">
                 <div>
                     <label for="code" class="block text-sm font-medium text-slate-700">
                         {{ $t("two_factor.code_label") }}

@@ -122,7 +122,7 @@ final class ReviewCashSessionAction extends Action
                 if ($variance->isNegative()) {
                     // A shortage: the counted closing is below the
                     // expected — the cash leaves the ledger.
-                    $movementName = $business->settings->shortage_policy === BusinessSettings::SHORTAGE_EMPLOYEE_RECEIVABLE
+                    $movementName = $business->settings?->shortage_policy === BusinessSettings::SHORTAGE_EMPLOYEE_RECEIVABLE
                         ? 'cash_session_shortage_employee'
                         : 'cash_session_shortage';
 
@@ -175,7 +175,7 @@ final class ReviewCashSessionAction extends Action
             AuditLogger::record('cash_session.close_approved', $session->fresh(), [
                 'session_number' => $session->session_number,
                 'variance' => (string) $variance->toScale(4),
-                'shortage_policy' => $business->settings->shortage_policy,
+                'shortage_policy' => $business->settings()->value('shortage_policy') ?? BusinessSettings::SHORTAGE_BUSINESS_LOSS,
                 'reason' => $reason,
             ], $actor, (int) $business->getKey());
 

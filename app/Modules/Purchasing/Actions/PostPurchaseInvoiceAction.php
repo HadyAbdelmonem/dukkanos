@@ -167,6 +167,13 @@ final class PostPurchaseInvoiceAction extends Action
                     CarbonImmutable::today(),
                 );
 
+                // خ7: zero/negative purchase totals never post.
+                if (! BigDecimal::of((string) $computed['total'])->isPositive()) {
+                    throw ValidationException::withMessages([
+                        'total' => trans('purchasing.total_not_positive'),
+                    ]);
+                }
+
                 $inventoryAccount = AccountMappingResolver::accountFor($business, 'inventory');
                 $vatAccount = AccountMappingResolver::accountFor($business, 'vat_input');
                 $payablesAccount = AccountMappingResolver::accountFor($business, 'payables');

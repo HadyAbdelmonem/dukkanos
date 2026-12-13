@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
+use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
+use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Business\Models\Business;
 use App\Modules\Hr\Models\AttendanceRecord;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\EmployeeTransaction;
 use App\Modules\Hr\Models\PayrollRun;
 use App\Modules\Hr\Models\Payslip;
+use App\Modules\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -25,10 +29,16 @@ afterEach(function (): void {
     CarbonImmutable::setTestNow();
 });
 
+/** @return array{0: Business, 1: User} */
 function prfBusiness(): array
 {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
+    // Closing a run posts its accrual journal, so the business needs
+    // the chart, mappings and periods a real business is seeded with.
+    app(SeedDefaultChartOfAccountsAction::class)($business, $owner);
+    app(SeedDefaultAccountMappingsAction::class)($business, $owner);
+    app(GenerateFiscalYearPeriodsAction::class)($business, 2026, $owner);
     actingAs($owner);
 
     return [$business, $owner];
@@ -69,9 +79,11 @@ it('adds a payslip for an employee who became eligible after the run was created
 
     post("/businesses/{$business->getKey()}/hr/payroll/{$run->getKey()}/refresh")->assertStatus(302);
 
+    // Mona was hired on Nov 5, so her basic prorates to 26/30 of
+    // 4000 = 3466.67; Ahmed's full month is 3000.
     expect($run->fresh()->payslips()->count())->toBe(2)
         ->and((int) $run->fresh()->employees_count)->toBe(2)
-        ->and((float) $run->fresh()->gross_total)->toBe(7000.0);
+        ->and((float) $run->fresh()->gross_total)->toBe(6466.67);
 });
 
 it('keeps the typed absence, deduction, insurance and tax while refreshing live numbers', function (): void {

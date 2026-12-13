@@ -17,16 +17,22 @@ function bcp47(locale: string): string {
     return locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
 }
 
+// One date shape everywhere (owner's call): dd/mm/yyyy with Western
+// digits in both languages, day first. The locale still drives the
+// clock's AM/PM wording in formatDateTime.
 export function formatDateTime(
     value: string | Date,
     locale: string,
     timeZone: string = BUSINESS_TIMEZONE,
 ): string {
-    return new Intl.DateTimeFormat(bcp47(locale), {
-        dateStyle: "medium",
-        timeStyle: "short",
+    const date = new Date(value);
+    const time = new Intl.DateTimeFormat(bcp47(locale), {
+        hour: "numeric",
+        minute: "2-digit",
         timeZone,
-    }).format(new Date(value));
+    }).format(date);
+
+    return `${formatDate(date, locale, timeZone)}${locale === "ar" ? "،" : ","} ${time}`;
 }
 
 export function formatDate(
@@ -34,10 +40,16 @@ export function formatDate(
     locale: string,
     timeZone: string = BUSINESS_TIMEZONE,
 ): string {
-    return new Intl.DateTimeFormat(bcp47(locale), {
-        dateStyle: "medium",
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
         timeZone,
-    }).format(new Date(value));
+    }).formatToParts(new Date(value));
+    const part = (type: string): string => parts.find((item) => item.type === type)?.value ?? "";
+    void locale;
+
+    return `${part("day")}/${part("month")}/${part("year")}`;
 }
 
 // Calendar dates are not instants. Keep the day first with Western digits

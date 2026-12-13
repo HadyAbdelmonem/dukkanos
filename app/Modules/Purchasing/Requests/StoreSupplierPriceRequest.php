@@ -15,7 +15,7 @@ final class StoreSupplierPriceRequest extends FormRequest
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'price' => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'currency' => ['required', 'string', 'size:3'],
             'verified' => ['sometimes', 'boolean'],
             'valid_from' => ['nullable', 'date'],

@@ -29,7 +29,7 @@
         <p><small>{{ __('day_close.transfers_note') }}</small></p>
 
         @foreach ($lines as $line)
-            <h2>{{ $line->cashAccount?->name_ar ?? $line->cashAccount?->name_en ?? $line->cash_account_id }} ({{ $line->cashAccount?->currency }})</h2>
+            <h2>{{ (app()->getLocale() === 'en' && $line->cashAccount?->name_en ? $line->cashAccount->name_en : $line->cashAccount?->name_ar) ?? $line->cashAccount?->name_en ?? $line->cash_account_id }} ({{ $line->cashAccount?->currency }})</h2>
             <table>
                 <thead>
                     <tr>
@@ -42,7 +42,7 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td>{{ $line->cashAccount?->name_ar ?? $line->cash_account_id }}</td>
+                        <td>{{ (app()->getLocale() === 'en' && $line->cashAccount?->name_en ? $line->cashAccount->name_en : $line->cashAccount?->name_ar) ?? $line->cash_account_id }}</td>
                         <td>@money($line->opening_balance)</td>
                         <td>@money($line->expected_close)</td>
                         <td>@if ($line->actual_close !== null) @money($line->actual_close) @else {{ __('day_close.unmeasured') }} @endif</td>

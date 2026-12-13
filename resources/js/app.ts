@@ -5,11 +5,12 @@ import { i18nVue, loadLanguageAsync } from "laravel-vue-i18n";
 import "../css/app.css";
 import { initMobileTables } from "./utils/mobileTables";
 import { formatDate, formatDateTime } from "./utils/format";
+import { scrollBehavior } from "./utils/scroll";
 
 const appName = import.meta.env.VITE_APP_NAME ?? "Dukkan";
 
 // One date/time format for the whole app (owner's call, Dec 2026): every
-// screen shows a timestamp the Arabic way (12 ديسمبر 2026، 1:32 م) instead
+// screen shows a timestamp day-first (12/12/2026، 1:32 م) instead
 // of the raw ISO string the API carries. The active language comes from
 // <html lang="...">, which the server renders from the session locale.
 function activeLocale(): string {
@@ -45,9 +46,10 @@ initMobileTables();
 router.on("error", () => {
     void nextTick(() => {
         window.requestAnimationFrame(() => {
-            const target = Array.from(document.querySelectorAll("[data-form-errors]"))
-                .find((element) => element.getClientRects().length > 0);
-            target?.scrollIntoView({ behavior: "smooth", block: "center" });
+            const target = Array.from(document.querySelectorAll("[data-form-errors]")).find(
+                (element) => element.getClientRects().length > 0,
+            );
+            target?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
         });
     });
 });
@@ -57,9 +59,14 @@ router.on("error", () => {
 // that as vite:preloadError, so the page reloads once and picks up the new
 // manifest instead of sitting there broken.
 window.addEventListener("vite:preloadError", () => {
-    const key = "dukkan:chunk-reload";
-    if (window.sessionStorage.getItem(key) === null) {
-        window.sessionStorage.setItem(key, String(Date.now()));
+    // A short-lived cookie (not browser storage, per E1.9) stops a
+    // reload loop when the fresh page still cannot load its chunks,
+    // while letting a later deploy trigger one more reload.
+    const key = "dukkanos_chunk_reload";
+    const alreadyReloaded = document.cookie.split("; ").some((part) => part.startsWith(`${key}=`));
+    if (!alreadyReloaded) {
+        const secure = window.location.protocol === "https:" ? "; secure" : "";
+        document.cookie = `${key}=1; path=/; max-age=60; samesite=lax${secure}`;
         window.location.reload();
     }
 });
@@ -81,18 +88,22 @@ createInertiaApp({
             display(value, (date, locale) => formatDateTime(date, locale));
 
         const locale = activeLocale() === "en" ? "en" : "ar";
-        const langs = import.meta.glob<{ default: Record<string, string> }>("../../lang/php_*.json");
+        const langs = import.meta.glob<{ default: Record<string, string> }>(
+            "../../lang/php_*.json",
+        );
         const resolve = (lang: string): Promise<{ default: Record<string, string> }> =>
-            langs[`../../lang/${lang.startsWith("php_") ? lang : `php_${lang}`}.json`]?.() ?? Promise.resolve({ default: {} });
+            langs[`../../lang/${lang.startsWith("php_") ? lang : `php_${lang}`}.json`]?.() ??
+            Promise.resolve({ default: {} });
         const fallback = resolve("en");
         const requested = locale === "en" ? fallback : resolve(locale);
         const [english, primary] = await Promise.all([fallback, requested]);
         const messages = { ...english.default, ...primary.default };
         app.use(plugin).use(i18nVue, {
             lang: locale,
-            resolve: (lang: string) => lang === locale || lang === `php_${locale}`
-                ? Promise.resolve({ default: messages })
-                : resolve(lang),
+            resolve: (lang: string) =>
+                lang === locale || lang === `php_${locale}`
+                    ? Promise.resolve({ default: messages })
+                    : resolve(lang),
         });
         // The plugin loads asynchronously. Wait before mounting so slow
         // connections never paint raw translation keys on the login form.

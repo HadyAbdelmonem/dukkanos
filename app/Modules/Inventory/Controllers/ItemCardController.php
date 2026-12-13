@@ -8,6 +8,8 @@ use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Services\ItemCardService;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,15 +35,17 @@ final class ItemCardController
             ->findOrFail($product);
 
         $viewable = $this->viewableWarehouses($businessModel);
-        $selected = $this->selectedWarehouse($viewable, $request->query('warehouse_id') !== null ? (int) $request->query('warehouse_id') : null);
+        $selected = $this->selectedWarehouse($viewable, is_numeric($request->query('warehouse_id')) ? (int) $request->query('warehouse_id') : null);
+        [$from, $to, $movementType] = $this->filters($request);
 
         $card = app(ItemCardService::class)->card(
             $businessModel,
             (int) $productModel->getKey(),
             $selected !== null ? (int) $selected->getKey() : null,
-            $request->query('from'),
-            $request->query('to'),
-            $request->query('movement_type'),
+            $from,
+            $to,
+            $movementType,
+            $this->scopedWarehouseIds($viewable, $selected),
         );
 
         return Inertia::render('Business/Inventory/ItemCard', [
@@ -49,9 +53,9 @@ final class ItemCardController
             'product' => ['id' => $productModel->getKey(), 'name_ar' => $productModel->name_ar],
             'warehouses' => $viewable->map(fn ($warehouse) => ['id' => $warehouse->getKey(), 'name' => $warehouse->name])->all(),
             'warehouseId' => $selected !== null ? (int) $selected->getKey() : null,
-            'from' => $request->query('from'),
-            'to' => $request->query('to'),
-            'movementType' => $request->query('movement_type'),
+            'from' => $from,
+            'to' => $to,
+            'movementType' => $movementType,
             'movementTypes' => StockMovement::TYPES,
             'card' => $card,
         ]);
@@ -66,15 +70,17 @@ final class ItemCardController
             ->findOrFail($product);
 
         $viewable = $this->viewableWarehouses($businessModel);
-        $selected = $this->selectedWarehouse($viewable, $request->query('warehouse_id') !== null ? (int) $request->query('warehouse_id') : null);
+        $selected = $this->selectedWarehouse($viewable, is_numeric($request->query('warehouse_id')) ? (int) $request->query('warehouse_id') : null);
+        [$from, $to, $movementType] = $this->filters($request);
 
         $card = app(ItemCardService::class)->card(
             $businessModel,
             (int) $productModel->getKey(),
             $selected !== null ? (int) $selected->getKey() : null,
-            $request->query('from'),
-            $request->query('to'),
-            $request->query('movement_type'),
+            $from,
+            $to,
+            $movementType,
+            $this->scopedWarehouseIds($viewable, $selected),
         );
 
         $filename = 'item-card-'.$productModel->getKey().'.csv';
@@ -101,5 +107,37 @@ final class ItemCardController
 
             fclose($handle);
         }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Sanitized card filters: an unparseable or non-string
+     * (array) date, and an unknown movement type, are ignored
+     * (null = unfiltered) instead of 500ing or silently
+     * filtering every row out. Valid dates normalize to Y-m-d,
+     * the format the service string-compares against.
+     *
+     * @return array{0: string|null, 1: string|null, 2: string|null}
+     */
+    private function filters(Request $request): array
+    {
+        $date = function (mixed $value): ?string {
+            if (! is_string($value) || trim($value) === '') {
+                return null;
+            }
+
+            try {
+                return CarbonImmutable::parse($value)->toDateString();
+            } catch (InvalidFormatException) {
+                return null;
+            }
+        };
+
+        $movementType = $request->query('movement_type');
+
+        return [
+            $date($request->query('from')),
+            $date($request->query('to')),
+            is_string($movementType) && in_array($movementType, StockMovement::TYPES, true) ? $movementType : null,
+        ];
     }
 }

@@ -125,6 +125,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -172,6 +173,39 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Non-numeric ids are a 404, never a 500: every id-like route
+        // parameter (enumerated from route:list; the controllers type
+        // them int / model) only matches digits, so /businesses/abc
+        // fails routing instead of throwing a TypeError in the
+        // controller. Slug/string parameters stay unconstrained:
+        // locale, token, type, documentType, partyType, decision,
+        // batch, path, id (linked-records / devtools). Five names are
+        // overloaded — numeric in one place, a string in another —
+        // so they are constrained per-route instead of globally:
+        // period (VAT period string), report (report slug), role
+        // (account-mapping role), rule (alert rule key), session
+        // (auth session id).
+        foreach ([
+            'account', 'adjustment', 'advance', 'alert', 'alias',
+            'assessment', 'asset', 'attachment', 'attribute', 'auditLog',
+            'branch', 'brand', 'business', 'category', 'cheque', 'claim',
+            'close', 'count', 'custody', 'customer', 'deduction',
+            'delivery', 'document', 'documentId', 'duplicate', 'employee',
+            'entry', 'expense', 'export', 'handover', 'import',
+            'installment', 'invoice', 'leave', 'line', 'member', 'method',
+            'movement', 'order', 'party', 'payment', 'payslip', 'point',
+            'priceList', 'product', 'productPrice', 'productUnit',
+            'project', 'promise', 'purchaseReturn', 'quotation', 'rate',
+            'receipt', 'recipient', 'reconciliation', 'record',
+            'recurring', 'relationship', 'reminder', 'reservation',
+            'return', 'revaluation', 'rma', 'roll', 'row', 'salesReturn',
+            'size', 'statement', 'submission', 'supplier', 'supplierCode',
+            'supplierPrice', 'template', 'transaction', 'transfer', 'unit',
+            'user', 'variant', 'warehouse', 'warranty',
+        ] as $parameter) {
+            Route::pattern($parameter, '[0-9]+');
+        }
+
         // One money format in Blade print/receipt views (fix-v2
         // item 5): @money($amount, $currency) prints two decimals.
         Blade::directive('money', fn (string $expression): string => '<?php echo e('.MoneyFormatter::class."::format({$expression})); ?>");

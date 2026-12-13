@@ -34,6 +34,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/withholding-rules', [WithholdingRuleController::class, 'store'])
         ->name('businesses.withholding-rules.store');
     Route::patch('/businesses/{business}/withholding-rules/{rule}/deactivate', [WithholdingRuleController::class, 'deactivate'])
+        ->whereNumber('rule')
         ->name('businesses.withholding-rules.deactivate');
     Route::get('/businesses/{business}/withholding-deductions', [WithholdingDeductionController::class, 'index'])
         ->name('businesses.withholding-deductions.index');
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/stamp-duty-rules', [StampDutyRuleController::class, 'store'])
         ->name('businesses.stamp-duty-rules.store');
     Route::patch('/businesses/{business}/stamp-duty-rules/{rule}/deactivate', [StampDutyRuleController::class, 'deactivate'])
+        ->whereNumber('rule')
         ->name('businesses.stamp-duty-rules.deactivate');
     Route::get('/businesses/{business}/stamp-duty-assessments', [StampDutyAssessmentController::class, 'index'])
         ->name('businesses.stamp-duty-assessments.index');
@@ -95,4 +97,5 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
 // HMAC-SHA256 signature header (DukkanOS's own scheme, see
 // EinvoiceWebhookController) IS the authentication.
 Route::post('/einvoice/webhooks/{business}', [EinvoiceWebhookController::class, 'handle'])
+    ->middleware('throttle:60,1')
     ->name('einvoice.webhooks.handle');

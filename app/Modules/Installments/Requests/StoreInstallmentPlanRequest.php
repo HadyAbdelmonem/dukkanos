@@ -28,7 +28,7 @@ final class StoreInstallmentPlanRequest extends FormRequest
     {
         return [
             'sales_invoice_id' => ['required', 'integer', 'exists:sales_invoices,id'],
-            'down_payment_amount' => ['nullable', 'numeric', 'min:0'],
+            'down_payment_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
             'payment_method_id' => ['nullable', 'integer', 'exists:payment_methods,id'],
             'cash_account_id' => ['nullable', 'integer', 'exists:cash_accounts,id'],
             'installment_count' => ['required', 'integer', 'min:2', 'max:120'],

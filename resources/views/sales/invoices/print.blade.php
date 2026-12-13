@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{{ $invoice->document_number }} — {{ $business->name }}</title>
         <style>
-            body { font-family: sans-serif; margin: 2rem; color: #111; }
+            body { font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', Tahoma, Arial, sans-serif; margin: 2rem; color: #111; }
             h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
             table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
             th, td { border: 1px solid #999; padding: 0.4rem; text-align: start; }
@@ -14,9 +14,11 @@
             .logo { max-height: 4rem; }
             .footer { margin-top: 2rem; text-align: center; color: #555; }
             .no-print { margin-top: 1.5rem; }
+            tr, .totals { break-inside: avoid; }
+            thead { display: table-header-group; }
+            @page { size: A4; margin: 12mm; }
             @media print {
                 .no-print { display: none; }
-                @page { size: A4; margin: 12mm; }
             }
         </style>
     </head>
@@ -25,14 +27,14 @@
             {{-- F12.3: the PDF render passes $pdf = true; mPDF cannot
                  follow a relative URL, so the logo resolves to the
                  absolute public-disk path instead. --}}
-            <img class="logo" src="{{ ($pdf ?? false) ? Storage::disk('public')->path($settings->print_logo_path) : Storage::url($settings->print_logo_path) }}" alt="" />
+            <img class="logo" src="{{ ($pdf ?? false) ? Storage::disk('public')->path($settings->print_logo_path) : Storage::url($settings->print_logo_path) }}" alt="{{ $business->name }}" />
         @endif
         <h1>{{ __('sales.invoice') }} {{ $invoice->document_number }}</h1>
         <p>{{ $business->name }}</p>
         <p>{{ __('sales.status') }}: {{ __('sales.' . $invoice->status) }}</p>
         <p>{{ __('app.date') }}: {{ $invoice->created_at->toDateString() }}</p>
         @if ($invoice->branch)
-            <p>{{ __('sales.branch') }}: {{ $invoice->branch->name_ar }}</p>
+            <p>{{ __('sales.branch') }}: {{ (app()->getLocale() === 'en' && $invoice->branch?->name_en ? $invoice->branch->name_en : $invoice->branch->name_ar) }}</p>
         @endif
         <p>{{ __('sales.customer') }}: {{ $invoice->customer?->name ?? '—' }}</p>
         @if ($invoice->salesperson)
@@ -54,9 +56,9 @@
                 @foreach ($invoice->lines as $line)
                     <tr>
                         <td>
-                            {{ $line->product?->name_ar }}
+                            {{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}
                             @if ($line->variant) — {{ $line->variant->name }} @endif
-                            @if ($line->unit) ({{ $line->unit->name_ar }}) @endif
+                            @if ($line->unit) ({{ (app()->getLocale() === 'en' && $line->unit?->name_en ? $line->unit->name_en : $line->unit->name_ar) }}) @endif
                         </td>
                         <td>{{ $line->unit_quantity }}</td>
                         <td>@money($line->unit_price)</td>
@@ -91,9 +93,9 @@
                     @foreach ($payments as $payment)
                         @foreach ($payment->splits as $split)
                             <tr>
-                                <td>{{ $split->method?->name_ar ?? '—' }}</td>
+                                <td>{{ (app()->getLocale() === 'en' && $split->method?->name_en ? $split->method->name_en : $split->method?->name_ar) ?? '—' }}</td>
                                 <td>
-                                    {{ $split->account?->name_ar ?? '—' }}
+                                    {{ (app()->getLocale() === 'en' && $split->account?->name_en ? $split->account->name_en : $split->account?->name_ar) ?? '—' }}
                                     @if ($split->account?->masked_identifier)
                                         — {{ $split->account->masked_identifier }}
                                     @endif

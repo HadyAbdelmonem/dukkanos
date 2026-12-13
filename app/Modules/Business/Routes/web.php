@@ -112,6 +112,7 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/support/reports', [SupportController::class, 'storeReport'])
         ->name('businesses.support.reports.store');
     Route::post('/businesses/{business}/support/reports/{report}', [SupportController::class, 'updateReport'])
+        ->whereNumber('report')
         ->name('businesses.support.reports.update');
     Route::post('/businesses/{business}/support/contacts', [SupportController::class, 'updateContacts'])
         ->name('businesses.support.contacts.update');
@@ -167,10 +168,13 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::post('/businesses/{business}/roles', [RoleController::class, 'store'])
         ->name('businesses.roles.store');
     Route::get('/businesses/{business}/roles/{role}/edit', [RoleController::class, 'edit'])
+        ->whereNumber('role')
         ->name('businesses.roles.edit');
     Route::patch('/businesses/{business}/roles/{role}', [RoleController::class, 'update'])
+        ->whereNumber('role')
         ->name('businesses.roles.update');
     Route::delete('/businesses/{business}/roles/{role}', [RoleController::class, 'destroy'])
+        ->whereNumber('role')
         ->name('businesses.roles.destroy');
 
     Route::get('/businesses/{business}/audit', [AuditLogController::class, 'index'])

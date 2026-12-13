@@ -39,6 +39,8 @@ final class SystemAccountRole
             self::role('receivables', self::GROUP_CONTROL, 'العملاء', 'Receivables', [$a], '1210'),
             self::role('payables', self::GROUP_CONTROL, 'الموردون', 'Payables', [$l], '2110'),
             self::role('expense_payables', self::GROUP_CONTROL, 'مصروفات مستحقة', 'Accrued expenses', [$l], '2120'),
+            self::role('salaries_expense', self::GROUP_CONTROL, 'رواتب وأجور', 'Salaries & wages', [$x], '5230'),
+            self::role('salaries_payable', self::GROUP_CONTROL, 'رواتب مستحقة', 'Salaries payable', [$l], '2130'),
             self::role('inventory', self::GROUP_CONTROL, 'المخزون', 'Inventory', [$a], '1310'),
             self::role('sales', self::GROUP_CONTROL, 'المبيعات', 'Sales', [$r], '4100'),
             self::role('sales_returns', self::GROUP_CONTROL, 'مردودات المبيعات', 'Sales returns', [$r], '4200'),

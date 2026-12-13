@@ -64,7 +64,7 @@ final class IssueAdvanceAction extends Action
             ]);
         }
 
-        if (! BusinessMember::query()->where('business_id', $businessId)->where('user_id', $employee->getKey())->exists()) {
+        if (! BusinessMember::query()->where('business_id', $businessId)->where('user_id', $employee->getKey())->where('status', BusinessMember::STATUS_ACTIVE)->exists()) {
             throw ValidationException::withMessages([
                 'employee_id' => trans('custody.employee_not_member'),
             ]);
@@ -107,7 +107,7 @@ final class IssueAdvanceAction extends Action
             ]);
         }
 
-        $limit = $business->settings->employee_advance_limit;
+        $limit = $business->settings?->employee_advance_limit;
 
         if ($limit !== null) {
             $balance = BigDecimal::of($this->ledger->advanceBalance($business, $employee));

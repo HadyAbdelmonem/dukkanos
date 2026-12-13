@@ -57,7 +57,7 @@ final class ChargeStockShortageAction extends Action
         $businessId = (int) $business->getKey();
         $today = CarbonImmutable::now($business->timezone)->toDateString();
 
-        if ($business->settings->shortage_policy !== BusinessSettings::SHORTAGE_EMPLOYEE_RECEIVABLE) {
+        if ($business->settings?->shortage_policy !== BusinessSettings::SHORTAGE_EMPLOYEE_RECEIVABLE) {
             throw ValidationException::withMessages([
                 'stock_count_line_id' => trans('custody.shortage_policy_business_loss'),
             ]);
@@ -71,7 +71,7 @@ final class ChargeStockShortageAction extends Action
             ]);
         }
 
-        if (! BusinessMember::query()->where('business_id', $businessId)->where('user_id', $employee->getKey())->exists()) {
+        if (! BusinessMember::query()->where('business_id', $businessId)->where('user_id', $employee->getKey())->where('status', BusinessMember::STATUS_ACTIVE)->exists()) {
             throw ValidationException::withMessages([
                 'employee_id' => trans('custody.employee_not_member'),
             ]);

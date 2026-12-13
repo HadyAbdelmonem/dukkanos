@@ -357,4 +357,5 @@ return [
     'unavailable_promotion' => 'No promotions module exists in this version.',
     'unavailable_statement' => 'No statement import exists in this version (F11.4).',
     'unavailable_voided_lines' => 'No voided-line record exists in this version — draft line edits are not tracked.',
+    'rows_truncated' => 'Showing the first :shown of :total rows; totals cover all rows. Export the report to see everything.',
 ];

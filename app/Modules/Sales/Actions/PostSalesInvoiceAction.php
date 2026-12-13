@@ -292,7 +292,9 @@ final class PostSalesInvoiceAction extends Action
                     }
                 }
 
-                if (BigDecimal::of($computed['total'])->isZero()) {
+                // خ7: zero AND negative totals refused at posting
+                // (a draft may sit at zero, it may not post).
+                if (! BigDecimal::of($computed['total'])->isPositive()) {
                     throw ValidationException::withMessages([
                         'total' => trans('sales.checkout_zero_total'),
                     ]);

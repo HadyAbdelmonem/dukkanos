@@ -20,7 +20,7 @@ final class StoreSupplierRmaRequest extends FormRequest
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.purchase_invoice_line_id' => ['required', 'integer', 'exists:purchase_invoice_lines,id'],
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
+            'lines.*.unit_quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'lines.*.defect_description' => ['nullable', 'string', 'max:500'],
             'lines.*.serial_number' => ['nullable', 'string', 'max:128'],
         ];

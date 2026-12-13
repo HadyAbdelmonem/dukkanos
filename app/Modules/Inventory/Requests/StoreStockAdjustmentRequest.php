@@ -15,7 +15,7 @@ final class StoreStockAdjustmentRequest extends FormRequest
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
-            'quantity' => ['required', 'numeric', 'not_in:0'],
+            'quantity' => ['required', 'numeric', 'max:99999999999999', 'not_in:0'],
             'reason' => ['required', 'string', 'max:32'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

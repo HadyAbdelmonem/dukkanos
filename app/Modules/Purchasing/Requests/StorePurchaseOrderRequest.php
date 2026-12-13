@@ -24,8 +24,8 @@ final class StorePurchaseOrderRequest extends FormRequest
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'lines.*.unit_quantity' => ['required', 'numeric', 'gt:0'],
-            'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
+            'lines.*.unit_quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
+            'lines.*.unit_cost' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
         ];
     }
 }

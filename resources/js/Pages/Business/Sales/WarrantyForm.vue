@@ -187,7 +187,9 @@ function submit(): void {
                         type="date"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <span v-if="form.errors.coverage_start_date" class="text-sm text-red-600">{{ $date(form.errors.coverage_start_date) }}</span>
+                    <span v-if="form.errors.coverage_start_date" class="text-sm text-red-600">{{
+                        $date(form.errors.coverage_start_date)
+                    }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_end_date") }}
@@ -196,7 +198,9 @@ function submit(): void {
                         type="date"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
-                    <span v-if="form.errors.coverage_end_date" class="text-sm text-red-600">{{ $date(form.errors.coverage_end_date) }}</span>
+                    <span v-if="form.errors.coverage_end_date" class="text-sm text-red-600">{{
+                        $date(form.errors.coverage_end_date)
+                    }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.terms") }}

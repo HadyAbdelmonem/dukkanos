@@ -20,7 +20,7 @@ final class StoreCollectionPromiseRequest extends FormRequest
         return [
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
             'sales_invoice_id' => ['nullable', 'integer', 'exists:sales_invoices,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'promised_date' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:1000'],
         ];

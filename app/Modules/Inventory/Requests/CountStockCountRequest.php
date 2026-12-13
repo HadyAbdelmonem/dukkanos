@@ -13,7 +13,7 @@ final class CountStockCountRequest extends FormRequest
     {
         return [
             'counts' => ['required', 'array'],
-            'counts.*' => ['required', 'numeric', 'gte:0'],
+            'counts.*' => ['required', 'numeric', 'max:99999999999999', 'gte:0'],
         ];
     }
 }

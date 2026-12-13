@@ -58,8 +58,9 @@ function submit() {
             </p>
 
             <form
-                @submit.prevent="submit"
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
+                @submit.prevent="submit"
             >
                 <div>
                     <label for="float_amount" class="block text-sm font-medium text-slate-700">

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'supplier' => 'Supplier',
+    'warehouse' => 'Warehouse',
     'title' => 'E-invoice / E-receipt',
     'subtitle' => 'Send sales invoices and sales returns to the Egyptian Tax Authority e-invoicing system, and track each document (submitted, cleared, rejected).',
     'sandbox_note' => 'Sandbox mode: without ETA credentials, submissions go to an internal simulator and never reach the ETA. A live submission needs credentials from the ETA portal and an e-seal signing device — production submission is refused without the signer.',

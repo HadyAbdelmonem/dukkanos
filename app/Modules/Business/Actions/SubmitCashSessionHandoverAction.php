@@ -62,6 +62,7 @@ final class SubmitCashSessionHandoverAction extends Action
         $incomingIsMember = BusinessMember::query()
             ->where('business_id', $business->getKey())
             ->where('user_id', $incoming->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
             ->exists();
 
         if (! $incomingIsMember) {

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import FieldError from "../FieldError.vue";
 import { trimMoney } from "../../utils/format";
+import { scrollBehavior } from "../../utils/scroll";
 
 // One form for create and edit (HR, Dec 2026): same fields, same
 // validation, so the two screens can never drift apart.
@@ -56,13 +57,14 @@ function submit(): void {
     if (isEdit.value && props.employee) {
         form.put(`/businesses/${props.business.id}/hr/employees/${props.employee.id}`, {
             preserveScroll: true,
-            onError: () => formEl.value?.scrollIntoView({ behavior: "smooth", block: "start" }),
+            onError: () =>
+                formEl.value?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
         });
         return;
     }
 
     form.post(`/businesses/${props.business.id}/hr/employees`, {
-        onError: () => formEl.value?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        onError: () => formEl.value?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
     });
 }
 
@@ -70,13 +72,14 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
 </script>
 
 <template>
-    <form ref="formEl" class="flex flex-col gap-4" @submit.prevent="submit">
+    <form ref="formEl" class="flex flex-col gap-4" novalidate @submit.prevent="submit">
         <div
             v-if="form.hasErrors"
             class="rounded-xl border border-[var(--out)] bg-[var(--out)]/10 px-4 py-3 text-sm"
+            role="alert"
         >
-            <p class="text-[var(--out)] font-semibold">{{ $t("hr.save_failed") }}</p>
-            <ul class="text-[var(--out)] mt-1 list-inside list-disc">
+            <p class="font-semibold text-[var(--out)]">{{ $t("hr.save_failed") }}</p>
+            <ul class="mt-1 list-inside list-disc text-[var(--out)]">
                 <li v-for="(message, field) in form.errors" :key="field">{{ message }}</li>
             </ul>
         </div>
@@ -209,7 +212,9 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     <input v-model="form.termination_reason" type="text" :class="inputClass" />
                     <FieldError :message="form.errors.termination_reason" />
                 </label>
-                <label class="text-ink-soft flex items-start gap-2 text-sm font-medium sm:col-span-2">
+                <label
+                    class="text-ink-soft flex items-start gap-2 text-sm font-medium sm:col-span-2"
+                >
                     <input v-model="form.gratuity_eligible" type="checkbox" class="mt-1" />
                     <span>
                         {{ $t("hr.gratuity_eligible") }}

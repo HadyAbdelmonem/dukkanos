@@ -6,6 +6,7 @@ namespace App\Modules\Hr\Requests;
 
 use App\Modules\Hr\Models\Employee;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreEmployeeRequest extends FormRequest
 {
@@ -48,6 +49,7 @@ class StoreEmployeeRequest extends FormRequest
         return [
             'phone.regex' => trans('hr.phone_format'),
             'national_id.digits' => trans('hr.national_id_format'),
+            'national_id.unique' => trans('hr.national_id_taken'),
         ];
     }
 
@@ -57,17 +59,23 @@ class StoreEmployeeRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32', 'regex:/^\+?(?:[ ()-]*[0-9]){7,15}[ )-]*$/D'],
-            'national_id' => ['nullable', 'string', 'digits:14'],
+            'national_id' => [
+                'nullable', 'string', 'digits:14',
+                Rule::unique('employees', 'national_id')
+                    ->where('business_id', (int) $this->route('business'))
+                    ->ignore($this->route('employee') !== null ? (int) $this->route('employee') : null),
+            ],
             'address' => ['nullable', 'string', 'max:255'],
             'job_title' => ['nullable', 'string', 'max:128'],
             'hire_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:hire_date'],
             'termination_reason' => ['nullable', 'string', 'max:255'],
             'gratuity_eligible' => ['nullable', 'boolean'],
-            'salary' => ['required', 'numeric', 'min:0'],
-            'insurance_amount' => ['nullable', 'numeric', 'min:0'],
-            'leave_days_per_year' => ['nullable', 'integer', 'min:0', 'max:365'],
-            'leave_days_per_month' => ['nullable', 'integer', 'min:0', 'max:31'],
+            'salary' => ['required', 'numeric', 'max:99999999999999', 'min:0'],
+            'insurance_amount' => ['nullable', 'numeric', 'max:99999999999999', 'min:0'],
+            'leave_days_per_year' => ['nullable', 'numeric', 'min:0', 'max:365'],
+            'leave_days_per_month' => ['nullable', 'numeric', 'min:0', 'max:31'],
+            'salary_cycle' => ['nullable', 'string', Rule::in(Employee::CYCLES)],
             'status' => ['nullable', 'string', 'in:'.Employee::STATUS_ACTIVE.','.Employee::STATUS_INACTIVE],
             'notes' => ['nullable', 'string'],
         ];

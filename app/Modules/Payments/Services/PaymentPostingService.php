@@ -12,6 +12,7 @@ use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Accounting\Support\PostingMatrix;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Fx\Services\RealizedFxService;
 use App\Modules\Fx\Support\CurrencyConverter;
 use App\Modules\Identity\Models\User;
@@ -191,6 +192,33 @@ final class PaymentPostingService
             }
         }
 
+        // م5: anchor each cash leg to the ORIGINAL cash movement
+        // (by movement row, in split order) instead of guessing by
+        // amount: two equal splits into different accounts (bank
+        // vs InstaPay) must reverse out of their own GL accounts.
+        $originalMovements = CashAccountMovement::query()
+            ->where('business_id', $business->getKey())
+            ->where('source_type', 'payment')
+            ->where('source_id', (string) $original->getKey())
+            ->orderBy('id')
+            ->get();
+        $movementBySplit = [];
+        $usedMovements = [];
+        foreach ($original->splits as $split) {
+            foreach ($originalMovements as $movementRow) {
+                if (isset($usedMovements[$movementRow->getKey()])) {
+                    continue;
+                }
+                if ((int) $movementRow->cash_account_id === (int) $split->cash_account_id
+                    && BigDecimal::of((string) $movementRow->signed_amount)->abs()->compareTo(BigDecimal::of((string) $split->amount)) === 0) {
+                    $usedMovements[$movementRow->getKey()] = true;
+                    $movementBySplit[] = $movementRow;
+                    break;
+                }
+            }
+        }
+        $cashLegIndex = 0;
+
         $engineLines = [];
         $debits = BigDecimal::zero();
         $credits = BigDecimal::zero();
@@ -204,7 +232,30 @@ final class PaymentPostingService
             if (in_array($line['role'], self::CASH_ROLES, true) && $candidates !== []) {
                 $match = null;
 
-                foreach ([true, false] as $preferMapped) {
+                // Expected GL account for THIS leg: the role's
+                // mapped account (the movement's account type gave
+                // the role). Prefer it, then any mapped cash
+                // account, then any amount match (legacy rows).
+                $expectedAccount = AccountMappingResolver::accountFor($business, $line['role']);
+                $expectedId = $expectedAccount === null ? null : (int) $expectedAccount->getKey();
+                $movementRow = $movementBySplit[$cashLegIndex] ?? null;
+                if ($movementRow !== null) {
+                    $movementAccount = CashAccount::query()->where('business_id', $business->getKey())->find($movementRow->cash_account_id);
+                    if ($movementAccount !== null) {
+                        $roleForMovement = self::METHOD_FOR_ACCOUNT_TYPE[$movementAccount->type] ?? null;
+                        // method key -> cash role names differ for
+                        // cashbox/bank; map through the matrix row.
+                        $row = $roleForMovement === null ? null : PostingMatrix::row($movement, $roleForMovement);
+                        if ($row !== null) {
+                            $movementRole = $movement === 'customer_receipt' ? (string) $row['debit'] : (string) $row['credit'];
+                            $movementGl = AccountMappingResolver::accountFor($business, $movementRole);
+                            $expectedId = $movementGl === null ? $expectedId : (int) $movementGl->getKey();
+                        }
+                    }
+                }
+                $cashLegIndex++;
+
+                foreach ([0, 1, 2] as $preference) {
                     foreach ($candidates as $index => $candidate) {
                         $value = BigDecimal::of((string) $candidate->debit)
                             ->plus(BigDecimal::of((string) $candidate->credit));
@@ -213,7 +264,11 @@ final class PaymentPostingService
                             continue;
                         }
 
-                        if ($preferMapped && ! isset($cashAccounts[(int) $candidate->gl_account_id])) {
+                        if ($preference === 0 && (int) $candidate->gl_account_id !== $expectedId) {
+                            continue;
+                        }
+
+                        if ($preference === 1 && ! isset($cashAccounts[(int) $candidate->gl_account_id])) {
                             continue;
                         }
 
@@ -229,6 +284,13 @@ final class PaymentPostingService
                     $partyType = $candidate->party_type;
                     unset($candidates[$index]);
                 }
+            }
+
+            // م5: control legs carry the party so the customer /
+            // supplier subledger sees the reversal.
+            if ($partyId === null && in_array($line['role'], ['receivables', 'payables', 'customer_advances', 'supplier_advances'], true) && $original->party_id !== null) {
+                $partyId = (int) $original->party_id;
+                $partyType = $original->party_type;
             }
 
             if ($accountId === null) {

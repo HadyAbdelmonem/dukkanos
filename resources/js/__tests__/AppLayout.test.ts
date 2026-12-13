@@ -28,6 +28,18 @@ describe("AppLayout", () => {
 
     it("shows the business sections in the sidebar on business pages", () => {
         mockPage.url = "/businesses/1/products";
+        mockPage.permissions = [
+            "dashboard.view",
+            "catalog.view",
+            "warehouse.view",
+            "stock.manage",
+            "cash_account.view",
+            "sales.view",
+            "purchase.view",
+            "accounting.manage",
+            "business.settings.view",
+            "business.view",
+        ];
 
         const wrapper = mount(AppLayout, {
             global: { mocks: { $t: (key: string) => key } },
@@ -46,6 +58,46 @@ describe("AppLayout", () => {
         expect(wrapper.text()).toContain("catalog.products");
 
         mockPage.url = "/";
+        mockPage.permissions = undefined;
+    });
+
+    it("fails closed on a business page without shared permissions", () => {
+        mockPage.url = "/businesses/1/products";
+        mockPage.permissions = undefined;
+
+        const wrapper = mount(AppLayout, {
+            global: { mocks: { $t: (key: string) => key } },
+            slots: { default: "Hello" },
+        });
+
+        expect(wrapper.text()).not.toContain("catalog.catalog");
+        expect(wrapper.text()).not.toContain("business.settings");
+
+        mockPage.url = "/";
+    });
+
+    it("marks branches active only on the business page itself", () => {
+        mockPage.permissions = ["business.view", "cash_account.view"];
+
+        mockPage.url = "/businesses/1";
+        let wrapper = mount(AppLayout, {
+            global: { mocks: { $t: (key: string) => key } },
+            slots: { default: "Hello" },
+        });
+        let branches = wrapper.findAll("a").find((a) => a.text().includes("business.branches"));
+        expect(branches?.attributes("aria-current")).toBe("page");
+        wrapper.unmount();
+
+        mockPage.url = "/businesses/1/cash-accounts";
+        wrapper = mount(AppLayout, {
+            global: { mocks: { $t: (key: string) => key } },
+            slots: { default: "Hello" },
+        });
+        branches = wrapper.findAll("a").find((a) => a.text().includes("business.branches"));
+        expect(branches?.attributes("aria-current")).toBeUndefined();
+
+        mockPage.url = "/";
+        mockPage.permissions = undefined;
     });
 
     it("hides sidebar links the role does not allow", () => {

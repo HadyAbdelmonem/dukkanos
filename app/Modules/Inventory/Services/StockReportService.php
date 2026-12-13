@@ -23,13 +23,20 @@ use Brick\Math\RoundingMode;
 final class StockReportService
 {
     /**
+     * $warehouseIds, when given, is the caller's viewable-warehouse
+     * scope (empty matches nothing); null keeps the legacy
+     * unrestricted behaviour for internal callers.
+     *
+     * @param  list<int>|null  $warehouseIds
      * @return list<array{warehouse_id: int, warehouse: string, product_id: int, product: string, on_hand: string, reserved: string, available: string, average_cost: string, value: string}>
      */
-    public function onHand(Business $business, ?int $warehouseId = null): array
+    public function onHand(Business $business, ?int $warehouseId = null, ?array $warehouseIds = null): array
     {
+        $scopeIds = $warehouseIds ?? ($warehouseId !== null ? [$warehouseId] : null);
+
         return StockBalance::query()
             ->where('business_id', $business->getKey())
-            ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))
+            ->when($scopeIds !== null, fn ($query) => $query->whereIn('warehouse_id', $scopeIds))
             ->with(['warehouse', 'product'])
             ->orderBy('warehouse_id')
             ->orderBy('product_id')
@@ -59,11 +66,12 @@ final class StockReportService
      * minimum_stock (when set); out =
      * available <= 0.
      *
+     * @param  list<int>|null  $warehouseIds  viewable-warehouse scope, see onHand()
      * @return list<array{warehouse_id: int, warehouse: string, product_id: int, product: string, on_hand: string, reserved: string, available: string, minimum_stock: string|null, status: string}>
      */
-    public function lowStock(Business $business, ?int $warehouseId = null): array
+    public function lowStock(Business $business, ?int $warehouseId = null, ?array $warehouseIds = null): array
     {
-        $rows = $this->onHand($business, $warehouseId);
+        $rows = $this->onHand($business, $warehouseId, $warehouseIds);
 
         // One query for every product's
         // minimum stock — Business has
@@ -105,13 +113,16 @@ final class StockReportService
     }
 
     /**
+     * @param  list<int>|null  $warehouseIds  viewable-warehouse scope, see onHand()
      * @return list<array{count_number: string, warehouse: string, status: string, variance_lines: int, gain: string, loss: string}>
      */
-    public function countVariances(Business $business, ?int $warehouseId = null): array
+    public function countVariances(Business $business, ?int $warehouseId = null, ?array $warehouseIds = null): array
     {
+        $scopeIds = $warehouseIds ?? ($warehouseId !== null ? [$warehouseId] : null);
+
         return StockCount::query()
             ->where('business_id', $business->getKey())
-            ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))
+            ->when($scopeIds !== null, fn ($query) => $query->whereIn('warehouse_id', $scopeIds))
             ->where('status', StockCount::STATUS_APPLIED)
             ->with(['warehouse', 'lines'])
             ->orderBy('id')

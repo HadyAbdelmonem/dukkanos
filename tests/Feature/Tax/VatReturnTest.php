@@ -22,7 +22,9 @@ use App\Modules\Purchasing\Models\PurchaseInvoiceLine;
 use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Models\PurchaseReturnLine;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Sales\Models\SalesInvoiceLine;
 use App\Modules\Sales\Models\SalesReturn;
+use App\Modules\Sales\Models\SalesReturnLine;
 use App\Modules\Tax\Actions\FileVatReturnAction;
 use App\Modules\Tax\Models\VatReturn;
 use App\Modules\Tax\Services\VatReturnService;
@@ -416,7 +418,7 @@ it('reconciles the original, return and remaining reversal in their VAT periods'
         ? vatPurchaseInvoice($business, $owner, '100', '14', $sent, 'INV-QA')
         : vatSalesInvoice($business, $owner, '100', '14', $sent, 'INV-QA');
     if (! $purchase) {
-        \App\Modules\Sales\Models\SalesInvoiceLine::factory()->create([
+        SalesInvoiceLine::factory()->create([
             'sales_invoice_id' => $invoice->id,
             'product_id' => createProduct(['business_id' => $business->id])->id,
             'unit_id' => createUnit(['business_id' => $business->id])->id,
@@ -435,7 +437,7 @@ it('reconciles the original, return and remaining reversal in their VAT periods'
             $return->lines()->update(['tax_class' => 'standard']);
         } else {
             $return->update(['sales_invoice_id' => $invoice->id]);
-            \App\Modules\Sales\Models\SalesReturnLine::factory()->create([
+            SalesReturnLine::factory()->create([
                 'sales_return_id' => $return->id,
                 'product_id' => $invoice->lines()->first()->product_id,
                 'unit_id' => $invoice->lines()->first()->unit_id,

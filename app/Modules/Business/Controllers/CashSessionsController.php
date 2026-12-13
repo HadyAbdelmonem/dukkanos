@@ -99,7 +99,7 @@ final class CashSessionsController extends Controller
         // session is still open — showing it on the show page would
         // leak it before the count. Once the count is submitted the
         // reviewer (and the closer) may see it.
-        $blind = (bool) $business->settings->cash_session_blind_close;
+        $blind = (bool) $business->settings?->cash_session_blind_close;
         $showExpected = ! $blind || ! $session->isOpen();
 
         return Inertia::render('Business/CashSessions/Show', [
@@ -163,7 +163,7 @@ final class CashSessionsController extends Controller
 
         $this->authorizeManage($business, $account);
 
-        $blind = (bool) $business->settings->cash_session_blind_close;
+        $blind = (bool) $business->settings?->cash_session_blind_close;
 
         return Inertia::render('Business/CashSessions/Close', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],

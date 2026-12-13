@@ -13,9 +13,9 @@ final class ReceiveStockTransferRequest extends FormRequest
     {
         return [
             'receipts' => ['required', 'array'],
-            'receipts.*.received_quantity' => ['required', 'numeric', 'gte:0'],
-            'receipts.*.damaged_quantity' => ['required', 'numeric', 'gte:0'],
-            'receipts.*.quarantined_quantity' => ['required', 'numeric', 'gte:0'],
+            'receipts.*.received_quantity' => ['required', 'numeric', 'max:99999999999999', 'gte:0'],
+            'receipts.*.damaged_quantity' => ['required', 'numeric', 'max:99999999999999', 'gte:0'],
+            'receipts.*.quarantined_quantity' => ['required', 'numeric', 'max:99999999999999', 'gte:0'],
         ];
     }
 }

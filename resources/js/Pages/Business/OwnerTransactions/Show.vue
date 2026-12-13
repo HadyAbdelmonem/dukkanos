@@ -248,6 +248,7 @@ function submitAttach() {
             <form
                 v-if="canReverse"
                 class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
                 @submit.prevent="submitReverse"
             >
                 <h2 class="text-base font-semibold">{{ $t("owner_transactions.reverse") }}</h2>

@@ -21,10 +21,11 @@ withDefaults(
         type="button"
         class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--sidebar-ink)] hover:bg-white/10"
         :aria-pressed="isDark"
+        :aria-label="$t('app.theme.toggle')"
         :title="$t(isDark ? 'app.theme.light' : 'app.theme.dark')"
         @click="toggleTheme"
     >
-        <span class="inline-flex items-center gap-2">
+        <span class="inline-flex items-center gap-2" aria-hidden="true">
             <Moon v-if="!isDark" class="h-4 w-4" />
             <Sun v-else class="h-4 w-4" />
             {{ $t(isDark ? "app.theme.light" : "app.theme.dark") }}
@@ -45,7 +46,7 @@ withDefaults(
         type="button"
         class="icon-btn"
         :aria-pressed="isDark"
-        :aria-label="$t(isDark ? 'app.theme.light' : 'app.theme.dark')"
+        :aria-label="$t('app.theme.toggle')"
         :title="$t(isDark ? 'app.theme.light' : 'app.theme.dark')"
         @click="toggleTheme"
     >

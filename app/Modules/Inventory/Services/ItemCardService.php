@@ -32,6 +32,13 @@ use Brick\Math\RoundingMode;
 final class ItemCardService
 {
     /**
+     * $warehouseIds, when given, is the caller's viewable-warehouse
+     * scope: rows AND the final balance/valuation are restricted to
+     * it (an empty list matches nothing). Null keeps the legacy
+     * unrestricted behaviour for internal callers; a lone
+     * $warehouseId also scopes the final totals to that warehouse.
+     *
+     * @param  list<int>|null  $warehouseIds
      * @return array{
      *   rows: list<array{movement_id: int, source_number: string|null, created_at: string, warehouse: string, warehouse_id: int, movement_type: string, quantity_in: string|null, quantity_out: string|null, running_balance: string, unit_cost: string, valuation: string, created_by: string|null, source_url: string|null, journal_entry_id: int|null}>,
      *   final_balance: string,
@@ -45,12 +52,15 @@ final class ItemCardService
         ?string $from = null,
         ?string $to = null,
         ?string $movementType = null,
+        ?array $warehouseIds = null,
     ): array {
         $businessId = (int) $business->getKey();
+        $scopeIds = $warehouseIds ?? ($warehouseId !== null ? [$warehouseId] : null);
 
         $movements = StockMovement::query()
             ->where('business_id', $businessId)
             ->where('product_id', $productId)
+            ->when($scopeIds !== null, fn ($query) => $query->whereIn('warehouse_id', $scopeIds))
             ->with(['warehouse', 'creator'])
             ->orderBy('id')
             ->get();

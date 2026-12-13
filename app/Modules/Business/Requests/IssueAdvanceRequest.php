@@ -21,11 +21,11 @@ final class IssueAdvanceRequest extends FormRequest
         return [
             'employee_id' => ['required', 'integer', 'exists:users,id'],
             'cash_account_id' => ['required', 'integer', 'exists:cash_accounts,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'issued_date' => ['required', 'date'],
             'installments' => ['required', 'array', 'min:1'],
             'installments.*.due_date' => ['required', 'date'],
-            'installments.*.amount' => ['required', 'numeric', 'gt:0'],
+            'installments.*.amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

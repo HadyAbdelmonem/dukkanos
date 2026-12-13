@@ -731,6 +731,7 @@ function confirmDeleteAlias(): void {
                         <form
                             v-if="canUpdate && editingVariantId === variant.id"
                             class="flex flex-col gap-3 border-t border-slate-200 pt-3"
+                            novalidate
                             @submit.prevent="submitVariantEdit"
                         >
                             <label class="block text-sm font-medium text-slate-700">
@@ -793,6 +794,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canUpdate && product.product_type === 'variant'"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitVariant"
                 >
                     <label class="block text-sm font-medium text-slate-700">
@@ -871,6 +873,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitAttribute"
                 >
                     <label class="block text-sm font-medium text-slate-700">
@@ -963,6 +966,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitAlias"
                 >
                     <label class="block text-sm font-medium text-slate-700">
@@ -1031,6 +1035,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitUnit"
                 >
                     <label class="block text-sm font-medium text-slate-700">
@@ -1131,6 +1136,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canManagePrices"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitPrice"
                 >
                     <label
@@ -1280,6 +1286,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitSupplierCode"
                 >
                     <label class="block text-sm font-medium text-slate-700">
@@ -1439,6 +1446,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canManageSupplierPrices"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitQuote"
                 >
                     <label class="block text-sm font-medium text-slate-700">
@@ -1559,6 +1567,7 @@ function confirmDeleteAlias(): void {
                 <form
                     v-if="canUpdate"
                     class="mt-4 flex flex-col gap-4 border-t border-slate-200 pt-4"
+                    novalidate
                     @submit.prevent="submitRelationship"
                 >
                     <div class="block text-sm font-medium text-slate-700">

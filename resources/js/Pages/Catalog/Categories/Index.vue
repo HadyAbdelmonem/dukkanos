@@ -66,9 +66,10 @@ const restoreForm = useForm({ status: "active" });
 
 function restore(id: number): void {
     if (restoreForm.processing) return;
-    restoreForm.patch(`/businesses/${props.business.id}/categories/${id}`, { preserveScroll: true });
+    restoreForm.patch(`/businesses/${props.business.id}/categories/${id}`, {
+        preserveScroll: true,
+    });
 }
-
 </script>
 
 <template>
@@ -81,6 +82,7 @@ function restore(id: number): void {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>
@@ -163,7 +165,16 @@ function restore(id: number): void {
                 </button>
             </form>
 
-            <EmptyState v-if="categories.data.length === 0" :title="$t(props.filters.q?.trim() ? 'catalog.no_categories_match' : 'catalog.no_categories')" />
+            <EmptyState
+                v-if="categories.data.length === 0"
+                :title="
+                    $t(
+                        props.filters.q?.trim()
+                            ? 'catalog.no_categories_match'
+                            : 'catalog.no_categories',
+                    )
+                "
+            />
 
             <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-sm">
@@ -197,9 +208,15 @@ function restore(id: number): void {
                                 class="px-4 py-2 font-medium"
                                 :style="{ paddingInlineStart: `${1 + category.depth * 1.5}rem` }"
                             >
-                                <span class="min-w-0 [overflow-wrap:anywhere]">{{ category.name_ar }}</span>
+                                <span class="min-w-0 [overflow-wrap:anywhere]">{{
+                                    category.name_ar
+                                }}</span>
                             </td>
-                            <td class="px-4 py-2"><span class="min-w-0 [overflow-wrap:anywhere]">{{ category.parent_name ?? "—" }}</span></td>
+                            <td class="px-4 py-2">
+                                <span class="min-w-0 [overflow-wrap:anywhere]">{{
+                                    category.parent_name ?? "—"
+                                }}</span>
+                            </td>
                             <td class="px-4 py-2">{{ category.children_count }}</td>
                             <td class="px-4 py-2">
                                 <span

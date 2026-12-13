@@ -55,6 +55,7 @@ function reactivate(): void {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>

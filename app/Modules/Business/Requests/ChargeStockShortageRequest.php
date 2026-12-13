@@ -21,7 +21,7 @@ final class ChargeStockShortageRequest extends FormRequest
         return [
             'employee_id' => ['required', 'integer', 'exists:users,id'],
             'stock_count_line_id' => ['required', 'integer', 'exists:stock_count_lines,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
             'reason' => ['required', 'string', 'max:1000'],
             'approval' => ['required', 'array'],
             'approval.approver_email' => ['required', 'email'],

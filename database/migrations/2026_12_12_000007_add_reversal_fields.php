@@ -17,20 +17,29 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('purchase_invoices', function (Blueprint $table): void {
-            $table->timestamp('cancelled_at')->nullable();
-            $table->string('cancel_reason', 500)->nullable();
-            $table->unsignedBigInteger('cancelled_by')->nullable();
-            $table->unsignedBigInteger('reversal_journal_entry_id')->nullable();
-        });
+        $columns = [
+            'purchase_invoices' => [
+                'cancelled_at' => fn (Blueprint $table) => $table->timestamp('cancelled_at')->nullable(),
+                'cancel_reason' => fn (Blueprint $table) => $table->string('cancel_reason', 500)->nullable(),
+                'cancelled_by' => fn (Blueprint $table) => $table->unsignedBigInteger('cancelled_by')->nullable(),
+                'reversal_journal_entry_id' => fn (Blueprint $table) => $table->unsignedBigInteger('reversal_journal_entry_id')->nullable(),
+            ],
+            'stock_adjustments' => [
+                'reversed_at' => fn (Blueprint $table) => $table->timestamp('reversed_at')->nullable(),
+                'reversal_reason' => fn (Blueprint $table) => $table->string('reversal_reason', 500)->nullable(),
+                'reversed_by' => fn (Blueprint $table) => $table->unsignedBigInteger('reversed_by')->nullable(),
+                'reversal_journal_entry_id' => fn (Blueprint $table) => $table->unsignedBigInteger('reversal_journal_entry_id')->nullable(),
+                'reversal_movement_id' => fn (Blueprint $table) => $table->unsignedBigInteger('reversal_movement_id')->nullable(),
+            ],
+        ];
 
-        Schema::table('stock_adjustments', function (Blueprint $table): void {
-            $table->timestamp('reversed_at')->nullable();
-            $table->string('reversal_reason', 500)->nullable();
-            $table->unsignedBigInteger('reversed_by')->nullable();
-            $table->unsignedBigInteger('reversal_journal_entry_id')->nullable();
-            $table->unsignedBigInteger('reversal_movement_id')->nullable();
-        });
+        foreach ($columns as $tableName => $definitions) {
+            foreach ($definitions as $column => $definition) {
+                if (! Schema::hasColumn($tableName, $column)) {
+                    Schema::table($tableName, $definition);
+                }
+            }
+        }
     }
 
     public function down(): void

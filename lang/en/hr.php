@@ -154,6 +154,7 @@ return [
     'leave_approved' => 'Leave approved.',
     'leave_rejected' => 'Leave rejected.',
     'leave_deleted' => 'Request deleted.',
+    'leave_already_decided' => 'This leave request has already been decided and cannot be decided again.',
     'confirm_delete_leave' => 'Delete this leave request?',
 
     // End of service (Dec 2026).
@@ -179,6 +180,8 @@ return [
     'next_day' => 'Next day',
     'today' => 'Today',
     'mark_all' => 'Mark all:',
+    'mark_all_confirm' => 'This changes every employee status for this day. Continue?',
+    'attendance_unsaved_confirm' => 'This day has unsaved edits. Move to another day and lose them?',
     'clear_all' => 'Clear all',
     'check_in' => 'From',
     'check_out' => 'To',
@@ -204,4 +207,19 @@ return [
     'saving' => 'Saving…',
     'save_failed' => 'Not saved. Reasons:',
     'attended' => 'attended',
+
+    // HR fixes (Dec 13, 2026).
+    'period_invalid' => 'The payroll period must be year-month with a month from 01 to 12.',
+    'payroll_negative_net' => 'A payslip has a negative net. Fix the payslip first, then close the run.',
+    'payslip_negative_gross' => 'The absence deduction is larger than the payslip gross.',
+    'payroll_gl_not_ready' => 'The chart of accounts or the salary account mappings are not ready, so the run will not close without a journal. Set up the chart of accounts first.',
+    'payroll_allowance_bonus_note' => 'Unused leave allowance — :period',
+    'payroll_allowance_deduction_note' => 'Days beyond the leave allowance — :period',
+    'transaction_locked' => 'This movement belongs to a closed payroll run and cannot be deleted.',
+    'national_id_taken' => 'This national ID is already registered to another employee in this business.',
+    'attendance_employee_invalid' => 'An employee on the attendance sheet does not belong to this business.',
+    'salary_cycle' => 'Salary cycle',
+    'cycle_monthly' => 'Monthly',
+    'cycle_weekly' => 'Weekly',
+    'cycle_daily' => 'Daily',
 ];

@@ -9,8 +9,8 @@ use App\Modules\Hr\Controllers\PayrollController;
 use Illuminate\Support\Facades\Route;
 
 // Employees, payroll and leave (HR, Dec 2026). Tenant scoped like every
-// other business route; access is the `parties.manage` permission (see
-// the controllers).
+// other business route; access is hr.view / hr.manage / hr.payroll
+// (see the controllers).
 Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/hr/employees', [EmployeesController::class, 'index'])
         ->name('businesses.hr.employees.index');

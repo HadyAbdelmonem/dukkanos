@@ -106,4 +106,7 @@ return [
     'price.manage' => 'Set and remove product prices, floors and margins.',
     'price_history.view' => 'View price history.',
     'price.bulk_update' => 'Preview, apply and undo bulk price updates.',
+    'hr.view' => 'View employees, attendance, leave and payroll runs.',
+    'hr.manage' => 'Manage employee records, attendance, leave and employee money movements.',
+    'hr.payroll' => 'Create payroll runs, edit payslips, close runs and post their journals.',
 ];

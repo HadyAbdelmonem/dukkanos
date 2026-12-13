@@ -32,7 +32,7 @@ final class SetProductUnitRequest extends FormRequest
                 Rule::exists('units', 'id')->where('business_id', $businessId),
             ],
             'unit_role' => ['sometimes', 'string', Rule::in(ProductUnit::ROLES)],
-            'conversion_factor' => ['nullable', 'numeric', 'gt:0'],
+            'conversion_factor' => ['nullable', 'numeric', 'max:99999999999999', 'gt:0'],
             'barcode' => ['nullable', 'string', 'max:255'],
         ];
     }

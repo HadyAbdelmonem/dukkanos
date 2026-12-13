@@ -111,6 +111,7 @@ function attest(item: ChecklistItem): void {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                novalidate
                 @submit.prevent="submitReport"
             >
                 <h2 class="text-base font-semibold">{{ $t("support.report_form_title") }}</h2>

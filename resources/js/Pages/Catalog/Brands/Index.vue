@@ -56,7 +56,6 @@ function restore(id: number): void {
     if (restoreForm.processing) return;
     restoreForm.patch(`/businesses/${props.business.id}/brands/${id}`, { preserveScroll: true });
 }
-
 </script>
 
 <template>
@@ -69,6 +68,7 @@ function restore(id: number): void {
 
             <form
                 class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4"
+                novalidate
                 @submit.prevent="submit"
             >
                 <div>

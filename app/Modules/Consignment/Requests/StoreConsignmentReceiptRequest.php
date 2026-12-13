@@ -31,8 +31,8 @@ final class StoreConsignmentReceiptRequest extends FormRequest
             'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'lines.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'lines.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
-            'lines.*.agreed_unit_cost' => ['required', 'numeric', 'gte:0'],
+            'lines.*.quantity' => ['required', 'numeric', 'max:99999999999999', 'gt:0'],
+            'lines.*.agreed_unit_cost' => ['required', 'numeric', 'max:99999999999999', 'gte:0'],
         ];
     }
 }

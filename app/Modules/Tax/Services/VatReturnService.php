@@ -297,7 +297,12 @@ final class VatReturnService
         ];
     }
 
-    /** @return array{BigDecimal, BigDecimal} */
+    /**
+     * @template TLine of PurchaseInvoiceLine|PurchaseReturnLine
+     *
+     * @param  Collection<int, TLine>  $lines
+     * @return array{BigDecimal, BigDecimal}
+     */
     private function purchaseAmounts(Collection $lines): array
     {
         $net = BigDecimal::zero();
@@ -314,10 +319,16 @@ final class VatReturnService
         return [$net, $tax];
     }
 
-    /** @param class-string<SalesInvoice|PurchaseInvoice> $class */
+    /**
+     * @template TInvoice of SalesInvoice|PurchaseInvoice
+     *
+     * @param  class-string<TInvoice>  $class
+     * @return Collection<int, TInvoice>
+     */
     private function cancellationsInPeriod(Business $business, CarbonImmutable $start, CarbonImmutable $end, string $class): Collection
     {
-        return $class::query()
+        /** @var Collection<int, TInvoice> $cancelled */
+        $cancelled = $class::query()
             ->where('business_id', $business->getKey())
             ->where('status', $class === SalesInvoice::class ? SalesInvoice::STATUS_CANCELLED : PurchaseInvoice::STATUS_CANCELLED_BY_REVERSAL)
             ->whereNotNull('posted_at')
@@ -326,8 +337,16 @@ final class VatReturnService
             ->with('lines.product')
             ->orderBy('id')
             ->get();
+
+        return $cancelled;
     }
 
+    /**
+     * @template TInvoice of SalesInvoice|PurchaseInvoice
+     *
+     * @param  TInvoice  $invoice
+     * @return Collection<int, (TInvoice is SalesInvoice ? SalesReturn : PurchaseReturn)>
+     */
     private function returnsForCancellation(SalesInvoice|PurchaseInvoice $invoice): Collection
     {
         $sales = $invoice instanceof SalesInvoice;
@@ -346,7 +365,10 @@ final class VatReturnService
                 ->select('source_id'));
         }
 
-        return $query->get();
+        /** @var Collection<int, (TInvoice is SalesInvoice ? SalesReturn : PurchaseReturn)> $returns */
+        $returns = $query->get();
+
+        return $returns;
     }
 
     /**
@@ -512,7 +534,7 @@ final class VatReturnService
                     if ($line instanceof PurchaseInvoiceLine) {
                         $net = $net->minus(BigDecimal::of((string) $line->allocated_freight_amount));
                     }
-                    $resolved = $classOf($line, $line->product?->tax_class ?? 'unclassified');
+                    $resolved = $classOf($line, $line->product->tax_class ?? 'unclassified');
                     $add($side, $net->multipliedBy($sign), $tax->multipliedBy($sign), $resolved['class']);
                 }
             };

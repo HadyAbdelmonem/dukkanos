@@ -105,7 +105,7 @@ final class IssueCustodyAction extends Action
             ]);
         }
 
-        $limit = $business->settings->employee_custody_limit;
+        $limit = $business->settings?->employee_custody_limit;
 
         if ($limit !== null) {
             $balance = BigDecimal::of($this->ledger->custodyBalance($business, $employee));
@@ -173,6 +173,7 @@ final class IssueCustodyAction extends Action
         return BusinessMember::query()
             ->where('business_id', $business->getKey())
             ->where('user_id', $employee->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
             ->exists();
     }
 }

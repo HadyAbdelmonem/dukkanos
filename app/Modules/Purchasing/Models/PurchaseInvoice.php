@@ -62,6 +62,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $posted_at
  * @property list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference: string|null}>|null $payment_splits Draft split payments to the supplier.
  * @property string|null $notes
+ * @property Carbon|null $cancelled_at
+ * @property string|null $cancel_reason
+ * @property int|null $cancelled_by
+ * @property int|null $reversal_journal_entry_id
  */
 #[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes', 'payment_splits', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id'])]
 final class PurchaseInvoice extends Model
