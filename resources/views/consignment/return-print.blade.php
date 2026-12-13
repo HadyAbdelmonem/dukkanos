@@ -20,7 +20,7 @@
         <p>{{ $business->name }}</p>
         <p>{{ __('consignment.supplier') }}: {{ $return->supplier?->name }}</p>
         <p>{{ __('consignment.warehouse') }}: {{ $return->warehouse?->name }}</p>
-        <p>{{ __('consignment.date') }}: {{ $return->created_at?->toDateString() }}</p>
+        <p>{{ __('consignment.date') }}: {{ $return->created_at?->format('d/m/Y') }}</p>
         <p>{{ __('consignment.status') }}: {{ __('consignment.'.$return->status) }}</p>
 
         <table>

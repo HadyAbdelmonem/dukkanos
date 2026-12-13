@@ -14,6 +14,7 @@ use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierPrice;
 use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
+use App\Shared\Dates\DisplayDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -129,8 +130,8 @@ final class PriceIntelligenceController
                     $row['lowest_12m'] ?? '',
                     $row['average_cost'] ?? '',
                     $row['lowest_verified_quote'] ?? '',
-                    $row['last_from_supplier']['date'] ?? '',
-                    $row['last_from_any']['date'] ?? '',
+                    DisplayDate::date($row['last_from_supplier']['date'] ?? '') ?? '',
+                    DisplayDate::date($row['last_from_any']['date'] ?? '') ?? '',
                 ]);
             }
 

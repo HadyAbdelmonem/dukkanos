@@ -5,6 +5,7 @@ import FieldError from "../../../Components/FieldError.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // One fixed asset (F11.5): its figures, the depreciation
 // schedule (posted months link to their journals), and the
@@ -215,11 +216,10 @@ function statusBadgeClass(status: string): string {
                     <label for="disposal_date" class="block text-sm font-medium text-slate-700">
                         {{ $t("fixed_assets.disposal_date") }}
                     </label>
-                    <input
+                    <DateField
                         id="disposal_date"
                         v-model="disposeForm.disposal_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        class="w-full"
                     />
                     <FieldError :message="disposeForm.errors.disposal_date" />
                 </div>

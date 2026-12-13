@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Collections (F9.6): one customer's detail — their overdue
 // invoices, promises to pay, call log and reminder history.
 // A WhatsApp reminder is opened from its wa.me link; the click
@@ -410,13 +411,9 @@ const cancelPromise = (promiseId: number): void => {
                         <label class="block text-xs text-slate-500">{{
                             $t("collections.promised_date")
                         }}</label>
-                        <input
-                            v-model="promiseForm.promised_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="promiseForm.promised_date" class="w-full" />
                         <p v-if="promiseForm.errors.promised_date" class="text-sm text-red-600">
-                            {{ $date(promiseForm.errors.promised_date) }}
+                            {{ promiseForm.errors.promised_date }}
                         </p>
                         <p v-if="promiseForm.errors.customer_id" class="text-sm text-red-600">
                             {{ promiseForm.errors.customer_id }}

@@ -5,6 +5,7 @@ import { trans } from "laravel-vue-i18n";
 import FieldError from "../../../../../Components/FieldError.vue";
 import PrintButton from "../../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../../Layouts/AppLayout.vue";
+import DateField from "../../../../../Components/DateField.vue";
 
 interface Rule {
     id: number;
@@ -132,20 +133,12 @@ function deactivate(ruleId: number): void {
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.effective_from") }}
-                        <input
-                            v-model="form.effective_from"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="form.effective_from" class="w-full" />
                         <FieldError :message="form.errors.effective_from" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("stamp_duty.effective_to") }}
-                        <input
-                            v-model="form.effective_to"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="form.effective_to" class="w-full" />
                         <FieldError :message="form.errors.effective_to" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">

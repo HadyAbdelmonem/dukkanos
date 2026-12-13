@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // The item card (كارت الصنف, F6.11):
 // one product's movement history with
@@ -73,21 +74,11 @@ function exportUrl(): string {
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.from") }}
-                    <input
-                        type="date"
-                        name="from"
-                        :value="props.from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField name="from" :model-value="props.from ?? ''" class="w-full" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.to") }}
-                    <input
-                        type="date"
-                        name="to"
-                        :value="props.to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField name="to" :model-value="props.to ?? ''" class="w-full" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("stock.movement_type") }}

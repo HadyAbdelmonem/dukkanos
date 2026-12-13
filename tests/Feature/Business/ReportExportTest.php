@@ -22,6 +22,7 @@ use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Shared\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -140,7 +141,7 @@ it('exports a small report to PDF inline and shapes the Arabic (E10.9)', functio
     $result = app(ReportExportService::class)->runFor($record);
     $html = view('business.reports.export-pdf', [
         'title' => trans('reports.title_sales_summary'),
-        'period' => '2026-12-01 — 2026-12-03',
+        'period' => '01/12/2026 — 03/12/2026',
         'currency' => 'EGP',
         'basisLabel' => trans('reports.basis_accrual'),
         'note' => $result['note'],
@@ -150,7 +151,64 @@ it('exports a small report to PDF inline and shapes the Arabic (E10.9)', functio
         'businessName' => $business->name,
     ])->render();
     expect($html)->toContain('ملخص المبيعات')
+        ->and($html)->toContain('01/12/2026 — 03/12/2026')
         ->and($html)->toContain('180.0000');
+});
+
+it('exports date cells as dd/mm/yyyy in CSV, XLSX and the PDF period line, keeping runner rows and filenames ISO', function (): void {
+    [$business, $owner, $warehouse, $customer, $p1, $piece] = expSetup();
+    expCreditSale($business, $warehouse, $customer, $p1, $piece, '10');
+
+    actingAs($owner);
+
+    // The runner rows the screen consumes keep ISO dates.
+    $csvResponse = postJson("/businesses/{$business->getKey()}/reports/customer_aging/exports", [
+        'format' => 'csv',
+        'from' => '2026-12-01',
+        'to' => '2026-12-03',
+    ])->assertOk();
+    $csvRecord = ReportExport::query()->findOrFail($csvResponse->json('export.id'));
+    $result = app(ReportExportService::class)->runFor($csvRecord);
+    expect($result['rows'][0]['due_date'])->toBe('2026-12-03')
+        ->and(app(ReportExportService::class)->filename($csvRecord))
+        ->toBe('customer_aging-2026-12-01_to_2026-12-03.csv');
+
+    $csv = (string) Storage::disk('local')->get((string) $csvRecord->stored_path);
+    expect($csv)->toContain('03/12/2026')
+        ->and($csv)->not->toContain('2026-12-03');
+
+    $xlsxResponse = postJson("/businesses/{$business->getKey()}/reports/customer_aging/exports", [
+        'format' => 'xlsx',
+        'from' => '2026-12-01',
+        'to' => '2026-12-03',
+    ])->assertOk();
+    $xlsxRecord = ReportExport::query()->findOrFail($xlsxResponse->json('export.id'));
+    $sheet = IOFactory::load(Storage::disk('local')->path((string) $xlsxRecord->stored_path))->getActiveSheet();
+    $cells = [];
+    foreach ($sheet->getRowIterator() as $row) {
+        foreach ($row->getCellIterator() as $cell) {
+            $cells[] = (string) $cell->getValue();
+        }
+    }
+    expect($cells)->toContain('03/12/2026')
+        ->and($cells)->not->toContain('2026-12-03');
+
+    // The PDF is built from this Blade view: its period line
+    // and date cells are dd/mm/yyyy even from raw ISO rows.
+    $html = view('business.reports.export-pdf', [
+        'title' => trans('reports.title_customer_aging'),
+        'period' => DisplayDate::period($result['from'], $result['to']),
+        'currency' => 'EGP',
+        'basisLabel' => trans('reports.basis_accrual'),
+        'note' => $result['note'],
+        'columns' => $result['columns'],
+        'rows' => $result['rows'],
+        'totals' => [],
+        'businessName' => $business->name,
+    ])->render();
+    expect($html)->toContain('01/12/2026 — 03/12/2026')
+        ->and($html)->toContain('03/12/2026')
+        ->and($html)->not->toContain('2026-12-03');
 });
 
 it('queues a large export and the job generates it (E10.9)', function (): void {

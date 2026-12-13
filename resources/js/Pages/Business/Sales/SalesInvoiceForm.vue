@@ -9,6 +9,7 @@ import { formatDate, formatMoney, formatNumber } from "../../../utils/format";
 import { scrollBehavior } from "../../../utils/scroll";
 import { isComboboxNavKey, nextActiveIndex } from "../../../utils/combobox";
 import { localizedName } from "../../../utils/localizedName";
+import DateField from "../../../Components/DateField.vue";
 
 // Sales invoice form (F8.3, rebuilt Phase B1):
 // one dense RTL page — sticky action bar,
@@ -2122,7 +2123,7 @@ void fetchPreview();
                             <span v-if="lastPrices[entry._uid]!.last !== null">
                                 {{ $t("sales.last_price") }}:
                                 {{ money(lastPrices[entry._uid]!.last!.unit_price) }}
-                                ({{ lastPrices[entry._uid]!.last!.date }}،
+                                ({{ $date(lastPrices[entry._uid]!.last!.date) }}،
                                 {{ $t("sales.quantity") }}:
                                 {{ qtyText(lastPrices[entry._uid]!.last!.unit_quantity) }}) ·
                                 {{ $t("sales.last_price_average") }}:
@@ -2650,12 +2651,7 @@ void fetchPreview();
                         </label>
                         <label v-if="form.payment_type !== 'cash' && !isWalkIn" :class="labelClass">
                             {{ $t("sales.due_date") }}
-                            <input
-                                v-model="form.due_date"
-                                type="date"
-                                :class="inputClass"
-                                @input="dueDateEdited = true"
-                            />
+                            <DateField v-model="form.due_date" @input="dueDateEdited = true" />
                             <span
                                 v-if="paymentTermsDays !== null && paymentTermsDays !== undefined"
                                 class="text-sm font-normal text-slate-600"

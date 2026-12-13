@@ -3,6 +3,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate, money } from "../../../utils/format";
+import MonthField from "../../../Components/MonthField.vue";
 
 // Payroll runs (HR, Dec 2026). One row per month: what the run holds,
 // whether it is closed, and the totals the owner pays out.
@@ -33,13 +34,10 @@ function submit(): void {
 }
 
 function monthLabel(period: string): string {
-    const [year, month] = period.split("-").map(Number);
-
-    return new Intl.DateTimeFormat(props.locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-    }).format(new Date(Date.UTC(year, month - 1, 1)));
+    // One date shape everywhere (owner's call): dd/mm/yyyy, so a
+    // payroll period reads as its first day.
+    const [year, month] = period.split("-");
+    return `01/${month}/${year}`;
 }
 </script>
 
@@ -77,11 +75,7 @@ function monthLabel(period: string): string {
             >
                 <label class="text-ink-soft flex flex-col text-sm font-medium">
                     {{ $t("hr.run_period") }}
-                    <input
-                        v-model="form.period"
-                        type="month"
-                        class="mt-1 rounded-lg border px-3 py-2 text-sm"
-                    />
+                    <MonthField v-model="form.period" />
                 </label>
                 <button type="submit" class="btn-primary" :disabled="form.processing">
                     {{ $t("hr.new_run") }}

@@ -167,7 +167,8 @@ function goToPage(page: number) {
                                     :href="`/businesses/${business.id}/digests/${delivery.id}`"
                                     class="text-sky-700 underline"
                                 >
-                                    {{ delivery.period_from }} — {{ delivery.period_to }}
+                                    {{ $date(delivery.period_from) }} —
+                                    {{ $date(delivery.period_to) }}
                                 </Link>
                             </td>
                             <td class="px-4 py-2">{{ delivery.user?.name ?? "—" }}</td>

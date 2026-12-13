@@ -8,6 +8,7 @@ use App\Modules\Business\Jobs\GenerateReportExport;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\ReportExport;
 use App\Modules\Identity\Models\User;
+use App\Shared\Dates\DisplayDate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -278,7 +279,7 @@ final class ReportExportService
 
         $html = view('business.reports.export-pdf', [
             'title' => trans('reports.title_'.$result['id']),
-            'period' => $result['from'].' — '.$result['to'],
+            'period' => DisplayDate::period($result['from'], $result['to']),
             'currency' => $result['currency'],
             'basisLabel' => trans('reports.basis_'.$result['basis']),
             'note' => $result['note'],
@@ -322,7 +323,10 @@ final class ReportExportService
         $cells = [];
         foreach ($result['columns'] as $column) {
             $value = $row[$column['key']] ?? null;
-            $cells[] = $value === null ? '' : (string) $value;
+            // Display only: ISO date/datetime cells print as
+            // dd/mm/yyyy (+ time); the runner rows the screen
+            // consumes keep their ISO values.
+            $cells[] = $value === null ? '' : DisplayDate::cell($value);
         }
 
         return $cells;
@@ -347,7 +351,7 @@ final class ReportExportService
             if ($index === 0) {
                 $cells[] = trans('reports.totals');
             } else {
-                $cells[] = $result['totals'][$column['key']] ?? '';
+                $cells[] = DisplayDate::cell($result['totals'][$column['key']] ?? '');
             }
         }
 

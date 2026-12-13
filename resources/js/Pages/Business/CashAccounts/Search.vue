@@ -3,6 +3,7 @@ import { router } from "@inertiajs/vue3";
 import { reactive, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Global transaction search (F9.1): one query over the
 // cash-account movement ledger, permission-scoped to the
@@ -145,19 +146,11 @@ watch(
                     </label>
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.period_from") }}
-                        <input
-                            v-model="filters.date_from"
-                            type="date"
-                            class="rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="filters.date_from" />
                     </label>
                     <label class="flex flex-col gap-1 text-sm text-slate-600">
                         {{ $t("cash_accounts.period_to") }}
-                        <input
-                            v-model="filters.date_to"
-                            type="date"
-                            class="rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="filters.date_to" />
                     </label>
                     <button
                         type="submit"

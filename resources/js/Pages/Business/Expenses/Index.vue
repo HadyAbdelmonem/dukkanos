@@ -2,6 +2,7 @@
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import Pagination from "../../../Components/Pagination.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Expenses (F9.3): one row per expense, newest incurred first.
 // The status is derived from the movement ledger — paid is the
@@ -160,20 +161,18 @@ const props = defineProps<{
                 </div>
                 <div>
                     <label class="block text-xs text-slate-500"> {{ $t("expenses.from") }} </label>
-                    <input
+                    <DateField
                         name="date_from"
-                        type="date"
-                        :value="props.filters.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        :model-value="props.filters.date_from ?? ''"
+                        class="w-full"
                     />
                 </div>
                 <div>
                     <label class="block text-xs text-slate-500"> {{ $t("expenses.to") }} </label>
-                    <input
+                    <DateField
                         name="date_to"
-                        type="date"
-                        :value="props.filters.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        :model-value="props.filters.date_to ?? ''"
+                        class="w-full"
                     />
                 </div>
                 <div class="flex items-end">

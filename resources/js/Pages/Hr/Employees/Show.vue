@@ -6,6 +6,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import { formatDate, money } from "../../../utils/format";
+import DateField from "../../../Components/DateField.vue";
 
 // Employee statement (HR, Dec 2026): the record, the standing, the
 // month-by-month view and every movement, with one form to add a new
@@ -135,12 +136,10 @@ function useTypeLabel(type: string): string {
 // "2026-12" reads as "ديسمبر 2026" instead of a bare ISO key that
 // bidi reorders inside Arabic text.
 function monthLabel(period: string): string {
-    const [year, month] = period.split("-").map(Number);
-    return new Intl.DateTimeFormat(props.locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-    }).format(new Date(Date.UTC(year, month - 1, 1)));
+    // One date shape everywhere (owner's call): dd/mm/yyyy, so a
+    // payroll period reads as its first day.
+    const [year, month] = period.split("-");
+    return `01/${month}/${year}`;
 }
 
 const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
@@ -283,11 +282,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                             </label>
                             <label class="text-ink-soft text-sm font-medium">
                                 {{ $t("hr.date") }}
-                                <input
-                                    v-model="form.transaction_date"
-                                    type="date"
-                                    :class="inputClass"
-                                />
+                                <DateField v-model="form.transaction_date" />
                                 <FieldError :message="form.errors.transaction_date" />
                             </label>
                         </div>

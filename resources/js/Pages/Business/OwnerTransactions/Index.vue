@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Owner transactions (F9.4): one row per document, newest first.
 // The list is built from the owner_transactions table alone — a
@@ -129,22 +130,20 @@ const props = defineProps<{
                     <label class="block text-xs text-slate-500">
                         {{ $t("owner_transactions.from") }}
                     </label>
-                    <input
+                    <DateField
                         name="date_from"
-                        type="date"
-                        :value="props.filters.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        :model-value="props.filters.date_from ?? ''"
+                        class="w-full"
                     />
                 </div>
                 <div>
                     <label class="block text-xs text-slate-500">
                         {{ $t("owner_transactions.to") }}
                     </label>
-                    <input
+                    <DateField
                         name="date_to"
-                        type="date"
-                        :value="props.filters.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+                        :model-value="props.filters.date_to ?? ''"
+                        class="w-full"
                     />
                 </div>
                 <div class="flex items-end">

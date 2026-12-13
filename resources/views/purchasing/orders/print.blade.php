@@ -27,9 +27,9 @@
         @if ($order->branch)
             <p>{{ __('purchasing.branch') }}: {{ (app()->getLocale() === 'en' && $order->branch?->name_en ? $order->branch->name_en : $order->branch->name_ar) }}</p>
         @endif
-        <p>{{ __('purchasing.order_date') }}: {{ $order->created_at?->toDateString() }}</p>
+        <p>{{ __('purchasing.order_date') }}: {{ $order->created_at?->format('d/m/Y') }}</p>
         @if ($order->expected_delivery_date)
-            <p>{{ __('purchasing.expected_delivery_date') }}: {{ $order->expected_delivery_date->toDateString() }}</p>
+            <p>{{ __('purchasing.expected_delivery_date') }}: {{ $order->expected_delivery_date->format('d/m/Y') }}</p>
         @endif
         @if ($order->payment_terms)
             <p>{{ __('purchasing.payment_terms') }}: {{ $order->payment_terms }}</p>

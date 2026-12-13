@@ -4,6 +4,7 @@ import { computed, reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import { money } from "../../../utils/format";
 import Pagination from "../../../Components/Pagination.vue";
+import DateField from "../../../Components/DateField.vue";
 
 const locale = (usePage().props.locale as string) ?? "ar";
 
@@ -155,23 +156,13 @@ function applyFilters(): void {
                         <label for="from" class="block text-sm font-medium text-slate-700">
                             {{ $t("accounting.journal_filter_from") }}
                         </label>
-                        <input
-                            id="from"
-                            v-model="filters.from"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="from" v-model="filters.from" class="w-full" />
                     </div>
                     <div>
                         <label for="to" class="block text-sm font-medium text-slate-700">
                             {{ $t("accounting.journal_filter_to") }}
                         </label>
-                        <input
-                            id="to"
-                            v-model="filters.to"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="to" v-model="filters.to" class="w-full" />
                     </div>
                     <div>
                         <label for="q" class="block text-sm font-medium text-slate-700">

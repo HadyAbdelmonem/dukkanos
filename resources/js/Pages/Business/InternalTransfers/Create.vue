@@ -4,6 +4,7 @@ import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import { useFocusFirstError } from "../../../composables/useFocusFirstError";
+import DateField from "../../../Components/DateField.vue";
 
 // Create an internal transfer (F5.8). The
 // money moves at dispatch, not here.
@@ -210,16 +211,12 @@ function submit(): void {
 
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("internal_transfers.transfer_date") }}
-                        <input
-                            v-model="form.transfer_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="form.transfer_date" class="w-full" />
                         <span
                             v-if="form.errors.transfer_date"
                             class="mt-1 block text-sm text-red-600"
                         >
-                            {{ $date(form.errors.transfer_date) }}
+                            {{ form.errors.transfer_date }}
                         </span>
                     </label>
                 </div>

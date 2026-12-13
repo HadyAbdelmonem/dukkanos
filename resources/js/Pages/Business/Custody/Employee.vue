@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Custody & advances (F9.7): one employee's chronological
 // statement — custody issues, settlements and returns,
 // advance issues and repayments, and shortage charges —
@@ -101,20 +102,18 @@ const statusLabel = (status: string): string => {
             >
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("custody.date_from") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_from"
-                        :value="props.filters?.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_from ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("custody.date_to") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_to"
-                        :value="props.filters?.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_to ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <button
@@ -188,7 +187,7 @@ const statusLabel = (status: string): string => {
                             :key="index"
                             class="border-b last:border-0"
                         >
-                            <td class="px-4 py-2">{{ row.date }}</td>
+                            <td class="px-4 py-2">{{ $date(row.date) }}</td>
                             <td class="px-4 py-2">
                                 {{ $t(kindLabel(row.kind)) }}
                                 <span v-if="row.description" class="text-slate-500">

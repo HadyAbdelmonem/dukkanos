@@ -23,6 +23,7 @@ use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesInvoiceLine;
 use App\Modules\Sales\Models\SalesReturn;
 use App\Modules\Sales\Services\SalesProfitService;
+use App\Shared\Dates\DisplayDate;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
@@ -1016,7 +1017,7 @@ final class DashboardService
 
             $rows[] = [
                 'kind' => 'day_close',
-                'label' => 'قفل يوم '.(string) $close->dateString(),
+                'label' => 'قفل يوم '.(DisplayDate::date($close->date) ?? $close->dateString()),
                 'variance' => $this->str($stored->toScale(4, RoundingMode::HalfUp)),
                 'has_drift' => $hasDrift,
                 'url' => '/businesses/'.$base.'/day-closes/'.(int) $close->getKey(),

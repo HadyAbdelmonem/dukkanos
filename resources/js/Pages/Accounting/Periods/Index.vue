@@ -168,8 +168,8 @@ function close(periodId: number): void {
                     class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                     <span>
-                        {{ period.fiscal_year }} — {{ period.period_start }} →
-                        {{ period.period_end }} —
+                        {{ period.fiscal_year }} — {{ $date(period.period_start) }} →
+                        {{ $date(period.period_end) }} —
                         {{
                             period.status === "open"
                                 ? $t("accounting.period_open")

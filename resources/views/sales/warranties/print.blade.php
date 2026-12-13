@@ -20,7 +20,7 @@
         <p>{{ __('warranty.product') }}: {{ (app()->getLocale() === 'en' && $warranty->product?->name_en ? $warranty->product->name_en : $warranty->product?->name_ar) }}@if ($warranty->variant) — {{ $warranty->variant->name }} @endif</p>
         <p>{{ __('warranty.serial_number') }}: {{ $warranty->serial_number ?? '—' }}</p>
         <p>{{ __('warranty.lot_number') }}: {{ $warranty->lot_number ?? '—' }}</p>
-        <p>{{ __('warranty.coverage') }}: {{ $warranty->coverage_start_date->toDateString() }} — {{ $warranty->coverage_end_date->toDateString() }}</p>
+        <p>{{ __('warranty.coverage') }}: {{ $warranty->coverage_start_date->format('d/m/Y') }} — {{ $warranty->coverage_end_date->format('d/m/Y') }}</p>
         @if ($warranty->terms)
             <p>{{ __('warranty.terms') }}: {{ $warranty->terms }}</p>
         @endif

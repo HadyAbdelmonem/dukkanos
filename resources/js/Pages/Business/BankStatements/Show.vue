@@ -2,6 +2,7 @@
 import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // One bank/wallet statement (F11.4): its
 // lines, their match state, the candidate
@@ -103,8 +104,8 @@ function complete(): void {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("bank_statements.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ props.account.name_ar }} · {{ props.statement.period_from }} —
-                    {{ props.statement.period_to }} · {{ $t("bank_statements.status") }}:
+                    {{ props.account.name_ar }} · {{ $date(props.statement.period_from) }} —
+                    {{ $date(props.statement.period_to) }} · {{ $t("bank_statements.status") }}:
                     {{ $t(`bank_statements.${props.statement.status}`) }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">
@@ -244,11 +245,7 @@ function complete(): void {
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("bank_statements.date") }}
-                        <input
-                            v-model="addForm.occurred_on"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="addForm.occurred_on" class="w-full" />
                         <span
                             v-if="addForm.errors.occurred_on"
                             class="mt-1 block text-sm text-red-600"

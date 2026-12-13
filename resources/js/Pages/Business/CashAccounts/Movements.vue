@@ -3,6 +3,7 @@ import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // The cash-account ledger (F5.7, statement columns F9.1):
 // movements in posting order with the running balance per row.
@@ -90,19 +91,11 @@ function printStatement(): void {
             >
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("cash_account_movements.period_from") }}
-                    <input
-                        v-model="filters.date_from"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField v-model="filters.date_from" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("cash_account_movements.period_to") }}
-                    <input
-                        v-model="filters.date_to"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField v-model="filters.date_to" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("cash_account_movements.direction") }}

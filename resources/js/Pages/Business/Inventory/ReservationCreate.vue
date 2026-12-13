@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import InventoryProductPicker from "../../../Components/Inventory/InventoryProductPicker.vue";
+import DateTimeField from "../../../Components/DateTimeField.vue";
 import {
     balanceFor,
     type InventoryLookupProduct,
@@ -145,11 +146,7 @@ function submit(): void {
                 </label>
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("stock.expires_at") }}
-                    <input
-                        v-model="form.expires_at"
-                        type="datetime-local"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateTimeField v-model="form.expires_at" class="w-full" />
                     <span
                         v-if="form.errors.expires_at"
                         class="mt-1 block text-sm font-normal text-red-600"

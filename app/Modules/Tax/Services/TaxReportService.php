@@ -12,6 +12,7 @@ use App\Modules\Tax\Models\StampDutyRemittance;
 use App\Modules\Tax\Models\VatReturn;
 use App\Modules\Tax\Models\WithholdingDeduction;
 use App\Modules\Tax\Models\WithholdingRemittance;
+use App\Shared\Dates\DisplayDate;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 
@@ -130,7 +131,7 @@ final class TaxReportService
             ->whereDate('period_start', $start->format('Y-m-d'))
             ->first();
 
-        $note = 'Due '.$computed['due_date'].'. '
+        $note = 'Due '.DisplayDate::cell($computed['due_date']).'. '
             .($filed !== null ? 'Filed.' : 'Not filed yet.').' '
             .($breakdown['estimated']
                 ? 'ESTIMATED: '.$breakdown['estimated_lines'].' line(s) have no tax-class snapshot — their class was derived from the product\'s current tax class.'

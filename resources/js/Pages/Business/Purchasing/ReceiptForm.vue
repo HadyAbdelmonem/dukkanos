@@ -3,6 +3,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import { quantity as qtyText } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 // Purchase receipt form (F7.3 + Batch C): created from an order
 // (lines pre-filled with the remaining quantities) or edited
@@ -202,7 +203,7 @@ function submit(): void {
                         </div>
                         <label :class="labelClass">
                             {{ $t("purchasing.receipt_date") }}
-                            <input v-model="form.receipt_date" type="date" :class="inputClass" />
+                            <DateField v-model="form.receipt_date" />
                             <span v-if="fieldError('receipt_date')" class="text-xs text-red-700">
                                 {{ $date(fieldError("receipt_date")) }}
                             </span>

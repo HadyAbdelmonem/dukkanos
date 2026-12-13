@@ -9,6 +9,7 @@ use App\Modules\Business\Models\AlertRecipient;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\DigestRecipient;
 use App\Modules\Identity\Models\User;
+use App\Shared\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 
 /**
@@ -141,7 +142,7 @@ final class DigestBuilder
             'top_exceptions' => $topExceptions,
         ];
 
-        $periodLabel = $from === $to ? $from : "{$from} — {$to}";
+        $periodLabel = DisplayDate::period($from, $to, collapseSingleDay: true);
 
         return [
             'subject' => trans('digest.subject', ['business' => $business->name, 'period' => $periodLabel]),
@@ -162,7 +163,7 @@ final class DigestBuilder
     public function whatsappText(Business $business, string $from, string $to, array $payload): string
     {
         $currency = (string) ($business->base_currency ?: 'EGP');
-        $periodLabel = $from === $to ? $from : "{$from} — {$to}";
+        $periodLabel = DisplayDate::period($from, $to, collapseSingleDay: true);
 
         /** @var array<string, mixed> $sales */
         $sales = $payload['sales'];

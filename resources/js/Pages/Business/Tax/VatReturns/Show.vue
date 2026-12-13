@@ -145,7 +145,8 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                         <div class="text-sm text-slate-500">{{ $t("vat_returns.period") }}</div>
                         <div class="font-semibold">
-                            {{ props.return.period_start }} — {{ props.return.period_end }}
+                            {{ $date(props.return.period_start) }} —
+                            {{ $date(props.return.period_end) }}
                         </div>
                         <div class="text-sm text-slate-500">
                             {{ $t("vat_returns.due_date") }}: {{ $date(props.return.due_date) }}
@@ -349,7 +350,7 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                                             {{ doc.document_number }}
                                         </a>
                                     </td>
-                                    <td class="px-4 py-2">{{ doc.date }}</td>
+                                    <td class="px-4 py-2">{{ $date(doc.date) }}</td>
                                     <td class="px-4 py-2">{{ doc.net }}</td>
                                     <td class="px-4 py-2">{{ doc.tax }}</td>
                                 </tr>
@@ -405,7 +406,7 @@ function sourceTotal(key: (typeof sourceKeys)[number]): string {
                                             {{ line.document_number }}
                                         </a>
                                     </td>
-                                    <td class="px-4 py-2">{{ line.date }}</td>
+                                    <td class="px-4 py-2">{{ $date(line.date) }}</td>
                                     <td class="px-4 py-2">
                                         {{ line.source_label ?? $t("vat_returns.source_unknown") }}
                                     </td>

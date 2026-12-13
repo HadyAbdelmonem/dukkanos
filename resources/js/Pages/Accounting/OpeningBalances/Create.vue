@@ -4,6 +4,7 @@ import { money } from "../../../utils/format";
 import { Link, useForm } from "@inertiajs/vue3";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Opening balances wizard (F4.6): one amount
 // per category, plus optional "other" lines on
@@ -147,13 +148,7 @@ function submit(): void {
                     <label for="posted_at" class="block text-sm font-medium text-slate-700">
                         {{ $t("accounting.journal_posted_at") }}
                     </label>
-                    <input
-                        id="posted_at"
-                        v-model="form.posted_at"
-                        type="date"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField id="posted_at" v-model="form.posted_at" class="w-full" />
                     <div v-if="form.errors.posted_at" class="mt-1 text-sm text-red-600">
                         {{ $datetime(form.errors.posted_at) }}
                     </div>

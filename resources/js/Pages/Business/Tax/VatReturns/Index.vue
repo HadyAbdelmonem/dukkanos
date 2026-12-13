@@ -97,7 +97,8 @@ function applyFilters(): void {
                         <div>
                             <div class="text-sm text-slate-500">{{ $t("vat_returns.period") }}</div>
                             <div class="font-semibold">
-                                {{ props.current.period_start }} — {{ props.current.period_end }}
+                                {{ $date(props.current.period_start) }} —
+                                {{ $date(props.current.period_end) }}
                             </div>
                             <div class="text-sm text-slate-500">
                                 {{ $t("vat_returns.due_date") }}:
@@ -210,7 +211,7 @@ function applyFilters(): void {
                                     class="border-t border-slate-200"
                                 >
                                     <td class="px-4 py-2">
-                                        {{ row.period_start }} — {{ row.period_end }}
+                                        {{ $date(row.period_start) }} — {{ $date(row.period_end) }}
                                     </td>
                                     <td class="px-4 py-2">
                                         <span

@@ -5,6 +5,7 @@ import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import { money, dateOnly } from "../../../Components/Sales/salesFormat";
 import { ref } from "vue";
+import DateField from "../../../Components/DateField.vue";
 
 interface InstallmentPlan {
     id: number;
@@ -523,13 +524,9 @@ function isOpen(row: InstallmentRow): boolean {
                 </label>
                 <label class="flex flex-col gap-1">
                     {{ $t("installments.start_date") }}
-                    <input
-                        v-model="restructureForm.start_date"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="restructureForm.start_date" />
                     <p v-if="restructureForm.errors.start_date" class="text-sm text-red-600">
-                        {{ $date(restructureForm.errors.start_date) }}
+                        {{ restructureForm.errors.start_date }}
                     </p>
                 </label>
                 <button

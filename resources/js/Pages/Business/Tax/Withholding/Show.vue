@@ -5,6 +5,7 @@ import { trans } from "laravel-vue-i18n";
 import FieldError from "../../../../Components/FieldError.vue";
 import PrintButton from "../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
+import DateField from "../../../../Components/DateField.vue";
 
 interface Deduction {
     id: number;
@@ -114,7 +115,7 @@ function statusBadgeClass(status: string): string {
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <div class="text-sm text-slate-500">{{ $t("withholding.period") }}</div>
-                    <div class="font-semibold">{{ props.deduction.period_start }}</div>
+                    <div class="font-semibold">{{ $date(props.deduction.period_start) }}</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                     <div class="text-sm text-slate-500">{{ $t("withholding.payment_type") }}</div>
@@ -170,11 +171,7 @@ function statusBadgeClass(status: string): string {
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("withholding.certificate_date") }}
-                        <input
-                            v-model="certificateForm.certificate_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="certificateForm.certificate_date" class="w-full" />
                         <FieldError :message="certificateForm.errors.certificate_date" />
                     </label>
                     <button

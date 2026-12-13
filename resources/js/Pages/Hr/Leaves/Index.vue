@@ -6,6 +6,7 @@ import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate } from "../../../utils/format";
+import DateField from "../../../Components/DateField.vue";
 
 // Leave (HR, Dec 2026): the yearly balance per employee under Labor Law
 // 14/2025, the requests waiting for a decision, and one form to add a
@@ -141,11 +142,11 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                     </label>
                     <label class="text-ink-soft flex flex-col text-sm font-medium">
                         {{ $t("hr.from_date") }}
-                        <input v-model="form.start_date" type="date" :class="inputClass" />
+                        <DateField v-model="form.start_date" />
                     </label>
                     <label class="text-ink-soft flex flex-col text-sm font-medium">
                         {{ $t("hr.to_date") }}
-                        <input v-model="form.end_date" type="date" :class="inputClass" />
+                        <DateField v-model="form.end_date" />
                     </label>
                     <label class="text-ink-soft flex flex-col text-sm font-medium sm:col-span-2">
                         {{ $t("hr.notes") }}

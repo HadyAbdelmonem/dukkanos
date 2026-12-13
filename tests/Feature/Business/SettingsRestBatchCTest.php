@@ -111,7 +111,10 @@ it('exports the filtered audit log as CSV for audit.view holders only', function
         ->and($csv)->toContain($owner->email)
         ->and($csv)->not->toContain('branch.created')
         // The before/after payload is never bulk-exported.
-        ->and($csv)->not->toContain('Old');
+        ->and($csv)->not->toContain('Old')
+        // Displayed datetimes are dd/mm/yyyy + time, never ISO.
+        ->and(preg_match('/\b\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\b/', $csv))->toBe(1)
+        ->and(preg_match('/\b\d{4}-\d{2}-\d{2} \d{2}:\d{2}/', $csv))->toBe(0);
 
     // A cashier (no audit.view) is refused, same as viewing.
     $cashier = createUser();

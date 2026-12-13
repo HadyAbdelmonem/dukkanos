@@ -287,7 +287,9 @@ test('the quotation page carries its WhatsApp link', function (): void {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('whatsappUrl', fn ($url) => is_string($url)
                 && str_starts_with($url, 'https://wa.me/01012345678?text=')
-                && str_contains(rawurldecode($url), $quotation->document_number)));
+                && str_contains(rawurldecode($url), $quotation->document_number)
+                && str_contains(rawurldecode($url), '01/01/2027')
+                && ! str_contains(rawurldecode($url), '2027-01-01')));
 });
 
 test('the statement page carries a WhatsApp link with the closing balance', function (): void {
@@ -318,7 +320,8 @@ test('the statement page carries a WhatsApp link with the closing balance', func
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('whatsappUrl', fn ($url) => is_string($url)
                 && str_starts_with($url, 'https://wa.me/01012345678?text=')
-                && str_contains(rawurldecode($url), '12.80')));
+                && str_contains(rawurldecode($url), '12.80')
+                && str_contains(rawurldecode($url), '01/12/2026 — 02/12/2026')));
 });
 
 test('PDF downloads are permission-scoped: cashier can, strangers cannot', function (): void {

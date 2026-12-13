@@ -8,6 +8,7 @@ import PrintButton from "../../../Components/PrintButton.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
+import DateField from "../../../Components/DateField.vue";
 
 interface Project {
     id: number;
@@ -354,22 +355,14 @@ function fromBoq(): void {
                         <label class="block text-sm font-medium text-slate-700">{{
                             $t("projects.start_date")
                         }}</label>
-                        <input
-                            v-model="editForm.start_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="editForm.start_date" class="w-full" />
                         <FieldError :message="editForm.errors.start_date" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">{{
                             $t("projects.expected_end_date")
                         }}</label>
-                        <input
-                            v-model="editForm.expected_end_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="editForm.expected_end_date" class="w-full" />
                         <FieldError :message="editForm.errors.expected_end_date" />
                         <p v-if="editDatesInvalid" class="mt-1 text-sm text-red-600">
                             {{ $t("projects.dates_invalid") }}

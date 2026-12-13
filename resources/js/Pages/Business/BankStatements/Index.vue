@@ -3,6 +3,7 @@ import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // The bank/wallet statement list for one
 // cash account (F11.4).
@@ -78,19 +79,11 @@ function applyFilters(): void {
                 </label>
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("bank_statements.period_from") }}
-                    <input
-                        v-model="filters.date_from"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField v-model="filters.date_from" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("bank_statements.period_to") }}
-                    <input
-                        v-model="filters.date_to"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField v-model="filters.date_to" />
                 </label>
                 <button
                     type="submit"
@@ -116,7 +109,7 @@ function applyFilters(): void {
                         :href="`/businesses/${props.business.id}/cash-accounts/${props.account.id}/statements/${statement.id}`"
                         class="font-semibold text-cyan-700"
                     >
-                        {{ statement.period_from }} — {{ statement.period_to }}
+                        {{ $date(statement.period_from) }} — {{ $date(statement.period_to) }}
                     </a>
                     <p class="mt-1 text-sm text-slate-500">
                         {{ $t("bank_statements.opening_balance") }}:

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Custody & advances (F9.7): one custody's detail — the
 // issue, its expense receipts, and the settle / return
 // forms. A settlement posts Dr the receipt's category / Cr
@@ -297,11 +298,7 @@ const statusLabel = (status: string): string => {
                         <label class="block text-xs text-slate-500">{{
                             $t("custody.settled_at")
                         }}</label>
-                        <input
-                            v-model="settleForm.settled_at"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="settleForm.settled_at" class="w-full" />
                         <p v-if="settleForm.errors.settled_at" class="mt-1 text-xs text-red-600">
                             {{ $datetime(settleForm.errors.settled_at) }}
                         </p>
@@ -351,11 +348,7 @@ const statusLabel = (status: string): string => {
                         <label class="block text-xs text-slate-500">{{
                             $t("custody.returned_at")
                         }}</label>
-                        <input
-                            v-model="returnForm.returned_at"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="returnForm.returned_at" class="w-full" />
                         <p v-if="returnForm.errors.returned_at" class="mt-1 text-xs text-red-600">
                             {{ $datetime(returnForm.errors.returned_at) }}
                         </p>

@@ -472,7 +472,9 @@ it('renders a WhatsApp reminder with the merge fields, records it pending, and o
         ->and($reminder->rendered_text)->toContain('عميل التحصيل')
         ->and($reminder->rendered_text)->toContain('100.0000')
         ->and($reminder->rendered_text)->toContain($invoice->document_number)
-        ->and($reminder->rendered_text)->toContain('10');
+        ->and($reminder->rendered_text)->toContain('10')
+        ->and(preg_match('/\b\d{2}\/\d{2}\/\d{4}\b/', $reminder->rendered_text))->toBe(1)
+        ->and(preg_match('/\b\d{4}-\d{2}-\d{2}\b/', $reminder->rendered_text))->toBe(0);
 
     $url = (string) $response->json('whatsapp_url');
     expect($url)->toStartWith('https://wa.me/01001234567?text=');

@@ -5,6 +5,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Create an expense (F9.3): the form asks for the category, the
 // incurred date, the total and the tax from the receipt. Creating
@@ -195,12 +196,7 @@ function submit() {
                         <label for="incurred_at" class="block text-sm font-medium text-slate-700">
                             {{ $t("expenses.incurred_at") }}
                         </label>
-                        <input
-                            id="incurred_at"
-                            v-model="form.incurred_at"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="incurred_at" v-model="form.incurred_at" class="w-full" />
                         <p v-if="form.errors.incurred_at" class="mt-1 text-xs text-red-600">
                             {{ $datetime(form.errors.incurred_at) }}
                         </p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Generic report runner page (F10.2): columns, rows and totals
 // all come from ReportService. Every value is a pre-formatted
 // string (money 4dp, quantities 3dp); a null cell means "hidden
@@ -12,7 +13,7 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { trans } from "laravel-vue-i18n";
 import { useForm } from "@inertiajs/vue3";
-import { money } from "../../../utils/format";
+import { formatCalendarDate, money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
 import FieldError from "../../../Components/FieldError.vue";
@@ -121,6 +122,17 @@ function displayCell(key: string, value: string | number | null | undefined): st
         (key === "value" && typeof value === "string" && /^-?\d+\.\d{4}$/.test(value))
     ) {
         return money(value, null);
+    }
+    // One date shape everywhere: ISO date/datetime cells from
+    // ReportService display dd/mm/yyyy (stored values unchanged).
+    if (typeof value === "string") {
+        const dateTime = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value);
+        if (dateTime) {
+            return `${formatCalendarDate(dateTime[1])} ${dateTime[2]}`;
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return formatCalendarDate(value);
+        }
     }
     return cellText(value);
 }
@@ -298,20 +310,12 @@ async function requestExport(): Promise<void> {
             >
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.from") }}
-                    <input
-                        v-model="filterForm.from"
-                        type="date"
-                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="filterForm.from" />
                     <FieldError :message="filterForm.errors.from" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("reports.to") }}
-                    <input
-                        v-model="filterForm.to"
-                        type="date"
-                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="filterForm.to" />
                     <FieldError :message="filterForm.errors.to" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">

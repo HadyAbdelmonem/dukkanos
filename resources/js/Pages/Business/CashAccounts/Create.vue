@@ -2,6 +2,7 @@
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import { useFocusFirstError } from "../../../composables/useFocusFirstError";
+import DateField from "../../../Components/DateField.vue";
 
 // Create a cash account (F5.4): identity, type, scope, opening
 // balance, reconciliation and overdraft policies, assigned users.
@@ -211,14 +212,9 @@ function submit(): void {
                         <label for="opening_date" class="block text-sm font-medium text-slate-700">
                             {{ $t("cash_accounts.opening_date") }}
                         </label>
-                        <input
-                            id="opening_date"
-                            v-model="form.opening_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="opening_date" v-model="form.opening_date" class="w-full" />
                         <div v-if="form.errors.opening_date" class="mt-1 text-sm text-red-600">
-                            {{ $date(form.errors.opening_date) }}
+                            {{ form.errors.opening_date }}
                         </div>
                     </div>
 

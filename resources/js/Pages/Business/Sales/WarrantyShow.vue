@@ -7,6 +7,7 @@ import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import { dateOnly, dateTime } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 // Warranty card (F8.15): the card itself,
 // its claims, the file-claim form, the
@@ -318,19 +319,11 @@ const nextStatuses: Record<string, string[]> = {
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_start_date") }}
-                    <input
-                        v-model="editForm.coverage_start_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="editForm.coverage_start_date" class="w-full" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_end_date") }}
-                    <input
-                        v-model="editForm.coverage_end_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="editForm.coverage_end_date" class="w-full" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.terms") }}
@@ -344,7 +337,7 @@ const nextStatuses: Record<string, string[]> = {
                     {{ editForm.errors.serial_number }}
                 </div>
                 <div v-if="editForm.errors.coverage_end_date" class="text-sm text-red-600">
-                    {{ $date(editForm.errors.coverage_end_date) }}
+                    {{ editForm.errors.coverage_end_date }}
                 </div>
                 <button
                     type="submit"

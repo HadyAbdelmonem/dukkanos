@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{{ __('day_close.title') }} {{ $close->dateString() }} — {{ $business->name }}</title>
+        <title>{{ __('day_close.title') }} {{ $close->date->format('d/m/Y') }} — {{ $business->name }}</title>
         <style>
             body { font-family: sans-serif; margin: 2rem; color: #111; }
             h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
@@ -17,11 +17,11 @@
         </style>
     </head>
     <body>
-        <h1>{{ __('day_close.title') }} — {{ $close->dateString() }}</h1>
+        <h1>{{ __('day_close.title') }} — {{ $close->date->format('d/m/Y') }}</h1>
         <p>{{ $business->name }}</p>
         <p>{{ __('day_close.status') }}: {{ __('day_close.'.$close->status) }}</p>
         @if ($close->lockedBy)
-            <p>{{ __('day_close.locked_by') }}: {{ $close->lockedBy->name }} — {{ $close->locked_at }}</p>
+            <p>{{ __('day_close.locked_by') }}: {{ $close->lockedBy->name }} — {{ $close->locked_at?->format('d/m/Y H:i') }}</p>
         @endif
         @if ($close->note)
             <p>{{ __('day_close.note') }}: {{ $close->note }}</p>

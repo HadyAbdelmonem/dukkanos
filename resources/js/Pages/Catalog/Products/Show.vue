@@ -5,6 +5,7 @@ import { computed, onUnmounted, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Product detail (F3.1): variants, attributes, aliases and images
 // are managed here. Images reuse the attachment upload; the first
@@ -1347,7 +1348,7 @@ function confirmDeleteAlias(): void {
                             {{ money(supplier_prices.summary.last_from_any?.cost, null) }}
                         </span>
                         <span v-if="supplier_prices.summary.last_from_any !== null">
-                            ({{ supplier_prices.summary.last_from_any.date }})
+                            ({{ $date(supplier_prices.summary.last_from_any.date) }})
                         </span>
                     </p>
                     <p>
@@ -1410,7 +1411,7 @@ function confirmDeleteAlias(): void {
                                 :key="row.invoice_id + '-' + row.document_number"
                                 class="border-t border-slate-200"
                             >
-                                <td class="px-4 py-2">{{ row.date }}</td>
+                                <td class="px-4 py-2">{{ $date(row.date) }}</td>
                                 <td class="px-4 py-2">{{ row.supplier_name }}</td>
                                 <td class="px-4 py-2">{{ money(row.cost, null) }}</td>
                                 <td class="px-4 py-2">{{ row.document_number }}</td>
@@ -1487,19 +1488,11 @@ function confirmDeleteAlias(): void {
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("purchasing.valid_from") }}
-                        <input
-                            v-model="quoteForm.valid_from"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="quoteForm.valid_from" class="w-full" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("purchasing.valid_until") }}
-                        <input
-                            v-model="quoteForm.valid_until"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="quoteForm.valid_until" class="w-full" />
                     </label>
                     <div v-if="quoteForm.errors.valid_from" class="text-sm text-red-600">
                         {{ quoteForm.errors.valid_from }}

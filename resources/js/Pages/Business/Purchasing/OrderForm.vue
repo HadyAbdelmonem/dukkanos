@@ -6,6 +6,7 @@ import { Copy, Plus, Search, Trash2 } from "lucide-vue-next";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import { money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 // Purchase order form (Batch B), rebuilt to the purchase-invoice
 // standard (Odoo PO / ERPNext purchase order shape): supplier
@@ -512,11 +513,7 @@ function submit(): void {
                         </label>
                         <label :class="labelClass">
                             {{ $t("purchasing.expected_delivery_date") }}
-                            <input
-                                v-model="form.expected_delivery_date"
-                                type="date"
-                                :class="inputClass"
-                            />
+                            <DateField v-model="form.expected_delivery_date" />
                             <span
                                 v-if="fieldError('expected_delivery_date')"
                                 class="text-xs text-red-700"

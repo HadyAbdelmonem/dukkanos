@@ -2,6 +2,7 @@
 import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // VAT basics (F3.9): tax rates with effective dates +
 // the business VAT settings. A rate is never edited in
@@ -196,11 +197,10 @@ function submitSettings(): void {
                         >
                             {{ $t("fx.effective_from") }}
                         </label>
-                        <input
+                        <DateField
                             id="effective_from"
                             v-model="rateForm.effective_from"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            class="w-full"
                         />
                     </div>
                 </div>

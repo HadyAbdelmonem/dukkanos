@@ -180,6 +180,8 @@ test('the A4 invoice print shows the invoice, lines, totals and split payments',
         ->assertSee('20.00')
         ->assertSee('2.80')
         ->assertSee('•••• 1234')
+        ->assertSee('02/12/2026')
+        ->assertDontSee('2026-12-02')
         ->assertSee('@page', false)
         ->assertSee('size: A4', false);
 });
@@ -195,6 +197,8 @@ test('the 80 mm receipt shows split methods with masked accounts and no full num
         ->assertSee('10.00')
         ->assertSee('12.80')
         ->assertSee('•••• 1234')
+        ->assertSee('02/12/2026 14:00')
+        ->assertDontSee('2026-12-02')
         ->assertSee('size: 80mm', false)
         ->assertSee('width: 80mm', false)
         ->assertDontSee('4111111111111111');

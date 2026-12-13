@@ -4,6 +4,7 @@ import AppLayout from "../../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../../components/ui/EmptyState.vue";
 import FieldError from "../../../../Components/FieldError.vue";
 import Pagination from "../../../../Components/Pagination.vue";
+import DateField from "../../../../Components/DateField.vue";
 
 interface Revaluation {
     id: number;
@@ -83,12 +84,11 @@ function reverse(id: number): void {
                         >
                             {{ $t("fx.revaluation_date") }}
                         </label>
-                        <input
+                        <DateField
                             id="fx_revalued_at"
                             v-model="form.revalued_at"
-                            type="date"
                             :max="props.today"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            class="w-full"
                         />
                         <FieldError :message="form.errors.revalued_at" />
                     </div>
@@ -108,12 +108,11 @@ function reverse(id: number): void {
                 <form method="get" class="mt-3 flex flex-wrap items-end gap-3">
                     <label class="flex flex-col gap-1 text-sm">
                         {{ $t("fx.revaluation_date") }}
-                        <input
-                            type="date"
+                        <DateField
                             name="preview_date"
-                            :value="props.preview?.date ?? props.today"
+                            :model-value="props.preview?.date ?? props.today"
                             :max="props.today"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                            class="w-full"
                         />
                     </label>
                     <button
@@ -180,20 +179,18 @@ function reverse(id: number): void {
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("fx.date_from") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_from"
-                        :value="props.filters?.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_from ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("fx.date_to") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_to"
-                        :value="props.filters?.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_to ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <button

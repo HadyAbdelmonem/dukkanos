@@ -5,6 +5,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Reconciliation center (F11.3): the live sub-ledger vs
 // GL tie-out by as-of day and branch, plus the exception
@@ -83,13 +84,7 @@ function apply(): void {
                         <label for="as_of" class="block text-sm font-medium text-slate-700">
                             {{ $t("reconciliation.as_of") }}
                         </label>
-                        <input
-                            id="as_of"
-                            v-model="asOf"
-                            type="date"
-                            required
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="as_of" v-model="asOf" class="w-full" />
                     </div>
                     <div>
                         <label for="branch_id" class="block text-sm font-medium text-slate-700">

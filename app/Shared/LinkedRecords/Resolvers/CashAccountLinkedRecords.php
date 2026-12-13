@@ -9,6 +9,7 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Models\CashReconciliation;
 use App\Modules\Identity\Models\User;
+use App\Shared\Dates\DisplayDate;
 use App\Shared\LinkedRecords\LinkedRecords;
 use Illuminate\Support\Facades\Gate;
 
@@ -54,7 +55,7 @@ final class CashAccountLinkedRecords
         foreach ($reconciliations as $reconciliation) {
             $links[] = LinkedRecords::link(
                 'cash_reconciliation', $reconciliation->getKey(),
-                trans('linked_records.cash_reconciliation'), $reconciliation->reconciliation_date->toDateString(), $reconciliation->status,
+                trans('linked_records.cash_reconciliation'), DisplayDate::date($reconciliation->reconciliation_date) ?? $reconciliation->reconciliation_date->toDateString(), $reconciliation->status,
                 route('businesses.cash-accounts.reconciliations.show', [$business, $account, $reconciliation]),
                 $reconciliation->variance,
             );

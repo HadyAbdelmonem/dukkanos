@@ -68,7 +68,7 @@ function confirmApprove(): void {
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ $t("mobile.title") }}</h1>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ props.business.name }} · {{ props.today }}
+                    {{ props.business.name }} · {{ $date(props.today) }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">{{ $t("mobile.install_hint") }}</p>
             </div>

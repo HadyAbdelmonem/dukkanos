@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
+import DateField from "../../../Components/DateField.vue";
 
 interface CustomerOption {
     id: number;
@@ -89,22 +90,14 @@ function submit(): void {
                         <label class="block text-sm font-medium text-slate-700">{{
                             $t("projects.start_date")
                         }}</label>
-                        <input
-                            v-model="form.start_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="form.start_date" class="w-full" />
                         <FieldError :message="form.errors.start_date" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">{{
                             $t("projects.expected_end_date")
                         }}</label>
-                        <input
-                            v-model="form.expected_end_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="form.expected_end_date" class="w-full" />
                         <FieldError :message="form.errors.expected_end_date" />
                         <p v-if="datesInvalid" class="mt-1 text-sm text-red-600">
                             {{ $t("projects.dates_invalid") }}

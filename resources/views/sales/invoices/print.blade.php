@@ -32,7 +32,7 @@
         <h1>{{ __('sales.invoice') }} {{ $invoice->document_number }}</h1>
         <p>{{ $business->name }}</p>
         <p>{{ __('sales.status') }}: {{ __('sales.' . $invoice->status) }}</p>
-        <p>{{ __('app.date') }}: {{ $invoice->created_at->toDateString() }}</p>
+        <p>{{ __('app.date') }}: {{ $invoice->created_at->format('d/m/Y') }}</p>
         @if ($invoice->branch)
             <p>{{ __('sales.branch') }}: {{ (app()->getLocale() === 'en' && $invoice->branch?->name_en ? $invoice->branch->name_en : $invoice->branch->name_ar) }}</p>
         @endif

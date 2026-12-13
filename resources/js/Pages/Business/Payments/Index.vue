@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import Pagination from "../../../Components/Pagination.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Payments list (F5.6): type, party, total,
 // allocated, unapplied credit, status.
@@ -165,20 +166,18 @@ const partyOptions = computed(() =>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("payments.date_from") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_from"
-                        :value="props.filters?.date_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_from ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("payments.date_to") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="date_to"
-                        :value="props.filters?.date_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.date_to ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <button

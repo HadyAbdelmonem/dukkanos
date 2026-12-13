@@ -2,6 +2,7 @@
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import Pagination from "../../../Components/Pagination.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Recurring expense templates (F9.3, E9.6): one row per template
 // with its next due date. Paused templates generate nothing;
@@ -95,20 +96,18 @@ const props = defineProps<{
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("expenses.due_from") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="due_from"
-                        :value="props.filters?.due_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.due_from ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("expenses.due_to") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="due_to"
-                        :value="props.filters?.due_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters?.due_to ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <button

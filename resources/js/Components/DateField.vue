@@ -14,6 +14,9 @@ const props = withDefaults(
         id?: string;
         placeholder?: string;
         ariaLabel?: string;
+        disabled?: boolean;
+        min?: string;
+        max?: string;
     }>(),
     { modelValue: "", placeholder: "يوم/شهر/سنة" },
 );
@@ -130,6 +133,7 @@ function openPicker(): void {
             :value="text"
             :placeholder="props.placeholder"
             :aria-label="props.ariaLabel"
+            :disabled="props.disabled"
             class="w-full rounded-lg border border-slate-300 px-3 py-2 ps-10 text-start text-sm"
             @input="onInput"
             @blur="onBlur"
@@ -138,6 +142,7 @@ function openPicker(): void {
             type="button"
             class="absolute inset-y-0 end-0 flex w-9 items-center justify-center rounded-e-lg border-s border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100"
             :aria-label="props.placeholder"
+            :disabled="props.disabled"
             @click="openPicker"
         >
             <svg
@@ -156,6 +161,8 @@ function openPicker(): void {
             ref="picker"
             type="date"
             :value="iso"
+            :min="props.min"
+            :max="props.max"
             class="pointer-events-none absolute h-0 w-0 opacity-0"
             tabindex="-1"
             aria-hidden="true"

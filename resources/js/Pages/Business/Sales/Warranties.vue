@@ -8,6 +8,7 @@ import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { dateOnly } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 // Warranties index (F8.15): search by card
 // number, serial, customer name or invoice
@@ -156,20 +157,18 @@ const productFilterId = ref<number | null>(
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.expiry_from") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="expiry_from"
-                        :value="props.filters.expiry_from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters.expiry_from ?? ''"
+                        class="w-full"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.expiry_to") }}
-                    <input
-                        type="date"
+                    <DateField
                         name="expiry_to"
-                        :value="props.filters.expiry_to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        :model-value="props.filters.expiry_to ?? ''"
+                        class="w-full"
                     />
                 </label>
             </SalesFilterBar>

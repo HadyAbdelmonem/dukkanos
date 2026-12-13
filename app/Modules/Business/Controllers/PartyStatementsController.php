@@ -10,6 +10,7 @@ use App\Modules\Parties\Models\Customer;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Parties\Services\AgingService;
 use App\Modules\Parties\Services\PartyStatementService;
+use App\Shared\Dates\DisplayDate;
 use App\Shared\Money\MoneyFormatter;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -113,7 +114,7 @@ final class PartyStatementsController
         $text = __('statements.statement').' — '.$statement['party']['name']
             .' ('.$statement['party']['code'].')'
             .' — '.$business->name
-            .' — '.$from->toDateString().' — '.$to->toDateString()
+            .' — '.DisplayDate::period($from->toDateString(), $to->toDateString())
             .' — '.__('statements.closing_balance').': '.MoneyFormatter::format($statement['closing_balance']);
 
         return 'https://wa.me/'.$digits.'?text='.rawurlencode($text);

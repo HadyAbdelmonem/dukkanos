@@ -226,9 +226,14 @@ it('shows the per-supplier history, the verified quotes and the lowest verified 
             ->where('rows.0.lowest_verified_quote', '22.0000')
             ->where('rows.0.lowest_12m', '25.0000'));
 
-    get("/businesses/{$business->getKey()}/purchasing/price-comparison/export")
+    $export = get("/businesses/{$business->getKey()}/purchasing/price-comparison/export")
         ->assertOk()
         ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+
+    // Displayed dates are dd/mm/yyyy, never ISO.
+    $csv = $export->streamedContent();
+    expect(preg_match('/\b\d{2}\/\d{2}\/\d{4}\b/', $csv))->toBe(1)
+        ->and(preg_match('/\b\d{4}-\d{2}-\d{2}\b/', $csv))->toBe(0);
 });
 
 it('suggests the target-margin selling price after a cost change and records the update in the price history', function () {

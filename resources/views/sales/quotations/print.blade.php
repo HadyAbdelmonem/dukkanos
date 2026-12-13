@@ -25,7 +25,7 @@
         @if ($quotation->salesperson)
             <p>{{ __('sales.salesperson') }}: {{ $quotation->salesperson->name }}</p>
         @endif
-        <p>{{ __('sales.quotation_valid_until') }}: {{ $quotation->valid_until?->toDateString() ?? '—' }}</p>
+        <p>{{ __('sales.quotation_valid_until') }}: {{ $quotation->valid_until?->format('d/m/Y') ?? '—' }}</p>
         <p>{{ __('sales.quotation_version') }}: {{ $quotation->version }}</p>
 
         <table>

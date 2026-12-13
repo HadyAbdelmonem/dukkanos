@@ -197,12 +197,14 @@ const exportHref = computed(() => {
                                     v-if="row.last_from_supplier"
                                     class="block text-xs text-slate-500"
                                 >
-                                    {{ row.last_from_supplier.date }} —
+                                    {{ $date(row.last_from_supplier.date) }} —
                                     {{ row.last_from_supplier.document_number }}
                                 </span>
                             </td>
                             <td class="px-4 py-2">{{ row.last_from_any?.cost ?? "—" }}</td>
-                            <td class="px-4 py-2">{{ row.last_from_any?.date ?? "—" }}</td>
+                            <td class="px-4 py-2">
+                                {{ row.last_from_any?.date ? $date(row.last_from_any.date) : "—" }}
+                            </td>
                             <td class="px-4 py-2">{{ row.lowest_12m ?? "—" }}</td>
                             <td class="px-4 py-2">{{ row.average_cost ?? "—" }}</td>
                             <td class="px-4 py-2">{{ row.lowest_verified_quote ?? "—" }}</td>

@@ -4,6 +4,7 @@ import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import { money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 // Supplier RMA form (F7.7 + Batch C): one form for create and
 // edit. The lines name a POSTED invoice line and a quantity;
@@ -305,7 +306,7 @@ function submit(): void {
                         </label>
                         <label :class="labelClass">
                             {{ $t("purchasing.warranty_until") }}
-                            <input v-model="form.warranty_until" type="date" :class="inputClass" />
+                            <DateField v-model="form.warranty_until" />
                             <span v-if="fieldError('warranty_until')" class="text-xs text-red-700">
                                 {{ fieldError("warranty_until") }}
                             </span>

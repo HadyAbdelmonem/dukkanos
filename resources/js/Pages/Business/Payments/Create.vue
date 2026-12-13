@@ -4,6 +4,7 @@ import { router, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Record a payment / receipt (F5.6): type,
 // party, total, one split per method/account.
@@ -271,12 +272,7 @@ function submit(): void {
                         <label for="payment_date" class="block text-sm font-medium text-slate-700">
                             {{ $t("payments.payment_date") }}
                         </label>
-                        <input
-                            id="payment_date"
-                            v-model="form.payment_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="payment_date" v-model="form.payment_date" class="w-full" />
                         <FieldError :message="form.errors.payment_date" />
                     </div>
 

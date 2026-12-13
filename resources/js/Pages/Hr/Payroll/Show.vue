@@ -89,13 +89,10 @@ const doublePaid = computed(() =>
 );
 
 function monthLabel(period: string): string {
-    const [year, month] = period.split("-").map(Number);
-
-    return new Intl.DateTimeFormat(props.locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-    }).format(new Date(Date.UTC(year, month - 1, 1)));
+    // One date shape everywhere (owner's call): dd/mm/yyyy, so a
+    // payroll period reads as its first day.
+    const [year, month] = period.split("-");
+    return `01/${month}/${year}`;
 }
 
 function saveSlip(slip: PayslipRow): void {

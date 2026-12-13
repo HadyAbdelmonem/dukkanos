@@ -8,6 +8,7 @@ use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Services\ItemCardService;
+use App\Shared\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Request;
@@ -92,7 +93,7 @@ final class ItemCardController
             foreach ($card['rows'] as $row) {
                 fputcsv($handle, [
                     $row['movement_id'],
-                    $row['created_at'],
+                    DisplayDate::dateTime($row['created_at']) ?? '',
                     $row['warehouse'],
                     $row['movement_type'],
                     $row['source_number'],

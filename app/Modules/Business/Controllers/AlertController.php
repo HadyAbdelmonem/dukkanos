@@ -15,6 +15,7 @@ use App\Modules\Business\Services\AlertEvaluationService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Support\AlertRuleRegistry;
 use App\Shared\Audit\AuditLogger;
+use App\Shared\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -232,7 +233,7 @@ final class AlertController extends Controller
             'id' => $alert->getKey(),
             'rule_key' => $alert->rule_key,
             'severity' => $alert->severity,
-            'title' => trans($alert->title_key, $alert->title_params ?? []),
+            'title' => trans($alert->title_key, DisplayDate::params($alert->title_params ?? [])),
             'status' => $alert->status,
             'url' => $alert->url,
             'meta' => $alert->meta ?? [],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Executive & account-level dashboard (F10.1, E10.1): one read-only
 // page over the source ledgers. Net sales is accrual, collections
 // is cash — each tile carries its basis and drills down to the
@@ -192,20 +193,12 @@ const varianceClass = (variance: string): string =>
             >
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("dashboard.from") }}
-                    <input
-                        v-model="filterForm.from"
-                        type="date"
-                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="filterForm.from" />
                     <FieldError :message="filterForm.errors.from" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
                     {{ $t("dashboard.to") }}
-                    <input
-                        v-model="filterForm.to"
-                        type="date"
-                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="filterForm.to" />
                     <FieldError :message="filterForm.errors.to" />
                 </label>
                 <label class="flex flex-col text-sm font-medium text-slate-700">
@@ -411,7 +404,7 @@ const varianceClass = (variance: string): string =>
                                 :key="day.date"
                                 class="border-b border-slate-100 last:border-0"
                             >
-                                <td class="px-4 py-2">{{ day.date }}</td>
+                                <td class="px-4 py-2">{{ $date(day.date) }}</td>
                                 <td class="px-4 py-2">{{ money(day.net_sales, "EGP", locale) }}</td>
                                 <td class="px-4 py-2">{{ day.invoice_count }}</td>
                             </tr>

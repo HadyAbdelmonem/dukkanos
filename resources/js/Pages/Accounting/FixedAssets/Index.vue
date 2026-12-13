@@ -6,6 +6,7 @@ import Pagination from "../../../Components/Pagination.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import MonthField from "../../../Components/MonthField.vue";
 
 // The fixed-asset register (F11.5): every asset with its
 // book value, plus the monthly depreciation run form with
@@ -188,13 +189,12 @@ function statusBadgeClass(status: string): string {
                     <label for="period" class="block text-sm font-medium text-slate-700">
                         {{ $t("fixed_assets.run_depreciation") }}
                     </label>
-                    <input
+                    <MonthField
                         id="period"
                         v-model="previewPeriod"
-                        type="month"
                         :max="props.currentMonth"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                         @change="runForm.period = previewPeriod"
+                        class="w-full"
                     />
                     <span v-if="runForm.errors.period" class="mt-1 text-sm text-red-600">
                         {{ runForm.errors.period }}

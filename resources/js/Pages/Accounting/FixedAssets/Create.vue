@@ -5,6 +5,7 @@ import { computed } from "vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Register a fixed asset (F11.5): the acquisition journal
 // is posted by the server — paid from a cash account, or on
@@ -98,14 +99,13 @@ const monthlyPreview = computed<number | null>(() => {
                     <label for="acquisition_date" class="block text-sm font-medium text-slate-700">
                         {{ $t("fixed_assets.acquisition_date") }}
                     </label>
-                    <input
+                    <DateField
                         id="acquisition_date"
                         v-model="form.acquisition_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        class="w-full"
                     />
                     <span v-if="form.errors.acquisition_date" class="mt-1 text-sm text-red-600">
-                        {{ $date(form.errors.acquisition_date) }}
+                        {{ form.errors.acquisition_date }}
                     </span>
                 </div>
 

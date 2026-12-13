@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Edit a recurring expense template (F9.3, E9.6). The edit
 // applies to FUTURE occurrences only — already generated
@@ -245,13 +246,7 @@ function submit() {
                         <label for="next_due_at" class="block text-sm font-medium text-slate-700">
                             {{ $t("expenses.next_due_at") }}
                         </label>
-                        <input
-                            id="next_due_at"
-                            v-model="form.next_due_at"
-                            type="date"
-                            required
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="next_due_at" v-model="form.next_due_at" class="w-full" />
                         <p v-if="form.errors.next_due_at" class="mt-1 text-xs text-red-600">
                             {{ $datetime(form.errors.next_due_at) }}
                         </p>
@@ -260,12 +255,7 @@ function submit() {
                         <label for="ends_at" class="block text-sm font-medium text-slate-700">
                             {{ $t("expenses.ends_at") }}
                         </label>
-                        <input
-                            id="ends_at"
-                            v-model="form.ends_at"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="ends_at" v-model="form.ends_at" class="w-full" />
                         <p v-if="form.errors.ends_at" class="mt-1 text-xs text-red-600">
                             {{ $datetime(form.errors.ends_at) }}
                         </p>

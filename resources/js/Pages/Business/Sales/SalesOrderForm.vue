@@ -10,6 +10,7 @@ import SalesProductSearch from "../../../Components/Sales/SalesProductSearch.vue
 import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
 import type { LookupProduct } from "../../../Components/Sales/salesTypes";
 import { money } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 // Sales order form (F8.8): one form for
 // a create and a draft edit. Lines are
@@ -537,13 +538,9 @@ void fetchPreview();
 
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("sales.delivery_date") }}
-                    <input
-                        v-model="form.delivery_date"
-                        type="date"
-                        class="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.delivery_date" class="w-48" />
                     <span v-if="form.errors.delivery_date" class="text-sm text-red-700">
-                        {{ $date(form.errors.delivery_date) }}
+                        {{ form.errors.delivery_date }}
                     </span>
                 </label>
 

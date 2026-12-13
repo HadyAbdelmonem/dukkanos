@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Create a reconciliation (F5.9, E5.17):
 // the expected closing is the ledger
@@ -52,16 +53,12 @@ function submit(): void {
             >
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("app.date") }}
-                    <input
-                        v-model="form.reconciliation_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.reconciliation_date" class="w-full" />
                     <span
                         v-if="form.errors.reconciliation_date"
                         class="mt-1 block text-sm text-red-600"
                     >
-                        {{ $date(form.errors.reconciliation_date) }}
+                        {{ form.errors.reconciliation_date }}
                     </span>
                 </label>
 

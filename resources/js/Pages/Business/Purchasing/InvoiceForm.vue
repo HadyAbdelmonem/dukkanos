@@ -10,6 +10,7 @@ import PaymentSplitEntry from "../../../Components/PaymentSplitEntry.vue";
 import { money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
 import { isComboboxNavKey, nextActiveIndex } from "../../../utils/combobox";
 import { localizedName } from "../../../utils/localizedName";
+import DateField from "../../../Components/DateField.vue";
 
 // Purchase invoice form (Batch B): the sales
 // entry-table pattern + demo colors approved by
@@ -1076,15 +1077,11 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
                         </label>
                         <label :class="labelClass">
                             {{ $t("purchasing.supplier_invoice_date") }}
-                            <input
-                                v-model="form.supplier_invoice_date"
-                                type="date"
-                                :class="inputClass"
-                            />
+                            <DateField v-model="form.supplier_invoice_date" />
                         </label>
                         <label :class="labelClass">
                             {{ $t("purchasing.due_date") }}
-                            <input v-model="form.due_date" type="date" :class="inputClass" />
+                            <DateField v-model="form.due_date" />
                         </label>
                         <label :class="labelClass">
                             {{ $t("purchasing.currency") }}

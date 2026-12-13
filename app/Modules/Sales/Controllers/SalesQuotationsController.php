@@ -28,6 +28,7 @@ use App\Modules\Sales\Requests\ConvertQuotationRequest;
 use App\Modules\Sales\Requests\ConvertQuotationToOrderRequest;
 use App\Modules\Sales\Requests\StoreQuotationRequest;
 use App\Modules\Sales\Requests\UpdateQuotationRequest;
+use App\Shared\Dates\DisplayDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -538,7 +539,7 @@ final class SalesQuotationsController extends Controller
         $text = __('sales.quotation').' '.$quotation->document_number
             .' — '.$business->name
             .' — '.__('sales.total').': '.$quotation->total_amount.' '.$quotation->currency
-            .' — '.__('sales.quotation_valid_until').': '.($quotation->valid_until !== null ? $quotation->valid_until->toDateString() : '');
+            .' — '.__('sales.quotation_valid_until').': '.(DisplayDate::date($quotation->valid_until) ?? '');
 
         return 'https://wa.me/'.$phone.'?text='.rawurlencode($text);
     }

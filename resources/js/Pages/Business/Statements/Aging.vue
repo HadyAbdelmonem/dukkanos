@@ -4,6 +4,7 @@ import { reactive, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // The aging report (F5.9, E5.12): every
 // party with a non-zero outstanding and
@@ -110,13 +111,7 @@ function partyHref(party: AgingParty): string {
                     <label for="as_of" class="block text-sm font-medium text-slate-700">
                         {{ $t("statements.as_of") }}
                     </label>
-                    <input
-                        id="as_of"
-                        v-model="filters.as_of"
-                        type="date"
-                        class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        @change="applyFilters"
-                    />
+                    <DateField id="as_of" v-model="filters.as_of" @change="applyFilters" />
                 </div>
                 <div class="min-w-52 flex-1">
                     <label for="q" class="block text-sm font-medium text-slate-700">

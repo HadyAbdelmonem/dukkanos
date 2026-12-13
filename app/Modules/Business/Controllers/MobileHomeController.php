@@ -11,6 +11,7 @@ use App\Modules\Business\Services\DashboardService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Payments\Models\InternalTransfer;
 use App\Modules\Sales\Services\PriceApprovalService;
+use App\Shared\Dates\DisplayDate;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Inertia\Inertia;
@@ -80,7 +81,7 @@ final class MobileHomeController extends Controller
             'alerts' => $alerts->map(fn (Alert $alert) => [
                 'id' => $alert->getKey(),
                 'severity' => $alert->severity,
-                'title' => trans($alert->title_key, $alert->title_params ?? []),
+                'title' => trans($alert->title_key, DisplayDate::params($alert->title_params ?? [])),
                 'url' => $alert->url,
                 'created_at' => $alert->created_at?->toDateTimeString(),
             ])->all(),

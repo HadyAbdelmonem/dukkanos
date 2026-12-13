@@ -226,8 +226,12 @@ it('renders the card page, exports the CSV, and refuses a user without stock.vie
     $export = get("/businesses/{$business->getKey()}/inventory/item-card/{$productId}/export");
 
     $export->assertOk();
-    expect($export->streamedContent())->toContain('OST-0001')
-        ->and($export->streamedContent())->toContain('9.000');
+    $csv = $export->streamedContent();
+    expect($csv)->toContain('OST-0001')
+        ->and($csv)->toContain('9.000')
+        // Displayed datetimes are dd/mm/yyyy + time, never ISO.
+        ->and(preg_match('/\b\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\b/', $csv))->toBe(1)
+        ->and(preg_match('/\b\d{4}-\d{2}-\d{2} \d{2}:\d{2}/', $csv))->toBe(0);
 
     $scoped = createUser();
     addMemberWithRole($scoped, $business, RoleTemplates::TEMPLATE_CASHIER, null, null, null);

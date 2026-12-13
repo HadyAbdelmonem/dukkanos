@@ -99,7 +99,9 @@ test('daily digest is sent when due, with the right period and numbers', functio
         // session was ever opened in this fixture).
         ->and($delivery->payload['top_exceptions'][1]['user'])->toBe($owner->name)
         ->and($delivery->payload['top_exceptions'][1]['score'])->toBe('2')
-        ->and($delivery->subject)->toContain('2026-12-02')
+        ->and($delivery->subject)->toContain('02/12/2026')
+        ->and($delivery->subject)->not->toContain('2026-12-02')
+        ->and($delivery->whatsapp_text)->toContain('02/12/2026')
         ->and($delivery->whatsapp_text)->toContain('80.0000')
         ->and($delivery->whatsapp_text)->toContain('130.0000');
 });

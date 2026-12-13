@@ -44,7 +44,7 @@
             @foreach ($rows as $row)
                 <tr>
                     @foreach ($columns as $column)
-                        <td>{{ $row[$column['key']] ?? '' }}</td>
+                        <td>{{ \App\Shared\Dates\DisplayDate::cell($row[$column['key']] ?? '') }}</td>
                     @endforeach
                 </tr>
             @endforeach
@@ -53,7 +53,7 @@
             <tfoot>
                 <tr>
                     @foreach ($totals as $cell)
-                        <td>{{ $cell }}</td>
+                        <td>{{ \App\Shared\Dates\DisplayDate::cell($cell) }}</td>
                     @endforeach
                 </tr>
             </tfoot>

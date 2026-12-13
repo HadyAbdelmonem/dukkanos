@@ -10,6 +10,7 @@ use App\Modules\Fx\Models\ExchangeRate;
 use App\Modules\Fx\Support\Currencies;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
+use App\Shared\Dates\DisplayDate;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -76,7 +77,7 @@ final class RecordExchangeRateAction extends Action
             throw ValidationException::withMessages([
                 'effective_from' => trans('fx.duplicate_effective_from', [
                     'currency' => $currency,
-                    'date' => $fromDate,
+                    'date' => DisplayDate::date($fromDate) ?? $fromDate,
                 ]),
             ]);
         }

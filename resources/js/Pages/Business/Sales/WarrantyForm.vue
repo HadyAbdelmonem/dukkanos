@@ -6,6 +6,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import SalesEntitySearch from "../../../Components/Sales/SalesEntitySearch.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Warranty form (F8.15): register a card
 // from a posted invoice line. Pick the
@@ -182,22 +183,14 @@ function submit(): void {
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_start_date") }}
-                    <input
-                        v-model="form.coverage_start_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.coverage_start_date" class="w-full" />
                     <span v-if="form.errors.coverage_start_date" class="text-sm text-red-600">{{
                         $date(form.errors.coverage_start_date)
                     }}</span>
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("warranty.coverage_end_date") }}
-                    <input
-                        v-model="form.coverage_end_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.coverage_end_date" class="w-full" />
                     <span v-if="form.errors.coverage_end_date" class="text-sm text-red-600">{{
                         $date(form.errors.coverage_end_date)
                     }}</span>

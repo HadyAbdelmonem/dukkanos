@@ -16,6 +16,7 @@ function mountShow() {
                 action_label: "Business updated",
                 actor: { id: 1, name: "Owner", email: "owner@example.com" },
                 entity_type: "Business",
+                entity_label: "Business",
                 entity_id: 1,
                 created_at: "2026-12-01 15:00",
                 ip_address: "127.0.0.1",
@@ -23,12 +24,14 @@ function mountShow() {
                 diff: [
                     {
                         field: "name",
+                        field_label: "Name",
                         old: "Shop",
                         new: '<img src=x onerror=alert("xss")>',
                         changed: true,
                     },
                     {
                         field: "note",
+                        field_label: "Note",
                         old: "",
                         new: '<script>alert("xss")</script>',
                         changed: false,

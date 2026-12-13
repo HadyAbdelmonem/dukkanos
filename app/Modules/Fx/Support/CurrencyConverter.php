@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Fx\Support;
 
 use App\Modules\Business\Models\Business;
+use App\Shared\Dates\DisplayDate;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
@@ -74,7 +75,7 @@ final class CurrencyConverter
             throw ValidationException::withMessages([
                 'currency' => trans('fx.no_rate_for_date', [
                     'currency' => $currency,
-                    'date' => $date->toDateString(),
+                    'date' => DisplayDate::date($date) ?? $date->toDateString(),
                 ]),
             ]);
         }

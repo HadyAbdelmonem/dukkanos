@@ -5,6 +5,7 @@ import { trans } from "laravel-vue-i18n";
 import Pagination from "../../../../Components/Pagination.vue";
 import PrintButton from "../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
+import DateField from "../../../../Components/DateField.vue";
 
 interface Deduction {
     id: number;
@@ -172,11 +173,7 @@ const canManage = computed(
                 <form class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2" @submit.prevent="remit">
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("withholding.period_start") }}
-                        <input
-                            v-model="remitForm.period_start"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="remitForm.period_start" class="w-full" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("withholding.cash_account") }}
@@ -252,11 +249,7 @@ const canManage = computed(
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                     {{ $t("withholding.period_start") }}
-                    <input
-                        v-model="filters.period_start"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="filters.period_start" class="w-full" />
                 </label>
                 <button
                     type="submit"
@@ -337,7 +330,7 @@ const canManage = computed(
                                 <td class="px-4 py-2">
                                     {{ deduction.certificate_number ?? "—" }}
                                 </td>
-                                <td class="px-4 py-2">{{ deduction.period_start }}</td>
+                                <td class="px-4 py-2">{{ $date(deduction.period_start) }}</td>
                                 <td class="px-4 py-2">
                                     <span
                                         class="rounded-full px-2.5 py-0.5 text-xs font-medium"
@@ -381,7 +374,7 @@ const canManage = computed(
                                 :key="remittance.id"
                                 class="border-t border-slate-200"
                             >
-                                <td class="px-4 py-2">{{ remittance.period_start }}</td>
+                                <td class="px-4 py-2">{{ $date(remittance.period_start) }}</td>
                                 <td class="px-4 py-2">{{ remittance.total_amount }}</td>
                                 <td class="px-4 py-2">{{ $datetime(remittance.remitted_at) }}</td>
                             </tr>

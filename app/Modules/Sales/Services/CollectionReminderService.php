@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Sales\Models\CollectionReminder;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Shared\Dates\DisplayDate;
 
 /**
  * Collection reminder templates (F9.6, E9.9): renders the AR/EN
@@ -33,7 +34,7 @@ final class CollectionReminderService
             '{customer_name}' => (string) $customer->name,
             '{business_name}' => (string) $business->name,
             '{amount}' => (string) ($context['amount'] ?? ''),
-            '{due_date}' => (string) ($context['due_date'] ?? ''),
+            '{due_date}' => DisplayDate::date($context['due_date'] ?? null) ?? '',
             '{invoice_number}' => $invoice !== null ? (string) $invoice->document_number : '',
             '{days_overdue}' => isset($context['days_overdue']) ? (string) $context['days_overdue'] : '',
         ];

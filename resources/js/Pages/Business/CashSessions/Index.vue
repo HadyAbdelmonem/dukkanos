@@ -3,6 +3,7 @@ import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Cash sessions (F9.2): one row per drawer shift on this
 // cashbox, newest first. The variance is counted minus expected;
@@ -119,19 +120,11 @@ const accountName = props.account.name_ar || props.account.name_en;
                 </label>
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("cash_accounts.period_from") }}
-                    <input
-                        v-model="filters.date_from"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField v-model="filters.date_from" />
                 </label>
                 <label class="flex flex-col gap-1 text-sm text-slate-600">
                     {{ $t("cash_accounts.period_to") }}
-                    <input
-                        v-model="filters.date_to"
-                        type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField v-model="filters.date_to" />
                 </label>
                 <button
                     type="submit"

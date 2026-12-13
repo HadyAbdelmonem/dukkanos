@@ -4,6 +4,7 @@ import { computed, onUnmounted, reactive, ref } from "vue";
 import Pagination from "../../../../Components/Pagination.vue";
 import PrintButton from "../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../Layouts/AppLayout.vue";
+import DateField from "../../../../Components/DateField.vue";
 
 interface TaxReport {
     id: string;
@@ -179,19 +180,11 @@ const canManage = computed(
                 <div class="mt-3 mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("tax_reports.from") }}
-                        <input
-                            v-model="exportFrom"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="exportFrom" class="w-full" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("tax_reports.to") }}
-                        <input
-                            v-model="exportTo"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField v-model="exportTo" class="w-full" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700">
                         {{ $t("tax_reports.branch") }}
@@ -398,7 +391,7 @@ const canManage = computed(
                                 class="border-t border-slate-200"
                             >
                                 <td class="px-4 py-2">
-                                    {{ ret.period_start }} — {{ ret.period_end }}
+                                    {{ $date(ret.period_start) }} — {{ $date(ret.period_end) }}
                                 </td>
                                 <td class="px-4 py-2">{{ ret.net_payable }}</td>
                                 <td class="px-4 py-2">{{ $datetime(ret.filed_at ?? "—") }}</td>

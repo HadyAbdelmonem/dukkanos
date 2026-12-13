@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import { money, dateOnly } from "../../../Components/Sales/salesFormat";
+import DateField from "../../../Components/DateField.vue";
 
 interface PostedInvoice {
     id: number;
@@ -267,13 +268,9 @@ function submit(): void {
                 </label>
                 <label class="flex flex-col gap-1">
                     {{ $t("installments.start_date") }}
-                    <input
-                        v-model="form.start_date"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.start_date" class="w-full" />
                     <p v-if="form.errors.start_date" class="text-sm text-red-600">
-                        {{ $date(form.errors.start_date) }}
+                        {{ form.errors.start_date }}
                     </p>
                 </label>
 

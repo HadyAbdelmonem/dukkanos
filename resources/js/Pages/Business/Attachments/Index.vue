@@ -6,6 +6,7 @@ import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import Pagination from "../../../Components/Pagination.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Business documents (F2.7). Files are stored privately; the
 // download links are signed URLs that expire after 30 minutes.
@@ -196,24 +197,14 @@ function formatSize(bytes: number): string {
                         <label for="date_from" class="block text-sm font-medium text-slate-700">
                             {{ $t("attachments.date_from") }}
                         </label>
-                        <input
-                            id="date_from"
-                            v-model="filterForm.date_from"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="date_from" v-model="filterForm.date_from" class="w-full" />
                         <FieldError :message="filterForm.errors.date_from" />
                     </div>
                     <div>
                         <label for="date_to" class="block text-sm font-medium text-slate-700">
                             {{ $t("attachments.date_to") }}
                         </label>
-                        <input
-                            id="date_to"
-                            v-model="filterForm.date_to"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
+                        <DateField id="date_to" v-model="filterForm.date_to" class="w-full" />
                         <FieldError :message="filterForm.errors.date_to" />
                     </div>
                 </div>

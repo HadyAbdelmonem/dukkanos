@@ -6,6 +6,7 @@ import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate } from "../../../utils/format";
+import DateField from "../../../Components/DateField.vue";
 
 // Attendance (HR, Dec 2026). The owner picks a day, marks each
 // employee and saves. Nothing is derived from it: the month's absent
@@ -172,13 +173,7 @@ const inputClass = "rounded-lg border px-2 py-1.5 text-sm";
                     </button>
                     <label class="text-ink-soft flex flex-col text-sm font-medium">
                         {{ $t("hr.day") }}
-                        <input
-                            :value="date"
-                            type="date"
-                            :class="inputClass"
-                            class="mt-1"
-                            @change="goDate(($event.target as HTMLInputElement).value)"
-                        />
+                        <DateField :model-value="date" @update:model-value="goDate" />
                     </label>
                     <button type="button" class="btn-ghost" @click="goDate(next_date)">
                         {{ $t("hr.next_day") }}

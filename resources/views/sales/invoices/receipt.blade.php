@@ -21,7 +21,7 @@
     <body>
         <h1>{{ $business->name }}</h1>
         <p class="center">{{ __('sales.invoice') }} {{ $invoice->document_number }}</p>
-        <p class="center">{{ $invoice->created_at->setTimezone($settings->timezone ?? 'Africa/Cairo')->format('Y-m-d H:i') }}</p>
+        <p class="center">{{ $invoice->created_at->setTimezone($settings->timezone ?? 'Africa/Cairo')->format('d/m/Y H:i') }}</p>
         @if ($invoice->branch)
             <p class="center">{{ (app()->getLocale() === 'en' && $invoice->branch?->name_en ? $invoice->branch->name_en : $invoice->branch->name_ar) }}</p>
         @endif

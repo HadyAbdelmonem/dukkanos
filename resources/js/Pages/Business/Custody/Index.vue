@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Custody & advances (F9.7): one row per employee with a
 // custody, advance or shortage balance, the old-custody
 // alerts, and the GL reconciliation. The issue forms live
@@ -329,13 +330,9 @@ const submitAdvance = (): void => {
                         <label class="block text-xs text-slate-500">{{
                             $t("custody.issued_date")
                         }}</label>
-                        <input
-                            v-model="custodyForm.issued_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="custodyForm.issued_date" class="w-full" />
                         <p v-if="custodyForm.errors.issued_date" class="mt-1 text-xs text-red-600">
-                            {{ $date(custodyForm.errors.issued_date) }}
+                            {{ custodyForm.errors.issued_date }}
                         </p>
                     </div>
                     <div>
@@ -430,13 +427,9 @@ const submitAdvance = (): void => {
                         <label class="block text-xs text-slate-500">{{
                             $t("custody.issued_date")
                         }}</label>
-                        <input
-                            v-model="advanceForm.issued_date"
-                            type="date"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                        />
+                        <DateField v-model="advanceForm.issued_date" class="w-full" />
                         <p v-if="advanceForm.errors.issued_date" class="mt-1 text-xs text-red-600">
-                            {{ $date(advanceForm.errors.issued_date) }}
+                            {{ advanceForm.errors.issued_date }}
                         </p>
                     </div>
                     <div>
@@ -448,11 +441,7 @@ const submitAdvance = (): void => {
                             :key="index"
                             class="mt-1 flex gap-2"
                         >
-                            <input
-                                v-model="installment.due_date"
-                                type="date"
-                                class="w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                            />
+                            <DateField v-model="installment.due_date" class="w-full" />
                             <input
                                 v-model="installment.amount"
                                 type="number"

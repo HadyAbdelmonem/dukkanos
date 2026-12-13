@@ -122,7 +122,7 @@ const props = defineProps<{
                     </div>
                     <div>
                         <dt class="text-slate-500">{{ $t("stamp_duty.period_start") }}</dt>
-                        <dd class="font-medium">{{ props.assessment.period_start }}</dd>
+                        <dd class="font-medium">{{ $date(props.assessment.period_start) }}</dd>
                     </div>
                     <div v-if="props.assessment.remitted_at">
                         <dt class="text-slate-500">{{ $t("stamp_duty.remitted_at") }}</dt>

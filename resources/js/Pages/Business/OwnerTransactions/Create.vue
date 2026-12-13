@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Create an owner transaction (F9.4): the form asks for the kind,
 // the cash account, the amount and the occurred date. Creating
@@ -167,13 +168,7 @@ function submit() {
                     <label for="occurred_at" class="block text-sm font-medium text-slate-700">
                         {{ $t("owner_transactions.occurred_at") }}
                     </label>
-                    <input
-                        id="occurred_at"
-                        v-model="form.occurred_at"
-                        type="date"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField id="occurred_at" v-model="form.occurred_at" class="w-full" />
                 </div>
 
                 <div>

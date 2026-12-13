@@ -4,6 +4,7 @@ import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import DateField from "../../../Components/DateField.vue";
 
 // Import a bank/wallet statement from CSV
 // (F11.4, D1): header date,reference,
@@ -151,11 +152,7 @@ function submit(): void {
             >
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("bank_statements.period_from") }}
-                    <input
-                        v-model="form.period_from"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.period_from" class="w-full" />
                     <span v-if="form.errors.period_from" class="mt-1 block text-sm text-red-600">
                         {{ form.errors.period_from }}
                     </span>
@@ -163,11 +160,7 @@ function submit(): void {
 
                 <label class="block text-sm font-medium text-slate-700">
                     {{ $t("bank_statements.period_to") }}
-                    <input
-                        v-model="form.period_to"
-                        type="date"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <DateField v-model="form.period_to" class="w-full" />
                     <span v-if="form.errors.period_to" class="mt-1 block text-sm text-red-600">
                         {{ form.errors.period_to }}
                     </span>
@@ -255,7 +248,7 @@ function submit(): void {
                         </p>
                         <ul class="mt-2 flex flex-col gap-1 text-slate-600">
                             <li v-for="(line, index) in previewLines.slice(0, 10)" :key="index">
-                                {{ line.date }} · {{ line.reference || "—" }} ·
+                                {{ $date(line.date) }} · {{ line.reference || "—" }} ·
                                 {{ line.description || "—" }} ·
                                 {{ money(line.amount, props.account.currency) }}
                             </li>

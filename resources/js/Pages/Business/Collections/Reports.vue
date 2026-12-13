@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../../../Components/DateField.vue";
 // Collections (F9.6): the reports — overdue by age, collection
 // effectiveness, and the kept/broken promise list. All computed
 // from the ledger; nothing here is stored.
@@ -98,21 +99,11 @@ const bucketLabel = (bucket: string): string => {
             >
                 <div>
                     <label class="block text-xs text-slate-500">{{ $t("collections.from") }}</label>
-                    <input
-                        type="date"
-                        name="from"
-                        :value="props.filters.from ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField name="from" :model-value="props.filters.from ?? ''" class="w-full" />
                 </div>
                 <div>
                     <label class="block text-xs text-slate-500">{{ $t("collections.to") }}</label>
-                    <input
-                        type="date"
-                        name="to"
-                        :value="props.filters.to ?? ''"
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
-                    />
+                    <DateField name="to" :model-value="props.filters.to ?? ''" class="w-full" />
                 </div>
                 <p class="col-span-2 text-xs text-slate-500">
                     {{ $t("collections.date_filter_scope") }}

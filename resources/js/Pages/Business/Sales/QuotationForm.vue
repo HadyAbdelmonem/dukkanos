@@ -11,6 +11,7 @@ import type { LookupProduct } from "../../../Components/Sales/salesTypes";
 import { money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
 import { isComboboxNavKey, nextActiveIndex } from "../../../utils/combobox";
 import { localizedName } from "../../../utils/localizedName";
+import DateField from "../../../Components/DateField.vue";
 
 // Quotation form, rebuilt to the sales-invoice standard: sticky
 // action bar, customer first (searchable, with the balance/credit
@@ -1055,12 +1056,7 @@ void fetchPreview();
 
                     <label :class="labelClass">
                         {{ $t("sales.quotation_valid_until") }}
-                        <input
-                            v-model="form.valid_until"
-                            type="date"
-                            required
-                            :class="inputClass"
-                        />
+                        <DateField v-model="form.valid_until" />
                         <span
                             v-if="fieldError('valid_until')"
                             class="text-sm font-normal text-red-700"

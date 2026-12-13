@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import FieldError from "../FieldError.vue";
 import { trimMoney } from "../../utils/format";
 import { scrollBehavior } from "../../utils/scroll";
+import DateField from "../DateField.vue";
 
 // One form for create and edit (HR, Dec 2026): same fields, same
 // validation, so the two screens can never drift apart.
@@ -126,7 +127,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
                 </label>
                 <label class="text-ink-soft text-sm font-medium">
                     {{ $t("hr.hire_date") }}
-                    <input v-model="form.hire_date" type="date" :class="inputClass" />
+                    <DateField v-model="form.hire_date" />
                     <FieldError :message="form.errors.hire_date" />
                 </label>
                 <label class="text-ink-soft text-sm font-medium">
@@ -204,7 +205,7 @@ const inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-sm";
             <div class="border-line mt-4 grid gap-3 border-t pt-3 sm:grid-cols-2">
                 <label class="text-ink-soft text-sm font-medium">
                     {{ $t("hr.end_date") }}
-                    <input v-model="form.end_date" type="date" :class="inputClass" />
+                    <DateField v-model="form.end_date" />
                     <FieldError :message="form.errors.end_date" />
                 </label>
                 <label class="text-ink-soft text-sm font-medium">
