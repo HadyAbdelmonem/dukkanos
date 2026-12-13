@@ -1,11 +1,16 @@
 <?php
 
+use App\Http\Middleware\EnsurePlatformOwner;
 use App\Http\Middleware\EnsureTwoFactorSatisfied;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RecordLoginHistory;
+use App\Http\Middleware\RejectAttributionPayload;
 use App\Http\Middleware\RequestId;
+use App\Http\Middleware\ResolveShopSlug;
 use App\Http\Middleware\ResolveTenantContext;
 use App\Http\Middleware\SecureHeaders;
 use App\Http\Middleware\SetLocale;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,7 +35,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'two-factor' => EnsureTwoFactorSatisfied::class,
             // Tenant context resolution on business routes (F2.5).
             'tenant' => ResolveTenantContext::class,
+            // Shop address resolution (Phase 18, F18.2): slug ->
+            // tenant, before auth, on every /s/{shopSlug} route.
+            'shop-slug' => ResolveShopSlug::class,
+            // Platform console guard (Phase 17, F17.1): platform
+            // owner only, refusals audited.
+            'platform' => EnsurePlatformOwner::class,
         ]);
+
+        // Shop address resolution runs before authentication
+        // (Phase 18, F18.2): an unknown slug 404s even for a
+        // guest deep link, and the auth bounce to sign-in is
+        // rewritten to that shop's sign-in.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, ResolveShopSlug::class);
 
         $middleware->web(prepend: [
             // The request id first (F12.13): everything after it —
@@ -44,6 +61,12 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             // Secure response headers on every web response (F12.9).
             SecureHeaders::class,
+            // Phase 20 (F20.3): attribution fields in a write payload
+            // are rejected, never sanitised.
+            RejectAttributionPayload::class,
+            // Phase 21 (F21.3): every authenticated session gets a
+            // device-history row, remember-me restores included.
+            RecordLoginHistory::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

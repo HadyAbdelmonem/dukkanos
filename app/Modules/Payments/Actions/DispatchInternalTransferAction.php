@@ -13,6 +13,7 @@ use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\InternalTransfer;
 use App\Modules\Payments\Services\PaymentPostingService;
+use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -130,6 +131,12 @@ final class DispatchInternalTransferAction extends Action
                 'dispatched_at' => $now,
                 'dispatched_by' => $actor->getKey(),
             ]);
+
+            AuditLogger::record('payments.transfer_dispatched', $transfer, [
+                'status' => ['old' => InternalTransfer::STATUS_APPROVED, 'new' => $transfer->status],
+                'dispatched_by' => $actor->getKey(),
+                'transfer_number' => $transfer->transfer_number,
+            ], $actor, (int) $business->getKey());
 
             return $transfer->fresh();
         });

@@ -224,6 +224,7 @@ final class PostPurchaseReturnAction extends Action
                 ]);
 
                 AuditLogger::record('purchasing.return_posted', $purchaseReturn, [
+                    'status' => ['old' => 'draft', 'new' => 'posted'], 'posted_by' => $purchaseReturn->posted_by,
                     'document_number' => $purchaseReturn->document_number,
                 ], $actor, $businessId);
 

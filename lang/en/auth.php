@@ -71,4 +71,13 @@ return [
     'logout_hint' => 'This signs you out of this device. You can sign in again any time.',
     'profile_title' => 'Profile',
 
+    // Password-reset email (Phase 19)
+    'reset_mail_subject' => 'Reset your Dukkan password',
+    'reset_mail_subject_shop' => 'Reset your password — :shop on Dukkan',
+    'reset_mail_greeting' => 'Hello,',
+    'reset_mail_line' => 'You asked to reset your account password. Open the link below to choose a new one.',
+    'reset_mail_button' => 'Choose a new password',
+    'reset_mail_expiry' => 'This link expires in :minutes minutes.',
+    'reset_mail_ignore' => 'If you did not ask to reset your password, ignore this email and your account stays unchanged.',
+    'reset_mail_salutation' => 'The Dukkan team',
 ];

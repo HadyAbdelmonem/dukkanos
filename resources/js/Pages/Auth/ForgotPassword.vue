@@ -5,12 +5,16 @@ import AppLayout from "../../Layouts/AppLayout.vue";
 // Forgot-password page (F2.1). The reply is always the same generic
 // message, whether or not the email exists — account existence cannot
 // be probed from here.
+const props = defineProps<{
+    shop?: { name: string; login_path: string; forgot_password_path: string } | null;
+}>();
+
 const form = useForm({
     email: "",
 });
 
 function submit(): void {
-    form.post("/forgot-password");
+    form.post(props.shop?.forgot_password_path ?? "/forgot-password");
 }
 </script>
 
@@ -48,7 +52,10 @@ function submit(): void {
                 </button>
             </form>
 
-            <a href="/login" class="mt-4 inline-block text-sm text-slate-600 underline">
+            <a
+                :href="props.shop?.login_path ?? '/login'"
+                class="mt-4 inline-block text-sm text-slate-600 underline"
+            >
                 {{ $t("auth.back_to_login") }}
             </a>
         </div>

@@ -57,4 +57,45 @@ final class BusinessMemberPolicy
             'members.manage',
         );
     }
+
+    /**
+     * Team sessions (Phase 21, F21.1): Owner, or Manager with the
+     * members permission; a Cashier gets 403. The platform
+     * owner's devices are never visible from a shop (F21.4).
+     */
+    public function viewSessions(User $user, BusinessMember $member): bool
+    {
+        if ($member->user?->isPlatformOwner()) {
+            return false;
+        }
+
+        return app(PermissionService::class)->userCan(
+            $user,
+            $member->business,
+            'members.view',
+        );
+    }
+
+    /**
+     * Revoking a member's sessions (F21.2/F21.4) needs
+     * `members.manage`, and a non-owner can never revoke an
+     * Owner's sessions — the Manager template carries every
+     * permission, so the owner guard is template-based, like the
+     * Phase 19 owner-grant guard.
+     */
+    public function revokeSessions(User $user, BusinessMember $member): bool
+    {
+        // The platform-owner guardrail lives in the action so the
+        // refusal carries its message (E21.4), not a bare 403.
+        $permissions = app(PermissionService::class);
+
+        if (! $permissions->userCan($user, $member->business, 'members.manage')) {
+            return false;
+        }
+
+        $targetIsOwner = $member->user !== null
+            && $permissions->isOwnerOf($member->user, $member->business);
+
+        return ! $targetIsOwner || $permissions->isOwnerOf($user, $member->business);
+    }
 }

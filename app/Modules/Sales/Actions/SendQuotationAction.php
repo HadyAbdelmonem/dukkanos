@@ -50,6 +50,7 @@ final class SendQuotationAction extends Action
         $quotation->update(['status' => Quotation::STATUS_SENT]);
 
         AuditLogger::record('sales.quotation_sent', $quotation, [
+            'status' => ['old' => 'draft', 'new' => 'sent'], 'posted_by' => $quotation->posted_by,
             'document_number' => $quotation->document_number,
             'valid_until' => $quotation->valid_until !== null ? $quotation->valid_until->toDateString() : null,
         ], $actor, (int) $business->getKey());

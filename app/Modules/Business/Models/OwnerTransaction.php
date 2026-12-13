@@ -7,6 +7,7 @@ namespace App\Modules\Business\Models;
 use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Identity\Models\User;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -40,15 +41,23 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string|null $notes
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property int|null $journal_entry_id
  * @property int|null $reversal_journal_entry_id
  * @property int|null $reversed_by
  * @property Carbon|null $reversed_at
  * @property string|null $reversal_reason
  */
-#[Fillable(['business_id', 'branch_id', 'cash_account_id', 'gl_account_id', 'kind', 'document_number', 'occurred_at', 'amount', 'currency', 'status', 'notes', 'created_by', 'journal_entry_id', 'reversal_journal_entry_id', 'reversed_by', 'reversed_at', 'reversal_reason'])]
+#[Fillable(['business_id', 'branch_id', 'cash_account_id', 'gl_account_id', 'kind', 'document_number', 'occurred_at', 'amount', 'currency', 'status', 'notes', 'created_by', 'journal_entry_id', 'reversal_journal_entry_id', 'reversed_by', 'reversed_at', 'reversal_reason', 'posted_at'])]
 final class OwnerTransaction extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     use BelongsToBusiness;
 
     public const KIND_OTHER_INCOME = 'other_income';
@@ -89,6 +98,8 @@ final class OwnerTransaction extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'occurred_at' => 'date',
             'reversed_at' => 'datetime',
             'amount' => 'decimal:4',
@@ -181,5 +192,15 @@ final class OwnerTransaction extends Model
         return $this->isOwnerDrawing()
             ? CashAccountMovement::DIRECTION_OUT
             : CashAccountMovement::DIRECTION_IN;
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

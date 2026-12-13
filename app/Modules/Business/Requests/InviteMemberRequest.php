@@ -8,10 +8,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Invite a user into a business (F2.4). The role must belong to
- * this business; the branch (when given) must belong to it too.
- * The invited email must belong to an existing user — checked in
- * the Action, not here, so the error message stays specific.
+ * Invite someone into a business (Phase 19, F19.1/F19.5). The
+ * email may belong to an existing account or to nobody yet — the
+ * account is created at acceptance. Role, branch, warehouse and
+ * cash-account scope must all belong to this business. Granting
+ * the Owner role additionally needs `confirm_owner` and an owner
+ * actor, enforced in the action (never only in the UI).
  */
 final class InviteMemberRequest extends FormRequest
 {
@@ -31,6 +33,7 @@ final class InviteMemberRequest extends FormRequest
 
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
+            'name' => ['nullable', 'string', 'max:255'],
             'role_id' => [
                 'required',
                 'integer',
@@ -41,11 +44,17 @@ final class InviteMemberRequest extends FormRequest
                 'integer',
                 Rule::exists('branches', 'id')->where('business_id', $businessId),
             ],
+            'warehouse_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('warehouses', 'id')->where('business_id', $businessId),
+            ],
             'cash_account_id' => [
                 'nullable',
                 'integer',
                 Rule::exists('cash_accounts', 'id')->where('business_id', $businessId),
             ],
+            'confirm_owner' => ['nullable', 'boolean'],
         ];
     }
 }

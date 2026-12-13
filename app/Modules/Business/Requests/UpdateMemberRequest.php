@@ -45,6 +45,9 @@ final class UpdateMemberRequest extends FormRequest
                 'integer',
                 Rule::exists('cash_accounts', 'id')->where('business_id', $businessId),
             ],
+            // Explicit confirmation when granting the Owner role
+            // (Phase 19, F19.5); enforced in the action.
+            'confirm_owner' => ['nullable', 'boolean'],
         ];
     }
 }

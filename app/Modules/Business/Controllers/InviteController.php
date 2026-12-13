@@ -8,10 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Modules\Business\Actions\AcceptInviteAction;
 use App\Modules\Business\Actions\DeclineInviteAction;
+use App\Modules\Business\Models\BusinessInvitation;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Identity\Models\User;
 use App\Shared\Tenancy\TenantScope;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,6 +48,7 @@ final class InviteController extends Controller
 
         $members = $invites
             ->map(fn (BusinessMember $member) => [
+                'kind' => 'member',
                 'id' => $member->id,
                 'business' => [
                     'id' => $member->business->id,
@@ -58,10 +61,42 @@ final class InviteController extends Controller
                 ])->values(),
                 'invited_at' => $member->invited_at?->toDateTimeString(),
                 'invited_by' => $inviters->get($member->id)?->user?->name,
+                'expires_at' => null,
+            ])->values();
+
+        // Phase 19 token invitations addressed to my email: the
+        // existing-account path confirms from here (the action
+        // re-checks the email) or from the emailed link. Only
+        // pending, unexpired ones are listed.
+        $tokenInvitations = BusinessInvitation::query()
+            ->withoutGlobalScope(TenantScope::class)
+            ->where('email', Str::lower($this->user()->email))
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->whereNull('replaced_at')
+            ->where('expires_at', '>', now())
+            ->with(['business:id,name', 'role', 'inviter:id,name'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (BusinessInvitation $invitation) => [
+                'kind' => 'invitation',
+                'id' => $invitation->id,
+                'business' => [
+                    'id' => $invitation->business?->id,
+                    'name' => $invitation->business?->name,
+                ],
+                'roles' => [[
+                    'role_name' => $invitation->role?->name,
+                    'template' => $invitation->role?->template,
+                    'branch_id' => $invitation->branch_id,
+                ]],
+                'invited_at' => $invitation->created_at?->toDateTimeString(),
+                'invited_by' => $invitation->inviter?->name,
+                'expires_at' => $invitation->expires_at->toDateTimeString(),
             ])->values();
 
         return Inertia::render('Invites/Index', [
-            'invites' => $members,
+            'invites' => $members->concat($tokenInvitations)->values(),
         ]);
     }
 

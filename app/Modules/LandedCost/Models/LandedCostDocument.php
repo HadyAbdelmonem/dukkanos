@@ -7,10 +7,12 @@ namespace App\Modules\LandedCost\Models;
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Supplier;
+use App\Shared\Attribution\HasDocumentAttribution;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A landed-cost document (F14.5): cost components (freight,
@@ -31,10 +33,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $status
  * @property CarbonImmutable|null $posted_at
  * @property int $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property string|null $notes
  */
 final class LandedCostDocument extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_POSTED = 'posted';
@@ -87,6 +97,7 @@ final class LandedCostDocument extends Model
     ];
 
     protected $casts = [
+        'posted_by_backfilled_at' => 'datetime',
         'total_amount' => 'decimal:4',
         'posted_at' => 'immutable_datetime',
     ];
@@ -135,5 +146,15 @@ final class LandedCostDocument extends Model
     public function allocations(): HasMany
     {
         return $this->hasMany(LandedCostAllocation::class);
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

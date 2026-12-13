@@ -312,6 +312,28 @@ function actingAs2faUser(array $attributes = []): User
 }
 
 /**
+ * Act as the platform owner (Phase 17): the seeder-only flag plus
+ * satisfied 2FA, which the console routes require.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function actingAsPlatformOwner(array $attributes = []): User
+{
+    $user = User::factory()->platformOwner()->create($attributes);
+
+    $service = app(TwoFactorService::class);
+    $service->beginEnrollment($user);
+    $service->confirmEnrollment($user->fresh(), $service->currentCode($user->fresh()));
+
+    /** @var User $user */
+    $user = $user->fresh();
+
+    actingAs($user);
+
+    return $user;
+}
+
+/**
  * The permission-check seam (F2.4). Moved here from
  * PermissionServiceTest so every test file can call it — a
  * helper defined in one test file is only loaded when that

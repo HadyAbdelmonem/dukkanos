@@ -14,7 +14,8 @@ use function Pest\Laravel\post;
 uses(RefreshDatabase::class);
 
 it('creates a business with defaults and a settings row', function () {
-    $user = actingAsUser();
+    // Phase 17 (F17.9): business creation is platform-owner only.
+    $user = actingAsPlatformOwner();
 
     $response = post('/businesses', [
         'name' => 'محل النور للأدوات الكهربائية',
@@ -56,7 +57,7 @@ it('creates a business with defaults and a settings row', function () {
 });
 
 it('rejects invalid business input', function () {
-    actingAsUser();
+    actingAsPlatformOwner();
 
     post('/businesses', ['name' => '', 'activity_preset' => 'electrical'])
         ->assertSessionHasErrors('name');

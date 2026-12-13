@@ -3,6 +3,7 @@ import { computed, reactive, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
@@ -51,6 +52,7 @@ type DepositRow = {
 type Roll = { id: number; roll_code: string; remaining_length_m: string };
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     order: {
         id: number;
@@ -254,6 +256,7 @@ const depositsTotal = computed(() =>
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <SalesPageHeader
                 :title="props.order.document_number"
                 :subtitle="$t('sales_pages.order_confirm_note')"

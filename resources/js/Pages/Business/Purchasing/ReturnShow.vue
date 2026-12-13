@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 
@@ -11,6 +12,7 @@ import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 // only), and the edit / delete actions
 // for a draft.
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     purchaseReturn: {
         id: number;
@@ -60,6 +62,7 @@ function confirmPending(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <SalesFormErrors :errors="actionForm.errors" />
 
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">

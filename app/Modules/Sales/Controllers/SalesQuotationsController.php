@@ -28,6 +28,7 @@ use App\Modules\Sales\Requests\ConvertQuotationRequest;
 use App\Modules\Sales\Requests\ConvertQuotationToOrderRequest;
 use App\Modules\Sales\Requests\StoreQuotationRequest;
 use App\Modules\Sales\Requests\UpdateQuotationRequest;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Dates\DisplayDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -177,6 +178,7 @@ final class SalesQuotationsController extends Controller
 
         return Inertia::render('Business/Sales/QuotationShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($quotationModel, $businessModel),
             'quotation' => $quotationModel,
             'whatsappUrl' => $this->whatsappUrl($businessModel, $quotationModel),
             'canManage' => Gate::allows('update', [Quotation::class, $businessModel, $quotationModel]),

@@ -9,6 +9,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\SalesOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -50,6 +51,9 @@ use Illuminate\Support\Carbon;
  * @property string $exchange_rate
  * @property string|null $notes
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
@@ -58,9 +62,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $invoice_discount_type percent | amount — how the order discount was entered.
  * @property string|null $invoice_discount_value The entered order discount.
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'delivery_date', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'quotation_id', 'warehouse_id', 'document_number', 'status', 'discount_amount', 'delivery_date', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'confirmed_at', 'cancelled_at', 'cancel_reason', 'posted_at'])]
 final class SalesOrder extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_CONFIRMED, self::STATUS_PARTIALLY_FULFILLED, self::STATUS_FULFILLED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<SalesOrderFactory> */
@@ -92,6 +101,8 @@ final class SalesOrder extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'discount_amount' => 'decimal:4',
             'delivery_date' => 'date',
             'invoice_discount_value' => 'decimal:4',
@@ -182,5 +193,15 @@ final class SalesOrder extends Model
     public function deposits(): HasMany
     {
         return $this->hasMany(SalesOrderDeposit::class);
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

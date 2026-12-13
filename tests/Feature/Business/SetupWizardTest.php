@@ -3,6 +3,7 @@
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessSettings;
+use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Services\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -29,7 +30,7 @@ function runWizard(): Business
 }
 
 it('completes the full wizard end to end (E2.10)', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
 
     get('/setup')->assertRedirect('/setup/business');
     get('/setup/business')->assertOk()->assertInertia(fn ($page) => $page->component('Setup/Business'));
@@ -57,7 +58,7 @@ it('completes the full wizard end to end (E2.10)', function () {
 });
 
 it('validates each step', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
 
     post('/setup/business', ['name' => 'X', 'activity_preset' => 'not-a-preset'])
         ->assertSessionHasErrors('activity_preset');
@@ -81,7 +82,7 @@ it('validates each step', function () {
 });
 
 it('refuses to skip ahead', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
 
     get('/setup/settings')->assertRedirect('/setup/business');
     get('/setup/branch')->assertRedirect('/setup/business');
@@ -98,7 +99,7 @@ it('refuses to skip ahead', function () {
 });
 
 it('reopening the wizard creates no duplicates (E2.10)', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
     runWizard();
 
     get('/setup')->assertRedirect('/businesses');
@@ -110,15 +111,14 @@ it('reopening the wizard creates no duplicates (E2.10)', function () {
 });
 
 it('resumes after the 2FA enrollment the wizard triggers', function () {
-    // A plain user (no 2FA): step 1 makes them an owner, so the
-    // middleware redirects step 2 to enrollment. After enrolling,
-    // /setup resumes at the stored step — the wizard is not lost.
-    $user = actingAsUser();
+    // Phase 17: the wizard is platform-owner only, and the
+    // platform owner must enroll in 2FA first — the middleware
+    // redirects to enrollment before the wizard starts. After
+    // enrolling, /setup opens normally — nothing is lost.
+    $user = User::factory()->platformOwner()->create();
+    actingAs($user);
 
-    post('/setup/business', ['name' => 'Al-Nour Electric', 'activity_preset' => 'electrical'])
-        ->assertRedirect('/setup/settings');
-
-    get('/setup/settings')->assertRedirect('/two-factor/enroll');
+    get('/setup')->assertRedirect('/two-factor/enroll');
 
     $service = app(TwoFactorService::class);
     $service->beginEnrollment($user);
@@ -126,7 +126,10 @@ it('resumes after the 2FA enrollment the wizard triggers', function () {
     $user = $user->fresh();
     actingAs($user);
 
-    get('/setup')->assertRedirect('/setup/settings');
+    get('/setup')->assertRedirect('/setup/business');
+
+    post('/setup/business', ['name' => 'Al-Nour Electric', 'activity_preset' => 'electrical'])
+        ->assertRedirect('/setup/settings');
     get('/setup/settings')->assertOk();
 
     post('/setup/settings', ['currency' => 'EGP', 'timezone' => 'Africa/Cairo', 'fiscal_year_start' => '01-01'])
@@ -134,7 +137,7 @@ it('resumes after the 2FA enrollment the wizard triggers', function () {
 });
 
 it('ignores a foreign business id in the session', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
     $foreign = createBusinessFor(createUser());
 
     withSession(['setup.business_id' => $foreign->getKey(), 'setup.step' => 3]);
@@ -144,7 +147,7 @@ it('ignores a foreign business id in the session', function () {
 });
 
 it('still allows a second business through the normal create page', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
     runWizard();
 
     post('/businesses', ['name' => 'Second Shop', 'activity_preset' => 'grocery'])
@@ -159,7 +162,7 @@ it('requires login for the wizard', function () {
 });
 
 it('rejects a malformed fiscal_year_start in the wizard settings step with a 422, never a 500 (fix prompt v3, item 2)', function () {
-    actingAs2faUser();
+    actingAsPlatformOwner();
 
     post('/setup/business', ['name' => 'Al-Nour Electric', 'activity_preset' => 'electrical'])
         ->assertRedirect('/setup/settings');

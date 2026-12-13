@@ -9,6 +9,7 @@ use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\InternalTransfer;
+use App\Shared\Audit\AuditLogger;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -55,6 +56,12 @@ final class ApproveInternalTransferAction extends Action
             'status' => InternalTransfer::STATUS_APPROVED,
             'approved_by' => $actor->getKey(),
         ]);
+
+        AuditLogger::record('payments.transfer_approved', $transfer, [
+            'status' => ['old' => InternalTransfer::STATUS_PENDING_APPROVAL, 'new' => InternalTransfer::STATUS_APPROVED],
+            'approved_by' => $actor->getKey(),
+            'transfer_number' => $transfer->transfer_number,
+        ], $actor, (int) $business->getKey());
 
         // Approval is the moment the money moves: the paired movements
         // and journals post here, exactly once. Dispatch refuses any

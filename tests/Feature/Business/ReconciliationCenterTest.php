@@ -629,7 +629,13 @@ it('exposes no mutation route for the center (E11.5)', function (): void {
         ->values()
         ->all();
 
-    expect($routes)->toBe(['businesses/{business}/accounting/reconciliation']);
+    // Phase 18: the same read-only route is also registered
+    // under the shop address /s/<slug> — one controller, no
+    // mutation route in either registration.
+    expect($routes)->toBe([
+        'businesses/{business}/accounting/reconciliation',
+        's/{shopSlug}/businesses/{business}/accounting/reconciliation',
+    ]);
 });
 
 it('includes a 00:30 Cairo movement on the cash reconciliation page (D6)', function (): void {

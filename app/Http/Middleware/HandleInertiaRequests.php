@@ -48,9 +48,15 @@ class HandleInertiaRequests extends Middleware
             'dir' => $locale === 'ar' ? 'rtl' : 'ltr',
             // Authenticated user (F2.1): id, name and email only — never
             // sensitive data — so the layout can show auth state.
+            // Phase 17 adds the platform flag so shop-side screens
+            // can hide creation/console entries from shop users
+            // (the endpoints enforce it regardless).
             'auth' => [
                 'user' => $request->user()
-                    ? $request->user()->only(['id', 'name', 'email'])
+                    ? [
+                        ...$request->user()->only(['id', 'name', 'email']),
+                        'is_platform_owner' => $request->user()->isPlatformOwner(),
+                    ]
                     : null,
             ],
             // Flash messages (F2.1): the layout turns them into toasts.
@@ -78,7 +84,26 @@ class HandleInertiaRequests extends Middleware
             // business route or for non-members; backend policies
             // still enforce every request.
             'permissions' => fn () => $this->permissions($request),
+            // The shop address the request came in under (Phase
+            // 18), so the shell can show /s/<slug> and keep links
+            // inside it. Null outside a shop address.
+            'shopAddress' => fn () => $request->attributes->get('shop_slug') !== null
+                ? '/s/'.$request->attributes->get('shop_slug')
+                : null,
         ];
+    }
+
+    /**
+     * Phase 18 (F18.3): shared props never describe a business
+     * other than the one the shop address resolved.
+     */
+    private function shopMismatch(Request $request, mixed $businessId): bool
+    {
+        $shop = $request->attributes->get('shop_business');
+
+        return $shop instanceof Business
+            && is_numeric($businessId)
+            && (int) $shop->getKey() !== (int) $businessId;
     }
 
     /** @return array<int, string> */
@@ -87,7 +112,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $businessId = $request->route('business');
 
-        if ($user === null || ! is_numeric($businessId)) {
+        if ($user === null || ! is_numeric($businessId) || $this->shopMismatch($request, $businessId)) {
             return [];
         }
 
@@ -104,7 +129,7 @@ class HandleInertiaRequests extends Middleware
     {
         $businessId = $request->route('business');
 
-        if (! is_numeric($businessId)) {
+        if (! is_numeric($businessId) || $this->shopMismatch($request, $businessId)) {
             return false;
         }
 
@@ -123,7 +148,7 @@ class HandleInertiaRequests extends Middleware
 
         $businessId = $request->route('business');
 
-        if (! is_numeric($businessId)) {
+        if (! is_numeric($businessId) || $this->shopMismatch($request, $businessId)) {
             return 0;
         }
 

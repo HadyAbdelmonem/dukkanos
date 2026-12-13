@@ -15,6 +15,7 @@ use App\Modules\Purchasing\Models\PurchaseReceipt;
 use App\Modules\Purchasing\Requests\StorePurchaseReceiptRequest;
 use App\Modules\Purchasing\Requests\UpdatePurchaseReceiptRequest;
 use App\Modules\Purchasing\Services\PurchaseOrderStatusService;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -156,6 +157,7 @@ final class PurchaseReceiptsController
 
         return Inertia::render('Business/Purchasing/ReceiptShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($receiptModel, $businessModel),
             'receipt' => $receiptModel,
             'canManage' => Gate::allows('update', $receiptModel),
         ]);

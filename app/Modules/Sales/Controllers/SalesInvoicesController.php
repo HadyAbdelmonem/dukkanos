@@ -40,6 +40,7 @@ use App\Modules\Sales\Services\CollectionAgingService;
 use App\Modules\Sales\Services\CreditControlService;
 use App\Modules\Sales\Services\SalesPricingService;
 use App\Modules\Sales\Services\SalesProfitService;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use App\Shared\Money\MoneyFormatter;
 use Carbon\CarbonImmutable;
@@ -316,6 +317,12 @@ final class SalesInvoicesController
 
         return Inertia::render('Business/Sales/SalesInvoiceShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($invoiceModel, $businessModel, $payments->map(fn ($payment): array => [
+                'key' => 'collected_by',
+                'user_id' => $payment->approved_by !== null ? (int) $payment->approved_by : ($payment->created_by !== null ? (int) $payment->created_by : null),
+                'at' => $payment->approved_at ?? $payment->created_at,
+                'document_number' => $payment->document_number,
+            ])->all()),
             'invoice' => $invoiceModel,
             'journalEntry' => $invoiceModel->journalEntry(),
             'reversalJournalEntry' => $invoiceModel->isCancelled() ? $invoiceModel->reversalJournalEntry : null,

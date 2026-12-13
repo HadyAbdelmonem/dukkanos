@@ -76,6 +76,7 @@ use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Policies\InternalTransferPolicy;
 use App\Modules\Payments\Policies\PaymentMethodPolicy;
 use App\Modules\Payments\Policies\PaymentPolicy;
+use App\Modules\Platform\Policies\PlatformPolicy;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Policies\ProjectPolicy;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
@@ -114,9 +115,11 @@ use App\Shared\LinkedRecords\Resolvers\JournalEntryLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PartyLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\PaymentLinkedRecords;
 use App\Shared\LinkedRecords\Resolvers\SalesInvoiceLinkedRecords;
+use App\Shared\Mail\ApiMailTransport;
 use App\Shared\Money\MoneyFormatter;
 use App\Shared\Observability\SlowQueryRecorder;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
@@ -124,6 +127,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -192,7 +196,7 @@ class AppServiceProvider extends ServiceProvider
             'close', 'count', 'custody', 'customer', 'deduction',
             'delivery', 'document', 'documentId', 'duplicate', 'employee',
             'entry', 'expense', 'export', 'handover', 'import',
-            'installment', 'invoice', 'leave', 'line', 'member', 'method',
+            'installment', 'invitation', 'invoice', 'leave', 'line', 'member', 'method',
             'movement', 'order', 'party', 'payment', 'payslip', 'point',
             'priceList', 'product', 'productPrice', 'productUnit',
             'project', 'promise', 'purchaseReturn', 'quotation', 'rate',
@@ -226,6 +230,27 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('password-reset', fn (Request $request): Limit => Limit::perMinute(5)->by(
             $request->ip().'|'.(string) $request->input('email', ''),
         ));
+        // Invitation acceptance (Phase 19): token guessing is
+        // throttled per IP; the token itself is 64 random chars
+        // and only its hash is stored.
+        RateLimiter::for('invitation-accept', fn (Request $request): Limit => Limit::perMinute(10)->by(
+            $request->ip(),
+        ));
+
+        // HTTPS-API mail transport (Phase 19, F19.4, P19-ADR-02):
+        // MAIL_MAILER=dukkan-api sends through Resend/Postmark
+        // over HTTPS because Render free blocks outbound SMTP.
+        // Invitations, resends and password resets share it.
+        Mail::extend('dukkan-api', fn (): ApiMailTransport => new ApiMailTransport(
+            provider: (string) config('services.mail_api.provider', 'resend'),
+            apiKey: is_string(config('services.mail_api.key'))
+                ? config('services.mail_api.key')
+                : null,
+            endpoint: is_string(config('services.mail_api.endpoint'))
+                ? config('services.mail_api.endpoint')
+                : null,
+            timeout: (int) config('services.mail_api.timeout', 15),
+        ));
 
         // Slow-query review (F12.13, E12.24). Every query at or
         // over the configured threshold is logged as a structured
@@ -248,6 +273,32 @@ class AppServiceProvider extends ServiceProvider
                 'connection' => $query->connectionName,
             ]);
         });
+
+        // Password-reset link carries the shop (Phase 18, F18.4):
+        // when the reset was requested at a shop address, the
+        // emailed link points back under /s/<slug>/ so the user
+        // returns to that shop's sign-in. The slug is validated
+        // again by ResolveShopSlug when the link is opened.
+        ResetPassword::createUrlUsing(function ($user, string $token): string {
+            $slug = session('password_reset_shop_slug');
+            $path = is_string($slug) && $slug !== ''
+                ? '/s/'.$slug.'/reset-password/'.$token
+                : '/reset-password/'.$token;
+
+            return url($path.'?email='.urlencode((string) $user->getEmailForPasswordReset()));
+        });
+
+        // Platform authority (Phase 17, F17.1, P17-ADR-01): one
+        // `platform` gate backed by PlatformPolicy. The flag behind
+        // it (`users.is_platform_owner`) is seeder-only.
+        Gate::define('platform', [PlatformPolicy::class, 'viewConsole']);
+        Gate::define('platform.viewShops', [PlatformPolicy::class, 'viewShops']);
+        Gate::define('platform.createShop', [PlatformPolicy::class, 'createShop']);
+        Gate::define('platform.suspendShop', [PlatformPolicy::class, 'suspendShop']);
+        Gate::define('platform.activateShop', [PlatformPolicy::class, 'activateShop']);
+        Gate::define('platform.renameShop', [PlatformPolicy::class, 'renameShop']);
+        Gate::define('platform.viewUsers', [PlatformPolicy::class, 'viewUsers']);
+        Gate::define('platform.viewActivity', [PlatformPolicy::class, 'viewActivity']);
 
         // Business policies (F2.3, F2.4). Module models are not
         // auto-discovered by Laravel's policy guesser, so they are

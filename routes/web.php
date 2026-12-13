@@ -4,15 +4,21 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PwaFilesController;
 use App\Http\Controllers\PwaIconController;
+use App\Modules\Identity\Services\PostLoginLanding;
+use App\Modules\Platform\Support\ShopAddress;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Root (Settings/rest Batch C): no public landing/showcase page —
-// guests go to login, signed-in users to their businesses (the
-// two-factor middleware on that route still applies from there).
+// Root: no public landing/showcase page — guests go to login,
+// signed-in users to their landing (Phase 18, F18.5): the
+// platform owner to the console, a single-business user straight
+// to that shop's dashboard, everyone else to the chooser. The
+// two-factor middleware on the target route still applies.
 Route::get('/', function () {
-    return auth()->check()
-        ? redirect()->route('businesses.index')
+    $user = auth()->user();
+
+    return $user !== null
+        ? redirect()->to(app(PostLoginLanding::class)->pathFor($user))
         : redirect()->route('login');
 });
 
@@ -45,63 +51,56 @@ Route::post('/locale/{locale}', LocaleController::class)->name('locale.switch');
 // They live in the module (app/Modules/Identity/Routes/web.php).
 require __DIR__.'/../app/Modules/Identity/Routes/web.php';
 
-// Business routes (F2.3): businesses, settings, branches.
-// They live in the module (app/Modules/Business/Routes/web.php).
-require __DIR__.'/../app/Modules/Business/Routes/web.php';
+// Business-scoped module routes. Each module keeps its routes in
+// app/Modules/<Module>/Routes/web.php; they are registered twice:
+//
+//  1. At the legacy root (`/businesses/{business}/...`) —
+//     existing bookmarks, printed links and the test suite keep
+//     working, membership still enforced on every request.
+//  2. Under the shop address (`/s/<slug>/businesses/{business}/...`,
+//     Phase 18, F18.2/F18.3, P18-ADR-01) with the `shop.` name
+//     prefix and ResolveShopSlug first: the slug resolves the
+//     tenant before auth and a `{business}` that disagrees with
+//     it 404s, even for a member of both shops.
+//
+// Non-business surfaces inside those files (setup wizard,
+// invites, the e-invoice webhook) check
+// ShopAddress::$registeringPrefixedRoutes and stay root-only.
+$businessModules = [
+    'Business',
+    'Catalog',
+    'Accounting',
+    'Parties',
+    'Hr',
+    'Payments',
+    'Inventory',
+    'Purchasing',
+    'Sales',
+    'Tax',
+    'Fx',
+    'LandedCost',
+    'Installments',
+    'Projects',
+    'Consignment',
+];
 
-// Catalog routes (F3.1): categories, brands, products, variants,
-// attributes, aliases, product images.
-// They live in the module (app/Modules/Catalog/Routes/web.php).
-require __DIR__.'/../app/Modules/Catalog/Routes/web.php';
+foreach ($businessModules as $module) {
+    require __DIR__."/../app/Modules/{$module}/Routes/web.php";
+}
 
-// Accounting routes (F4.1): chart of accounts.
-// They live in the module (app/Modules/Accounting/Routes/web.php).
-require __DIR__.'/../app/Modules/Accounting/Routes/web.php';
+ShopAddress::$registeringPrefixedRoutes = true;
 
-// Parties routes (F5.1): customers.
-// They live in the module (app/Modules/Parties/Routes/web.php).
-require __DIR__.'/../app/Modules/Parties/Routes/web.php';
+Route::middleware('shop-slug')
+    ->prefix(ShopAddress::prefix().'/{shopSlug}')
+    ->name('shop.')
+    ->group(function () use ($businessModules): void {
+        foreach ($businessModules as $module) {
+            require __DIR__."/../app/Modules/{$module}/Routes/web.php";
+        }
+    });
 
-// Employees (HR, Dec 2026). They live in the module
-// (app/Modules/Hr/Routes/web.php).
-require __DIR__.'/../app/Modules/Hr/Routes/web.php';
+ShopAddress::$registeringPrefixedRoutes = false;
 
-// Payment methods routes (F5.5).
-// They live in the module (app/Modules/Payments/Routes/web.php).
-require __DIR__.'/../app/Modules/Payments/Routes/web.php';
-
-// Inventory routes (F6.1): warehouses.
-// They live in the module (app/Modules/Inventory/Routes/web.php).
-require __DIR__.'/../app/Modules/Inventory/Routes/web.php';
-
-// Purchasing routes (F7.1): purchase invoices.
-// They live in the module (app/Modules/Purchasing/Routes/web.php).
-require __DIR__.'/../app/Modules/Purchasing/Routes/web.php';
-
-// Sales routes (F8.1): pricing preview.
-// They live in the module (app/Modules/Sales/Routes/web.php).
-require __DIR__.'/../app/Modules/Sales/Routes/web.php';
-
-// Tax routes (F13.1): VAT returns.
-// They live in the module (app/Modules/Tax/Routes/web.php).
-require __DIR__.'/../app/Modules/Tax/Routes/web.php';
-
-// FX routes (F14.1): exchange rates.
-// They live in the module (app/Modules/Fx/Routes/web.php).
-require __DIR__.'/../app/Modules/Fx/Routes/web.php';
-
-// Landed-cost routes (F14.5).
-// They live in the module (app/Modules/LandedCost/Routes/web.php).
-require __DIR__.'/../app/Modules/LandedCost/Routes/web.php';
-
-// Installment routes (F15.1).
-// They live in the module (app/Modules/Installments/Routes/web.php).
-require __DIR__.'/../app/Modules/Installments/Routes/web.php';
-
-// Project routes (F15.2).
-// They live in the module (app/Modules/Projects/Routes/web.php).
-require __DIR__.'/../app/Modules/Projects/Routes/web.php';
-
-// Consignment (F15.3): receipts and unsold returns.
-// They live in the module (app/Modules/Consignment/Routes/web.php).
-require __DIR__.'/../app/Modules/Consignment/Routes/web.php';
+// Platform console routes (Phase 17): platform owner only.
+// They live in the module (app/Modules/Platform/Routes/web.php).
+require __DIR__.'/../app/Modules/Platform/Routes/web.php';

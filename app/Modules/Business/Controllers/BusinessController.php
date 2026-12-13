@@ -21,6 +21,7 @@ use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Services\SetupChecklistService;
 use App\Modules\Business\Support\BranchSettingDefinitions;
 use App\Modules\Identity\Models\User;
+use App\Modules\Platform\Support\ShopAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -221,6 +222,10 @@ final class BusinessController extends Controller
             'timezone' => $business->timezone,
             'status' => $business->status,
             'is_sandbox' => (bool) $business->is_sandbox,
+            // Phase 18 (F18.5): the chooser lists each shop with
+            // its address /s/<slug>.
+            'subdomain' => $business->subdomain,
+            'shop_address' => ShopAddress::pathFor($business),
         ];
 
         if ($withSettings && $business->settings !== null) {

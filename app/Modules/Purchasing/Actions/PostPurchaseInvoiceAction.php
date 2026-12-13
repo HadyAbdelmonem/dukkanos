@@ -361,6 +361,7 @@ final class PostPurchaseInvoiceAction extends Action
                 }
 
                 AuditLogger::record('purchasing.invoice_posted', $invoice, [
+                    'status' => ['old' => 'draft', 'new' => 'posted'], 'posted_by' => $invoice->posted_by,
                     'document_number' => $invoice->document_number,
                     'total_amount' => $computed['total'],
                     'receipt_id' => $receipt->getKey(),

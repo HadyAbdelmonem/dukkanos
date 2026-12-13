@@ -74,3 +74,36 @@ Route::middleware('auth')->group(function (): void {
             ->name('two_factor.regenerate');
     });
 });
+
+/*
+|--------------------------------------------------------------------------
+| Sign-in under the shop address (Phase 18, F18.4)
+|--------------------------------------------------------------------------
+|
+| `/s/<slug>/login` (and its password-reset screens) authenticate
+| against that shop: a member lands on its dashboard, a
+| non-member is refused with a clear message, and the reset flow
+| returns the user to this shop's sign-in. ResolveShopSlug runs
+| first, so an unknown slug 404s before any credential is read.
+|
+*/
+
+Route::middleware(['shop-slug', 'guest'])
+    ->prefix('s/{shopSlug}')
+    ->name('shop.')
+    ->group(function (): void {
+        Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [AuthController::class, 'login']);
+
+        Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
+            ->name('password.request');
+        Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
+            ->name('password.email')
+            ->middleware('throttle:password-reset');
+
+        Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])
+            ->name('password.reset');
+        Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+            ->name('password.update')
+            ->middleware('throttle:password-reset');
+    });

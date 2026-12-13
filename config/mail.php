@@ -65,6 +65,14 @@ return [
             'transport' => 'resend',
         ],
 
+        // Phase 19 (F19.4, P19-ADR-02): HTTPS-API transport for
+        // hosts that block outbound SMTP (Render free tier).
+        // MAIL_MAILER=dukkan-api with MAIL_API_PROVIDER=resend or
+        // postmark and MAIL_API_KEY set; see config/services.php.
+        'dukkan-api' => [
+            'transport' => 'dukkan-api',
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
@@ -79,11 +87,14 @@ return [
             'transport' => 'array',
         ],
 
+        // Phase 19: `log` is deliberately NOT a failover target.
+        // Falling back to the log file would report a message as
+        // sent when it never left the application (§0.2).
         'failover' => [
             'transport' => 'failover',
             'mailers' => [
+                'dukkan-api',
                 'smtp',
-                'log',
             ],
             'retry_after' => 60,
         ],

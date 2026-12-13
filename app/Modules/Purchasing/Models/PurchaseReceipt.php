@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Models;
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\PurchaseReceiptFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -37,11 +38,19 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $receipt_date
  * @property string|null $supplier_delivery_note_number
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'purchase_invoice_id', 'purchase_order_id', 'warehouse_id', 'document_number', 'status', 'received_at', 'receipt_date', 'supplier_delivery_note_number', 'created_by', 'notes'])]
+#[Fillable(['business_id', 'purchase_invoice_id', 'purchase_order_id', 'warehouse_id', 'document_number', 'status', 'received_at', 'receipt_date', 'supplier_delivery_note_number', 'created_by', 'notes', 'posted_at'])]
 final class PurchaseReceipt extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<PurchaseReceiptFactory> */
@@ -59,6 +68,8 @@ final class PurchaseReceipt extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'received_at' => 'datetime',
             'receipt_date' => 'date:Y-m-d',
         ];
@@ -108,5 +119,15 @@ final class PurchaseReceipt extends Model
     public function isPosted(): bool
     {
         return $this->status === self::STATUS_POSTED;
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

@@ -13,6 +13,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Payments\Models\PaymentAllocation;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -59,6 +60,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $idempotency_key
  * @property string|null $request_hash
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property Carbon|null $posted_at
  * @property list<array{payment_method_id: int, cash_account_id: int, amount: string, external_reference: string|null}>|null $payment_splits Draft split payments to the supplier.
  * @property string|null $notes
@@ -70,6 +74,11 @@ use Illuminate\Support\Carbon;
 #[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'purchase_order_id', 'document_number', 'status', 'is_consignment', 'freight_amount', 'freight_allocation', 'discount_amount', 'discount_type', 'discount_value', 'invoice_adjustment_direction', 'supplier_invoice_number', 'supplier_invoice_date', 'due_date', 'is_tax_inclusive', 'total_amount', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'posted_at', 'notes', 'payment_splits', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id'])]
 final class PurchaseInvoice extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<PurchaseInvoiceFactory> */
@@ -104,6 +113,7 @@ final class PurchaseInvoice extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
             'freight_amount' => 'decimal:4',
             'discount_amount' => 'decimal:4',
             'discount_value' => 'decimal:4',
@@ -290,5 +300,15 @@ final class PurchaseInvoice extends Model
             ->where('source_type', 'purchase_invoice')
             ->where('source_id', $this->getKey())
             ->first();
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

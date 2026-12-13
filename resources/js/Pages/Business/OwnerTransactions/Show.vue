@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
 
 // Owner transaction show (F9.4): the record, its cash movements,
@@ -49,6 +50,7 @@ interface AttachmentRow {
 }
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string; currency: string };
     record: RecordRow;
     movements: MovementRow[];
@@ -84,6 +86,7 @@ function submitAttach() {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <div class="flex items-center justify-between gap-4">
                     <h1 class="text-2xl font-bold">{{ props.record.document_number }}</h1>

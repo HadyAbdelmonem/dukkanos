@@ -24,6 +24,7 @@ use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Requests\StorePaymentRequest;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Modules\Tax\Models\WithholdingRule;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
@@ -290,6 +291,7 @@ final class PaymentsController extends Controller
 
         return Inertia::render('Business/Payments/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'attribution' => AttributionPresenter::for($payment, $business),
             'payment' => $this->paymentData($payment),
             'realizedFxJournal' => $realizedFxJournal,
             'canReverse' => Gate::allows('reverse', [Payment::class, $business, $payment]),

@@ -18,6 +18,7 @@ use App\Modules\Business\Requests\ReverseOwnerTransactionRequest;
 use App\Modules\Business\Requests\StoreOwnerTransactionRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Business\Services\PermissionService;
+use App\Shared\Attribution\AttributionPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -164,6 +165,7 @@ final class OwnerTransactionsController extends Controller
 
         return Inertia::render('Business/OwnerTransactions/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name, 'currency' => $business->base_currency],
+            'attribution' => AttributionPresenter::for($record, $business),
             'record' => $this->recordRow($record),
             'movements' => $movements,
             'attachments' => $attachments,

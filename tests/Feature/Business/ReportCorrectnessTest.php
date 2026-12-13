@@ -768,14 +768,14 @@ it('gates the GL reconciliation on profit visibility and lists both new reports'
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(68)
+    expect($index)->toHaveCount(81) // Phase 20: +13 by-user attribution reports
         ->and(collect($index)->where('id', 'sales_cash_vs_accrual')->count())->toBe(1)
         ->and(collect($index)->where('id', 'gl_reconciliation')->count())->toBe(1);
 
     actingAs($cashier);
     /** @var list<array<string, mixed>> $cashierIndex */
     $cashierIndex = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($cashierIndex)->toHaveCount(51);
+    expect($cashierIndex)->toHaveCount(63); // Phase 20: +12 non-profit by-user reports
 
     getJson("/businesses/{$business->getKey()}/reports/gl_reconciliation?from=2026-12-01&to=2026-12-03")->assertForbidden();
     getJson("/businesses/{$business->getKey()}/reports/sales_cash_vs_accrual?from=2026-12-01&to=2026-12-03")->assertOk();

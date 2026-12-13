@@ -38,6 +38,7 @@ return [
     'status' => 'الحالة',
     'status_active' => 'نشط',
     'status_archived' => 'مؤرشف',
+    'status_suspended' => 'موقوف',
     'save' => 'حفظ',
     'archive' => 'أرشفة',
     'unarchive' => 'إلغاء الأرشفة',

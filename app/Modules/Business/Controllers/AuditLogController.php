@@ -9,7 +9,10 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\AuditFilterRequest;
 use App\Modules\Business\Support\AuditDiff;
 use App\Modules\Identity\Models\User;
+use App\Shared\Attribution\AttributionPresenter;
+use App\Shared\Dates\DisplayDate;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -91,7 +94,7 @@ final class AuditLogController
                     fn (?string $cell): string => $this->csvCell($cell),
                     [
                         (string) $row['id'],
-                        $row['created_at'],
+                        DisplayDate::dateTime($row['created_at']) ?? '',
                         $row['actor']['name'] ?? '',
                         $row['actor']['email'] ?? '',
                         $row['action'],
@@ -170,6 +173,8 @@ final class AuditLogController
 
         return Inertia::render('Business/Audit/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'documentAttribution' => $this->documentAttribution($business, $log),
+            'documentTimeline' => $this->documentTimeline($business, $log, $tz),
             'log' => array_merge($this->rowData($log, $tz), [
                 'ip_address' => $log->ip_address,
                 'user_agent' => $log->user_agent,
@@ -177,6 +182,85 @@ final class AuditLogController
             ]),
             'timezone' => $tz,
         ]);
+    }
+
+    /**
+     * Phase 20 (F20.5): the document view inside the activity log —
+     * the same attribution block the document screen shows, read
+     * from the same row through the same presenter, so the two can
+     * never disagree. Only whitelisted document types, only inside
+     * this business; anything else yields an empty block.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function documentAttribution(Business $business, AuditLog $log): array
+    {
+        $document = $this->auditedDocument($business, $log);
+
+        return $document === null ? [] : AttributionPresenter::for($document, $business);
+    }
+
+    /**
+     * Who did what to this document, oldest first (F20.5).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function documentTimeline(Business $business, AuditLog $log, string $tz): array
+    {
+        if ($log->auditable_type === null || $log->auditable_id === null
+            || $this->auditedDocument($business, $log) === null) {
+            return [];
+        }
+
+        return AuditLog::query()
+            ->where('business_id', $business->getKey())
+            ->where('auditable_type', $log->auditable_type)
+            ->where('auditable_id', $log->auditable_id)
+            ->with('user:id,name,email')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->limit(100)
+            ->get()
+            ->map(fn (AuditLog $entry): array => $this->rowData($entry, $tz))
+            ->all();
+    }
+
+    private function auditedDocument(Business $business, AuditLog $log): ?Model
+    {
+        $whitelist = [
+            'App\\Modules\\Sales\\Models\\SalesInvoice',
+            'App\\Modules\\Purchasing\\Models\\PurchaseInvoice',
+            'App\\Modules\\Sales\\Models\\Quotation',
+            'App\\Modules\\Sales\\Models\\SalesOrder',
+            'App\\Modules\\Sales\\Models\\SalesReturn',
+            'App\\Modules\\Purchasing\\Models\\PurchaseReturn',
+            'App\\Modules\\Payments\\Models\\Payment',
+            'App\\Modules\\Business\\Models\\Expense',
+            'App\\Modules\\Inventory\\Models\\StockAdjustment',
+            'App\\Modules\\Accounting\\Models\\JournalEntry',
+            'App\\Modules\\Business\\Models\\CashAccountMovement',
+            'App\\Modules\\Payments\\Models\\InternalTransfer',
+            'App\\Modules\\Purchasing\\Models\\PurchaseOrder',
+            'App\\Modules\\Purchasing\\Models\\PurchaseReceipt',
+            'App\\Modules\\Consignment\\Models\\ConsignmentReceipt',
+            'App\\Modules\\Consignment\\Models\\ConsignmentReturn',
+            'App\\Modules\\LandedCost\\Models\\LandedCostDocument',
+            'App\\Modules\\Business\\Models\\OwnerTransaction',
+            'App\\Modules\\Inventory\\Models\\StockTransfer',
+            'App\\Modules\\Inventory\\Models\\StockMovement',
+        ];
+
+        if ($log->auditable_type === null || $log->auditable_id === null
+            || ! in_array($log->auditable_type, $whitelist, true)) {
+            return null;
+        }
+
+        $class = $log->auditable_type;
+
+        /** @var Model|null */
+        return $class::query()
+            ->where('business_id', $business->getKey())
+            ->find($log->auditable_id);
     }
 
     /**

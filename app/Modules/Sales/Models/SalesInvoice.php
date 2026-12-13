@@ -13,6 +13,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Models\PaymentAllocation;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -63,6 +64,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $idempotency_key
  * @property string|null $request_hash
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property int|null $salesperson_id
  * @property int|null $sales_order_id
  * @property Carbon|null $posted_at
@@ -78,6 +82,11 @@ use Illuminate\Support\Carbon;
 #[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'consignment_purchase_invoice_id', 'warehouse_id', 'document_number', 'status', 'payment_type', 'paid_amount', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'cash_tendered', 'change_due', 'currency', 'exchange_rate', 'idempotency_key', 'request_hash', 'created_by', 'salesperson_id', 'sales_order_id', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id', 'copied_from_invoice_id', 'notes', 'due_date', 'payment_splits'])]
 final class SalesInvoice extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<SalesInvoiceFactory> */
@@ -115,6 +124,7 @@ final class SalesInvoice extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
             'discount_amount' => 'decimal:4',
             'invoice_discount_value' => 'decimal:4',
             'paid_amount' => 'decimal:4',
@@ -401,5 +411,15 @@ final class SalesInvoice extends Model
             ->where('source_type', 'sales_invoice')
             ->where('source_id', $this->getKey())
             ->first();
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

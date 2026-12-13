@@ -13,6 +13,7 @@ use App\Modules\LandedCost\Requests\StoreLandedCostDocumentRequest;
 use App\Modules\LandedCost\Services\LandedCostPostingService;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Models\PurchaseReceipt;
+use App\Shared\Attribution\AttributionPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -198,6 +199,7 @@ final class LandedCostDocumentController extends Controller
                 'id' => $businessModel->getKey(),
                 'name' => $businessModel->name,
             ],
+            'attribution' => AttributionPresenter::for($document, $businessModel),
             'baseCurrency' => $businessModel->base_currency,
             'document' => [
                 'id' => $document->getKey(),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Actions;
 
 use App\Modules\Identity\Models\User;
+use App\Modules\Identity\Services\LoginHistoryRecorder;
 use App\Modules\Identity\Services\TwoFactorService;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Support\Facades\RateLimiter;
@@ -64,6 +65,10 @@ final class VerifyTwoFactorChallengeAction
         }
 
         RateLimiter::clear($key);
+
+        // Phase 21: rotate the session id on the privilege
+        // change and stamp the device-history row.
+        app(LoginHistoryRecorder::class)->twoFactorSatisfied($user);
 
         if ($satisfiedBy === 'recovery') {
             AuditLogger::record('auth.two_factor_recovery_code_used', $user, [], $user);

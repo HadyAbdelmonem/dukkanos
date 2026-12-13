@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
 // Audit event detail (F2.6). Read-only. Every value renders with
@@ -31,6 +32,13 @@ const props = defineProps<{
     business: { id: number; name: string };
     log: AuditLog;
     timezone: string;
+    documentAttribution?: AttributionEntry[];
+    documentTimeline?: {
+        id: number;
+        action_label: string;
+        actor: { id: number; name: string; email: string } | null;
+        created_at: string;
+    }[];
 }>();
 </script>
 
@@ -90,6 +98,24 @@ const props = defineProps<{
                         <dd class="mt-1 break-words">{{ props.log.user_agent ?? "—" }}</dd>
                     </div>
                 </dl>
+            </div>
+
+            <AttributionBlock :entries="props.documentAttribution ?? []" />
+
+            <div
+                v-if="props.documentTimeline && props.documentTimeline.length"
+                class="rounded-xl border border-slate-200 bg-white px-4 py-3"
+            >
+                <h2 class="mb-2 text-sm font-bold text-slate-700">
+                    {{ $t("audit.document_timeline") }}
+                </h2>
+                <ol class="flex flex-col gap-1 text-sm">
+                    <li v-for="entry in props.documentTimeline" :key="entry.id">
+                        <span class="font-medium">{{ entry.action_label }}</span>
+                        · {{ entry.actor ? entry.actor.name : $t("audit.system") }} ·
+                        {{ $datetime(entry.created_at) }}
+                    </li>
+                </ol>
             </div>
 
             <EmptyState v-if="props.log.diff.length === 0" :title="$t('audit.no_changes')" />

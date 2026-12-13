@@ -6,6 +6,7 @@ import "../css/app.css";
 import { initMobileTables } from "./utils/mobileTables";
 import { formatDate, formatDateTime } from "./utils/format";
 import { scrollBehavior } from "./utils/scroll";
+import { prefixShopPath } from "./utils/shopAddress";
 
 const appName = import.meta.env.VITE_APP_NAME ?? "Dukkan";
 
@@ -40,6 +41,19 @@ function display(value: unknown, formatter: (date: Date, locale: string) => stri
 
 // Phone layout for every data table (see utils/mobileTables.ts).
 initMobileTables();
+
+// Shop address (Phase 18): inside /s/<slug>, keep Inertia visits
+// to /businesses/<id>/... under the same address. The server
+// asserts slug == business on every such request (404 otherwise).
+router.on("before", (event) => {
+    const visit = event.detail.visit;
+    const url = visit.url;
+    const prefixed = prefixShopPath(window.location.pathname, url.pathname);
+
+    if (prefixed !== url.pathname) {
+        url.pathname = prefixed;
+    }
+});
 
 // Inertia emits "error" for server validation, after updating the page.
 // Scroll only to a visible validation summary, never to the training banner.

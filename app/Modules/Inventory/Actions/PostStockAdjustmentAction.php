@@ -13,6 +13,7 @@ use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockAdjustment;
 use App\Modules\Inventory\Models\StockMovement;
+use App\Shared\Audit\AuditLogger;
 use App\Shared\Sequences\DocumentNumberService;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -82,11 +83,18 @@ final class PostStockAdjustmentAction extends Action
 
             $journal = $this->postJournal($business, $adjustment, $quantity, $documentNumber, $actor);
 
+            $previousStatus = $adjustment->status;
             $adjustment->update([
                 'status' => StockAdjustment::STATUS_POSTED,
                 'stock_movement_id' => $movement->getKey(),
                 'journal_entry_id' => $journal->getKey(),
             ]);
+
+            AuditLogger::record('inventory.adjustment_posted', $adjustment, [
+                'status' => ['old' => $previousStatus, 'new' => StockAdjustment::STATUS_POSTED],
+                'posted_by' => $adjustment->posted_by,
+                'document_number' => $documentNumber,
+            ], $actor, $businessId);
 
             return $adjustment->fresh();
         });

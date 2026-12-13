@@ -50,7 +50,7 @@ beforeEach(function (): void {
 function loginViaHttp(User $user, string $password = 'secret123'): string
 {
     post('/login', ['email' => $user->email, 'password' => $password])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
 
     $id = DB::table('sessions')->where('user_id', $user->id)->value('id');
 
@@ -200,7 +200,7 @@ it('revoking a session also kills its remember-me recaller', function (): void {
         'email' => $user->email,
         'password' => 'secret123',
         'remember' => true,
-    ])->assertRedirect('/');
+    ])->assertRedirect('/businesses');
 
     $recallerName = 'remember_web_'.sha1(SessionGuard::class);
     // Cookie objects keep the name in a protected property, so match

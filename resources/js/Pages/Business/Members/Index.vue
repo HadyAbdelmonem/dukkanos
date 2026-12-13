@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from "@inertiajs/vue3";
+import { Link, router, useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import { computed, ref } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -30,6 +30,9 @@ interface MemberRow {
     user: { id: number; name: string; email: string };
     status: string;
     is_self: boolean;
+    active_sessions: number;
+    last_activity_at: string | null;
+    can_view_sessions: boolean;
     invited_at: string | null;
     joined_at: string | null;
     roles: MemberRoleRow[];
@@ -40,6 +43,26 @@ interface PendingInvitationRow {
     user: { id: number; name: string; email: string };
     invited_at: string | null;
     roles: { role_name: string; template: string }[];
+}
+
+// Phase 19 token invitation, with the honest mail state.
+interface InvitationRow {
+    id: number;
+    name: string | null;
+    email: string;
+    role_name: string | null;
+    role_template: string | null;
+    state: string;
+    expires_at: string;
+    created_at: string | null;
+    invited_by: string | null;
+    mail_status: string | null;
+    last_sent_at: string | null;
+}
+
+interface WarehouseOption {
+    id: number;
+    name: string;
 }
 
 interface RoleOption {
@@ -62,25 +85,66 @@ interface CashAccountOption {
 
 const props = defineProps<{
     business: { id: number; name: string };
+    isOwner: boolean;
     members: MemberRow[];
     pendingInvitations: PendingInvitationRow[];
+    invitations: InvitationRow[];
     roles: RoleOption[];
     branches: BranchOption[];
+    warehouses: WarehouseOption[];
     cashAccounts: CashAccountOption[];
 }>();
 
 const inviteForm = useForm({
     email: "",
+    name: "",
     role_id: props.roles[0]?.id ?? 0,
     branch_id: "",
+    warehouse_id: "",
     cash_account_id: "",
+    confirm_owner: false,
 });
+
+// Inviting the Owner role needs the explicit confirmation (and
+// only an owner may do it — the server enforces both).
+const inviteRoleIsOwner = computed(
+    () => props.roles.find((role) => role.id === inviteForm.role_id)?.template === "owner",
+);
+const inviteOwnerError = computed<string | undefined>(
+    () => (inviteForm.errors as Record<string, string | undefined>).confirm_owner,
+);
 
 function submitInvite(): void {
     inviteForm.post(`/businesses/${props.business.id}/members`, {
         preserveScroll: true,
         onSuccess: () => inviteForm.reset(),
     });
+}
+
+const revokeInvitationId = ref<number | null>(null);
+
+function resendInvitation(id: number): void {
+    router.post(
+        `/businesses/${props.business.id}/invitations/${id}/resend`,
+        {},
+        { preserveScroll: true },
+    );
+}
+
+function confirmRevokeInvitation(): void {
+    if (revokeInvitationId.value === null) {
+        return;
+    }
+    router.post(
+        `/businesses/${props.business.id}/invitations/${revokeInvitationId.value}/revoke`,
+        {},
+        { preserveScroll: true },
+    );
+    revokeInvitationId.value = null;
+}
+
+function mailStatusLabel(status: string | null): string {
+    return trans(`members.mail_status_${status ?? "none"}`);
 }
 
 const search = ref("");
@@ -130,7 +194,12 @@ const editForm = useForm({
     role_id: 0,
     branch_id: "" as string | number,
     cash_account_id: "" as string | number,
+    confirm_owner: false,
 });
+
+const editRoleIsOwner = computed(
+    () => props.roles.find((role) => role.id === editForm.role_id)?.template === "owner",
+);
 
 function startEdit(member: MemberRow): void {
     const assignment = member.roles[0];
@@ -224,22 +293,39 @@ function reactivate(id: number): void {
                 @submit.prevent="submitInvite"
             >
                 <h2 class="text-base font-semibold">{{ $t("members.invite_member") }}</h2>
-                <p class="text-sm text-slate-500">{{ $t("members.invite_hint") }}</p>
+                <p class="text-sm text-slate-500">{{ $t("members.invite_hint_new") }}</p>
 
-                <div>
-                    <label for="email" class="block text-sm font-medium text-slate-700">
-                        {{ $t("members.email") }}
-                    </label>
-                    <input
-                        id="email"
-                        v-model="inviteForm.email"
-                        type="email"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                    <p v-if="inviteForm.errors.email" class="mt-1 text-sm text-red-600">
-                        {{ inviteForm.errors.email }}
-                    </p>
+                <div class="flex gap-4">
+                    <div class="flex-1">
+                        <label for="email" class="block text-sm font-medium text-slate-700">
+                            {{ $t("members.email") }}
+                        </label>
+                        <input
+                            id="email"
+                            v-model="inviteForm.email"
+                            type="email"
+                            required
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p v-if="inviteForm.errors.email" class="mt-1 text-sm text-red-600">
+                            {{ inviteForm.errors.email }}
+                        </p>
+                    </div>
+
+                    <div class="flex-1">
+                        <label for="name" class="block text-sm font-medium text-slate-700">
+                            {{ $t("members.invitee_name") }}
+                        </label>
+                        <input
+                            id="name"
+                            v-model="inviteForm.name"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <p class="mt-1 text-xs text-slate-500">
+                            {{ $t("members.invitee_name_hint") }}
+                        </p>
+                    </div>
                 </div>
 
                 <div class="flex gap-4">
@@ -327,6 +413,48 @@ function reactivate(id: number): void {
                             {{ $t("members.cash_account_scope_hint") }}
                         </p>
                     </div>
+
+                    <div class="flex-1">
+                        <label for="warehouse_id" class="block text-sm font-medium text-slate-700">
+                            {{ $t("members.warehouse_scope") }}
+                        </label>
+                        <select
+                            id="warehouse_id"
+                            v-model="inviteForm.warehouse_id"
+                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="">{{ $t("members.all_warehouses") }}</option>
+                            <option
+                                v-for="warehouse in props.warehouses"
+                                :key="warehouse.id"
+                                :value="warehouse.id"
+                            >
+                                {{ warehouse.name }}
+                            </option>
+                        </select>
+                        <p v-if="inviteForm.errors.warehouse_id" class="mt-1 text-sm text-red-600">
+                            {{ inviteForm.errors.warehouse_id }}
+                        </p>
+                        <p class="mt-1 text-xs text-slate-500">
+                            {{ $t("members.warehouse_scope_hint") }}
+                        </p>
+                    </div>
+                </div>
+
+                <div
+                    v-if="inviteRoleIsOwner"
+                    class="rounded-lg border border-red-200 bg-red-50 px-3 py-3"
+                >
+                    <label class="flex items-start gap-2 text-sm font-medium text-red-900">
+                        <input v-model="inviteForm.confirm_owner" type="checkbox" class="mt-0.5" />
+                        {{ $t("members.confirm_owner") }}
+                    </label>
+                    <p class="mt-1 text-xs text-red-700">
+                        {{ $t("members.confirm_owner_hint") }}
+                    </p>
+                    <p v-if="inviteOwnerError" class="mt-1 text-sm text-red-600">
+                        {{ inviteOwnerError }}
+                    </p>
                 </div>
 
                 <button
@@ -337,6 +465,61 @@ function reactivate(id: number): void {
                     {{ $t("members.invite_member") }}
                 </button>
             </form>
+
+            <section
+                v-if="props.invitations.length > 0"
+                class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+            >
+                <h2 class="text-base font-semibold">{{ $t("members.pending_invitations") }}</h2>
+                <ul class="flex flex-col gap-2">
+                    <li
+                        v-for="invitation in props.invitations"
+                        :key="invitation.id"
+                        class="flex flex-wrap items-center justify-between gap-3 text-sm"
+                    >
+                        <span>
+                            <span class="font-medium text-slate-900">
+                                {{ invitation.name ?? invitation.email }}
+                            </span>
+                            <span class="text-slate-500" dir="ltr">
+                                · {{ invitation.email }} ·
+                            </span>
+                            {{
+                                roleDisplayName(
+                                    {
+                                        name: invitation.role_name ?? "",
+                                        template: invitation.role_template ?? "custom",
+                                        is_template: invitation.role_template !== "custom",
+                                    },
+                                    trans,
+                                )
+                            }}
+                            <span class="block text-xs text-slate-500">
+                                {{ $t(`members.invitation_state_${invitation.state}`) }} ·
+                                {{ mailStatusLabel(invitation.mail_status) }} ·
+                                {{ $t("members.expires_at") }}:
+                                {{ $datetime(invitation.expires_at) }}
+                            </span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-2">
+                            <button
+                                type="button"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                @click="resendInvitation(invitation.id)"
+                            >
+                                {{ $t("members.resend") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                                @click="revokeInvitationId = invitation.id"
+                            >
+                                {{ $t("members.revoke") }}
+                            </button>
+                        </span>
+                    </li>
+                </ul>
+            </section>
 
             <section
                 v-if="props.pendingInvitations.length > 0"
@@ -422,6 +605,17 @@ function reactivate(id: number): void {
                                 </span>
                             </p>
                             <p class="mt-0.5 text-sm text-slate-500">{{ member.user.email }}</p>
+                            <p class="mt-1 text-xs text-slate-500">
+                                {{
+                                    $t("members.active_sessions_count", {
+                                        count: String(member.active_sessions),
+                                    })
+                                }}
+                                <template v-if="member.last_activity_at">
+                                    · {{ $t("members.last_activity") }}:
+                                    {{ $datetime(member.last_activity_at) }}
+                                </template>
+                            </p>
                             <p class="mt-1 text-sm text-slate-500">
                                 {{
                                     member.roles
@@ -463,6 +657,13 @@ function reactivate(id: number): void {
                             </p>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
+                            <Link
+                                v-if="member.can_view_sessions"
+                                :href="`/businesses/${props.business.id}/members/${member.id}/sessions`"
+                                class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                                {{ $t("members.team_sessions") }}
+                            </Link>
                             <button
                                 v-if="!member.is_self && editingId !== member.id"
                                 type="button"
@@ -597,6 +798,23 @@ function reactivate(id: number): void {
                             </div>
                         </div>
 
+                        <div
+                            v-if="editRoleIsOwner"
+                            class="rounded-lg border border-red-200 bg-red-50 px-3 py-3"
+                        >
+                            <label class="flex items-start gap-2 text-sm font-medium text-red-900">
+                                <input
+                                    v-model="editForm.confirm_owner"
+                                    type="checkbox"
+                                    class="mt-0.5"
+                                />
+                                {{ $t("members.confirm_owner") }}
+                            </label>
+                            <p class="mt-1 text-xs text-red-700">
+                                {{ $t("members.confirm_owner_hint") }}
+                            </p>
+                        </div>
+
                         <p v-if="editMemberError" class="text-sm text-red-600">
                             {{ editMemberError }}
                         </p>
@@ -644,6 +862,14 @@ function reactivate(id: number): void {
             :confirm-label="$t('members.remove')"
             @confirm="confirmRemove"
             @cancel="removeId = null"
+        />
+        <ConfirmDialog
+            :open="revokeInvitationId !== null"
+            :title="$t('members.revoke')"
+            :message="$t('members.revoke_confirm')"
+            :confirm-label="$t('members.revoke')"
+            @confirm="confirmRevokeInvitation"
+            @cancel="revokeInvitationId = null"
         />
     </AppLayout>
 </template>

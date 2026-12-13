@@ -22,6 +22,7 @@ use App\Modules\Purchasing\Models\PurchaseOrder;
 use App\Modules\Purchasing\Requests\StorePurchaseOrderRequest;
 use App\Modules\Purchasing\Requests\UpdatePurchaseOrderRequest;
 use App\Modules\Purchasing\Services\PurchaseOrderStatusService;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -143,6 +144,7 @@ final class PurchaseOrdersController
 
         return Inertia::render('Business/Purchasing/OrderShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($orderModel, $businessModel),
             'order' => $orderModel,
             'totalAmount' => (string) $orderModel->totalAmount(),
             'lineProgress' => $this->lineProgress($orderModel),

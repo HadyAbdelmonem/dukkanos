@@ -25,6 +25,7 @@ use App\Modules\Business\Controllers\DataQualityController;
 use App\Modules\Business\Controllers\DayCloseController;
 use App\Modules\Business\Controllers\DigestController;
 use App\Modules\Business\Controllers\ExpensesController;
+use App\Modules\Business\Controllers\InvitationController;
 use App\Modules\Business\Controllers\InviteController;
 use App\Modules\Business\Controllers\LinkedRecordsController;
 use App\Modules\Business\Controllers\MobileHomeController;
@@ -35,6 +36,8 @@ use App\Modules\Business\Controllers\ReportExportController;
 use App\Modules\Business\Controllers\RoleController;
 use App\Modules\Business\Controllers\SetupWizardController;
 use App\Modules\Business\Controllers\SupportController;
+use App\Modules\Business\Controllers\TeamSessionController;
+use App\Modules\Platform\Support\ShopAddress;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -53,9 +56,14 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses', [BusinessController::class, 'index'])
         ->name('businesses.index');
+    // Business creation is platform-owner only (Phase 17, F17.9):
+    // a shop user gets 403 from the endpoint, not just a hidden
+    // button. Shops are created from the platform console.
     Route::get('/businesses/create', [BusinessController::class, 'create'])
+        ->middleware('platform')
         ->name('businesses.create');
     Route::post('/businesses', [BusinessController::class, 'store'])
+        ->middleware('platform')
         ->name('businesses.store');
     Route::get('/businesses/{business}', [BusinessController::class, 'show'])
         ->name('businesses.show');
@@ -162,6 +170,23 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.members.reactivate');
     Route::delete('/businesses/{business}/members/{member}', [BusinessMemberController::class, 'remove'])
         ->name('businesses.members.remove');
+    // Phase 21 owner team sessions & devices (F21.1/F21.2):
+    // shop-scoped visibility, opaque session reference only.
+    Route::get('/businesses/{business}/members/{member}/sessions', [TeamSessionController::class, 'index'])
+        ->whereNumber(['business', 'member'])
+        ->name('businesses.members.sessions.index');
+    Route::post('/businesses/{business}/members/{member}/sessions/revoke-all', [TeamSessionController::class, 'revokeAll'])
+        ->whereNumber(['business', 'member'])
+        ->name('businesses.members.sessions.revoke_all');
+    Route::delete('/businesses/{business}/members/{member}/sessions/{reference}', [TeamSessionController::class, 'revoke'])
+        ->whereNumber(['business', 'member'])
+        ->where('reference', '[a-f0-9]{16}')
+        ->name('businesses.members.sessions.revoke');
+    // Phase 19 invitation resend/revoke (F19.6).
+    Route::post('/businesses/{business}/invitations/{invitation}/resend', [BusinessMemberController::class, 'resendInvitation'])
+        ->name('businesses.invitations.resend');
+    Route::post('/businesses/{business}/invitations/{invitation}/revoke', [BusinessMemberController::class, 'revokeInvitation'])
+        ->name('businesses.invitations.revoke');
 
     Route::get('/businesses/{business}/roles', [RoleController::class, 'index'])
         ->name('businesses.roles.index');
@@ -434,25 +459,65 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::patch('/businesses/{business}/approval-rules', [ApprovalRuleController::class, 'update'])
         ->name('businesses.approval-rules.update');
 
-    Route::get('/invites', [InviteController::class, 'index'])
-        ->name('invites.index');
-    Route::post('/invites/{member}/accept', [InviteController::class, 'accept'])
-        ->name('invites.accept');
-    Route::post('/invites/{member}/decline', [InviteController::class, 'decline'])
-        ->name('invites.decline');
+    // Invites are cross-business (the invitee may join any shop),
+    // so they never live under one shop's address (Phase 18).
+    if (! ShopAddress::$registeringPrefixedRoutes) {
+        Route::get('/invites', [InviteController::class, 'index'])
+            ->name('invites.index');
+        Route::post('/invites/{member}/accept', [InviteController::class, 'accept'])
+            ->name('invites.accept');
+        Route::post('/invites/{member}/decline', [InviteController::class, 'decline'])
+            ->name('invites.decline');
+        // Phase 19: confirm/decline a token invitation while
+        // signed in as the invited email (existing account).
+        Route::post('/invites/invitations/{invitation}/accept', [InvitationController::class, 'confirm'])
+            ->name('invites.invitations.accept');
+        Route::post('/invites/invitations/{invitation}/decline', [InvitationController::class, 'decline'])
+            ->name('invites.invitations.decline');
+    }
 });
 
-// First-run wizard (F2.8). No `tenant` middleware: the wizard
-// creates the business, so there is no context yet.
-Route::middleware(['auth', 'two-factor'])->group(function (): void {
-    Route::get('/setup', [SetupWizardController::class, 'router'])->name('setup.index');
-    Route::get('/setup/business', [SetupWizardController::class, 'business'])->name('setup.business');
-    Route::post('/setup/business', [SetupWizardController::class, 'storeBusiness'])->name('setup.business.store');
-    Route::get('/setup/settings', [SetupWizardController::class, 'settings'])->name('setup.settings');
-    Route::post('/setup/settings', [SetupWizardController::class, 'storeSettings'])->name('setup.settings.store');
-    Route::get('/setup/branch', [SetupWizardController::class, 'branch'])->name('setup.branch');
-    Route::post('/setup/branch', [SetupWizardController::class, 'storeBranch'])->name('setup.branch.store');
-    Route::get('/setup/finish', [SetupWizardController::class, 'finish'])->name('setup.finish');
-    Route::post('/setup/finish', [SetupWizardController::class, 'storeFinish'])->name('setup.finish.store');
-    Route::get('/setup/done', [SetupWizardController::class, 'done'])->name('setup.done');
-});
+// Phase 19 invitation acceptance (F19.3): public token routes —
+// the invitee may have no account yet. Registered at the root
+// and under the shop address (the emailed link points at
+// /s/<slug>/invitations/<token>); ResolveShopSlug asserts the
+// slug and the controller asserts the token belongs to that
+// shop. Acceptance posts are throttled per IP.
+if (! ShopAddress::$registeringPrefixedRoutes) {
+    Route::get('/invitations/{token}', [InvitationController::class, 'show'])
+        ->name('invitations.show');
+    Route::post('/invitations/{token}', [InvitationController::class, 'accept'])
+        ->middleware('throttle:invitation-accept')
+        ->name('invitations.accept');
+
+    Route::middleware('shop-slug')
+        ->prefix(ShopAddress::prefix().'/{shopSlug}')
+        ->name('shop.')
+        ->group(function (): void {
+            Route::get('/invitations/{token}', [InvitationController::class, 'show'])
+                ->name('invitations.show');
+            Route::post('/invitations/{token}', [InvitationController::class, 'accept'])
+                ->middleware('throttle:invitation-accept')
+                ->name('invitations.accept');
+        });
+}
+
+// First-run wizard (F2.8), root-only — never under a shop
+// address (Phase 18). No `tenant` middleware: the wizard
+// creates the business, so there is no context yet. Business
+// creation is platform-owner only (Phase 17, F17.9), so the
+// wizard sits behind the `platform` guard too.
+if (! ShopAddress::$registeringPrefixedRoutes) {
+    Route::middleware(['auth', 'two-factor', 'platform'])->group(function (): void {
+        Route::get('/setup', [SetupWizardController::class, 'router'])->name('setup.index');
+        Route::get('/setup/business', [SetupWizardController::class, 'business'])->name('setup.business');
+        Route::post('/setup/business', [SetupWizardController::class, 'storeBusiness'])->name('setup.business.store');
+        Route::get('/setup/settings', [SetupWizardController::class, 'settings'])->name('setup.settings');
+        Route::post('/setup/settings', [SetupWizardController::class, 'storeSettings'])->name('setup.settings.store');
+        Route::get('/setup/branch', [SetupWizardController::class, 'branch'])->name('setup.branch');
+        Route::post('/setup/branch', [SetupWizardController::class, 'storeBranch'])->name('setup.branch.store');
+        Route::get('/setup/finish', [SetupWizardController::class, 'finish'])->name('setup.finish');
+        Route::post('/setup/finish', [SetupWizardController::class, 'storeFinish'])->name('setup.finish.store');
+        Route::get('/setup/done', [SetupWizardController::class, 'done'])->name('setup.done');
+    });
+}

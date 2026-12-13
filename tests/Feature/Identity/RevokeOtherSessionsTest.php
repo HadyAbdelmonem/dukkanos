@@ -25,7 +25,7 @@ beforeEach(function (): void {
 function loginForRevokeOthers(User $user): string
 {
     post('/login', ['email' => $user->email, 'password' => 'secret123'])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
 
     $id = DB::table('sessions')->where('user_id', $user->id)->value('id');
 

@@ -49,4 +49,16 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /**
+     * The platform owner (Phase 17). In production this flag is
+     * granted only by PlatformOwnerSeeder; the factory state
+     * exists for tests.
+     */
+    public function platformOwner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_platform_owner' => true,
+        ]);
+    }
 }

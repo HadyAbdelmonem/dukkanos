@@ -54,6 +54,12 @@ final class ReportRegistry
             ['id' => 'sales_summary', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'sales_by_branch', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'sales_by_cashier', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            // Phase 20 (F20.6): by-user attribution reports; each
+            // names the column it groups by.
+            ['id' => 'sales_by_poster', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'quotations_by_user', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'sales_orders_by_user', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'sales_returns_by_user', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'sales_by_customer', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'sales_by_product', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'sales_by_category', 'group' => self::GROUP_SALES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
@@ -69,10 +75,15 @@ final class ReportRegistry
             // Purchases (accrual).
             ['id' => 'purchases_summary', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'purchases_by_supplier', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'purchases_by_user', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'purchase_returns_by_user', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'expenses_by_user', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'purchases_by_product', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'supplier_price_comparison', 'group' => self::GROUP_PURCHASES, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             // Inventory (point in time, except ABC which is period).
             ['id' => 'inventory_valuation', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
+            ['id' => 'stock_adjustments_by_user', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
+            ['id' => 'stock_movements_by_user', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'slow_movers', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
             ['id' => 'abc_analysis', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner'],
             ['id' => 'dead_stock', 'group' => self::GROUP_INVENTORY, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner'],
@@ -91,6 +102,9 @@ final class ReportRegistry
             ['id' => 'movements_by_document', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'link', 'url' => '/cash/search'],
             ['id' => 'destination_breakdown', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
             ['id' => 'receipts_by_cashier', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
+            ['id' => 'payments_by_confirmer', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
+            ['id' => 'cash_by_user', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
+            ['id' => 'transfers_by_user', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
             ['id' => 'unallocated_receipts', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
             ['id' => 'overpayments', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
             ['id' => 'reversed_payments', 'group' => self::GROUP_PAYMENTS, 'basis' => self::BASIS_CASH, 'kind' => 'runner'],
@@ -115,6 +129,7 @@ final class ReportRegistry
             // not show debits == credits.
             ['id' => 'trial_balance', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
             ['id' => 'general_ledger', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
+            ['id' => 'journal_by_user', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
             ['id' => 'income_statement', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_ACCRUAL, 'kind' => 'runner', 'profit' => true],
             ['id' => 'balance_sheet', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_POINT_IN_TIME, 'kind' => 'runner', 'profit' => true],
             ['id' => 'cash_flow', 'group' => self::GROUP_FINANCIAL, 'basis' => self::BASIS_CASH, 'kind' => 'runner', 'profit' => true],

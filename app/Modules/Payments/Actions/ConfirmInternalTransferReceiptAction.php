@@ -13,6 +13,7 @@ use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\InternalTransfer;
 use App\Modules\Payments\Services\PaymentPostingService;
+use App\Shared\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -73,6 +74,12 @@ final class ConfirmInternalTransferReceiptAction extends Action
                 'received_at' => $now,
                 'received_by' => $actor->getKey(),
             ]);
+
+            AuditLogger::record('payments.transfer_received', $transfer, [
+                'status' => ['old' => InternalTransfer::STATUS_IN_TRANSIT, 'new' => InternalTransfer::STATUS_COMPLETED],
+                'received_by' => $actor->getKey(),
+                'transfer_number' => $transfer->transfer_number,
+            ], $actor, (int) $business->getKey());
 
             return $transfer->fresh();
         });

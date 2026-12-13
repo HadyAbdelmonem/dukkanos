@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import { dateOnly } from "../../../Components/Sales/salesFormat";
 
@@ -12,6 +13,7 @@ import { dateOnly } from "../../../Components/Sales/salesFormat";
 // lines as print items, copies capped at
 // 99 per the endpoint's validation).
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     receipt: {
         id: number;
@@ -89,6 +91,7 @@ const labelsUrl = computed(() => {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div
                 v-if="props.editRefused"
                 class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-4"

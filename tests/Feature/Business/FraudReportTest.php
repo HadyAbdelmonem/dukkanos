@@ -311,7 +311,7 @@ it('lists the library with the fraud group, voided lines greyed, and enforces ac
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(68)
+    expect($index)->toHaveCount(81) // Phase 20: +13 by-user attribution reports
         ->and(collect($index)->where('kind', 'unavailable')->pluck('id')->sort()->values()->all())
         ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage'])
         ->and(collect($index)->where('group', 'anti_fraud')->pluck('id')->sort()->values()->all())
@@ -329,7 +329,7 @@ it('lists the library with the fraud group, voided lines greyed, and enforces ac
     actingAs($cashier);
     /** @var list<array<string, mixed>> $cashierIndex */
     $cashierIndex = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($cashierIndex)->toHaveCount(51);
+    expect($cashierIndex)->toHaveCount(63); // Phase 20: +12 non-profit by-user reports
 
     // Voided lines have no data source: show returns 404.
     actingAs($owner);

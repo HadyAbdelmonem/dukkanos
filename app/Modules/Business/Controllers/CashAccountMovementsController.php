@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\CashAccountMovement;
 use App\Modules\Business\Services\CashAccountStatementService;
+use App\Shared\Attribution\AttributionPresenter;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -74,10 +75,12 @@ final class CashAccountMovementsController extends Controller
             ->mapWithKeys(fn (CashAccountMovement $movement) => [$movement->getKey() => $movement->getAttribute('cumulative_amount')]);
         $opening = BigDecimal::of($account->opening_balance);
         $enriched = $this->statement->enrich($movements->getCollection());
-        $rows = collect($enriched)->map(function (array $row) use ($cumulative, $opening): array {
+        $attributionById = $movements->getCollection()
+            ->mapWithKeys(fn (CashAccountMovement $movement) => [$movement->getKey() => AttributionPresenter::for($movement, $business)]);
+        $rows = collect($enriched)->map(function (array $row) use ($cumulative, $opening, $attributionById): array {
             $running = $opening->plus(BigDecimal::of((string) ($cumulative[$row['id']] ?? '0')));
 
-            return [...$row, 'running_balance' => (string) $running->toScale(4)];
+            return [...$row, 'running_balance' => (string) $running->toScale(4), 'attribution' => $attributionById[$row['id']] ?? []];
         });
 
         $movements->setCollection($rows);

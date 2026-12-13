@@ -22,6 +22,7 @@ use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Projects\Models\Project;
+use App\Shared\Attribution\AttributionPresenter;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -204,6 +205,7 @@ final class ExpensesController extends Controller
 
         return Inertia::render('Business/Expenses/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name, 'currency' => $business->base_currency],
+            'attribution' => AttributionPresenter::for($expense, $business),
             'expense' => $this->expenseRow($expense, [(int) $expense->getKey() => $paid]),
             'paid' => $paid,
             'remaining' => $expense->remainingAmount(),

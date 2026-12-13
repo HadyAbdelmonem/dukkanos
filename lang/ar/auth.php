@@ -71,4 +71,13 @@ return [
     'logout_hint' => 'هيتم تسجيل خروجك من الجهاز ده، وتقدر تدخل تاني في أي وقت.',
     'profile_title' => 'الملف الشخصي',
 
+    // Password-reset email (Phase 19)
+    'reset_mail_subject' => 'استعادة كلمة المرور على Dukkan',
+    'reset_mail_subject_shop' => 'استعادة كلمة المرور — :shop على Dukkan',
+    'reset_mail_greeting' => 'مرحبًا،',
+    'reset_mail_line' => 'طلبت استعادة كلمة مرور حسابك. افتح الرابط التالي لاختيار كلمة مرور جديدة.',
+    'reset_mail_button' => 'اختيار كلمة مرور جديدة',
+    'reset_mail_expiry' => 'ينتهي هذا الرابط بعد :minutes دقيقة.',
+    'reset_mail_ignore' => 'إن لم تطلب استعادة كلمة المرور، تجاهل هذا البريد ولن يتغير حسابك.',
+    'reset_mail_salutation' => 'فريق Dukkan',
 ];

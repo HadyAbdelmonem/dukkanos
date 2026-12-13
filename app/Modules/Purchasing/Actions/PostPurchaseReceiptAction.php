@@ -111,6 +111,7 @@ final class PostPurchaseReceiptAction extends Action
                 ]);
 
                 AuditLogger::record('purchasing.receipt_posted', $receipt, [
+                    'status' => ['old' => 'draft', 'new' => 'posted'], 'posted_by' => $receipt->posted_by,
                     'document_number' => $receipt->document_number,
                 ], $actor, $businessId);
 

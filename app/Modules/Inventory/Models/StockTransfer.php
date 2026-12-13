@@ -6,6 +6,7 @@ namespace App\Modules\Inventory\Models;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\StockTransferFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -42,10 +43,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $reversed_by_id
  * @property string|null $notes
  */
-#[Fillable(['business_id', 'from_warehouse_id', 'to_warehouse_id', 'quarantine_warehouse_id', 'transfer_number', 'in_transit', 'status', 'created_by', 'approved_by', 'dispatched_by', 'received_by', 'reversed_by_id', 'notes'])]
+#[Fillable(['business_id', 'from_warehouse_id', 'to_warehouse_id', 'quarantine_warehouse_id', 'transfer_number', 'in_transit', 'status', 'created_by', 'approved_by', 'dispatched_by', 'received_by', 'reversed_by_id', 'notes', 'approved_at'])]
 final class StockTransfer extends Model
 {
     use BelongsToBusiness;
+    use HasDocumentAttribution;
 
     /** @use HasFactory<StockTransferFactory> */
     use HasFactory;
@@ -80,6 +82,7 @@ final class StockTransfer extends Model
     protected function casts(): array
     {
         return [
+            'approved_at' => 'datetime',
             'in_transit' => 'boolean',
         ];
     }
@@ -129,5 +132,15 @@ final class StockTransfer extends Model
     public function reversal(): BelongsTo
     {
         return $this->belongsTo(self::class, 'reversed_by_id');
+    }
+
+    /**
+     * Money confirmer / approver — the existing approved_by column (Phase 20, F20.2).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function confirmer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

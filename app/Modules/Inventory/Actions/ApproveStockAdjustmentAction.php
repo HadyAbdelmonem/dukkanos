@@ -8,6 +8,7 @@ use App\Actions\Action;
 use App\Modules\Business\Models\ApprovalRule;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\StockAdjustment;
+use App\Shared\Audit\AuditLogger;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -47,6 +48,11 @@ final class ApproveStockAdjustmentAction extends Action
         }
 
         $adjustment->update(['approved_by' => $actor->getKey()]);
+
+        AuditLogger::record('inventory.adjustment_approved', $adjustment, [
+            'status' => ['old' => StockAdjustment::STATUS_PENDING_APPROVAL, 'new' => StockAdjustment::STATUS_POSTED],
+            'approved_by' => $actor->getKey(),
+        ], $actor, (int) $adjustment->business_id);
 
         return app(PostStockAdjustmentAction::class)($adjustment->fresh(), $actor);
     }

@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 import { dateOnly, money, quantity as qtyText } from "../../../Components/Sales/salesFormat";
 
@@ -11,6 +12,7 @@ import { dateOnly, money, quantity as qtyText } from "../../../Components/Sales/
 // edit link for drafts, print view for the supplier, and
 // confirm-before-cancel/close on the lifecycle actions.
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     order: {
         id: number;
@@ -73,6 +75,7 @@ function lineTotal(quantity: string, unitCost: string): string {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>

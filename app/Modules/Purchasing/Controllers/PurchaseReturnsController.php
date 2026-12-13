@@ -18,6 +18,7 @@ use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Requests\StorePurchaseReturnRequest;
 use App\Modules\Purchasing\Requests\UpdatePurchaseReturnRequest;
 use App\Modules\Purchasing\Services\PurchaseReturnLineBuilder;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -176,6 +177,7 @@ final class PurchaseReturnsController
 
         return Inertia::render('Business/Purchasing/ReturnShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($returnModel, $businessModel),
             'purchaseReturn' => $returnModel,
             'canManage' => Gate::allows('update', $returnModel),
         ]);

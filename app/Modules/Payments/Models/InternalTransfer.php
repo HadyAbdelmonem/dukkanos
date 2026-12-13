@@ -7,6 +7,8 @@ namespace App\Modules\Payments\Models;
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
+use App\Modules\Identity\Models\User;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\InternalTransferFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -42,10 +44,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property int|null $branch_id
  */
-#[Fillable(['business_id', 'branch_id', 'from_account_id', 'to_account_id', 'transfer_number', 'amount', 'fee_amount', 'currency', 'in_transit', 'status', 'dispatched_at', 'received_at', 'created_by', 'approved_by', 'dispatched_by', 'received_by', 'reversed_by_id', 'notes', 'transfer_date', 'reversal_reason'])]
+#[Fillable(['business_id', 'branch_id', 'from_account_id', 'to_account_id', 'transfer_number', 'amount', 'fee_amount', 'currency', 'in_transit', 'status', 'dispatched_at', 'received_at', 'created_by', 'approved_by', 'dispatched_by', 'received_by', 'reversed_by_id', 'notes', 'transfer_date', 'reversal_reason', 'approved_at'])]
 final class InternalTransfer extends Model
 {
     use BelongsToBusiness;
+    use HasDocumentAttribution;
 
     /** @use HasFactory<InternalTransferFactory> */
     use HasFactory;
@@ -64,6 +67,7 @@ final class InternalTransfer extends Model
 
     /** @var array<string, string> */
     protected $casts = [
+        'approved_at' => 'datetime',
         'amount' => 'decimal:4',
         'fee_amount' => 'decimal:4',
         'in_transit' => 'boolean',
@@ -99,5 +103,15 @@ final class InternalTransfer extends Model
     public function attachments(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable');
+    }
+
+    /**
+     * Money confirmer / approver — the existing approved_by column (Phase 20, F20.2).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function confirmer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

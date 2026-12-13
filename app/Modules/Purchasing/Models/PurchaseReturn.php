@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\PurchaseReturnFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A purchase return (F7.5): goods sent
@@ -40,10 +42,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $reason
  * @property string $total_amount
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  */
-#[Fillable(['business_id', 'purchase_invoice_id', 'supplier_id', 'warehouse_id', 'quarantine_warehouse_id', 'document_number', 'status', 'return_type', 'disposition', 'reason', 'total_amount', 'created_by'])]
+#[Fillable(['business_id', 'purchase_invoice_id', 'supplier_id', 'warehouse_id', 'quarantine_warehouse_id', 'document_number', 'status', 'return_type', 'disposition', 'reason', 'total_amount', 'created_by', 'posted_at'])]
 final class PurchaseReturn extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<PurchaseReturnFactory> */
@@ -77,6 +87,8 @@ final class PurchaseReturn extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'total_amount' => 'decimal:4',
         ];
     }
@@ -136,5 +148,15 @@ final class PurchaseReturn extends Model
     public function isLinked(): bool
     {
         return $this->return_type === self::TYPE_LINKED;
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

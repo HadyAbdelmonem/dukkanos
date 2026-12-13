@@ -6,7 +6,9 @@ namespace App\Modules\Payments\Models;
 
 use App\Modules\Business\Models\Attachment;
 use App\Modules\Business\Models\Business;
+use App\Modules\Identity\Models\User;
 use App\Modules\Tax\Models\WithholdingDeduction;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Database\Factories\PaymentFactory;
@@ -49,10 +51,24 @@ use Illuminate\Support\Carbon;
  * @property int|null $refunds_payment_id
  * @property int|null $sales_return_id
  * @property string|null $notes
+ * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
+ * @property int|null $approved_by
+ * @property Carbon|null $approved_at
  */
-#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_date', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'sales_return_id', 'notes', 'created_by', 'approved_by'])]
+#[Fillable(['business_id', 'branch_id', 'document_number', 'payment_date', 'payment_type', 'party_id', 'party_type', 'total_amount', 'currency', 'exchange_rate', 'status', 'idempotency_key', 'request_hash', 'has_duplicate_reference', 'reverses_payment_id', 'reversed_by_id', 'refunds_payment_id', 'sales_return_id', 'notes', 'created_by', 'approved_by', 'posted_at', 'approved_at'])]
 final class Payment extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
+    /** Phase 20 (F20.2): money confirmed at recording; confirmer reuses approved_by. */
+    public const ATTRIBUTION_CONFIRM_ON_CREATE = true;
+
     use BelongsToBusiness;
 
     /** @use HasFactory<PaymentFactory> */
@@ -68,6 +84,9 @@ final class Payment extends Model
 
     /** @var array<string, string> */
     protected $casts = [
+        'approved_at' => 'datetime',
+        'posted_by_backfilled_at' => 'datetime',
+        'posted_at' => 'datetime',
         'total_amount' => 'decimal:4',
         'exchange_rate' => 'decimal:8',
         'has_duplicate_reference' => 'boolean',
@@ -115,5 +134,25 @@ final class Payment extends Model
         $allocated = $this->allocations()->where('status', PaymentAllocation::STATUS_ACTIVE)->sum('allocated_amount');
 
         return (string) BigDecimal::of($this->total_amount)->minus(BigDecimal::of((string) $allocated))->toScale(4);
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
+    }
+
+    /**
+     * Money confirmer / approver — the existing approved_by column (Phase 20, F20.2).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function confirmer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

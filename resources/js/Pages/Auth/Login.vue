@@ -9,6 +9,19 @@ import ThemeToggle from "../../Components/ThemeToggle.vue";
 // Visual redesign (Dec 2026): a full-height split screen — the product
 // panel on one side, one quiet card on the other — instead of a form
 // floating inside the app shell.
+// Sign-in at a shop address (Phase 18, F18.4): the form posts
+// back under /s/<slug> so the server authenticates against that
+// shop; the plain /login page passes no shop.
+const props = defineProps<{
+    shop?: {
+        name: string;
+        address: string | null;
+        login_path: string;
+        forgot_password_path: string;
+        reset_password_path: string;
+    } | null;
+}>();
+
 const form = useForm({
     email: "",
     password: "",
@@ -18,7 +31,7 @@ const form = useForm({
 const showPassword = ref(false);
 
 function submit(): void {
-    form.post("/login", {
+    form.post(props.shop?.login_path ?? "/login", {
         onFinish: () => form.reset("password"),
     });
 }
@@ -98,7 +111,16 @@ function submit(): void {
 
             <div class="flex flex-1 items-center justify-center">
                 <div class="w-full max-w-sm">
-                    <h1 class="text-ink text-xl font-bold">{{ $t("auth.login_heading") }}</h1>
+                    <h1 class="text-ink text-xl font-bold">
+                        {{
+                            props.shop
+                                ? $t("platform.login_to_shop", { shop: props.shop.name })
+                                : $t("auth.login_heading")
+                        }}
+                    </h1>
+                    <p v-if="props.shop?.address" class="text-sm text-slate-500" dir="ltr">
+                        {{ props.shop.address }}
+                    </p>
                     <p class="text-ink-muted mt-1 text-sm">{{ $t("auth.login_subheading") }}</p>
 
                     <form class="mt-6 flex flex-col gap-4" novalidate @submit.prevent="submit">
@@ -170,7 +192,7 @@ function submit(): void {
                                 {{ $t("auth.remember_me") }}
                             </label>
                             <a
-                                href="/forgot-password"
+                                :href="props.shop?.forgot_password_path ?? '/forgot-password'"
                                 class="text-brand-ink text-xs font-semibold hover:underline"
                             >
                                 {{ $t("auth.forgot_password") }}

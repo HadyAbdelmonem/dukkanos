@@ -44,6 +44,9 @@ it('challenges a 2fa user after login and lets the code through to the intended 
 
     post('/two-factor/challenge', ['code' => nextTwoFactorCode($user)])
         ->assertRedirect('/profile');
+    // Phase 21: satisfying 2FA rotates the session id; the
+    // browser receives the new cookie — carry it like one.
+    carry2faSession(sessionId2faFor($user));
 
     get('/profile')->assertOk();
 });
@@ -105,7 +108,7 @@ it('rejects a replayed challenge code', function (): void {
 
     $code = nextTwoFactorCode($user);
 
-    post('/two-factor/challenge', ['code' => $code])->assertRedirect('/');
+    post('/two-factor/challenge', ['code' => $code])->assertRedirect('/businesses');
 
     // A fresh challenge: log out and in again, then present the same
     // code — its counter is no longer newer than the last accepted one.
@@ -126,7 +129,7 @@ it('accepts a recovery code once and then refuses it', function (): void {
     carry2faSession(sessionId2faFor($user));
 
     post('/two-factor/challenge', ['code' => $recoveryCode])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
 
     expect($user->fresh()->two_factor_recovery_codes)->toHaveCount(7);
 
@@ -152,7 +155,10 @@ it('disables 2fa with the current password and logs in without a challenge after
     carry2faSession(sessionId2faFor($user));
 
     post('/two-factor/challenge', ['code' => nextTwoFactorCode($user)])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
+    // Phase 21: satisfying 2FA rotates the session id; the
+    // browser receives the new cookie — carry it like one.
+    carry2faSession(sessionId2faFor($user));
 
     get('/two-factor')->assertOk()->assertInertia(
         fn ($page) => $page
@@ -176,7 +182,7 @@ it('disables 2fa with the current password and logs in without a challenge after
     ]);
 
     post('/logout')->assertRedirect('/');
-    login2fa($user)->assertRedirect('/');
+    login2fa($user)->assertRedirect('/businesses');
 });
 
 it('refuses to disable 2fa with a wrong current password', function (): void {
@@ -201,7 +207,10 @@ it('re-enrolls with a fresh secret after disabling', function (): void {
     carry2faSession(sessionId2faFor($user));
 
     post('/two-factor/challenge', ['code' => nextTwoFactorCode($user)])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
+    // Phase 21: satisfying 2FA rotates the session id; the
+    // browser receives the new cookie — carry it like one.
+    carry2faSession(sessionId2faFor($user));
 
     post('/two-factor/disable', ['current_password' => 'secret123'])
         ->assertRedirect(route('two_factor.manage'));
@@ -227,7 +236,10 @@ it('regenerates recovery codes with the current password and invalidates the old
     carry2faSession(sessionId2faFor($user));
 
     post('/two-factor/challenge', ['code' => nextTwoFactorCode($user)])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
+    // Phase 21: satisfying 2FA rotates the session id; the
+    // browser receives the new cookie — carry it like one.
+    carry2faSession(sessionId2faFor($user));
 
     post('/two-factor/recovery-codes', ['current_password' => 'secret123'])
         ->assertOk()

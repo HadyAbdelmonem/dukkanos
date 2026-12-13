@@ -8,9 +8,11 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Shared\Attribution\HasDocumentAttribution;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A consignment receipt (F15.3): stock received from the
@@ -28,9 +30,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $status
  * @property string|null $notes
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  */
 final class ConsignmentReceipt extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_RECEIVED];
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_RECEIVED = 'received';
@@ -52,6 +62,12 @@ final class ConsignmentReceipt extends Model
         'status',
         'notes',
         'created_by',
+        'posted_at',
+    ];
+
+    protected $casts = [
+        'posted_by_backfilled_at' => 'datetime',
+        'posted_at' => 'datetime',
     ];
 
     /** @return BelongsTo<Business, $this> */
@@ -92,5 +108,15 @@ final class ConsignmentReceipt extends Model
     public function isReceived(): bool
     {
         return $this->status === self::STATUS_RECEIVED;
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

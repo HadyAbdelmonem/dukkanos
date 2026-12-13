@@ -12,6 +12,7 @@ use App\Modules\Business\Support\RoleTemplates;
 use App\Modules\Identity\Models\User;
 use App\Shared\Tenancy\TenantScope;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The permission check (F2.4, plan §0.4). The ONE seam between the
@@ -150,6 +151,52 @@ final class PermissionService
             ->first();
 
         return $role;
+    }
+
+    /**
+     * Owner-role assignment guard (Phase 19, F19.5, Q-6): only a
+     * current Owner of this business may grant the Owner template
+     * — a Manager holding members.invite/members.manage (the
+     * Manager template carries every permission) still may not —
+     * and granting it needs an explicit confirmation, because two
+     * owners can remove each other. Used by invite and by member
+     * role edit, so neither path is a bypass around the other.
+     */
+    public function assertCanGrantOwnerRole(
+        User $actor,
+        Business $business,
+        Role $role,
+        bool $confirmed,
+    ): void {
+        if ($role->template !== RoleTemplates::TEMPLATE_OWNER) {
+            return;
+        }
+
+        if (! $this->isOwnerOf($actor, $business)) {
+            throw ValidationException::withMessages([
+                'role_id' => trans('members.owner_only_by_owner'),
+            ]);
+        }
+
+        if (! $confirmed) {
+            throw ValidationException::withMessages([
+                'confirm_owner' => trans('members.owner_confirm_required'),
+            ]);
+        }
+    }
+
+    /** Owner of a DIFFERENT business (one owner, one shop — P-6). */
+    public function isOwnerOfAnotherBusiness(User $user, Business $business): bool
+    {
+        return BusinessMember::query()
+            ->withoutGlobalScope(TenantScope::class)
+            ->where('user_id', $user->getKey())
+            ->where('business_id', '!=', $business->getKey())
+            ->where('status', BusinessMember::STATUS_ACTIVE)
+            ->whereHas('memberRoles.role', fn ($query) => $query
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('template', RoleTemplates::TEMPLATE_OWNER))
+            ->exists();
     }
 
     private function permissionScope(string $permission): ?string

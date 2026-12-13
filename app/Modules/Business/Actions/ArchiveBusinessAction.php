@@ -8,6 +8,7 @@ use App\Actions\Action;
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Archive a business (F2.3). Archiving a business archives its
@@ -21,6 +22,15 @@ final class ArchiveBusinessAction extends Action
         /** @var Business $business */
         /** @var User $actor */
         [$business, $actor] = $args;
+
+        // A suspended shop (Phase 17, F17.5) cannot be archived
+        // out of its suspension; only the platform console
+        // reactivates it.
+        if ($business->isSuspended()) {
+            throw ValidationException::withMessages([
+                'status' => trans('platform.shop_suspended_message'),
+            ]);
+        }
 
         $archivedBranches = $business->branches()->active()->count();
 

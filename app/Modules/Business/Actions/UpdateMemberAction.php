@@ -33,9 +33,11 @@ use Illuminate\Validation\ValidationException;
  *   enforced by the form request; re-checked here like the invite
  *   action does for the cash account).
  *
- * Owner-role assignment follows the existing invite policy: whoever
- * holds members.manage may assign it (inviting an owner needs only
- * members.invite today — no owner-only rule exists to mirror).
+ * Owner-role assignment follows the Phase 19 invite policy
+ * (F19.5/Q-6): only a current Owner may grant the Owner template,
+ * with an explicit confirmation — members.manage alone (which the
+ * Manager template carries) is not enough, so this edit path is
+ * not a bypass around the invite restriction.
  */
 final class UpdateMemberAction extends Action
 {
@@ -46,7 +48,11 @@ final class UpdateMemberAction extends Action
         /** @var Role $role */
         /** @var int|null $branchId */
         /** @var int|null $cashAccountId */
-        [$member, $actor, $role, $branchId, $cashAccountId] = $args;
+        /** @var bool $confirmOwner */
+        [$member, $actor, $role, $branchId, $cashAccountId, $confirmOwner]
+            = array_pad($args, 6, null);
+
+        $confirmOwner = (bool) $confirmOwner;
 
         /** @var Business $business */
         $business = $member->business;
@@ -83,6 +89,20 @@ final class UpdateMemberAction extends Action
         }
 
         $permissions = app(PermissionService::class);
+
+        // Granting Owner to a member who is not already an owner
+        // follows the invite guard (owner-only + confirmation).
+        // Re-saving an existing owner's scope is not a grant.
+        if (! $permissions->isOwnerOf($member->user, $business)) {
+            $permissions->assertCanGrantOwnerRole($actor, $business, $role, $confirmOwner);
+
+            if ($role->template === RoleTemplates::TEMPLATE_OWNER
+                && $permissions->isOwnerOfAnotherBusiness($member->user, $business)) {
+                throw ValidationException::withMessages([
+                    'role_id' => trans('members.owner_of_another_shop'),
+                ]);
+            }
+        }
 
         $demotesOwner = $role->template !== RoleTemplates::TEMPLATE_OWNER
             && $permissions->isOwnerOf($member->user, $business);

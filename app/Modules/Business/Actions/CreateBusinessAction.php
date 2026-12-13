@@ -18,6 +18,7 @@ use App\Modules\Catalog\Support\SeedDefaultPriceList;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
+use App\Modules\Platform\Support\Subdomain;
 use App\Shared\Audit\AuditLogger;
 
 /**
@@ -27,7 +28,14 @@ use App\Shared\Audit\AuditLogger;
  * periods — F4.1–F4.3), and the creator's member row holding the
  * Owner role — all in one transaction, with the audit row.
  *
- * @param  array{name: string, activity_preset: string}  $data
+ * Phase 17: the platform provisioning action passes
+ * `provisioned_owner_id` (the provisioned shop owner, P-6) and
+ * `subdomain` through `$data`. Phase 18: a shop created without
+ * a slug gets one generated here, so every shop has its address
+ * `/s/<slug>` from birth; the slug is immutable from the shop
+ * side afterwards (only the platform owner renames it).
+ *
+ * @param  array{name: string, activity_preset: string, is_sandbox?: bool, provisioned_owner_id?: int|null, subdomain?: string|null}  $data
  */
 final class CreateBusinessAction extends Action
 {
@@ -43,6 +51,8 @@ final class CreateBusinessAction extends Action
             'timezone' => 'Africa/Cairo',
             'status' => Business::STATUS_ACTIVE,
             'is_sandbox' => (bool) ($data['is_sandbox'] ?? false),
+            'provisioned_owner_id' => $data['provisioned_owner_id'] ?? null,
+            'subdomain' => ($data['subdomain'] ?? null) ?: Subdomain::generate((string) $data['name']),
         ]);
 
         BusinessSettings::create([

@@ -409,6 +409,7 @@ final class PostSalesReturnAction extends Action
                 }
 
                 AuditLogger::record('sales.return_posted', $salesReturn, [
+                    'status' => ['old' => 'draft', 'new' => 'posted'], 'posted_by' => $salesReturn->posted_by,
                     'document_number' => $salesReturn->document_number,
                     'settlement' => $settlement,
                 ], $actor, $businessId);

@@ -27,6 +27,7 @@ use App\Modules\Sales\Requests\PostSalesReturnRequest;
 use App\Modules\Sales\Requests\StoreSalesReturnRequest;
 use App\Modules\Sales\Requests\UpdateSalesReturnRequest;
 use App\Modules\Sales\Services\SalesReturnLineBuilder;
+use App\Shared\Attribution\AttributionPresenter;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Http\JsonResponse;
@@ -264,6 +265,7 @@ final class SalesReturnsController extends Controller
 
         return Inertia::render('Business/Sales/SalesReturnShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($returnModel, $businessModel),
             'salesReturn' => $returnModel,
             'offsetInvoices' => $offsetInvoices,
             'canManage' => Gate::allows('update', [SalesReturn::class, $businessModel, $returnModel]),

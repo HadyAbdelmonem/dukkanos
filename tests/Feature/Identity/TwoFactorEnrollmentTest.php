@@ -80,6 +80,17 @@ function login2fa(User $user, string $password = 'secret123'): TestResponse
 
 function sessionId2faFor(User $user): string
 {
+    // Phase 21: satisfying 2FA rotates the session id and the
+    // pre-rotation row may still be present in the test store;
+    // the current store id is the live one (the browser's new
+    // cookie).
+    $current = session()->getId();
+
+    if ($current !== '' && DB::table('sessions')
+        ->where('id', $current)->where('user_id', $user->id)->exists()) {
+        return $current;
+    }
+
     $id = DB::table('sessions')->where('user_id', $user->id)->value('id');
 
     expect($id)->not->toBeNull();
@@ -214,7 +225,7 @@ it('lets an owner without 2fa log in normally when enforcement is off', function
     $owner = createUser(['password' => Hash::make('secret123')]);
     createBusinessFor($owner);
 
-    login2fa($owner)->assertRedirect('/');
+    login2fa($owner)->assertRedirect('/businesses/1/dashboard');
 
     actingAs($owner);
 
@@ -224,7 +235,7 @@ it('lets an owner without 2fa log in normally when enforcement is off', function
 it('lets a non-owner without 2fa log in normally', function (): void {
     $user = createUser(['password' => Hash::make('secret123')]);
 
-    login2fa($user)->assertRedirect('/');
+    login2fa($user)->assertRedirect('/businesses');
 
     actingAs($user);
 

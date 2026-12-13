@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Actions;
 
 use App\Actions\Action;
 use App\Modules\Identity\Models\User;
+use App\Modules\Identity\Services\LoginHistoryRecorder;
 use App\Modules\Identity\Services\TwoFactorService;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +37,9 @@ final class ConfirmTwoFactorEnrollmentAction extends Action
                 'code' => trans('two_factor.invalid_code'),
             ]);
         }
+
+        // Phase 21: rotate + stamp device history (P21-ADR-02).
+        app(LoginHistoryRecorder::class)->twoFactorSatisfied($user);
 
         AuditLogger::record('auth.two_factor_enabled', $user, [], $user);
 

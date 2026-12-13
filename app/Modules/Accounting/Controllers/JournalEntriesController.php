@@ -10,6 +10,7 @@ use App\Modules\Accounting\Models\AccountingPeriod;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Support\JournalSourceLink;
 use App\Modules\Business\Controllers\ResolvesBusiness;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -118,6 +119,7 @@ final class JournalEntriesController extends Controller
 
         return Inertia::render('Accounting/Journals/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'attribution' => AttributionPresenter::for($entry, $business),
             'sourceLink' => JournalSourceLink::for($business, $entry),
             'entry' => [
                 'id' => $entry->getKey(),

@@ -2,6 +2,7 @@
 import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import DateField from "../../../Components/DateField.vue";
 
@@ -31,6 +32,7 @@ interface MovementRow {
     invoice_remaining: string | null;
     counterparty_name: string | null;
     employee_name: string | null;
+    attribution?: AttributionEntry[];
 }
 
 const props = defineProps<{
@@ -182,6 +184,7 @@ function printStatement(): void {
                         {{ $t("cash_account_movements.invoice_remaining") }}:
                         {{ movement.invoice_remaining }} {{ movement.currency }}
                     </p>
+                    <AttributionBlock compact :entries="movement.attribution ?? []" />
                     <p class="mt-1 text-sm text-slate-500">
                         {{ $t("cash_account_movements.running_balance") }}:
                         {{ movement.running_balance }} {{ movement.currency }}

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { router } from "@inertiajs/vue3";
-import { ref } from "vue";
+import { router, usePage } from "@inertiajs/vue3";
+import { computed, ref } from "vue";
 import AppLayout from "../../Layouts/AppLayout.vue";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.vue";
 import EmptyState from "../../components/ui/EmptyState.vue";
 
 // Business list (F2.3): the owner's businesses, with archive behind a
-// confirmation dialog. An empty state points at creation.
+// confirmation dialog. Business creation is platform-owner only
+// (Phase 17, F17.9): shop users see no create/setup entry, and the
+// endpoints refuse them with 403 regardless.
 interface BusinessRow {
     id: number;
     name: string;
@@ -15,11 +17,19 @@ interface BusinessRow {
     timezone: string;
     status: string;
     is_sandbox: boolean;
+    subdomain: string | null;
+    shop_address: string | null;
 }
 
 const props = defineProps<{
     businesses: BusinessRow[];
 }>();
+
+const page = usePage<{
+    auth?: { user?: { is_platform_owner?: boolean } | null };
+    [key: string]: unknown;
+}>();
+const isPlatformOwner = computed(() => page.props.auth?.user?.is_platform_owner === true);
 
 const archiveId = ref<number | null>(null);
 
@@ -47,12 +57,20 @@ function confirmArchive(): void {
                 class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3"
             >
                 <h1 class="text-2xl font-bold">{{ $t("business.my_businesses") }}</h1>
-                <a
-                    href="/businesses/create"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("business.create_business") }}
-                </a>
+                <div v-if="isPlatformOwner" class="flex items-center gap-2">
+                    <a
+                        href="/platform"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ $t("platform.console") }}
+                    </a>
+                    <a
+                        href="/businesses/create"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("business.create_business") }}
+                    </a>
+                </div>
             </div>
 
             <EmptyState
@@ -60,7 +78,7 @@ function confirmArchive(): void {
                 :title="$t('business.no_businesses')"
                 :message="$t('business.no_businesses_hint')"
             >
-                <template #action>
+                <template v-if="isPlatformOwner" #action>
                     <a
                         href="/setup"
                         class="inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
@@ -78,7 +96,7 @@ function confirmArchive(): void {
                 >
                     <div>
                         <a
-                            :href="`/businesses/${business.id}`"
+                            :href="business.shop_address ?? `/businesses/${business.id}`"
                             class="text-base font-semibold text-slate-900 hover:underline"
                         >
                             {{ business.name }}
@@ -92,11 +110,11 @@ function confirmArchive(): void {
                         <p class="mt-0.5 text-sm text-slate-500">
                             {{ $t(`business.activity_${business.activity_preset}`) }} ·
                             {{ business.base_currency }} · {{ business.timezone }} ·
-                            {{
-                                business.status === "active"
-                                    ? $t("business.status_active")
-                                    : $t("business.status_archived")
-                            }}
+                            {{ $t(`business.status_${business.status}`) }}
+                        </p>
+                        <p v-if="business.shop_address" class="mt-0.5 text-sm text-slate-500">
+                            {{ $t("platform.shop_address") }}:
+                            <span dir="ltr">{{ business.shop_address }}</span>
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">
@@ -115,7 +133,7 @@ function confirmArchive(): void {
                             {{ $t("business.archive") }}
                         </button>
                         <button
-                            v-else
+                            v-else-if="business.status === 'archived'"
                             type="button"
                             class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
                             @click="unarchive(business.id)"

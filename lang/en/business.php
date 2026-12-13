@@ -38,6 +38,7 @@ return [
     'status' => 'Status',
     'status_active' => 'Active',
     'status_archived' => 'Archived',
+    'status_suspended' => 'Suspended',
     'save' => 'Save',
     'archive' => 'Archive',
     'unarchive' => 'Unarchive',

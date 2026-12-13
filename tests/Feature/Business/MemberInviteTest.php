@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessInvitation;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\Role;
 use App\Modules\Business\Services\PermissionService;
@@ -35,34 +36,47 @@ it('invites an existing user into a role and audits it', function () {
         'role_id' => cashierRoleFor($business)->getKey(),
     ]);
 
-    $response->assertRedirect();
+    $response->assertRedirect()->assertSessionHas('success');
 
-    /** @var BusinessMember $member */
-    $member = BusinessMember::query()->where('user_id', $invited->getKey())->firstOrFail();
+    // Phase 19: the invitation row exists; the membership is
+    // created only when the invitee confirms while signed in.
+    $invitation = BusinessInvitation::query()->sole();
 
-    expect($member->business_id)->toBe($business->getKey())
-        ->and($member->status)->toBe(BusinessMember::STATUS_INVITED)
-        ->and($member->invited_at)->not->toBeNull()
-        ->and($member->joined_at)->toBeNull()
-        ->and($member->memberRoles()->count())->toBe(1);
+    expect($invitation->business_id)->toBe($business->getKey())
+        ->and($invitation->email)->toBe('cashier@example.com')
+        ->and($invitation->state())->toBe(BusinessInvitation::STATE_PENDING)
+        ->and($invitation->role_id)->toBe(cashierRoleFor($business)->getKey());
+
+    assertDatabaseMissing('business_members', [
+        'business_id' => $business->getKey(),
+        'user_id' => $invited->getKey(),
+    ]);
+    assertDatabaseHas('mail_logs', [
+        'business_invitation_id' => $invitation->getKey(),
+        'status' => 'sent',
+    ]);
 
     assertDatabaseHas('audit_logs', [
         'action' => 'members.invited',
-        'auditable_type' => BusinessMember::class,
-        'auditable_id' => $member->getKey(),
+        'auditable_type' => BusinessInvitation::class,
+        'auditable_id' => $invitation->getKey(),
         'user_id' => $owner->getKey(),
         'business_id' => $business->getKey(),
     ]);
 });
 
-it('rejects inviting an unknown email and an existing member', function () {
+it('invites an unknown email and rejects inviting an existing member', function () {
     $owner = actingAsOwner();
     $business = createBusinessFor($owner);
 
+    // Phase 19: an unknown email is invited; the account is
+    // created at acceptance, not now.
     post("/businesses/{$business->getKey()}/members", [
         'email' => 'ghost@example.com',
         'role_id' => cashierRoleFor($business)->getKey(),
-    ])->assertSessionHasErrors('email');
+    ])->assertSessionHas('success');
+    assertDatabaseMissing('users', ['email' => 'ghost@example.com']);
+    assertDatabaseHas('business_invitations', ['email' => 'ghost@example.com']);
 
     $existing = createUser(['email' => 'already@example.com']);
     addMemberWithRole($existing, $business, RoleTemplates::TEMPLATE_CASHIER);
@@ -73,6 +87,7 @@ it('rejects inviting an unknown email and an existing member', function () {
     ])->assertSessionHasErrors('email');
 
     assertDatabaseMissing('business_members', ['user_id' => $existing->getKey(), 'status' => 'invited']);
+    assertDatabaseMissing('business_invitations', ['email' => 'already@example.com']);
 });
 
 it('refuses an invite from a member without the invite permission', function () {

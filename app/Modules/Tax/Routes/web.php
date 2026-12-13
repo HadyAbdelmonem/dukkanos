@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Platform\Support\ShopAddress;
 use App\Modules\Tax\Controllers\EinvoiceConnectionController;
 use App\Modules\Tax\Controllers\EinvoiceSubmissionController;
 use App\Modules\Tax\Controllers\EinvoiceWebhookController;
@@ -96,6 +97,10 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
 // The ETA webhook (F13.4): no session authentication — the
 // HMAC-SHA256 signature header (DukkanOS's own scheme, see
 // EinvoiceWebhookController) IS the authentication.
-Route::post('/einvoice/webhooks/{business}', [EinvoiceWebhookController::class, 'handle'])
-    ->middleware('throttle:60,1')
-    ->name('einvoice.webhooks.handle');
+// Root-only: the webhook is machine-to-machine, never under a
+// shop address (Phase 18), and its CSRF exception is root-scoped.
+if (! ShopAddress::$registeringPrefixedRoutes) {
+    Route::post('/einvoice/webhooks/{business}', [EinvoiceWebhookController::class, 'handle'])
+        ->middleware('throttle:60,1')
+        ->name('einvoice.webhooks.handle');
+}

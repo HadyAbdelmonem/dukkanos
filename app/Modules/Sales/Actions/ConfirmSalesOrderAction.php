@@ -104,6 +104,7 @@ final class ConfirmSalesOrderAction extends Action
             ]);
 
             AuditLogger::record('sales.order_confirmed', $order, [
+                'status' => ['old' => 'draft', 'new' => 'confirmed'], 'posted_by' => $order->posted_by,
                 'document_number' => $order->document_number,
                 'warehouse_id' => $order->warehouse_id,
             ], $actor, $businessId);

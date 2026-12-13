@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 
@@ -39,6 +40,7 @@ interface LinkedRecordNode extends LinkedRecordLink {
 }
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     transfer: Transfer;
     linkedRecords: LinkedRecordNode | null;
@@ -101,6 +103,7 @@ function deleteAttachment(attachmentId: number): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <h1 class="text-2xl font-bold">{{ props.transfer.transfer_number }}</h1>
                 <p class="mt-1 text-sm text-slate-500">

@@ -82,9 +82,13 @@ it('edits an existing member role and scopes and audits it', function () {
 
                 return false;
             })
-            ->has('pendingInvitations', 1)
-            ->where('pendingInvitations.0.user.name', 'مدعو معلّق')
-            ->where('pendingInvitations.0.user.email', $invited->email));
+            // Phase 19: the pending invite is a token invitation
+            // row (no membership yet), with its mail state.
+            ->has('invitations', 1)
+            ->where('invitations.0.name', 'مدعو معلّق')
+            ->where('invitations.0.email', $invited->email)
+            ->where('invitations.0.state', 'pending')
+            ->where('invitations.0.mail_status', 'sent'));
 
     // The invitee sees who invited them and when.
     actingAs($invited);

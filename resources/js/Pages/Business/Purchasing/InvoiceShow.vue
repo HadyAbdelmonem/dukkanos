@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 
 // Purchase invoice show page (F7.1): the
 // lines with their computed amounts, the
@@ -10,6 +11,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 // payable, the supplier-invoice attachments,
 // and the post button (draft only).
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     invoice: {
         id: number;
@@ -132,6 +134,7 @@ function deleteAttachment(attachmentId: number): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>

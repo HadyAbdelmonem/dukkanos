@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import ListFilters from "../../../Components/ListFilters.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
@@ -23,6 +24,7 @@ interface AdjustmentRow {
     created_at: string | null;
     reversed_at: string | null;
     reversal_reason: string | null;
+    attribution?: AttributionEntry[];
 }
 
 const props = defineProps<{
@@ -139,6 +141,7 @@ function confirmApprove(): void {
                             }}
                         </span>
                     </span>
+                    <AttributionBlock compact :entries="adjustment.attribution ?? []" />
                     <button
                         v-if="props.canManage && adjustment.status === 'pending_approval'"
                         type="button"

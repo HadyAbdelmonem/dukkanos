@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Customer;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\QuotationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -53,13 +54,21 @@ use Illuminate\Support\Carbon;
  * @property string $exchange_rate
  * @property string|null $notes
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property Carbon|null $accepted_at
  * @property string|null $payment_terms Free-text payment terms (nullable).
  * @property string|null $delivery_terms Free-text delivery terms (nullable).
  */
-#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'converted_invoice_id', 'converted_order_id', 'document_number', 'status', 'version', 'valid_until', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'accepted_at', 'payment_terms', 'delivery_terms'])]
+#[Fillable(['business_id', 'branch_id', 'customer_id', 'project_id', 'salesperson_id', 'converted_invoice_id', 'converted_order_id', 'document_number', 'status', 'version', 'valid_until', 'discount_amount', 'invoice_discount_type', 'invoice_discount_value', 'invoice_adjustment_direction', 'is_tax_inclusive', 'subtotal_amount', 'tax_amount', 'total_amount', 'currency', 'exchange_rate', 'notes', 'created_by', 'accepted_at', 'payment_terms', 'delivery_terms', 'posted_at'])]
 final class Quotation extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_SENT, self::STATUS_ACCEPTED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<QuotationFactory> */
@@ -91,6 +100,8 @@ final class Quotation extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'discount_amount' => 'decimal:4',
             'invoice_discount_value' => 'decimal:4',
             'subtotal_amount' => 'decimal:4',
@@ -164,5 +175,15 @@ final class Quotation extends Model
     public function revisions(): HasMany
     {
         return $this->hasMany(QuotationRevision::class)->orderBy('version');
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

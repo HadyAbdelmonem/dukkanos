@@ -9,6 +9,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -52,10 +53,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $payment_terms
  * @property string $currency
  */
-#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'document_number', 'status', 'created_by', 'approved_by', 'notes', 'expected_delivery_date', 'payment_terms', 'currency'])]
+#[Fillable(['business_id', 'branch_id', 'supplier_id', 'warehouse_id', 'document_number', 'status', 'created_by', 'approved_by', 'notes', 'expected_delivery_date', 'payment_terms', 'currency', 'approved_at'])]
 final class PurchaseOrder extends Model
 {
     use BelongsToBusiness;
+    use HasDocumentAttribution;
 
     /** @use HasFactory<PurchaseOrderFactory> */
     use HasFactory;
@@ -88,6 +90,7 @@ final class PurchaseOrder extends Model
     protected function casts(): array
     {
         return [
+            'approved_at' => 'datetime',
             'expected_delivery_date' => 'date:Y-m-d',
         ];
     }
@@ -183,5 +186,15 @@ final class PurchaseOrder extends Model
         }
 
         return $total->toScale(4, RoundingMode::HalfUp);
+    }
+
+    /**
+     * Money confirmer / approver — the existing approved_by column (Phase 20, F20.2).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function confirmer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

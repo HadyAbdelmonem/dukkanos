@@ -33,6 +33,7 @@ use App\Modules\Purchasing\Requests\UpdatePurchaseInvoiceRequest;
 use App\Modules\Purchasing\Services\PurchaseInvoiceCalculator;
 use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
 use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -159,6 +160,7 @@ final class PurchaseInvoicesController
 
         return Inertia::render('Business/Purchasing/InvoiceShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($invoiceModel, $businessModel),
             'invoice' => $invoiceModel,
             'journalEntry' => $invoiceModel->journalEntry(),
             'allocatedAmount' => $invoiceModel->allocatedAmount(),

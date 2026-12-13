@@ -10,6 +10,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Models\Payment;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\SalesReturnFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -58,12 +59,20 @@ use Illuminate\Support\Carbon;
  * @property string $tax_amount
  * @property string $applied_amount
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property Carbon|null $posted_at Posting-journal timestamp; only present when selected as a query alias.
  * @property string|null $currency Posting-journal currency; only present when selected as a query alias.
  */
-#[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'project_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by'])]
+#[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'project_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by', 'posted_at'])]
 final class SalesReturn extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
     use BelongsToBusiness;
 
     /** @use HasFactory<SalesReturnFactory> */
@@ -109,6 +118,8 @@ final class SalesReturn extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'total_amount' => 'decimal:4',
             'subtotal_amount' => 'decimal:4',
             'tax_amount' => 'decimal:4',
@@ -195,5 +206,15 @@ final class SalesReturn extends Model
     public function isLinked(): bool
     {
         return $this->return_type === self::TYPE_LINKED;
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

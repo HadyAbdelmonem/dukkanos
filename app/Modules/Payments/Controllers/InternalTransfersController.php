@@ -21,6 +21,7 @@ use App\Modules\Payments\Actions\DispatchInternalTransferAction;
 use App\Modules\Payments\Actions\ReverseInternalTransferAction;
 use App\Modules\Payments\Models\InternalTransfer;
 use App\Modules\Payments\Requests\StoreInternalTransferRequest;
+use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\LinkedRecords\LinkedRecordsService;
 use Carbon\CarbonImmutable;
@@ -225,6 +226,7 @@ final class InternalTransfersController extends Controller
 
         return Inertia::render('Business/InternalTransfers/Show', [
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
+            'attribution' => AttributionPresenter::for($transfer, $business),
             'transfer' => [
                 'id' => $transfer->getKey(),
                 'transfer_number' => $transfer->transfer_number,

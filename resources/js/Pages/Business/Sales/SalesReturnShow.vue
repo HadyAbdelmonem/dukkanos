@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
@@ -36,6 +37,7 @@ type ReturnLine = {
 };
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     salesReturn: {
         id: number;
@@ -155,6 +157,7 @@ function completeExchange(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <SalesPageHeader :title="props.salesReturn.document_number">
                 <template #badge>
                     <SalesStatusBadge

@@ -35,3 +35,7 @@ Schedule::command('assets:depreciate')->monthlyOn(1, '02:00');
 // payload. The run is idempotent, so a missed or doubled
 // run is harmless.
 Schedule::command('einvoice:retry-submissions')->hourly();
+
+// Login/device history retention (Phase 21, F21.3): 90 days by
+// default, pruned daily. Idempotent.
+Schedule::command('login-history:prune')->daily();

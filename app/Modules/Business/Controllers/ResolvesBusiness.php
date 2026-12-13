@@ -20,6 +20,14 @@ trait ResolvesBusiness
 {
     private function accessibleBusiness(int $id): Business
     {
+        // Phase 18 (F18.3): under a shop address, only the shop
+        // the slug resolved is resolvable here.
+        $shop = request()->attributes->get('shop_business');
+
+        if ($shop instanceof Business && (int) $shop->getKey() !== $id) {
+            abort(404);
+        }
+
         /** @var Business $business */
         $business = Business::query()
             ->whereHas('members', fn ($query) => $query

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Identity\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Modules\Identity\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -33,7 +33,7 @@ function requestResetLink(User $user): string
 
     $token = null;
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use (&$token) {
+    Notification::assertSentTo($user, ResetPasswordNotification::class, function ($notification) use (&$token) {
         $token = $notification->token;
 
         return true;
@@ -84,7 +84,7 @@ it('resets the password with a valid token, and the new password works', functio
     ]);
 
     post('/login', ['email' => $user->email, 'password' => 'newpass456'])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
 });
 
 it('rejects a reset token that has expired', function (): void {

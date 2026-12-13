@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Platform\Controllers\PlatformActivityController;
+use App\Modules\Platform\Controllers\PlatformDashboardController;
+use App\Modules\Platform\Controllers\PlatformShopsController;
+use App\Modules\Platform\Controllers\PlatformUsersController;
+use App\Modules\Platform\Controllers\ShopAddressController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Platform console routes (Phase 17, F17.1–F17.8)
+|--------------------------------------------------------------------------
+|
+| Required from routes/web.php. The console is NOT a business:
+| no `tenant` middleware, no business context bound. Every route
+| sits behind auth + two-factor + the `platform` guard
+| (EnsurePlatformOwner), which 403s a shop user — page and JSON
+| alike — and audits the refusal.
+|
+*/
+
+Route::middleware(['auth', 'two-factor', 'platform'])
+    ->prefix('platform')
+    ->name('platform.')
+    ->group(function (): void {
+        Route::get('/', [PlatformDashboardController::class, 'index'])->name('index');
+
+        Route::get('/shops', [PlatformShopsController::class, 'index'])->name('shops.index');
+        Route::get('/shops/create', [PlatformShopsController::class, 'create'])->name('shops.create');
+        // Live slug availability (Phase 18, F18.1) — registered
+        // before shops/{business} so it is never read as an id.
+        Route::get('/shops/subdomain-available', [PlatformShopsController::class, 'subdomainAvailable'])
+            ->name('shops.subdomain_available');
+        Route::post('/shops', [PlatformShopsController::class, 'store'])->name('shops.store');
+        Route::get('/shops/{business}', [PlatformShopsController::class, 'show'])->name('shops.show');
+        Route::post('/shops/{business}/suspend', [PlatformShopsController::class, 'suspend'])
+            ->name('shops.suspend');
+        Route::post('/shops/{business}/activate', [PlatformShopsController::class, 'activate'])
+            ->name('shops.activate');
+        // Rename the shop address (Phase 18, F18.7): the only
+        // place a slug can change.
+        Route::post('/shops/{business}/subdomain', [PlatformShopsController::class, 'renameSubdomain'])
+            ->name('shops.subdomain.rename');
+
+        Route::get('/users', [PlatformUsersController::class, 'index'])->name('users.index');
+        Route::get('/activity', [PlatformActivityController::class, 'index'])->name('activity.index');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Shop address (Phase 18, F18.2, P18-ADR-01)
+|--------------------------------------------------------------------------
+|
+| `GET /s/<slug>` is the shop's front door. ResolveShopSlug runs
+| before auth: unknown/reserved slug 404s, a retired slug
+| redirects to the new address. The business routes themselves
+| are re-registered under this prefix in routes/web.php; the
+| shop's sign-in screens live in the Identity module routes.
+|
+*/
+
+Route::middleware('shop-slug')
+    ->get('/s/{shopSlug}', [ShopAddressController::class, 'home'])
+    ->name('shop.home');

@@ -21,6 +21,7 @@ use App\Modules\Consignment\Requests\StoreConsignmentReceiptRequest;
 use App\Modules\Consignment\Requests\StoreConsignmentReturnRequest;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Shared\Attribution\AttributionPresenter;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Contracts\View\View;
@@ -230,6 +231,7 @@ final class ConsignmentController extends Controller
 
         return Inertia::render('Business/Consignment/ShowReceipt', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($receiptModel, $businessModel),
             'receipt' => [
                 'id' => $receiptModel->getKey(),
                 'document_number' => $receiptModel->document_number,
@@ -327,6 +329,7 @@ final class ConsignmentController extends Controller
 
         return Inertia::render('Business/Consignment/ShowReturn', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($returnModel, $businessModel),
             'return' => [
                 'id' => $returnModel->getKey(),
                 'document_number' => $returnModel->document_number,

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
@@ -18,6 +19,7 @@ import { dateOnly, dateTime, money, quantity } from "../../../Components/Sales/s
 // revision history (the preserved
 // versions of a revised quotation).
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     quotation: {
         id: number;
@@ -181,6 +183,7 @@ function confirmPending(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <SalesPageHeader
                 :title="props.quotation.document_number"
                 :subtitle="$t('sales_pages.quotation_no_stock_note')"

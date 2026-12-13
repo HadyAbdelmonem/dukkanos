@@ -9,6 +9,7 @@ use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\Business;
 use App\Modules\Identity\Models\User;
 use App\Shared\Audit\AuditLogger;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Unarchive a business (fix-v2 item 3): the reverse of
@@ -24,6 +25,15 @@ final class UnarchiveBusinessAction extends Action
         /** @var Business $business */
         /** @var User $actor */
         [$business, $actor] = $args;
+
+        // A suspended shop (Phase 17, F17.5) is reactivated only
+        // from the platform console — unarchiving must never be
+        // a side door out of a suspension.
+        if ($business->isSuspended()) {
+            throw ValidationException::withMessages([
+                'status' => trans('platform.shop_suspended_message'),
+            ]);
+        }
 
         $oldStatus = $business->status;
 

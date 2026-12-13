@@ -28,6 +28,7 @@ use App\Modules\Sales\Requests\FulfillSalesOrderRequest;
 use App\Modules\Sales\Requests\RecordDepositRequest;
 use App\Modules\Sales\Requests\StoreSalesOrderRequest;
 use App\Modules\Sales\Requests\UpdateSalesOrderRequest;
+use App\Shared\Attribution\AttributionPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -179,6 +180,7 @@ final class SalesOrdersController extends Controller
 
         return Inertia::render('Business/Sales/SalesOrderShow', [
             'business' => ['id' => $businessModel->getKey(), 'name' => $businessModel->name],
+            'attribution' => AttributionPresenter::for($orderModel, $businessModel),
             'order' => $orderModel,
             'invoices' => $invoices,
             'depositPolicy' => $businessModel->settings !== null ? $businessModel->settings->deposit_policy : null,

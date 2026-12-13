@@ -8,6 +8,7 @@ use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Supplier;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -44,15 +45,23 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string|null $notes
  * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
  * @property int|null $cancelled_by
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
  * @property int|null $accrual_journal_entry_id
  * @property int|null $cancel_journal_entry_id
  */
-#[Fillable(['business_id', 'branch_id', 'gl_account_id', 'supplier_id', 'project_id', 'recurring_expense_id', 'expense_number', 'incurred_at', 'occurrence_date', 'total_amount', 'tax_amount', 'currency', 'status', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'accrual_journal_entry_id', 'cancel_journal_entry_id'])]
+#[Fillable(['business_id', 'branch_id', 'gl_account_id', 'supplier_id', 'project_id', 'recurring_expense_id', 'expense_number', 'incurred_at', 'occurrence_date', 'total_amount', 'tax_amount', 'currency', 'status', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'accrual_journal_entry_id', 'cancel_journal_entry_id', 'posted_at'])]
 final class Expense extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_UNPAID, self::STATUS_PARTIALLY_PAID, self::STATUS_PAID];
+
     use BelongsToBusiness;
 
     public const STATUS_UNPAID = 'unpaid';
@@ -73,6 +82,8 @@ final class Expense extends Model
     protected function casts(): array
     {
         return [
+            'posted_by_backfilled_at' => 'datetime',
+            'posted_at' => 'datetime',
             'incurred_at' => 'date',
             'occurrence_date' => 'date',
             'cancelled_at' => 'datetime',
@@ -212,5 +223,15 @@ final class Expense extends Model
     public function isCancelled(): bool
     {
         return $this->status === self::STATUS_CANCELLED;
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
     }
 }

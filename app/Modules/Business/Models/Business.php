@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Business\Models;
 
 use App\Models\DocumentSequence;
+use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
@@ -33,8 +35,17 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property bool $is_sandbox
  * @property Carbon|null $restore_lock_at
+ * @property int|null $provisioned_owner_id Phase 17 (P-6): the provisioned
+ *                                          shop owner; unique, nullable for
+ *                                          grandfathered legacy businesses.
+ * @property string|null $subdomain The shop slug: Phase 17
+ *                                  stores it, Phase 18 resolves
+ *                                  the tenant by it at the shop
+ *                                  address /s/<slug>.
+ * @property Carbon|null $suspended_at
+ * @property string|null $suspended_reason
  */
-#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'is_sandbox', 'restore_lock_at'])]
+#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'is_sandbox', 'restore_lock_at', 'provisioned_owner_id', 'subdomain', 'suspended_at', 'suspended_reason'])]
 final class Business extends Model
 {
     /** @use HasFactory<BusinessFactory> */
@@ -43,6 +54,9 @@ final class Business extends Model
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_ARCHIVED = 'archived';
+
+    /** Phase 17 (F17.5): frozen by the platform owner; reversible. */
+    public const STATUS_SUSPENDED = 'suspended';
 
     /** Activity presets are labels, never behaviour switches. */
     public const ACTIVITY_PRESETS = ['electrical', 'grocery', 'general'];
@@ -63,6 +77,7 @@ final class Business extends Model
         return [
             'is_sandbox' => 'boolean',
             'restore_lock_at' => 'datetime',
+            'suspended_at' => 'datetime',
         ];
     }
 
@@ -76,6 +91,12 @@ final class Business extends Model
     public function roles(): HasMany
     {
         return $this->hasMany(Role::class);
+    }
+
+    /** @return HasMany<BusinessInvitation, $this> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(BusinessInvitation::class);
     }
 
     /** @return HasOne<BusinessSettings, $this> */
@@ -123,5 +144,20 @@ final class Business extends Model
     public function isArchived(): bool
     {
         return $this->status === self::STATUS_ARCHIVED;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === self::STATUS_SUSPENDED;
+    }
+
+    /**
+     * The provisioned shop owner (Phase 17, P-6), when stamped.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'provisioned_owner_id');
     }
 }

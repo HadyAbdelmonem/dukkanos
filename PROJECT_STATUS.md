@@ -6038,3 +6038,373 @@ full-check record. Remote head verified before the push
 appended. CI run for the new head pending (check the Actions
 page); a CI failure after a green local suite follows under the
 same approval per the CI #13 precedent.
+
+## 190. Platform Roadmap Phase 17 implemented, unverified (13 Dec 2026)
+
+Hady approved continuing with full caution on the third branch
+(`dukkanos-platform`, based on the ui-redesign tree with its
+uncommitted changes left untouched — nothing reverted,
+committed or pushed). Phase 17 only (F17.1–F17.9); Phases
+18–22 not started, no subscription/billing/trial/SMS code.
+
+Delivered: `users.is_platform_owner` granted only by
+`PlatformOwnerSeeder` (`PLATFORM_OWNER_EMAIL`, audited, never
+mass-assignable); one `platform` gate + `PlatformPolicy` +
+`EnsurePlatformOwner` middleware (shop user 403 page and JSON,
+refusal audited, `business_id` null); metadata-only console on
+its own layout (overview counts, shops list/detail, users,
+cross-business activity; every read/write/failure audited);
+one-transaction idempotent shop provisioning (business +
+settings + roles + accounting foundation + owner user + Owner
+membership + default branch/warehouse/cashbox + idempotency
+ledger; same key+payload replays, different payload 409;
+credentials shown once, never stored/logged); one business
+per provisioned owner (`businesses.provisioned_owner_id`
+unique — deliberately not the dropped F2.3 `owner_user_id`;
+legacy multi-shop owners grandfathered with a null stamp);
+suspend/activate (login refused, live sessions killed +
+remember tokens rotated with the platform session preserved,
+business routes 403, archive/unarchive/invite-accept cannot
+escape a suspension, repeats are audited-once no-ops);
+business creation and `/setup` locked to the platform owner
+(endpoint 403 + chooser entries hidden). Arabic UI, Dukkan
+branding, dd/mm/yyyy dates. ADRs P17-ADR-01..08 in
+`docs/adr/` (06–08 recorded for Phases 18/20, not built).
+FEATURE_LEDGER Phase 17 rows: all `Implemented (unverified)`.
+
+Commands run (SQLite, this VM): PlatformConsoleTest 21
+passed (325 assertions, E17.1–E17.6 + adversarial cases);
+Business+Platform suites 569 passed with 2 failures in
+OwnerMigrationTest caused by reusing the dropped
+`owner_user_id` name — fixed by renaming to
+`provisioned_owner_id`, after which OwnerMigrationTest +
+Platform pass (23 tests); Identity+Architecture 44 passed;
+Localization+MemberInvite+AuditViewer 45 passed;
+BusinessTest/SetupWizardTest/BusinessCreationSeedingTest 18
+passed (actors updated to the platform owner, F17.9 behaviour
+change). Migration `2026_12_13_000002` migrate:fresh +
+rollback + migrate verified on a scratch SQLite file. Pint
+clean on touched files, PHPStan level 6 clean on touched
+paths, Prettier clean, ESLint clean, `vue-tsc` clean, Vite
+build succeeds. Vitest: 186 passed, 1 failed
+(DateFormatGuard caught native date inputs in the new
+activity filters) — fixed with `DateField`, guard test then
+passes; full Vitest not re-run after the fix.
+
+NOT verified: the Phase 17 rendered browser gate (console
+empty state → create shop → owner signs in → suspend →
+refused → reactivate → audit feed, with screenshots) has not
+run; real MySQL 8.4 CI has not run; the seeder has not been
+run against any live database; no deploy. The phase is not
+complete until the rendered gate and CI pass and Hady
+approves. Open decisions Q-1/Q-2 (subdomain transport, SMTP)
+belong to Phases 18/19 and were not needed here; Q-3/Q-4/Q-5
+defaults were implemented as recorded in the ADRs.
+
+## 191. Platform Roadmap Phase 18 implemented, unverified (13 Dec 2026)
+
+Hady approved continuing with full caution on the third branch
+(`dukkanos-platform`; the uncommitted base + Phase 17 work left
+untouched — nothing reverted, committed or pushed). Phase 18
+only (F18.1–F18.7); Phases 19–22 not started, no
+subscription/billing/trial/SMS code.
+
+Transport decision (Q-1, P18-ADR-01): **the shop address is the
+path prefix `/s/<slug>`** — no wildcard TLS is available on the
+current hosting, so real subdomains are NOT live. The slug stays
+in `businesses.subdomain`; `ResolveShopSlug` runs before auth on
+every `/s/{shopSlug}/...` route, reads the slug from the path
+only (forged `Host`/`X-Forwarded-Host` cannot switch tenants),
+404s unknown/reserved/malformed slugs, redirects mixed-case and
+retired slugs to the canonical address. Business routes are
+registered both at the legacy root and under the address
+(`shop.` names); chooser/create/setup/invites/platform/webhook
+stay root-only and 404 under `/s/<slug>`. One tenant source
+(P18-ADR-02): a `{business}` that disagrees with the slug 404s
+even for a member of both shops, asserted in the slug
+middleware, `ResolveTenantContext`, `ResolvesBusiness` and the
+Inertia shared props; the raw-`Business`-lookup audit is
+recorded in the ADR. Sign-in at `/s/<slug>/login` refuses
+non-members with a clear Arabic message after the password
+check (audited), refuses suspended-shop members, and the
+password-reset link carries the shop. Post-login landing
+(P18-ADR-03): platform owner → console (always), exactly one
+accessible business → its dashboard under `/s/<slug>`, several
+→ chooser listing shop addresses; deep intended URLs still win,
+including through the two-factor detour. Slug is immutable from
+the shop side; rename is platform-console only, audited, old
+slug redirects for 30 days (`business_slug_redirects`,
+migration `2026_12_13_000003`, which also backfills legacy null
+slugs). Live server-side slug availability backs the
+create/rename forms; concurrent duplicates resolve to
+validation errors via the unique index. Arabic UI, Dukkan
+branding, dd/mm/yyyy dates. ADRs P18-ADR-01..03 in `docs/adr/`.
+FEATURE_LEDGER Phase 18 rows: all `Implemented (unverified)`.
+
+Commands run (SQLite, this VM): ShopAddressTest 26 passed (149
+assertions, E18.1–E18.5 + adversarial cross-tenant cases);
+Platform+Identity suites 90 passed (825 assertions; identity
+landing expectations updated from `/` to the F18.5 targets);
+Business+Architecture 550 passed with 1 failure in
+ReconciliationCenterTest's route-uniqueness assertion (the same
+read-only route now also exists under `/s/<slug>`) — assertion
+updated to expect both registrations and the single test
+re-run green. Migration `2026_12_13_000003` migrate:fresh +
+rollback + migrate verified on a scratch SQLite file, including
+the legacy-slug backfill (name slug, Arabic-name slug,
+reserved-name `shop-<id>` fallback). Pint clean on touched
+files, PHPStan level 6 clean on touched paths, Prettier clean
+on touched files, ESLint clean, `vue-tsc` clean, Vite build
+succeeds, full Vitest 191 passed (46 files, incl. new
+ShopAddress util tests).
+
+NOT verified: the Phase 18 rendered gate (shop A and shop B
+dashboards at their addresses, single-business landing, unknown
+slug 404, suspended refusal — screenshots with the URL visible)
+has not run; E18.6 is adapted to the deployed app serving
+`/s/<slug>` over HTTPS and that evidence is still owed; real
+MySQL 8.4 CI has not run; no deploy. The phase is not complete
+until the rendered gate and CI pass and Hady approves.
+
+## 192. Platform Roadmap Phase 19 implemented, unverified (13 Dec 2026)
+
+Phase 19 (invitations + real email) implemented on the third
+branch `dukkanos-platform`, uncommitted, on top of the preserved
+base + Phase 17 + Phase 18 work. No commit, no push, no deploy.
+Decisions: P19-ADR-01..03 in `docs/adr/`.
+
+Invitations are token rows (`business_invitations`, migration
+`2026_12_13_000004` with `mail_logs`): email, optional name,
+role, branch/warehouse/cash-account scope, SHA-256 token hash
+(raw token only in the emailed link), 7-day expiry
+(`INVITATION_EXPIRY_DAYS`). Inviting creates no account and no
+membership. Acceptance at `/invitations/{token}` (also under
+`/s/<slug>`, wrong-shop tokens treated as invalid) creates the
+account for an unknown email (verified email, shared password
+policy), or requires sign-in as the invited email for an
+existing account (root sign-in with the invitation as intended
+URL, because F18.4 refuses non-members at the shop sign-in;
+confirmation also possible from "my invitations"). Replay,
+expired, revoked, replaced, wrong-email (submitted or
+signed-in), suspended-shop and already-member acceptances are
+refused distinctly and create nothing. Legacy invited-member
+rows keep their old accept/decline path. Resend reissues the
+token (rate-limited 5/email/hour, 30/business/hour); revoke
+kills the link immediately; invite/replace/resend/revoke/
+decline/account-created/accepted are all audited. Only a
+current Owner may invite, resend, revoke, replace or promote
+to Owner, with an explicit confirmation audited
+(`owner_invite_confirmed`); the Manager template's full
+permission set does not bypass this (Q-6 default, P19-ADR-03),
+and an owner of another shop cannot become Owner here
+(one owner, one shop, re-checked at acceptance).
+
+Email is real and honest (P19-ADR-02): the `dukkan-api` mailer
+posts to Resend/Postmark over HTTPS (Render free blocks SMTP),
+configured by `MAIL_MAILER=dukkan-api`, `MAIL_API_PROVIDER`,
+`MAIL_API_KEY` (or `RESEND_API_KEY`/`POSTMARK_API_KEY`),
+optional `MAIL_API_ENDPOINT`/`MAIL_API_TIMEOUT`, and
+`MAIL_FROM_ADDRESS` on a provider-verified domain. Invitations,
+resends and password resets share it; invitation/reset mail is
+Arabic with the shop name in the subject and the link under the
+shop address, expiry dd/mm/yyyy. `mail_logs` records
+sent/failed/not_sent with provider message id and error;
+`MAIL_MAILER=log` (and `array` outside tests, or a missing API
+key) is always `not_sent`, the invite/resend screens flash an
+explicit not-sent warning instead of success, the pending list
+shows the mail state with resend, and the failover mailer no
+longer falls back to `log`. Password reset keeps its generic
+anti-enumeration reply while recording not_sent/failed
+internally and creating no token when mail cannot leave. The
+console shop page gained the F19.8 setup checklist (owner
+account, address, foundation, roles, team joined, pending
+invitations, mail transport) reflecting real rows, plus the
+pending-invitations list (never the token/hash).
+
+Commands run (SQLite, this VM): InvitationTest 19 tests
+(E19.1–E19.6 + F19.6/F19.8, incl. adversarial owner-escalation,
+wrong-shop token, replay and mail-honesty cases with HTTP
+fakes); affected suites Platform + Identity + Architecture +
+member/permission/localization tests 142 passed (15053
+assertions) — legacy expectations updated for the Phase 19
+model (invitation row instead of invited membership, unknown
+email now invited, `ResetPasswordNotification` instead of the
+framework class). Migration `2026_12_13_000004` migrate:fresh +
+rollback step + migrate verified on a scratch SQLite file.
+Pint clean on touched files, PHPStan clean on touched paths,
+Prettier clean on touched frontend files, ESLint clean,
+`vue-tsc` clean, full Vitest 191 passed (46 files), Vite build
+succeeds.
+
+NOT verified: E19.7 — no real provider account, verified
+sending domain, real inbox or deployed link has been used, so
+no real message has been received; the rendered gate
+(invite → inbox → set-password → dashboard screenshots) has
+not run; real MySQL 8.4 CI has not run; no deploy, no live
+mail configuration. Going live needs the owner's provider
+account + verified domain + the env values above. The phase
+is not complete until E19.7, the rendered gate and CI pass and
+Hady approves. FEATURE_LEDGER Phase 19 rows: all
+`Implemented (unverified)`.
+
+## 193. Platform Roadmap Phase 20 implemented, unverified (13 Dec 2026)
+
+Implemented on `dukkanos-platform` only, preserving the
+uncommitted base + Phases 17–19; no commit, no push, Phase 21
+not started. Design record: `docs/adr/P20-ADR-01-attribution-columns.md`
+(plus Phase 17 ADRs P17-ADR-07/08).
+
+What landed: migration `2026_12_13_000005_document_attribution`
+adds `posted_by` + `posted_by_backfilled_at` (+ `posted_at`
+where missing) to 16 posting-document tables and `approved_at`
+beside the existing `approved_by` on 6 tables — the money
+confirmer reuses `approved_by`, no `confirmed_by` column.
+`HasDocumentAttribution` stamps the poster server-side in the
+same save/transaction on every transition into an effective
+status (quotation sent and sales-order confirmed count as
+making-effective, superseding the Q-8 creator-only default);
+payments and cash movements confirm at recording.
+`RejectAttributionPayload` middleware rejects any attribution
+field in a write payload (nested, camelCase, `_id` suffix)
+with 422; `salesperson_id` remains selectable. One Arabic
+attribution block (`AttributionBlock.vue`, name + role +
+timestamp dd/mm/yyyy, inferred badge, `no-print`) renders on
+16 document screens plus the stock-adjustments list and the
+cash-movements ledger; the audit document view shows the same
+block with the document timeline, and posting audit payloads
+carry status + `posted_by`. Reports: `sales_by_cashier` and
+`receipts_by_cashier` relabelled to name `created_by`, plus 13
+new by-user reports each naming the column they group by
+(library 68 → 81). Backfill sets `posted_by = created_by` with
+`posted_by_backfilled_at` on effective documents only
+(drafts/cancelled stay null), one `attribution.backfilled`
+audit row per business with per-table counts; `down()` drops
+every added column. `attribution:check` is the read-only
+consistency command. Attribution never reaches print/PDF
+templates (grep-verified; print/receipt test asserts no names).
+
+Commands run (SQLite, isolated files, this VM): AttributionTest
+7 tests / 129 assertions (E20.1–E20.7 adversarial: three-person
+invoice, forged payloads in five shapes, no-permission poster,
+transaction rollback, backfill scope, print exclusion, command);
+affected suites — reports/printing/audit/localization 83 passed
++ 3 library-count tests fixed to 81/63 and re-run green;
+sales/payments/transfers/adjustments/expenses/cash movements
+187 passed; purchasing/journals/consignment/platform 17–19
+167 passed. AttributionBlock + AuditShow + DateFormatGuard
+Vitest 4 passed; `vue-tsc --noEmit` clean; Vite build succeeds;
+Pint and PHPStan clean on Phase 20 files; Prettier applied to
+touched Vue/TS. Migration migrate:fresh → rollback step →
+migrate verified on a scratch SQLite file (an initial down()
+index-drop bug was found by this check and fixed);
+`attribution:check` on that empty migrated DB: all types
+inspected=0, sales agreement total=0.0000 OK.
+
+NOT verified: no live/production database was migrated, so
+real backfill counts are unknown — the migration audits them
+per business when it runs on real data, and backfilled values
+are labelled inferred, never observed. No rendered/browser
+screenshot gate, no real MySQL 8.4 CI run, no deploy. The
+phase is not complete until the rendered gate, CI and Hady's
+approval pass. FEATURE_LEDGER Phase 20 rows: all
+`Implemented (unverified)`.
+
+## 194. Platform Roadmap Phase 21 implemented, unverified (13 Dec 2026)
+
+Implemented on `dukkanos-platform` only, preserving the
+uncommitted base + Phases 17–20; no commit, no push. Design
+records: `docs/adr/P21-ADR-01-team-session-privacy.md`,
+`docs/adr/P21-ADR-02-login-history-and-2fa.md`. Phase 22
+(subscriptions/billing/trials/SMS OTP) not built; the only
+"subscription" hits in `app/` are the pre-existing Phase 10
+alert subscriptions, not SaaS billing.
+
+What landed: the team (members) screen now shows each member's
+shop-scoped active-session count and last activity with a
+sessions link (F21.1; role change/remove were already on that
+screen). `Business/Members/Sessions.vue` lists a member's
+active sessions for this shop — parsed device/browser/OS, IP,
+started, last activity, new-device and 2FA-pending badges —
+plus the retained login history, with revoke-one and
+revoke-all (optional reason) behind confirmations (F21.2).
+Visibility is shop-scoped by sign-in attribution (shop address,
+else sole active membership, else unattributed): another
+shop's sessions/history are never listed, counted or revocable
+here, and a foreign reference answers "not found". The raw
+session id (a bearer credential) is never stored in history,
+shown to another person, or audited — only a SHA-256 hash and
+an opaque 16-char reference; the self-service sessions screen
+is unchanged in scope and its audit row now also stores the
+reference. Revocation deletes the session row (next request
+refused as guest), rotates the remember token so a recaller
+cannot resurrect the device, closes the history row, and
+audits actor/target/references/reason under the business.
+Guardrails (F21.4): Cashier 403 everywhere; Manager views and
+revokes staff but never an Owner; platform-owner sessions are
+hidden from shop screens and revocation is refused with a
+message; own current session refused with a message and
+excluded from revoke-all. The platform console stays
+metadata-only — a test asserts its dashboard/users/shop
+payloads contain no IP, device, session id/reference or user
+agent.
+
+Login history (F21.3): migration `2026_12_13_000006` adds
+`login_history` (user, nullable business attribution, hashed
+session reference, IP, user agent, parsed device, new-device
+flag, 2FA required/satisfied, logged in/out, ended reason,
+revoked by). Rows are written on password sign-in and
+invitation acceptance, and by a marker-guarded post-response
+middleware for remember-me restores and any other
+authenticated path; closed on logout, self/team revocation
+and shop suspension. Retention 90 days
+(`LOGIN_HISTORY_RETENTION_DAYS`), pruned daily by the
+scheduled `login-history:prune`. New-device flag (F21.5):
+IP or parsed device unseen for the user in 30 days within the
+same attribution scope — badged only, no blocking/challenge/
+email. 2FA interplay: the row is written before the challenge
+detour with `two_factor_required`, so a pending session is
+visible, badged and revocable (revoking ends the challenge
+too); satisfying the challenge or confirming enrollment
+rotates the session id and stamps `two_factor_satisfied_at`,
+carrying the history row to the new id. Dates render
+dd/mm/yyyy via the global `$datetime`; Arabic first, Dukkan
+branding, English parity in `lang/{ar,en}/members.php`.
+
+Commands run (SQLite, isolated files, this VM): TeamSessionsTest
+16 tests / 191 assertions (E21.1–E21.4 + cross-shop privacy,
+manager/cashier/foreign authority, guardrails, real shop
+sign-in + logout closing, new-device window, 2FA pending →
+rotate + stamp, prune boundary, console metadata-only,
+remember-me recording); UserAgentParserTest 4; Identity +
+Platform + Unit/Identity 149 passed; member/localization/
+sharing suites 32 passed. Migration `2026_12_13_000006`
+migrate:fresh → rollback step → migrate on a scratch SQLite
+file; `attribution:check` passed on that DB;
+`login-history:prune` ran clean. FINAL full verification:
+full Pest on its own SQLite file (`/tmp/dukkanos_p21_full.sqlite`)
+2074 passed (34519 assertions, 602.77s; first full run was
+2073 passed + the 1 legacy CashAccountTest failure fixed
+above, then re-run fully green); full Vitest 196 passed
+(48 files, incl. TeamSessions 3); Vite build succeeds;
+Pint `--test` PASS (1798 files); PHPStan full `[OK] No
+errors`; ESLint full 0 errors (43 pre-existing warnings, none
+in Phase 21 files); Prettier `--check .` clean (one Phase 17
+file, `Platform/Users.vue`, formatted); `vue-tsc --noEmit`
+clean. Two pre-existing defects surfaced only by the first
+full-suite run and were fixed: a test-helper name collision
+(`attBusiness` in Phase 20's AttributionTest vs the older
+AttachmentsUiTest — renamed to `attr20Business`/`attr20Draft`)
+that fatally blocked loading the whole suite, and a legacy
+CashAccountTest expectation that inviting creates a membership
+immediately (Phase 19 model: invitation row carrying the
+scope, membership at acceptance).
+
+NOT verified: the rendered two-browser gate (second device
+signs in, owner sees and revokes it, revoked device refused
+on its next click, screenshots) has not run; no real MySQL
+8.4 CI run; no deploy; no live database migrated, so existing
+live sessions have no history rows until their next sign-in
+(they are visible to the owner only when the member's sole
+shop is his, per P21-ADR-01). The phase is not complete until
+the rendered gate, CI and Hady's approval pass.
+FEATURE_LEDGER Phase 21 rows: all `Implemented (unverified)`.

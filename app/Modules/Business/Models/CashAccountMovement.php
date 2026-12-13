@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Business\Models;
 
+use App\Modules\Identity\Models\User;
 use App\Modules\Payments\Models\PaymentMethod;
+use App\Shared\Attribution\HasDocumentAttribution;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Database\Factories\CashAccountMovementFactory;
@@ -43,10 +45,26 @@ use Illuminate\Support\Carbon;
  * @property string $posting_status
  * @property int|null $reversal_id
  * @property Carbon $transaction_at
+ * @property int|null $created_by
+ * @property int|null $posted_by
+ * @property Carbon|null $posted_at
+ * @property Carbon|null $posted_by_backfilled_at
+ * @property int|null $approved_by
+ * @property Carbon|null $approved_at
  */
-#[Fillable(['business_id', 'branch_id', 'cash_account_id', 'movement_number', 'direction', 'signed_amount', 'currency', 'movement_type', 'source_type', 'source_id', 'source_number', 'counterparty_id', 'counterparty_type', 'payment_method_id', 'external_reference', 'transaction_at', 'recorded_at', 'posting_status', 'reversal_id', 'created_by', 'approved_by', 'notes'])]
+#[Fillable(['business_id', 'branch_id', 'cash_account_id', 'movement_number', 'direction', 'signed_amount', 'currency', 'movement_type', 'source_type', 'source_id', 'source_number', 'counterparty_id', 'counterparty_type', 'payment_method_id', 'external_reference', 'transaction_at', 'recorded_at', 'posting_status', 'reversal_id', 'created_by', 'approved_by', 'notes', 'posted_at', 'approved_at'])]
 final class CashAccountMovement extends Model
 {
+    use HasDocumentAttribution;
+
+    /** Phase 20 (F20.1): entering one of these statuses stamps posted_by server-side. */
+    public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
+
+    /** Phase 20 (F20.2): money confirmed at recording; confirmer reuses approved_by. */
+    public const ATTRIBUTION_CONFIRM_ON_CREATE = true;
+
+    public const ATTRIBUTION_STATUS_COLUMN = 'posting_status';
+
     use BelongsToBusiness;
 
     /** @use HasFactory<CashAccountMovementFactory> */
@@ -99,6 +117,9 @@ final class CashAccountMovement extends Model
 
     /** @var array<string, string> */
     protected $casts = [
+        'approved_at' => 'datetime',
+        'posted_by_backfilled_at' => 'datetime',
+        'posted_at' => 'datetime',
         'signed_amount' => 'decimal:4',
         'transaction_at' => 'datetime',
         'recorded_at' => 'datetime',
@@ -149,5 +170,25 @@ final class CashAccountMovement extends Model
             ->sum('signed_amount');
 
         return (string) BigDecimal::of($account->opening_balance)->plus(BigDecimal::of($posted))->toScale(4);
+    }
+
+    /**
+     * Who made the document effective (Phase 20, F20.1).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function poster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by');
+    }
+
+    /**
+     * Money confirmer / approver — the existing approved_by column (Phase 20, F20.2).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function confirmer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

@@ -8,6 +8,8 @@ interface BusinessRow {
     id: number;
     name: string;
     activity_preset: string;
+    subdomain: string | null;
+    shop_address: string | null;
 }
 
 const props = defineProps<{
@@ -72,6 +74,18 @@ function submit(): void {
                     </select>
                     <p v-if="form.errors.activity_preset" class="mt-1 text-sm text-red-600">
                         {{ form.errors.activity_preset }}
+                    </p>
+                </div>
+
+                <div v-if="business.shop_address">
+                    <span class="block text-sm font-medium text-slate-700">
+                        {{ $t("platform.shop_address") }}
+                    </span>
+                    <p class="mt-1 text-sm font-semibold" dir="ltr">
+                        {{ business.shop_address }}
+                    </p>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ $t("platform.shop_address_hint") }}
                     </p>
                 </div>
 

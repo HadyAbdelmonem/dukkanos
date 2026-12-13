@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { Link, useForm, usePage } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog.vue";
 
 // Consignment return show (Batch D): translated status badge,
@@ -18,6 +19,7 @@ interface ReturnLine {
 }
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     return: {
         id: number;
@@ -62,6 +64,7 @@ function confirmPost(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div
                 class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >

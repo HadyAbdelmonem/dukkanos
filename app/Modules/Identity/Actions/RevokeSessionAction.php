@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Actions;
 
 use App\Actions\Action;
+use App\Modules\Identity\Models\LoginHistory;
 use App\Modules\Identity\Models\User;
+use App\Modules\Identity\Services\LoginHistoryRecorder;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -56,8 +58,19 @@ final class RevokeSessionAction extends Action
         // docblock): a revoked device must not re-authenticate itself.
         $user->forceFill(['remember_token' => Str::random(60)])->save();
 
+        app(LoginHistoryRecorder::class)->close(
+            $sessionId,
+            LoginHistory::ENDED_REVOKED_BY_SELF,
+            $user,
+        );
+
+        // Phase 21: audit the opaque reference, never the raw
+        // session id (a bearer credential, P21-ADR-01).
         AuditLogger::record('auth.session_revoked', $user, [
-            'session_id' => ['old' => null, 'new' => $sessionId],
+            'session_reference' => [
+                'old' => null,
+                'new' => substr(LoginHistory::hashSessionId($sessionId), 0, 16),
+            ],
         ], $user);
 
         return null;

@@ -6,6 +6,7 @@ namespace App\Modules\Business\Services;
 
 use App\Models\AuditLog;
 use App\Modules\Accounting\Models\ChartOfAccount;
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Services\FinancialStatementService;
 use App\Modules\Accounting\Support\AccountMappingResolver;
@@ -22,6 +23,7 @@ use App\Modules\Business\Models\Cheque;
 use App\Modules\Business\Models\ChequeAllocation;
 use App\Modules\Business\Models\DayClose;
 use App\Modules\Business\Models\DayCloseLine;
+use App\Modules\Business\Models\Expense;
 use App\Modules\Business\Support\ReportRegistry;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\PriceHistory;
@@ -34,6 +36,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Installments\Models\InstallmentPlan;
 use App\Modules\Installments\Models\InstallmentRow;
 use App\Modules\Installments\Services\InstallmentStatusService;
+use App\Modules\Inventory\Models\StockAdjustment;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockCostAdjustment;
 use App\Modules\Inventory\Models\StockCostCorrection;
@@ -49,8 +52,11 @@ use App\Modules\Payments\Models\PaymentSplit;
 use App\Modules\Payments\Support\AllocatableDocumentRegistry;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\PurchaseInvoiceLine;
+use App\Modules\Purchasing\Models\PurchaseReturn;
+use App\Modules\Sales\Models\Quotation;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesInvoiceLine;
+use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Models\SalesReturn;
 use App\Modules\Sales\Models\SalesReturnLine;
 use App\Modules\Sales\Models\Warranty;
@@ -64,6 +70,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -113,6 +120,19 @@ final class ReportService
             'sales_summary' => $this->salesSummary($business, $start, $end, $branchId),
             'sales_by_branch' => $this->salesByBranch($business, $start, $end),
             'sales_by_cashier' => $this->salesByCashier($business, $start, $end, $branchId),
+            'sales_by_poster' => $this->salesByPoster($business, $start, $end, $branchId),
+            'purchases_by_user' => $this->documentsByUser($business, $start, $end, $branchId, PurchaseInvoice::class, ['posted'], 'posted_at', 'total_amount', 'posted_by', true),
+            'quotations_by_user' => $this->documentsByUser($business, $start, $end, $branchId, Quotation::class, ['sent', 'accepted', 'expired', 'rejected'], 'created_at', 'total_amount', 'posted_by', true),
+            'sales_orders_by_user' => $this->documentsByUser($business, $start, $end, $branchId, SalesOrder::class, ['confirmed', 'partially_fulfilled', 'fulfilled'], 'created_at', 'total_amount', 'posted_by', true),
+            'sales_returns_by_user' => $this->documentsByUser($business, $start, $end, $branchId, SalesReturn::class, ['posted'], 'created_at', 'total_amount', 'posted_by', true),
+            'purchase_returns_by_user' => $this->documentsByUser($business, $start, $end, $branchId, PurchaseReturn::class, ['posted'], 'created_at', 'total_amount', 'posted_by', false),
+            'expenses_by_user' => $this->documentsByUser($business, $start, $end, $branchId, Expense::class, ['unpaid', 'partially_paid', 'paid'], 'incurred_at', 'total_amount', 'posted_by', true),
+            'stock_adjustments_by_user' => $this->documentsByUser($business, $start, $end, $branchId, StockAdjustment::class, ['posted', 'reversed'], 'created_at', 'value', 'posted_by', false),
+            'journal_by_user' => $this->journalByUser($business, $start, $end, $branchId),
+            'cash_by_user' => $this->cashByUser($business, $start, $end, $branchId, $viewer),
+            'transfers_by_user' => $this->documentsByUser($business, $start, $end, $branchId, InternalTransfer::class, ['in_transit', 'completed'], 'created_at', 'amount', 'created_by', true),
+            'stock_movements_by_user' => $this->documentsByUser($business, $start, $end, $branchId, StockMovement::class, null, 'created_at', 'base_quantity', 'created_by', false),
+            'payments_by_confirmer' => $this->documentsByUser($business, $start, $end, $branchId, Payment::class, ['posted'], 'payment_date', 'total_amount', 'approved_by', true),
             'sales_by_customer' => $this->salesByCustomer($business, $start, $end, $branchId),
             'sales_by_product' => $this->salesByProduct($business, $start, $end, $branchId),
             'sales_by_category' => $this->salesByCategory($business, $start, $end, $branchId),
@@ -676,7 +696,135 @@ final class ReportService
             fn (SalesInvoice $inv): string => $names[(int) $inv->created_by] ?? '—',
         );
 
-        return $this->simpleMoneyRows($groups, 'cashier');
+        // Phase 20 (F20.6): the column this report reads is named
+        // in the header and the note — created_by, the drafter.
+        return $this->simpleMoneyRows($groups, 'created_by', $this->attributionNote('created_by'));
+    }
+
+    /** @return ReportResult */
+    private function salesByPoster(Business $business, CarbonImmutable $start, CarbonImmutable $end, ?int $branchId): array
+    {
+        $invoices = $this->postedInvoices($business, $start, $end, $branchId);
+        $names = $this->userNames($invoices->map(fn (SalesInvoice $inv): ?int => $inv->posted_by)->filter()->unique()->values()->all());
+        $groups = $this->groupMoney(
+            $invoices,
+            fn (SalesInvoice $inv): string => (string) ($inv->posted_by ?? 0),
+            fn (SalesInvoice $inv): string => $names[(int) $inv->posted_by] ?? '—',
+        );
+
+        return $this->simpleMoneyRows($groups, 'posted_by', $this->attributionNote('posted_by'));
+    }
+
+    private function attributionNote(string $column): string
+    {
+        return trans('attribution.column_note', ['column' => trans('attribution.columns.'.$column)])
+            .' '.trans('reports.note_accrual');
+    }
+
+    /**
+     * Phase 20 (F20.6, Appendix C): one by-user report per document
+     * type, grouping by the same attribution column the document
+     * screen shows and naming that column in the header and note.
+     * The total is the document list total for the same period.
+     *
+     * @param  class-string<Model>  $model
+     * @param  list<string>|null  $statuses
+     * @return ReportResult
+     */
+    private function documentsByUser(Business $business, CarbonImmutable $start, CarbonImmutable $end, ?int $branchId, string $model, ?array $statuses, string $dateColumn, string $amountColumn, string $attributionColumn, bool $hasBranch): array
+    {
+        $query = $model::query()
+            ->where('business_id', $business->getKey())
+            ->where($dateColumn, '>=', $start)
+            ->where($dateColumn, '<', $end)
+            ->orderBy('id');
+
+        if ($statuses !== null) {
+            $query->whereIn('status', $statuses);
+        }
+        if ($branchId !== null && $hasBranch) {
+            $query->where('branch_id', $branchId);
+        }
+
+        $documents = $query->get();
+        $names = $this->userNames($documents->map(fn ($doc): ?int => $doc->getAttribute($attributionColumn))->filter()->unique()->values()->all());
+
+        $groups = [];
+        foreach ($documents as $document) {
+            $userId = $document->getAttribute($attributionColumn);
+            $id = (string) ($userId ?? 0);
+            $groups[$id] ??= ['label' => $names[(int) $userId] ?? '—', 'total' => BigDecimal::zero(), 'count' => 0];
+            $groups[$id]['total'] = $groups[$id]['total']->plus(
+                BigDecimal::of((string) $document->getAttribute($amountColumn))
+                    ->multipliedBy(BigDecimal::of((string) ($document->getAttribute('exchange_rate') ?? '1')))
+            );
+            $groups[$id]['count']++;
+        }
+        foreach ($groups as $id => $group) {
+            $groups[$id]['total'] = $group['total']->toScale(4, RoundingMode::HalfUp);
+        }
+
+        $labelKey = $attributionColumn === 'approved_by' ? 'confirmed_by' : $attributionColumn;
+
+        return $this->simpleMoneyRows($groups, $labelKey, $this->attributionNote($attributionColumn));
+    }
+
+    /** @return ReportResult */
+    private function journalByUser(Business $business, CarbonImmutable $start, CarbonImmutable $end, ?int $branchId): array
+    {
+        $query = JournalEntry::query()
+            ->where('business_id', $business->getKey())
+            ->whereIn('status', [JournalEntry::STATUS_POSTED, JournalEntry::STATUS_REVERSED])
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $end)
+            ->with('lines:id,journal_entry_id,debit')
+            ->orderBy('id');
+
+        if ($branchId !== null) {
+            $query->where('branch_id', $branchId);
+        }
+
+        $entries = $query->get();
+        $names = $this->userNames($entries->map(fn (JournalEntry $entry): ?int => $entry->posted_by)->filter()->unique()->values()->all());
+
+        $groups = [];
+        foreach ($entries as $entry) {
+            $id = (string) ($entry->posted_by ?? 0);
+            $groups[$id] ??= ['label' => $names[(int) $entry->posted_by] ?? '—', 'total' => BigDecimal::zero(), 'count' => 0];
+            $debit = BigDecimal::zero();
+            foreach ($entry->lines as $line) {
+                $debit = $debit->plus(BigDecimal::of((string) $line->debit));
+            }
+            $groups[$id]['total'] = $groups[$id]['total']->plus(
+                $debit->multipliedBy(BigDecimal::of((string) $entry->exchange_rate))
+            );
+            $groups[$id]['count']++;
+        }
+        foreach ($groups as $id => $group) {
+            $groups[$id]['total'] = $group['total']->toScale(4, RoundingMode::HalfUp);
+        }
+
+        return $this->simpleMoneyRows($groups, 'posted_by', $this->attributionNote('posted_by'));
+    }
+
+    /** @return ReportResult */
+    private function cashByUser(Business $business, CarbonImmutable $start, CarbonImmutable $end, ?int $branchId, User $viewer): array
+    {
+        $movements = $this->periodMovements($business, $start, $end, $branchId, $this->visibleAccountIds($business, $viewer));
+        $names = $this->userNames($movements->map(fn (CashAccountMovement $m): ?int => $m->created_by)->filter()->unique()->values()->all());
+
+        $groups = [];
+        foreach ($movements as $movement) {
+            $id = (string) ($movement->created_by ?? 0);
+            $groups[$id] ??= ['label' => $names[(int) $movement->created_by] ?? '—', 'total' => BigDecimal::zero(), 'count' => 0];
+            $groups[$id]['total'] = $groups[$id]['total']->plus(BigDecimal::of((string) $movement->signed_amount));
+            $groups[$id]['count']++;
+        }
+        foreach ($groups as $id => $group) {
+            $groups[$id]['total'] = $group['total']->toScale(4, RoundingMode::HalfUp);
+        }
+
+        return $this->simpleMoneyRows($groups, 'created_by', trans('attribution.column_note', ['column' => trans('attribution.columns.movement_created_by')]).' '.trans('reports.note_cash'));
     }
 
     /** @return ReportResult */
@@ -696,10 +844,10 @@ final class ReportService
     }
 
     /**
-     * @param  array<string, MoneyGroup>  $groups
+     * @param  array<array-key, MoneyGroup>  $groups
      * @return ReportResult
      */
-    private function simpleMoneyRows(array $groups, string $labelKey): array
+    private function simpleMoneyRows(array $groups, string $labelKey, ?string $note = null): array
     {
         $rows = [];
         $total = BigDecimal::zero();
@@ -713,10 +861,15 @@ final class ReportService
         }
 
         return [
-            'columns' => $this->columns(['name', 'invoice_count', 'net_sales']),
+            // Row key stays 'name' for exports; the header names
+            // the exact column grouped by (Phase 20, F20.6).
+            'columns' => array_merge(
+                [['key' => 'name', 'label' => (string) trans('reports.col_'.$labelKey)]],
+                $this->columns(['invoice_count', 'net_sales']),
+            ),
             'rows' => $rows,
             'totals' => ['net_sales' => $this->str($total)],
-            'note' => (string) trans('reports.note_accrual'),
+            'note' => $note ?? (string) trans('reports.note_accrual'),
         ];
     }
 
@@ -1881,11 +2034,16 @@ final class ReportService
             $rows[] = ['name' => $group['label'], 'receipt_count' => (string) $group['count'], 'collections' => $this->str($group['total']->toScale(4, RoundingMode::HalfUp))];
         }
 
+        // Phase 20 (F20.6): named column — the cash movement's
+        // creator, exactly as the movement screen shows it.
         return [
-            'columns' => $this->columns(['name', 'receipt_count', 'collections']),
+            'columns' => array_merge(
+                [['key' => 'name', 'label' => (string) trans('reports.col_created_by')]],
+                $this->columns(['receipt_count', 'collections']),
+            ),
             'rows' => $rows,
             'totals' => ['collections' => $this->str($total)],
-            'note' => (string) trans('reports.note_cash'),
+            'note' => trans('attribution.column_note', ['column' => trans('attribution.columns.movement_created_by')]).' '.trans('reports.note_cash'),
         ];
     }
 

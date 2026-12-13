@@ -88,6 +88,8 @@ final class CreateStockAdjustmentAction extends Action
         $unitCost = BigDecimal::of($balance->average_cost)->toScale(4, RoundingMode::HalfUp);
         $value = $quantity->multipliedBy($unitCost)->toScale(4, RoundingMode::HalfUp);
 
+        $needsApproval = $this->needsApproval($business, $value->abs());
+
         $adjustment = StockAdjustment::query()->create([
             'business_id' => $business->getKey(),
             'warehouse_id' => $warehouse->getKey(),
@@ -97,14 +99,14 @@ final class CreateStockAdjustmentAction extends Action
             'unit_cost' => (string) $unitCost,
             'value' => (string) $value,
             'reason' => $data['reason'],
-            'status' => StockAdjustment::STATUS_POSTED,
+            // Phase 20: created in its real state — a pending
+            // adjustment has no poster yet.
+            'status' => $needsApproval ? StockAdjustment::STATUS_PENDING_APPROVAL : StockAdjustment::STATUS_POSTED,
             'created_by' => $actor->getKey(),
             'notes' => $data['notes'] ?? null,
         ]);
 
-        if ($this->needsApproval($business, $value->abs())) {
-            $adjustment->update(['status' => StockAdjustment::STATUS_PENDING_APPROVAL]);
-
+        if ($needsApproval) {
             return $adjustment->fresh();
         }
 

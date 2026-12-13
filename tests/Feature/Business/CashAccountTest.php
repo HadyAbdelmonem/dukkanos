@@ -2,6 +2,7 @@
 
 use App\Models\AuditLog;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessInvitation;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\MemberRole;
@@ -138,9 +139,16 @@ it('invites a member with a cash-account scope', function () {
         'cash_account_id' => $drawer1->getKey(),
     ])->assertRedirect();
 
-    $member = BusinessMember::query()->where('user_id', $invited->getKey())->firstOrFail();
+    // Phase 19: the invite is a token invitation carrying the
+    // cash-account scope; the membership (with that scope) is
+    // created only when the invitee accepts.
+    $invitation = BusinessInvitation::query()
+        ->where('business_id', $business->getKey())
+        ->where('email', $invited->email)
+        ->firstOrFail();
 
-    expect($member->memberRoles()->firstOrFail()->cash_account_id)->toBe($drawer1->getKey())
+    expect($invitation->cash_account_id)->toBe($drawer1->getKey())
+        ->and(BusinessMember::query()->where('user_id', $invited->getKey())->exists())->toBeFalse()
         ->and(AuditLog::query()->where('action', 'members.invited')->where('business_id', $business->getKey())->exists())->toBeTrue();
 });
 

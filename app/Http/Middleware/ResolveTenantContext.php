@@ -42,12 +42,33 @@ final class ResolveTenantContext
 
         $businessId = (int) $businessId;
 
+        // One tenant source (Phase 18, F18.3): under a shop
+        // address the slug already resolved the tenant, and a
+        // {business} parameter that disagrees is a 404 — checked
+        // again here although ResolveShopSlug asserted it first,
+        // so no route registration mistake can reopen the gap.
+        $shop = $request->attributes->get('shop_business');
+
+        if ($shop instanceof Business && (int) $shop->getKey() !== $businessId) {
+            abort(404);
+        }
+
         /** @var Business $business */
         $business = Business::query()
             ->whereHas('members', fn ($query) => $query
                 ->where('user_id', $request->user()->getKey())
                 ->where('status', BusinessMember::STATUS_ACTIVE))
             ->findOrFail($businessId);
+
+        // A suspended shop refuses every business route with 403
+        // (Phase 17, F17.5) — page and JSON alike. Resolution
+        // above already 404ed a foreign id, so this refusal only
+        // ever reaches a real member and leaks nothing. The
+        // platform console is not a business route and is
+        // unaffected, which is how the shop gets reactivated.
+        if ($business->isSuspended()) {
+            abort(403, trans('platform.shop_suspended_message'));
+        }
 
         $this->context->set($business);
 

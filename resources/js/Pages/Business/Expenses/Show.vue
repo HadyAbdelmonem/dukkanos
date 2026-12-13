@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
 
 // Expense show (F9.3): the accrual journal, what is paid and
@@ -48,6 +49,7 @@ interface AttachmentRow {
 }
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string; currency: string };
     expense: ExpenseRow;
     paid: string;
@@ -98,6 +100,7 @@ function submitAttach() {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-3xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <div class="flex items-center justify-between gap-4">
                     <div>

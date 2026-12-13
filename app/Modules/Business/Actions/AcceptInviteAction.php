@@ -34,6 +34,14 @@ final class AcceptInviteAction extends Action
             ]);
         }
 
+        // A suspended shop (Phase 17, F17.5) admits nobody until
+        // the platform console reactivates it.
+        if ($member->business()->first()?->isSuspended()) {
+            throw ValidationException::withMessages([
+                'member' => trans('platform.shop_suspended_message'),
+            ]);
+        }
+
         $member->update([
             'status' => BusinessMember::STATUS_ACTIVE,
             'joined_at' => now(),

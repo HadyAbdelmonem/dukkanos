@@ -813,7 +813,7 @@ it('lists the library with unavailable reports greyed, and enforces access', fun
     actingAs($owner);
     /** @var list<array<string, mixed>> $index */
     $index = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($index)->toHaveCount(68)
+    expect($index)->toHaveCount(81) // Phase 20: +13 by-user attribution reports
         ->and(collect($index)->where('kind', 'unavailable')->pluck('id')->sort()->values()->all())
         ->toBe(['delivery_performance', 'fraud_voided_lines', 'promotion_usage'])
         ->and(collect($index)->where('kind', 'link')->pluck('id')->sort()->values()->all())
@@ -825,7 +825,7 @@ it('lists the library with unavailable reports greyed, and enforces access', fun
 
     actingAs($cashier);
     $cashierIndex = getJson("/businesses/{$business->getKey()}/reports")->assertOk()->json('reports');
-    expect($cashierIndex)->toHaveCount(51);
+    expect($cashierIndex)->toHaveCount(63); // Phase 20: +12 non-profit by-user reports
 
     // Link reports redirect to the existing pages.
     getJson("/businesses/{$business->getKey()}/reports/account_statement")->assertRedirect("/businesses/{$business->getKey()}/cash-accounts");

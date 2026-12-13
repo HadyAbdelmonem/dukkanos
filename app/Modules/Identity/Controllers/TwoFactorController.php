@@ -14,8 +14,10 @@ use App\Modules\Identity\Requests\ConfirmTwoFactorRequest;
 use App\Modules\Identity\Requests\DisableTwoFactorRequest;
 use App\Modules\Identity\Requests\RegenerateRecoveryCodesRequest;
 use App\Modules\Identity\Requests\VerifyTwoFactorChallengeRequest;
+use App\Modules\Identity\Services\PostLoginLanding;
 use App\Modules\Identity\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -58,10 +60,12 @@ final class TwoFactorController extends Controller
         ]);
     }
 
-    public function challenge(): Response|RedirectResponse
+    public function challenge(Request $request): Response|RedirectResponse
     {
         if (! $this->twoFactor->requiresChallenge($this->user())) {
-            return redirect()->intended('/');
+            return redirect()->to(
+                app(PostLoginLanding::class)->intendedPath($request, $this->user()),
+            );
         }
 
         return Inertia::render('TwoFactor/Challenge');
@@ -73,7 +77,11 @@ final class TwoFactorController extends Controller
     ): RedirectResponse {
         $action($this->user(), $request->validated('code'));
 
-        return redirect()->intended('/');
+        // Phase 18 (F18.5): the intended URL stored at sign-in
+        // (shop dashboard / console / deep link), else landing.
+        return redirect()->to(
+            app(PostLoginLanding::class)->intendedPath($request, $this->user()),
+        );
     }
 
     public function manage(): Response

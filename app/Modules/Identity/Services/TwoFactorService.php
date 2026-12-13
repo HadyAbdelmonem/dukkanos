@@ -169,12 +169,15 @@ final class TwoFactorService
     /**
      * An owner without 2FA must enroll (when enforcement is on).
      * "Owner" means holding the Owner template role in any business
-     * (F2.4 — the provisional `is_owner` flag is gone).
+     * (F2.4 — the provisional `is_owner` flag is gone). The
+     * platform owner (Phase 17) is held to the same rule: the
+     * console is the only cross-tenant surface.
      */
     public function requiresEnrollment(User $user): bool
     {
         return (bool) config('two_factor.owner_enforced', true)
-            && app(PermissionService::class)->isOwnerAnywhere($user)
+            && ($user->isPlatformOwner()
+                || app(PermissionService::class)->isOwnerAnywhere($user))
             && ! $user->hasTwoFactorEnabled();
     }
 

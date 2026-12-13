@@ -4,6 +4,7 @@ import { Link, router, usePage } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import PrintButton from "../../../Components/PrintButton.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
 
 // One journal entry (F4.5): its lines, its
@@ -24,6 +25,7 @@ interface LinkedRecordNode extends LinkedRecordLink {
 }
 
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     sourceLink: { label_key: string; url: string } | null;
     entry: {
@@ -81,6 +83,7 @@ function reverse(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <div
                 class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3"
             >

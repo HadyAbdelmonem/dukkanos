@@ -8,6 +8,7 @@ import AppLayout from "../../Layouts/AppLayout.vue";
 const props = defineProps<{
     token: string;
     email: string;
+    shop?: { name: string; reset_password_path: string } | null;
 }>();
 
 const form = useForm({
@@ -18,7 +19,7 @@ const form = useForm({
 });
 
 function submit(): void {
-    form.post("/reset-password", {
+    form.post(props.shop?.reset_password_path ?? "/reset-password", {
         onFinish: () => form.reset("password", "password_confirmation"),
     });
 }

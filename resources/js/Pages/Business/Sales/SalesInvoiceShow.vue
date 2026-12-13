@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
+import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import SalesPageHeader from "../../../Components/Sales/SalesPageHeader.vue";
 import SalesStatusBadge from "../../../Components/Sales/SalesStatusBadge.vue";
 import SalesTotalsBlock from "../../../Components/Sales/SalesTotalsBlock.vue";
@@ -20,6 +21,7 @@ import { dateTime, money, quantity } from "../../../Components/Sales/salesFormat
 // and Cash/Account Movements tabs with
 // drill-down (F5.10).
 const props = defineProps<{
+    attribution?: AttributionEntry[];
     business: { id: number; name: string };
     invoice: {
         id: number;
@@ -262,6 +264,7 @@ function confirmCancel(): void {
 <template>
     <AppLayout>
         <div class="mx-auto flex max-w-6xl flex-col gap-6">
+            <AttributionBlock :entries="props.attribution ?? []" />
             <SalesPageHeader :title="props.invoice.document_number">
                 <template #badge>
                     <SalesStatusBadge

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Actions;
 
+use App\Modules\Identity\Models\LoginHistory;
 use App\Modules\Identity\Models\User;
+use App\Modules\Identity\Services\LoginHistoryRecorder;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Support\Facades\Auth;
 
@@ -20,6 +22,12 @@ final class LogoutAction
     public function __invoke(User $user): void
     {
         AuditLogger::record('auth.logout', $user, [], $user);
+
+        // Phase 21 (F21.3): close the device-history row.
+        app(LoginHistoryRecorder::class)->close(
+            session()->getId(),
+            LoginHistory::ENDED_LOGOUT,
+        );
 
         Auth::logout();
 

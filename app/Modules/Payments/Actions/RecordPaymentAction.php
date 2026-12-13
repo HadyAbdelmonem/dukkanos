@@ -364,6 +364,9 @@ final class RecordPaymentAction extends Action
 
         $auditChanges = [
             'document_number' => $documentNumber,
+            'status' => ['old' => null, 'new' => Payment::STATUS_POSTED],
+            'posted_by' => $payment->posted_by,
+            'confirmed_by' => $payment->approved_by,
             'payment_type' => $data['payment_type'],
             'total_amount' => (string) $total->toScale(4),
         ];

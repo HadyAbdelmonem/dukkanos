@@ -49,7 +49,7 @@ it('logs in with valid credentials and audits the login', function (): void {
         'password' => 'secret123',
     ]);
 
-    $response->assertRedirect('/');
+    $response->assertRedirect('/businesses');
     assertAuthenticatedAs($user);
     assertDatabaseHas('audit_logs', [
         'action' => 'auth.login',
@@ -112,7 +112,7 @@ it('throttles after five failed attempts and lets a correct login through once c
     RateLimiter::clear(strtolower($user->email).'|127.0.0.1');
 
     post('/login', ['email' => $user->email, 'password' => 'secret123'])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
 
     assertAuthenticatedAs($user);
 });
@@ -189,7 +189,7 @@ it('changes the password with the correct current password', function (): void {
     // The new password works for login; the old one does not.
     post('/logout');
     post('/login', ['email' => $user->email, 'password' => 'newpass456'])
-        ->assertRedirect('/');
+        ->assertRedirect('/businesses');
     assertAuthenticatedAs($user);
 });
 
