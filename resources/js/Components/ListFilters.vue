@@ -47,7 +47,9 @@ const props = withDefaults(
 // Live supplier filter (suppliersUrl): the box holds the picked id and
 // the page carries only that supplier, so the name still shows.
 const supplierId = ref<number | null>(
-    props.filters.supplier_id !== null && props.filters.supplier_id !== undefined && props.filters.supplier_id !== ""
+    props.filters.supplier_id !== null &&
+        props.filters.supplier_id !== undefined &&
+        props.filters.supplier_id !== ""
         ? Number(props.filters.supplier_id)
         : null,
 );
@@ -58,7 +60,6 @@ const supplierOptions = computed(() =>
         sublabel: null,
     })),
 );
-
 </script>
 
 <template>

@@ -78,21 +78,33 @@ function searchRemote(term: string): void {
             .then((response) => (response.ok ? response.json() : {}))
             // The sales lists answer with `customers`, the purchasing
             // and cost lists with `suppliers`; same row shape.
-            .then((data: {
-                customers?: { id: number; name: string; code: string | null; phone: string | null }[];
-                suppliers?: { id: number; name: string; code: string | null; phone: string | null }[];
-            }) => {
-                // A slower answer for an older term must not replace
-                // the results for what is typed now.
-                if (seq !== searchSeq) {
-                    return;
-                }
-                remoteOptions.value = (data.customers ?? data.suppliers ?? []).map((row) => ({
-                    id: row.id,
-                    label: row.name,
-                    sublabel: row.phone ?? row.code,
-                }));
-            })
+            .then(
+                (data: {
+                    customers?: {
+                        id: number;
+                        name: string;
+                        code: string | null;
+                        phone: string | null;
+                    }[];
+                    suppliers?: {
+                        id: number;
+                        name: string;
+                        code: string | null;
+                        phone: string | null;
+                    }[];
+                }) => {
+                    // A slower answer for an older term must not replace
+                    // the results for what is typed now.
+                    if (seq !== searchSeq) {
+                        return;
+                    }
+                    remoteOptions.value = (data.customers ?? data.suppliers ?? []).map((row) => ({
+                        id: row.id,
+                        label: row.name,
+                        sublabel: row.phone ?? row.code,
+                    }));
+                },
+            )
             .catch(() => {
                 if (seq === searchSeq) {
                     remoteOptions.value = [];

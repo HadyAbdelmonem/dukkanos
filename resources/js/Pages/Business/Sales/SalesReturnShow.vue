@@ -98,7 +98,9 @@ const cancelForm = useForm({
 });
 
 function cancelReturn(): void {
-    cancelForm.post(`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/cancel`);
+    cancelForm.post(
+        `/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/cancel`,
+    );
 }
 
 const exchangeForm = useForm({

@@ -61,7 +61,13 @@ const props = {
     ],
     products: [{ id: 7, name_ar: "لمبة ليد", sku: "L-1" }],
     productUnits: [
-        { product_id: 7, unit_id: 3, unit_name: "قطعة", unit_role: "base", conversion_factor: "1.000" },
+        {
+            product_id: 7,
+            unit_id: 3,
+            unit_name: "قطعة",
+            unit_role: "base",
+            conversion_factor: "1.000",
+        },
     ],
     productVariants: [],
     salesReturnPolicy: null,
@@ -94,7 +100,9 @@ it.each([1, 2, 3])("stays empty when the form was opened without an invoice (%i)
     const page = mount(SalesReturnForm, { global, props: { ...props, prefillInvoice: null } });
 
     expect(page.text()).not.toContain("لمبة ليد");
-    expect((page.get("label:has(option[value='2']) select").element as HTMLSelectElement).value).toBe("");
+    expect(
+        (page.get("label:has(option[value='2']) select").element as HTMLSelectElement).value,
+    ).toBe("");
 
     page.unmount();
 });

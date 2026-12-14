@@ -115,7 +115,9 @@ const isEdit = props.salesReturn !== null;
 // quantity, so the form opens filled instead of blank.
 const prefill = props.prefillInvoice;
 const mode = ref<string>(props.salesReturn !== null ? props.salesReturn.return_type : "linked");
-const selectedInvoiceId = ref<number | null>(props.salesReturn?.sales_invoice_id ?? prefill?.id ?? null);
+const selectedInvoiceId = ref<number | null>(
+    props.salesReturn?.sales_invoice_id ?? prefill?.id ?? null,
+);
 const invoiceLines = ref<InvoiceLineRow[]>(prefill?.lines ?? []);
 const invoiceCustomerId = ref<number | null>(prefill?.customer_id ?? null);
 const returnableError = ref<string | null>(null);

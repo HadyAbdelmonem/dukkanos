@@ -5,11 +5,13 @@ import { loadLocaleMessages, localeKey, type LocaleLoader } from "../utils/local
 // language only: an Arabic session used to download the English file
 // too (83 KB of brotli) before the app could mount.
 function loaders(calls: string[]): Record<string, LocaleLoader> {
-    const make = (lang: string): LocaleLoader => async () => {
-        calls.push(lang);
+    const make =
+        (lang: string): LocaleLoader =>
+        async () => {
+            calls.push(lang);
 
-        return { default: { [`${lang}.key`]: `${lang} value` } };
-    };
+            return { default: { [`${lang}.key`]: `${lang} value` } };
+        };
 
     return {
         [localeKey("ar")]: make("ar"),
