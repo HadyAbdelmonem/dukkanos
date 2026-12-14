@@ -7,6 +7,7 @@ import { initMobileTables } from "./utils/mobileTables";
 import { formatDate, formatDateTime } from "./utils/format";
 import { scrollBehavior } from "./utils/scroll";
 import { prefixShopPath } from "./utils/shopAddress";
+import { loadLocaleMessages } from "./utils/localeMessages";
 
 const appName = import.meta.env.VITE_APP_NAME ?? "Dukkan";
 
@@ -105,19 +106,18 @@ createInertiaApp({
         const langs = import.meta.glob<{ default: Record<string, string> }>(
             "../../lang/php_*.json",
         );
-        const resolve = (lang: string): Promise<{ default: Record<string, string> }> =>
-            langs[`../../lang/${lang.startsWith("php_") ? lang : `php_${lang}`}.json`]?.() ??
-            Promise.resolve({ default: {} });
-        const fallback = resolve("en");
-        const requested = locale === "en" ? fallback : resolve(locale);
-        const [english, primary] = await Promise.all([fallback, requested]);
-        const messages = { ...english.default, ...primary.default };
+        // One language on the way to the first paint: the English
+        // file is 83 KB of brotli that an Arabic session never reads,
+        // and awaiting it delayed the mount. fallbackLocale asks for
+        // it only when a key is genuinely missing.
+        const messages = await loadLocaleMessages(locale, langs);
         app.use(plugin).use(i18nVue, {
             lang: locale,
+            fallbackLocale: "en",
             resolve: (lang: string) =>
                 lang === locale || lang === `php_${locale}`
                     ? Promise.resolve({ default: messages })
-                    : resolve(lang),
+                    : loadLocaleMessages(lang, langs).then((fallback) => ({ default: fallback })),
         });
         // The plugin loads asynchronously. Wait before mounting so slow
         // connections never paint raw translation keys on the login form.
