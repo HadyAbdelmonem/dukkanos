@@ -46,6 +46,14 @@
         </script>
     </head>
     <body>
-        <x-inertia::app />
+        {{-- The sign-in screen is the front door: paint it from the
+             server so the first frame does not wait for the app bundle.
+             Vue mounts into #app and replaces the placeholder. --}}
+        @if (($page['component'] ?? null) === 'Auth/Login')
+            <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG) !!}</script>
+            <div id="app">@include('partials.login-shell')</div>
+        @else
+            <x-inertia::app />
+        @endif
     </body>
 </html>
