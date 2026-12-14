@@ -71,7 +71,17 @@ foreach ($tables as $table) {
         continue;
     }
 
-    $sourceColumns = $source->query("pragma table_info('{$table}')")->fetchAll(PDO::FETCH_COLUMN, 1);
+    $columnInfo = $source->query("pragma table_info('{$table}')")->fetchAll(PDO::FETCH_ASSOC);
+    $sourceColumns = array_column($columnInfo, 'name');
+    // Money and quantities: a truncated decimal shows up as a sum that
+    // does not match, which a row count alone would hide.
+    $numericColumns = [];
+    foreach ($columnInfo as $info) {
+        $type = strtoupper((string) ($info['type'] ?? ''));
+        if (preg_match('/DECIMAL|NUMERIC|REAL|FLOAT|DOUBLE|INT/', $type) === 1 && $info['name'] !== 'id') {
+            $numericColumns[] = $info['name'];
+        }
+    }
     $targetColumns = Schema::getColumnListing($table);
     $columns = array_values(array_intersect($sourceColumns, $targetColumns));
 
@@ -103,6 +113,13 @@ foreach ($tables as $table) {
     $idSum = $columns[0] === 'id'
         ? (string) $source->query("select coalesce(sum(id), 0) from \"{$table}\"")->fetchColumn()
         : null;
+
+    $sourceSums = [];
+    foreach ($numericColumns as $column) {
+        $sourceSums[$column] = (string) $source->query(
+            'select coalesce(sum("'.$column.'"), 0) from "'.$table.'"'
+        )->fetchColumn();
+    }
 
     $written = 0;
     $offset = 0;
@@ -146,6 +163,16 @@ foreach ($tables as $table) {
     $targetCount = $dryRun ? $written : (int) DB::table($table)->count();
     $targetIdSum = ($idSum !== null && ! $dryRun) ? (string) DB::table($table)->sum('id') : null;
 
+    $sumMismatch = [];
+    if (! $dryRun) {
+        foreach ($sourceSums as $column => $sourceSum) {
+            $targetSum = (string) DB::table($table)->sum($column);
+            if (bccomp(number_format((float) $sourceSum, 4, '.', ''), number_format((float) $targetSum, 4, '.', ''), 4) !== 0) {
+                $sumMismatch[$column] = ['source' => $sourceSum, 'target' => $targetSum];
+            }
+        }
+    }
+
     $report[$table] = array_filter([
         'rows' => $count,
         'written' => $targetCount,
@@ -153,12 +180,16 @@ foreach ($tables as $table) {
         'id_sum_target' => $targetIdSum,
         'source_only_columns' => $onlySource === [] ? null : array_values($onlySource),
         'target_only_columns' => $onlyTarget === [] ? null : array_values($onlyTarget),
-        'ok' => $targetCount === $count && ($idSum === null || $idSum === $targetIdSum),
+        'sum_mismatch' => $sumMismatch === [] ? null : $sumMismatch,
+        'ok' => $targetCount === $count
+            && ($idSum === null || $idSum === $targetIdSum)
+            && $sumMismatch === [],
     ], fn ($v) => $v !== null);
 
     if ($report[$table]['ok'] === false) {
         $problems[] = "{$table}: copied {$targetCount} of {$count}"
-            .($idSum !== null ? " (id sum {$idSum} vs {$targetIdSum})" : '');
+            .($idSum !== null ? " (id sum {$idSum} vs {$targetIdSum})" : '')
+            .($sumMismatch === [] ? '' : ' (numeric sums differ: '.implode(', ', array_keys($sumMismatch)).')');
     }
 }
 
