@@ -43,9 +43,16 @@ values = {
     'DB_USERNAME': os.environ['DB_USERNAME'],
     'DB_PASSWORD': os.environ['DB_PASSWORD'],
 }
+def quote(value: str) -> str:
+    # phpdotenv stops an unquoted value at whitespace and treats # as a
+    # comment: a password with either has to be quoted (and escaped).
+    if any(ch in value for ch in ' #"\\$'):
+        return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return value
+
 text = open(path, encoding='utf-8').read()
 for key, value in values.items():
-    line = f'{key}={value}'
+    line = f'{key}={quote(value)}'
     if re.search(rf'^{key}=.*$', text, flags=re.M):
         text = re.sub(rf'^{key}=.*$', lambda m: line, text, count=1, flags=re.M)
     else:
