@@ -41,7 +41,14 @@
              Naming it here starts the download beside app.js. A hint
              only: nothing waits for it and the page is unchanged. --}}
         @php
-            $layoutChunk = \App\Modules\Platform\Support\VitePreload::file('_AppLayout-');
+            // Only the screens that actually render the app shell: the
+            // sign-in and setup screens have their own layout, and
+            // preloading a chunk they never use would cost the front
+            // door a wasted 47 KB on a phone.
+            $component = (string) ($page['component'] ?? '');
+            $usesAppLayout = $component !== ''
+                && preg_match('#^(Auth|TwoFactor|Errors|Platform|Setup)/#', $component) !== 1;
+            $layoutChunk = $usesAppLayout ? \App\Modules\Platform\Support\VitePreload::file('_AppLayout-') : null;
         @endphp
         @if ($layoutChunk !== null)
             <link rel="modulepreload" href="/{{ $layoutChunk }}" />

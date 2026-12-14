@@ -16,7 +16,7 @@ use function Pest\Laravel\get;
  * app.js. It is a hint: nothing waits for it, and the page itself does
  * not change.
  */
-it('names the layout chunk in the first HTML', function (): void {
+it('resolves the layout chunk the head can name', function (): void {
     $chunk = VitePreload::file('_AppLayout-');
 
     expect($chunk)->not->toBeNull()
@@ -26,7 +26,19 @@ it('names the layout chunk in the first HTML', function (): void {
     // browser spends a request on a 404.
     expect(is_file(public_path((string) $chunk)))->toBeTrue();
 
+    // The sign-in screen has its own layout and never loads this chunk,
+    // so the front door must not pay for it.
     $html = (string) get('/login')->assertOk()->getContent();
+
+    expect($html)->not->toContain('href="/'.$chunk.'"');
+});
+
+it('names the layout chunk on a screen that renders it', function (): void {
+    $chunk = VitePreload::file('_AppLayout-');
+    $owner = actingAsOwner();
+    $business = createBusinessFor($owner, ['name' => 'محل الهيكل']);
+
+    $html = (string) get("/businesses/{$business->id}/expenses")->assertOk()->getContent();
 
     expect($html)->toContain('<link rel="modulepreload" href="/'.$chunk.'"');
 });
