@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import { isComboboxNavKey, nextActiveIndex } from "../../utils/combobox";
 
 // Live entity search combobox (Batch E): type to filter the
@@ -9,6 +9,13 @@ import { isComboboxNavKey, nextActiveIndex } from "../../utils/combobox";
 // customer search. Emits the picked id (or null when cleared
 // / allowClear). With `name` set it also renders a hidden
 // input so plain GET filter forms submit the picked id.
+//
+// With `searchUrl` set the list comes from the server instead
+// (the invoice list's customer filter): a shop can hold 30,000
+// customers, and shipping them all to fill a dropdown made the
+// page 2.7 MB heavier. The server matches the same fields the
+// local filter did; `options` then only carries the record the
+// box is already on, so its label still shows.
 export type EntityOption = {
     id: number;
     label: string;
@@ -23,8 +30,9 @@ const props = withDefaults(
         allowClear?: boolean;
         disabled?: boolean;
         name?: string;
+        searchUrl?: string;
     }>(),
-    { placeholder: "", allowClear: false, disabled: false, name: undefined },
+    { placeholder: "", allowClear: false, disabled: false, name: undefined, searchUrl: undefined },
 );
 
 const emit = defineEmits<{
@@ -35,6 +43,58 @@ const query = ref("");
 const open = ref(false);
 const active = ref(-1);
 const listboxId = useId();
+
+// Server-side results (searchUrl mode only).
+const remoteOptions = ref<EntityOption[]>([]);
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let searchSeq = 0;
+
+onBeforeUnmount(() => {
+    if (searchTimer !== null) {
+        clearTimeout(searchTimer);
+    }
+});
+
+function searchRemote(term: string): void {
+    if (props.searchUrl === undefined) {
+        return;
+    }
+
+    if (searchTimer !== null) {
+        clearTimeout(searchTimer);
+    }
+
+    if (term.trim() === "") {
+        remoteOptions.value = [];
+        return;
+    }
+
+    const seq = ++searchSeq;
+
+    searchTimer = setTimeout(() => {
+        void fetch(`${props.searchUrl}?q=${encodeURIComponent(term.trim())}`, {
+            headers: { Accept: "application/json" },
+        })
+            .then((response) => (response.ok ? response.json() : { customers: [] }))
+            .then((data: { customers?: { id: number; name: string; code: string; phone: string | null }[] }) => {
+                // A slower answer for an older term must not replace
+                // the results for what is typed now.
+                if (seq !== searchSeq) {
+                    return;
+                }
+                remoteOptions.value = (data.customers ?? []).map((row) => ({
+                    id: row.id,
+                    label: row.name,
+                    sublabel: row.phone ?? row.code,
+                }));
+            })
+            .catch(() => {
+                if (seq === searchSeq) {
+                    remoteOptions.value = [];
+                }
+            });
+    }, 200);
+}
 
 const selected = computed(
     () => props.options.find((option) => option.id === props.modelValue) ?? null,
@@ -51,6 +111,10 @@ watch(
 );
 
 const filtered = computed(() => {
+    if (props.searchUrl !== undefined) {
+        return remoteOptions.value.slice(0, 30);
+    }
+
     const q = query.value.trim().toLowerCase();
     const rows =
         q === "" || (selected.value !== null && query.value === selected.value.label)
@@ -68,6 +132,8 @@ function pick(option: EntityOption): void {
     query.value = option.label;
     open.value = false;
     active.value = -1;
+    searchSeq++;
+    remoteOptions.value = [];
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -122,6 +188,7 @@ function onBlur(): void {
             @input="
                 open = true;
                 active = -1;
+                searchRemote(query);
             "
             @keydown="onKeydown"
             @blur="onBlur"

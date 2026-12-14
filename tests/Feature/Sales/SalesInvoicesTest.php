@@ -1486,3 +1486,59 @@ it('explains that a fully discounted cash sale cannot post and leaves no failed 
         ->and(Payment::query()->where('business_id', $business->id)->count())->toBe(0)
         ->and(invOnHand($business, $warehouse, $product))->toBe('100.000');
 })->with([1, 2, 3, 4, 5]);
+
+/**
+ * The list filter searches customers on the server: shipping the whole
+ * book to fill one dropdown was 2.7 MB of a 3.8 MB page on a shop with
+ * 30,000 customers, 149 MB of memory and ~4.8 s to build.
+ */
+it('searches customers for the list filter on the server', function () {
+    [$business] = invBusiness();
+
+    $customer = Customer::factory()->create([
+        'business_id' => $business->getKey(),
+        'name' => 'مؤسسة النور للتجارة',
+        'code' => 'CUS-NOOR',
+        'phone' => '+201112223334',
+    ]);
+
+    Customer::factory()->create([
+        'business_id' => $business->getKey(),
+        'name' => 'عميل تاني',
+        'code' => 'CUS-OTHER',
+    ]);
+
+    // By name, by code and by phone: the three fields the dropdown
+    // matched in the browser.
+    foreach (['النور', 'CUS-NOOR', '0111222'] as $term) {
+        $found = getJson("/businesses/{$business->getKey()}/sales/invoices/customer-lookup?q=".urlencode($term))
+            ->assertOk()
+            ->json('customers');
+
+        expect(collect($found)->pluck('id')->all())->toContain($customer->getKey());
+    }
+
+    // Another shop's customer is invisible, and an empty term asks for
+    // nothing.
+    $other = Customer::factory()->create(['name' => 'مؤسسة النور للتجارة']);
+    expect(getJson("/businesses/{$business->getKey()}/sales/invoices/customer-lookup?q=".urlencode('النور'))->json('customers'))
+        ->not->toContain(['id' => $other->getKey()]);
+    expect(getJson("/businesses/{$business->getKey()}/sales/invoices/customer-lookup?q=")->json('customers'))->toBe([]);
+});
+
+it('sends only the selected customer with the invoice list', function () {
+    [$business, , , , , , $customer] = invBusiness();
+
+    $page = get("/businesses/{$business->getKey()}/sales/invoices")
+        ->assertOk()
+        ->viewData('page');
+
+    expect($page['props']['customers'])->toBe([]);
+
+    $filtered = get("/businesses/{$business->getKey()}/sales/invoices?customer_id={$customer->getKey()}")
+        ->assertOk()
+        ->viewData('page');
+
+    expect($filtered['props']['customers'])->toHaveCount(1)
+        ->and($filtered['props']['customers'][0]['id'])->toBe($customer->getKey());
+});

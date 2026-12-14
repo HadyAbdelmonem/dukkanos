@@ -55,6 +55,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     // read as an invoice id.
     Route::get('/businesses/{business}/sales/invoices/product-lookup', [SalesInvoicesController::class, 'productLookup'])
         ->name('businesses.sales.invoices.product-lookup');
+    // The list filter's live customer search: a GET that writes
+    // nothing, and it sits before the show route so `customer-lookup`
+    // is never read as an invoice id.
+    Route::get('/businesses/{business}/sales/invoices/customer-lookup', [SalesInvoicesController::class, 'customerLookup'])
+        ->name('businesses.sales.invoices.customer-lookup');
     Route::get('/businesses/{business}/sales/invoices/{invoice}/edit', [SalesInvoicesController::class, 'edit'])
         ->name('businesses.sales.invoices.edit');
     Route::get('/businesses/{business}/sales/invoices/{invoice}', [SalesInvoicesController::class, 'show'])
