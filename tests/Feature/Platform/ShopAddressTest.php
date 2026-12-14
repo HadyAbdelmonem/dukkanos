@@ -553,6 +553,7 @@ it('lands on the shop dashboard when only the Referer names the subdomain', func
 it('ignores a Referer that names a shop the user does not belong to', function () {
     $owner = shopLoginUser();
     memberShop($owner, 'al-nour');
+    memberShop($owner, 'second-shop');
 
     $this->withHeader('Referer', 'https://other-shop.dukkan.dpdns.org/login')
         ->post('/login', [
