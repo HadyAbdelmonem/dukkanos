@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
+import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 
 // Purchase invoice show page (F7.1): the
 // lines with their computed amounts, the
@@ -382,6 +383,9 @@ function deleteAttachment(attachmentId: number): void {
                 >
                     {{ $t("app.edit") }}
                 </a>
+                <!-- The server refuses some posts (a zero or negative
+                     total, for one). Without this the button looks dead. -->
+                <SalesFormErrors :errors="postForm.errors" />
                 <form v-if="props.invoice.status === 'draft'" @submit.prevent="post">
                     <button
                         type="submit"

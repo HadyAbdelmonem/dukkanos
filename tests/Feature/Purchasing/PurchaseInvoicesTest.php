@@ -880,3 +880,26 @@ it('posts the purchase journal in the actual posting month, not the supplier bil
         CarbonImmutable::setTestNow();
     }
 })->with([1, 3, 9, 12, 30]);
+
+/**
+ * A zero total never posts (the action throws on the `total` key), and
+ * the reason has to reach the screen: the show page used to swallow it
+ * and the post button looked dead.
+ */
+it('refuses to post a zero total and says why', function () {
+    [$business, , $warehouse] = purchaseBusiness();
+    $supplier = purchaseSupplier($business);
+    $product = purchaseProduct($business);
+
+    $invoice = createDraft($business, invoicePayload($supplier->getKey(), $warehouse->getKey(), [
+        invoiceLine($product->getKey(), ['unit_quantity' => '10', 'unit_cost' => '0']),
+    ]));
+
+    expect($invoice->total_amount)->toBe('0.0000');
+
+    postInvoice($business, $invoice->getKey())
+        ->assertRedirect()
+        ->assertSessionHasErrors('total');
+
+    expect($invoice->fresh()->status)->toBe(PurchaseInvoice::STATUS_DRAFT);
+});
