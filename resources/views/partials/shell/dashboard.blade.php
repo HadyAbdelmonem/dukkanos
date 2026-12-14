@@ -32,7 +32,11 @@
              painted here too: the real page re-uses the same words and
              the later paint is then no larger than this one, which is
              what keeps the largest paint at the first frame. --}}
-        <p class="mt-1 text-sm text-slate-500">
+        {{-- min-h keeps this block's painted area at least as tall as the
+             real one: the app re-uses the same words, and a placeholder
+             that paints smaller would hand the largest paint back to the
+             later render. --}}
+        <p class="mt-1 min-h-12 text-sm text-slate-500">
             {{ __('onboarding.dashboard_hint') }}
             <span class="font-medium text-cyan-700">{{ __('onboarding.help_link') }}</span>
         </p>
