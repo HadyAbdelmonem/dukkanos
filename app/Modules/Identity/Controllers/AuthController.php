@@ -56,7 +56,15 @@ final class AuthController extends Controller
         // target is stored as the intended URL before a
         // two-factor detour so the challenge returns here.
         $landing = app(PostLoginLanding::class);
-        $intended = $landing->intendedPath($request, $user);
+
+        // A sign-in on the shop's own subdomain
+        // (`<slug>.<shop_address_domain>`) lands on that shop's
+        // dashboard — the platform owner included: the address he
+        // typed names the shop he meant, not the console.
+        $hostShop = ShopAddress::shopForHost($request->getHost(), $user);
+        $hostLanding = $hostShop !== null ? ShopAddress::hostDashboardPath($hostShop) : null;
+
+        $intended = $landing->intendedPath($request, $user, $hostLanding);
         $target = $intended;
 
         if ($shop !== null && ! $user->isPlatformOwner()) {

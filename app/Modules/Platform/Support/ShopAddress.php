@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Support;
 
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Identity\Models\User;
+use App\Shared\Tenancy\TenantScope;
 
 /**
  * The shop's public address (Phase 18, F18.1–F18.3, P18-ADR-01).
@@ -67,5 +70,54 @@ final class ShopAddress
         $address = self::pathFor($business);
 
         return $address !== null ? $address.'/login' : '/login';
+    }
+
+    /**
+     * The shop whose own subdomain served this request, for the
+     * sign-in landing rule (F18.4): `<slug>.<shop_address_domain>`.
+     *
+     * Host is read here and nowhere else. That is safe because the
+     * answer only picks a landing page for a user who is already
+     * signed in: it is filtered to a shop the user holds an ACTIVE
+     * membership in, and every route below still authorizes
+     * through the membership — a forged Host cannot open a shop it
+     * could not open by URL.
+     */
+    public static function shopForHost(string $host, User $user): ?Business
+    {
+        $domain = strtolower(trim((string) config('platform.shop_address_domain', '')));
+
+        if ($domain === '') {
+            return null;
+        }
+
+        $host = strtolower($host);
+        $suffix = '.'.$domain;
+
+        if (! str_ends_with($host, $suffix)) {
+            return null;
+        }
+
+        $slug = substr($host, 0, -strlen($suffix));
+
+        if ($slug === '' || str_contains($slug, '.') || ! Subdomain::isValid($slug)) {
+            return null;
+        }
+
+        return Business::query()
+            ->where('subdomain', $slug)
+            ->where('status', '!=', Business::STATUS_SUSPENDED)
+            ->whereHas('members', fn ($query) => $query
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('user_id', $user->getKey())
+                ->where('status', BusinessMember::STATUS_ACTIVE))
+            ->first();
+    }
+
+    /** Where a member lands inside this shop when the shop was
+     * addressed by its own subdomain: the plain id dashboard. */
+    public static function hostDashboardPath(Business $business): string
+    {
+        return '/businesses/'.$business->getKey().'/dashboard';
     }
 }

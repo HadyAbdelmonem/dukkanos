@@ -28,6 +28,14 @@ return [
     |
     */
     'shop_address_prefix' => env('SHOP_ADDRESS_PREFIX', 's'),
+
+    /*
+    | The domain a shop's own subdomain lives under
+    | (`<slug>.<domain>`). Sign-in on that host lands on the
+    | shop's dashboard (F18.4). Empty disables the host rule
+    | and keeps the path address as the only one.
+    */
+    'shop_address_domain' => env('SHOP_ADDRESS_DOMAIN', 'dukkan.dpdns.org'),
     'slug_redirect_days' => 30,
 
     /*

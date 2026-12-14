@@ -54,7 +54,7 @@ final class PostLoginLanding
      * session's intended URL when it names a real page, the
      * landing rule otherwise. Consumes the intended URL.
      */
-    public function intendedPath(Request $request, User $user): string
+    public function intendedPath(Request $request, User $user, ?string $fallback = null): string
     {
         $intended = $request->session()->pull('url.intended');
 
@@ -66,7 +66,7 @@ final class PostLoginLanding
             }
         }
 
-        return $this->pathFor($user);
+        return $fallback ?? $this->pathFor($user);
     }
 
     /** @return array<int, Business> */

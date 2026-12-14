@@ -12,6 +12,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Notifications\ResetPasswordNotification;
 use App\Modules\Identity\Services\TwoFactorService;
 use App\Modules\Platform\Models\BusinessSlugRedirect;
+use App\Modules\Platform\Support\ShopAddress;
 use App\Modules\Platform\Support\Subdomain;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -452,4 +453,84 @@ it('turns a concurrent duplicate slug create into a validation error, not a 500'
     ])->assertSessionHasErrors('subdomain');
 
     expect(Business::query()->where('subdomain', 'al-nour')->count())->toBe(1);
+});
+
+// F18.4 — the shop's own subdomain as the sign-in address.
+it('lands a member on the shop dashboard when signing in on its subdomain', function () {
+    $owner = shopLoginUser();
+    $shop = memberShop($owner, 'al-nour');
+
+    post('http://al-nour.dukkan.dpdns.org/login', [
+        'email' => $owner->email,
+        'password' => 'secret123',
+    ])->assertRedirect("/businesses/{$shop->getKey()}/dashboard");
+
+    assertAuthenticatedAs($owner);
+});
+
+it('lands the platform owner on the shop dashboard from the shop subdomain, not the console', function () {
+    $owner = shopLoginUser();
+    $shop = memberShop($owner, 'al-nour');
+    $platform = shopLoginUser();
+    $platform->forceFill(['is_platform_owner' => true])->save();
+    BusinessMember::create([
+        'business_id' => $shop->getKey(),
+        'user_id' => $platform->getKey(),
+        'status' => BusinessMember::STATUS_ACTIVE,
+        'invited_at' => now(),
+        'joined_at' => now(),
+    ]);
+
+    post('http://al-nour.dukkan.dpdns.org/login', [
+        'email' => $platform->email,
+        'password' => 'secret123',
+    ])->assertRedirect("/businesses/{$shop->getKey()}/dashboard");
+
+    assertAuthenticatedAs($platform);
+});
+
+it('keeps the console for the platform owner signing in on the main domain', function () {
+    $platform = shopLoginUser();
+    $platform->forceFill(['is_platform_owner' => true])->save();
+
+    post('/login', [
+        'email' => $platform->email,
+        'password' => 'secret123',
+    ])->assertRedirect('/platform');
+
+    assertAuthenticatedAs($platform);
+});
+
+it('ignores a shop subdomain the user does not belong to, and lookalike hosts', function () {
+    $owner = shopLoginUser();
+    memberShop($owner, 'al-nour');
+    $outsider = shopLoginUser();
+
+    // Not a member of al-nour: the ordinary landing rule decides.
+    post('http://al-nour.dukkan.dpdns.org/login', [
+        'email' => $outsider->email,
+        'password' => 'secret123',
+    ])->assertRedirect('/businesses');
+
+    assertAuthenticatedAs($outsider);
+
+    // A host that only looks like the shop domain is not the shop.
+    expect(ShopAddress::shopForHost('al-nour.dukkan.dpdns.org.evil.test', $owner))->toBeNull()
+        ->and(ShopAddress::shopForHost('evil.al-nour.dukkan.dpdns.org', $owner))->toBeNull()
+        ->and(ShopAddress::shopForHost('dukkan.dpdns.org', $owner))->toBeNull()
+        ->and(ShopAddress::shopForHost('al-nour.dukkan.dpdns.org', $owner))->not->toBeNull();
+});
+
+it('still honours a deep intended URL when signing in on the subdomain', function () {
+    $owner = shopLoginUser();
+    $shop = memberShop($owner, 'al-nour');
+    $deep = "/businesses/{$shop->getKey()}/sales/invoices";
+
+    $this->withSession(['url.intended' => url($deep)])
+        ->post('http://al-nour.dukkan.dpdns.org/login', [
+            'email' => $owner->email,
+            'password' => 'secret123',
+        ])->assertRedirect($deep);
+
+    assertAuthenticatedAs($owner);
 });
