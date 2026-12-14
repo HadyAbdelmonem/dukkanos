@@ -48,12 +48,14 @@
     <body>
         {{-- The screens people open most are painted from the server
              so the first frame does not wait for the app bundle: the
-             sign-in screen, the shop dashboard, the shop list and the
-             sales invoice list. Vue mounts into #app and replaces
-             whatever the server drew. --}}
+             sign-in screen, the shop list and the sales invoice list.
+             Vue mounts into #app and replaces whatever the server drew. --}}
         @php
+            // The dashboard is deliberately not painted: its real
+            // largest block always lands bigger than the placeholder,
+            // so the swap moved LCP from 2.4 s to 3.5 s on a phone.
+            // It measured worse and was taken back out.
             $contentShell = [
-                'Business/Dashboard/Show' => 'partials.shell.dashboard',
                 'Business/Index' => 'partials.shell.businesses',
                 'Business/Sales/SalesInvoices' => 'partials.shell.sales-invoices',
             ][$page['component'] ?? null] ?? null;
