@@ -54,8 +54,10 @@ final class FontPreload
                         continue;
                     }
 
+                    $name = basename($file);
+
                     foreach (self::WEIGHTS as $weight) {
-                        if (str_contains($file, '-'.$family.'-'.$subset.'-'.$weight.'-normal')) {
+                        if (str_starts_with($name, $family.'-'.$subset.'-'.$weight.'-normal')) {
                             $paths[] = '/build/'.$file;
                         }
                     }
