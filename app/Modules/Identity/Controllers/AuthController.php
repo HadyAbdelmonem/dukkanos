@@ -61,7 +61,6 @@ final class AuthController extends Controller
         // (`<slug>.<shop_address_domain>`) lands on that shop's
         // dashboard — the platform owner included: the address he
         // typed names the shop he meant, not the console.
-        \Illuminate\Support\Facades\Log::error('landing-probe', ['host' => $request->getHost(), 'xfh' => $request->headers->get('X-Forwarded-Host'), 'forwarded' => $request->headers->get('Forwarded'), 'server' => $request->server('HTTP_HOST'), 'domain' => config('platform.shop_address_domain'), 'owner' => $user->isPlatformOwner()]);
         $hostShop = ShopAddress::shopForRequest($request, $user);
         $hostLanding = $hostShop !== null ? ShopAddress::hostDashboardPath($hostShop) : null;
 

@@ -535,6 +535,34 @@ it('ignores a shop subdomain the user does not belong to, and lookalike hosts', 
         ->and(ShopAddress::shopForHost('al-nour.dukkan.dpdns.org', $owner))->not->toBeNull();
 });
 
+it('lands on the shop dashboard when only the Referer names the subdomain', function () {
+    // The hosting proxy rewrites Host to the site's own name, so the
+    // address the browser typed arrives in the same-origin Referer.
+    $owner = shopLoginUser();
+    $shop = memberShop($owner, 'al-nour');
+
+    $this->withHeader('Referer', 'https://al-nour.dukkan.dpdns.org/login')
+        ->post('/login', [
+            'email' => $owner->email,
+            'password' => 'secret123',
+        ])->assertRedirect("/businesses/{$shop->getKey()}/dashboard");
+
+    assertAuthenticatedAs($owner);
+});
+
+it('ignores a Referer that names a shop the user does not belong to', function () {
+    $owner = shopLoginUser();
+    memberShop($owner, 'al-nour');
+
+    $this->withHeader('Referer', 'https://other-shop.dukkan.dpdns.org/login')
+        ->post('/login', [
+            'email' => $owner->email,
+            'password' => 'secret123',
+        ])->assertRedirect('/businesses');
+
+    assertAuthenticatedAs($owner);
+});
+
 it('still honours a deep intended URL when signing in on the subdomain', function () {
     $owner = shopLoginUser();
     $shop = memberShop($owner, 'al-nour');
