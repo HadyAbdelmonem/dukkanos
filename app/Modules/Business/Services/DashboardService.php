@@ -28,6 +28,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The executive & account-level dashboard (F10.1, E10.1): one pure
@@ -86,8 +87,8 @@ final class DashboardService
         $canProfit = $this->permissions->userCan($viewer, $business, 'sales.view_profit');
         $profit = $canProfit ? $this->grossProfit($business, $invoices) : null;
 
-        $receivables = $this->sumOutstanding($this->postedInvoicesAllTime($business, $branchId));
-        $payables = $this->sumOutstanding($this->postedPurchasesAllTime($business, $branchId));
+        $receivables = $this->outstandingSalesTotal($business, $branchId);
+        $payables = $this->outstandingPurchaseTotal($business, $branchId);
         $expenses = $this->sumAmounts($this->periodExpenses($business, $from, $to, $branchId), 'total_amount');
 
         $accounts = $this->accountBalances($business, $viewer, $visibleIds);
@@ -173,35 +174,94 @@ final class DashboardService
     }
 
     /**
-     * @return Collection<int, SalesInvoice>
+     * Receivables: every posted invoice ever, as one SUM. The same
+     * arithmetic as SalesInvoice::outstandingAmount() (total less
+     * payments and cheques, less linked returns net of what they
+     * applied), rounded per invoice and converted at the invoice's
+     * rate, but in the database instead of one invoice at a time —
+     * loading them all and asking each one cost five queries per
+     * invoice (10,000 for a shop with 2,000 invoices).
      */
-    private function postedInvoicesAllTime(Business $business, ?int $branchId): Collection
+    private function outstandingSalesTotal(Business $business, ?int $branchId): BigDecimal
     {
-        $query = SalesInvoice::query()
-            ->where('business_id', $business->getKey())
-            ->where('status', SalesInvoice::STATUS_POSTED);
+        $posted = SalesInvoice::STATUS_POSTED;
+        $active = 'active';
+
+        $sql = 'COALESCE(SUM(ROUND(('
+            .'sales_invoices.total_amount'
+            ." - COALESCE((SELECT SUM(payment_allocations.allocated_amount) FROM payment_allocations"
+            ." WHERE payment_allocations.allocatable_type = 'sales_invoice'"
+            .' AND payment_allocations.allocatable_id = CAST(sales_invoices.id AS CHAR)'
+            ." AND payment_allocations.status = '{$active}'), 0)"
+            .' - COALESCE((SELECT SUM(cheque_allocations.allocated_amount) FROM cheque_allocations'
+            .' INNER JOIN cheques ON cheques.id = cheque_allocations.cheque_id'
+            ." WHERE cheque_allocations.allocatable_type = 'sales_invoice'"
+            .' AND cheque_allocations.allocatable_id = CAST(sales_invoices.id AS CHAR)'
+            ." AND cheque_allocations.status = '{$active}'"
+            ." AND cheques.direction = '".Cheque::DIRECTION_RECEIVED."'), 0)"
+            .' - (COALESCE((SELECT SUM(sales_returns.total_amount) FROM sales_returns'
+            .' WHERE sales_returns.business_id = sales_invoices.business_id'
+            .' AND sales_returns.sales_invoice_id = sales_invoices.id'
+            ." AND sales_returns.status = '".SalesReturn::STATUS_POSTED."'), 0)"
+            .' - COALESCE((SELECT SUM(sales_returns.applied_amount) FROM sales_returns'
+            .' WHERE sales_returns.business_id = sales_invoices.business_id'
+            .' AND sales_returns.sales_invoice_id = sales_invoices.id'
+            ." AND sales_returns.status = '".SalesReturn::STATUS_POSTED."'), 0)"
+            .' + COALESCE((SELECT SUM(sales_returns.applied_amount) FROM sales_returns'
+            .' WHERE sales_returns.applied_to_invoice_id = sales_invoices.id'
+            ." AND sales_returns.status = '".SalesReturn::STATUS_POSTED."'), 0)))"
+            .', 4) * sales_invoices.exchange_rate), 0) as total';
+
+        $query = DB::table('sales_invoices')
+            ->where('sales_invoices.business_id', $business->getKey())
+            ->where('sales_invoices.status', $posted);
 
         if ($branchId !== null) {
-            $query->where('branch_id', $branchId);
+            $query->where('sales_invoices.branch_id', $branchId);
         }
 
-        return $query->orderBy('id')->get();
+        return BigDecimal::of((string) $query->selectRaw($sql)->value('total'))->toScale(4, RoundingMode::HalfUp);
     }
 
     /**
-     * @return Collection<int, PurchaseInvoice>
+     * Payables, the same way: every posted purchase invoice as one
+     * SUM, mirroring PurchaseInvoice::outstandingAmount() (total less
+     * payments and cheques, less posted returns, less supplier
+     * credits).
      */
-    private function postedPurchasesAllTime(Business $business, ?int $branchId): Collection
+    private function outstandingPurchaseTotal(Business $business, ?int $branchId): BigDecimal
     {
-        $query = PurchaseInvoice::query()
-            ->where('business_id', $business->getKey())
-            ->where('status', PurchaseInvoice::STATUS_POSTED);
+        $active = 'active';
+
+        $sql = 'COALESCE(SUM(ROUND(('
+            .'purchase_invoices.total_amount'
+            ." - COALESCE((SELECT SUM(payment_allocations.allocated_amount) FROM payment_allocations"
+            ." WHERE payment_allocations.allocatable_type = 'purchase_invoice'"
+            .' AND payment_allocations.allocatable_id = CAST(purchase_invoices.id AS CHAR)'
+            ." AND payment_allocations.status = '{$active}'), 0)"
+            .' - COALESCE((SELECT SUM(cheque_allocations.allocated_amount) FROM cheque_allocations'
+            .' INNER JOIN cheques ON cheques.id = cheque_allocations.cheque_id'
+            ." WHERE cheque_allocations.allocatable_type = 'purchase_invoice'"
+            .' AND cheque_allocations.allocatable_id = CAST(purchase_invoices.id AS CHAR)'
+            ." AND cheque_allocations.status = '{$active}'"
+            ." AND (cheques.direction = '".Cheque::DIRECTION_ISSUED."' OR cheques.status = '".Cheque::STATUS_ENDORSED."')), 0)"
+            .' - COALESCE((SELECT SUM(purchase_return_lines.line_total) FROM purchase_return_lines'
+            .' INNER JOIN purchase_returns ON purchase_returns.id = purchase_return_lines.purchase_return_id'
+            .' WHERE purchase_returns.purchase_invoice_id = purchase_invoices.id'
+            ." AND purchase_returns.status = 'posted'), 0)"
+            .' - COALESCE((SELECT SUM(supplier_credits.amount) FROM supplier_credits'
+            .' WHERE supplier_credits.purchase_invoice_id = purchase_invoices.id), 0))'
+            .', 4) * purchase_invoices.exchange_rate), 0) as total';
+
+        $query = DB::table('purchase_invoices')
+            ->where('purchase_invoices.business_id', $business->getKey())
+            ->where('purchase_invoices.status', PurchaseInvoice::STATUS_POSTED);
 
         if ($branchId !== null) {
-            $query->where('branch_id', $branchId);
+            $query->where('purchase_invoices.branch_id', $branchId);
         }
 
-        return $query->orderBy('id')->get();
+        return BigDecimal::of((string) $query->selectRaw($sql)->value('total'))->toScale(4, RoundingMode::HalfUp);
     }
 
     /**
@@ -291,22 +351,6 @@ final class DashboardService
         }
 
         return $query->orderBy('id')->get();
-    }
-
-    /**
-     * @param  iterable<int, SalesInvoice|PurchaseInvoice>  $invoices
-     */
-    private function sumOutstanding(iterable $invoices): BigDecimal
-    {
-        $total = BigDecimal::zero();
-
-        foreach ($invoices as $invoice) {
-            $outstanding = BigDecimal::of($invoice->outstandingAmount());
-            $rate = BigDecimal::of((string) ($invoice->exchange_rate ?? '1'));
-            $total = $total->plus($outstanding->multipliedBy($rate));
-        }
-
-        return $total->toScale(4, RoundingMode::HalfUp);
     }
 
     /**
