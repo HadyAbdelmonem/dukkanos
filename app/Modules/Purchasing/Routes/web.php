@@ -23,6 +23,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.invoices.product_lookup');
     Route::post('/businesses/{business}/purchasing/invoices/pricing-preview', [PurchaseInvoicesController::class, 'pricingPreview'])
         ->name('businesses.purchasing.invoices.pricing_preview');
+    // The list filter's live supplier search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `supplier-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/purchasing/invoices/supplier-lookup', [PurchaseInvoicesController::class, 'supplierLookup'])
+        ->name('businesses.purchasing.invoices.supplier-lookup');
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}', [PurchaseInvoicesController::class, 'show'])
         ->whereNumber('invoice')
         ->name('businesses.purchasing.invoices.show');
@@ -47,6 +52,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.returns.create');
     Route::post('/businesses/{business}/purchasing/returns', [PurchaseReturnsController::class, 'store'])
         ->name('businesses.purchasing.returns.store');
+    // The list filter's live supplier search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `supplier-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/purchasing/returns/supplier-lookup', [PurchaseReturnsController::class, 'supplierLookup'])
+        ->name('businesses.purchasing.returns.supplier-lookup');
     Route::get('/businesses/{business}/purchasing/returns/{purchaseReturn}', [PurchaseReturnsController::class, 'show'])
         ->name('businesses.purchasing.returns.show');
     Route::get('/businesses/{business}/purchasing/returns/{purchaseReturn}/edit', [PurchaseReturnsController::class, 'edit'])
@@ -79,6 +89,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.rmas.create');
     Route::post('/businesses/{business}/purchasing/rmas', [SupplierRmasController::class, 'store'])
         ->name('businesses.purchasing.rmas.store');
+    // The list filter's live supplier search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `supplier-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/purchasing/rmas/supplier-lookup', [SupplierRmasController::class, 'supplierLookup'])
+        ->name('businesses.purchasing.rmas.supplier-lookup');
     Route::get('/businesses/{business}/purchasing/rmas/{rma}', [SupplierRmasController::class, 'show'])
         ->name('businesses.purchasing.rmas.show');
     Route::get('/businesses/{business}/purchasing/rmas/{rma}/edit', [SupplierRmasController::class, 'edit'])
@@ -111,6 +126,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.orders.create');
     Route::post('/businesses/{business}/purchasing/orders', [PurchaseOrdersController::class, 'store'])
         ->name('businesses.purchasing.orders.store');
+    // The list filter's live supplier search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `supplier-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/purchasing/orders/supplier-lookup', [PurchaseOrdersController::class, 'supplierLookup'])
+        ->name('businesses.purchasing.orders.supplier-lookup');
     Route::get('/businesses/{business}/purchasing/orders/{order}', [PurchaseOrdersController::class, 'show'])
         ->name('businesses.purchasing.orders.show');
     Route::get('/businesses/{business}/purchasing/orders/{order}/print', [PurchaseOrdersController::class, 'print'])
@@ -136,6 +156,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.purchasing.orders.receipts.create');
     Route::post('/businesses/{business}/purchasing/orders/{order}/receipts', [PurchaseReceiptsController::class, 'store'])
         ->name('businesses.purchasing.orders.receipts.store');
+    // The list filter's live supplier search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `supplier-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/purchasing/receipts/supplier-lookup', [PurchaseReceiptsController::class, 'supplierLookup'])
+        ->name('businesses.purchasing.receipts.supplier-lookup');
     Route::get('/businesses/{business}/purchasing/receipts/{receipt}', [PurchaseReceiptsController::class, 'show'])
         ->name('businesses.purchasing.receipts.show');
     Route::get('/businesses/{business}/purchasing/receipts/{receipt}/edit', [PurchaseReceiptsController::class, 'edit'])

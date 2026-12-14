@@ -21,6 +21,7 @@ use App\Modules\Consignment\Requests\StoreConsignmentReceiptRequest;
 use App\Modules\Consignment\Requests\StoreConsignmentReturnRequest;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Services\SupplierSearchService;
 use App\Shared\Attribution\AttributionPresenter;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -135,11 +136,23 @@ final class ConsignmentController extends Controller
                 'date_to' => $request->query('date_to'),
                 'search' => $request->query('search'),
             ],
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
+            // Only the supplier the filter is on: the picker searches
+            // the rest on the server (5,000 suppliers was 203 KB here).
+            'suppliers' => app(SupplierSearchService::class)->find($businessModel, $request->query('supplier_id')),
+        ]);
+    }
+
+    /**
+     * The list filter's live supplier search: a GET that writes nothing.
+     */
+    public function supplierLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [ConsignmentReceipt::class, $businessModel]);
+
+        return response()->json([
+            'suppliers' => app(SupplierSearchService::class)->search($businessModel, (string) $request->query('q', '')),
         ]);
     }
 

@@ -102,6 +102,7 @@ function statusClass(status: string): string {
             <ListFilters
                 :filters="props.filters"
                 :suppliers="props.suppliers"
+                :suppliers-url="`/businesses/${props.business.id}/consignment/supplier-lookup`"
                 :statuses="['draft', 'received', 'cancelled']"
                 status-prefix="consignment"
                 lang-prefix="consignment"

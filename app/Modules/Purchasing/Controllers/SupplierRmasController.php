@@ -11,6 +11,7 @@ use App\Modules\Business\Requests\AttachmentUploadRequest;
 use App\Modules\Business\Services\AttachmentService;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Services\SupplierSearchService;
 use App\Modules\Purchasing\Actions\CloseSupplierRmaAction;
 use App\Modules\Purchasing\Actions\CreateSupplierRmaAction;
 use App\Modules\Purchasing\Actions\LogSupplierRmaAction;
@@ -22,6 +23,7 @@ use App\Modules\Purchasing\Models\SupplierRma;
 use App\Modules\Purchasing\Requests\StoreSupplierRmaRequest;
 use App\Modules\Purchasing\Requests\UpdateSupplierRmaRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -102,11 +104,9 @@ final class SupplierRmasController
                 'search' => $request->query('search'),
             ],
             'summary' => $summary,
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
+            // Only the supplier the filter is on: the picker searches
+            // the rest on the server (supplierLookup).
+            'suppliers' => app(SupplierSearchService::class)->find($businessModel, $request->query('supplier_id')),
             'canManage' => Gate::allows('create', [SupplierRma::class, $businessModel]),
         ]);
     }
@@ -160,6 +160,22 @@ final class SupplierRmasController
                 'rma' => $rma->getKey(),
             ])
             ->with('success', __('purchasing.rma_created'));
+    }
+
+    /**
+     * The list filter's live supplier search: a GET that writes
+     * nothing. The page used to carry every supplier of the shop in
+     * its props to fill this dropdown.
+     */
+    public function supplierLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [SupplierRma::class, $businessModel]);
+
+        return response()->json([
+            'suppliers' => app(SupplierSearchService::class)->search($businessModel, (string) $request->query('q', '')),
+        ]);
     }
 
     public function show(int $business, int $rma): Response

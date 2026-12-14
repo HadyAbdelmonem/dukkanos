@@ -75,14 +75,19 @@ function searchRemote(term: string): void {
         void fetch(`${props.searchUrl}?q=${encodeURIComponent(term.trim())}`, {
             headers: { Accept: "application/json" },
         })
-            .then((response) => (response.ok ? response.json() : { customers: [] }))
-            .then((data: { customers?: { id: number; name: string; code: string; phone: string | null }[] }) => {
+            .then((response) => (response.ok ? response.json() : {}))
+            // The sales lists answer with `customers`, the purchasing
+            // and cost lists with `suppliers`; same row shape.
+            .then((data: {
+                customers?: { id: number; name: string; code: string | null; phone: string | null }[];
+                suppliers?: { id: number; name: string; code: string | null; phone: string | null }[];
+            }) => {
                 // A slower answer for an older term must not replace
                 // the results for what is typed now.
                 if (seq !== searchSeq) {
                     return;
                 }
-                remoteOptions.value = (data.customers ?? []).map((row) => ({
+                remoteOptions.value = (data.customers ?? data.suppliers ?? []).map((row) => ({
                     id: row.id,
                     label: row.name,
                     sublabel: row.phone ?? row.code,

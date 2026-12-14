@@ -19,6 +19,7 @@ use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Models\SupplierRma;
 
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 
 /** @return array{0: Business, 1: User, 2: Supplier, 3: Warehouse} */
 function purchasingListBusiness(): array
@@ -167,3 +168,76 @@ test('rma, consignment and landed cost lists paginate and filter', function (): 
             ->has('documents.data', 1)
             ->has('documents.links'));
 });
+
+/**
+ * The supplier filter searches on the server, the same way the sales
+ * lists search customers: shipping the whole supplier book to fill one
+ * dropdown was 203 KB of a 414 KB page at 5,000 suppliers (and the
+ * purchasing lists are the last ones that did it).
+ */
+it('searches suppliers for the purchasing list filter on the server', function (string $segment) {
+    [$business, , $supplier] = purchasingListBusiness();
+
+    $supplier->forceFill([
+        'name' => 'شركة النيل للتوريدات',
+        'code' => 'SUP-NILE',
+        'phone' => '+201112223334',
+    ])->save();
+
+    Supplier::factory()->create([
+        'business_id' => $business->getKey(),
+        'name' => 'مورد تاني',
+        'code' => 'SUP-OTHER',
+    ]);
+
+    // By name, by code and by phone: the three fields the dropdown
+    // matched in the browser.
+    foreach (['النيل', 'SUP-NILE', '0111222'] as $term) {
+        $found = getJson("/businesses/{$business->getKey()}/purchasing/{$segment}/supplier-lookup?q=".urlencode($term))
+            ->assertOk()
+            ->json('suppliers');
+
+        expect(collect($found)->pluck('id')->all())->toContain($supplier->getKey());
+    }
+
+    // Another shop's supplier is invisible, and an empty term asks for
+    // nothing.
+    $other = Supplier::factory()->create(['name' => 'شركة النيل للتوريدات']);
+    expect(getJson("/businesses/{$business->getKey()}/purchasing/{$segment}/supplier-lookup?q=".urlencode('النيل'))->json('suppliers'))
+        ->not->toContain(['id' => $other->getKey()]);
+    expect(getJson("/businesses/{$business->getKey()}/purchasing/{$segment}/supplier-lookup?q=")->json('suppliers'))->toBe([]);
+
+    // The list ships only the supplier it is already filtered by.
+    $page = get("/businesses/{$business->getKey()}/purchasing/{$segment}")->assertOk()->viewData('page');
+    expect($page['props']['suppliers'])->toBe([]);
+
+    $filtered = get("/businesses/{$business->getKey()}/purchasing/{$segment}?supplier_id={$supplier->getKey()}")
+        ->assertOk()
+        ->viewData('page');
+    expect($filtered['props']['suppliers'])->toHaveCount(1)
+        ->and($filtered['props']['suppliers'][0]['id'])->toBe($supplier->getKey());
+})->with(['invoices', 'orders', 'returns', 'receipts', 'rmas']);
+
+/**
+ * The two other lists with the same supplier dropdown: consignment and
+ * landed cost carried the whole supplier book too.
+ */
+it('searches suppliers for the consignment and landed-cost filters on the server', function (string $path) {
+    [$business, , $supplier] = purchasingListBusiness();
+
+    $supplier->forceFill(['name' => 'شركة الدلتا للتوريدات', 'code' => 'SUP-DELTA'])->save();
+
+    $found = getJson("/businesses/{$business->getKey()}/{$path}/supplier-lookup?q=".urlencode('الدلتا'))
+        ->assertOk()
+        ->json('suppliers');
+
+    expect(collect($found)->pluck('id')->all())->toContain($supplier->getKey());
+
+    $page = get("/businesses/{$business->getKey()}/{$path}")->assertOk()->viewData('page');
+    expect($page['props']['suppliers'])->toBe([]);
+
+    $filtered = get("/businesses/{$business->getKey()}/{$path}?supplier_id={$supplier->getKey()}")
+        ->assertOk()
+        ->viewData('page');
+    expect($filtered['props']['suppliers'])->toHaveCount(1);
+})->with(['consignment', 'landed-cost']);

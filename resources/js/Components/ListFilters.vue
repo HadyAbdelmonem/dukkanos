@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { computed, ref } from "vue";
 import DateField from "./DateField.vue";
+// The generic entity combobox (it lives under Sales because the
+// invoice lists used it first); a filter with `suppliersUrl` searches
+// the server instead of shipping the whole supplier book.
+import SalesEntitySearch from "./Sales/SalesEntitySearch.vue";
 // Shared GET filter bar for document lists
 // (Purchasing Batch A): search by document
 // number/supplier, supplier and status
@@ -18,6 +23,9 @@ const props = withDefaults(
             search?: string | null;
         };
         suppliers?: { id: number; name: string }[];
+        // When set, the supplier filter searches the server (live
+        // search) instead of listing every supplier in a <select>.
+        suppliersUrl?: string;
         warehouses?: { id: number; name: string }[];
         statuses?: string[];
         // One extra labelled select (e.g. movement type,
@@ -35,6 +43,22 @@ const props = withDefaults(
     }>(),
     { showDates: true },
 );
+
+// Live supplier filter (suppliersUrl): the box holds the picked id and
+// the page carries only that supplier, so the name still shows.
+const supplierId = ref<number | null>(
+    props.filters.supplier_id !== null && props.filters.supplier_id !== undefined && props.filters.supplier_id !== ""
+        ? Number(props.filters.supplier_id)
+        : null,
+);
+const supplierOptions = computed(() =>
+    (props.suppliers ?? []).map((supplier) => ({
+        id: supplier.id,
+        label: supplier.name,
+        sublabel: null,
+    })),
+);
+
 </script>
 
 <template>
@@ -52,7 +76,18 @@ const props = withDefaults(
                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
         </label>
-        <label v-if="props.suppliers" class="flex flex-col gap-1 text-sm">
+        <label v-if="props.suppliers && props.suppliersUrl" class="flex flex-col gap-1 text-sm">
+            {{ $t(`${props.langPrefix}.supplier`) }}
+            <SalesEntitySearch
+                v-model="supplierId"
+                name="supplier_id"
+                allow-clear
+                :placeholder="$t('purchasing.search_supplier')"
+                :search-url="props.suppliersUrl"
+                :options="supplierOptions"
+            />
+        </label>
+        <label v-else-if="props.suppliers" class="flex flex-col gap-1 text-sm">
             {{ $t(`${props.langPrefix}.supplier`) }}
             <select
                 name="supplier_id"

@@ -60,6 +60,7 @@ function supplierName(id: number): string {
             <ListFilters
                 :filters="props.filters"
                 :suppliers="props.suppliers"
+                :suppliers-url="`/businesses/${props.business.id}/purchasing/rmas/supplier-lookup`"
                 :statuses="[
                     'draft',
                     'logged',

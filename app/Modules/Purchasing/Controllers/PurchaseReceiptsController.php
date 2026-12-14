@@ -7,6 +7,7 @@ namespace App\Modules\Purchasing\Controllers;
 use App\Modules\Business\Controllers\ResolvesBusiness;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Services\SupplierSearchService;
 use App\Modules\Purchasing\Actions\CreatePurchaseReceiptAction;
 use App\Modules\Purchasing\Actions\PostPurchaseReceiptAction;
 use App\Modules\Purchasing\Actions\UpdatePurchaseReceiptAction;
@@ -18,6 +19,7 @@ use App\Modules\Purchasing\Services\PurchaseOrderStatusService;
 use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -77,11 +79,9 @@ final class PurchaseReceiptsController
                 'date_to' => $request->query('date_to'),
                 'search' => $request->query('search'),
             ],
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
+            // Only the supplier the filter is on: the picker searches
+            // the rest on the server (supplierLookup).
+            'suppliers' => app(SupplierSearchService::class)->find($businessModel, $request->query('supplier_id')),
             'canManage' => Gate::allows('create', [PurchaseReceipt::class, $businessModel]),
         ]);
     }
@@ -135,6 +135,22 @@ final class PurchaseReceiptsController
                 'receipt' => $receipt->getKey(),
             ])
             ->with('success', __('purchasing.receipt_created'));
+    }
+
+    /**
+     * The list filter's live supplier search: a GET that writes
+     * nothing. The page used to carry every supplier of the shop in
+     * its props to fill this dropdown.
+     */
+    public function supplierLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [PurchaseReceipt::class, $businessModel]);
+
+        return response()->json([
+            'suppliers' => app(SupplierSearchService::class)->search($businessModel, (string) $request->query('q', '')),
+        ]);
     }
 
     public function show(int $business, int $receipt): Response

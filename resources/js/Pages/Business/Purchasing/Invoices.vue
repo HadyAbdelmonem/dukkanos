@@ -62,6 +62,7 @@ const props = defineProps<{
             <ListFilters
                 :filters="props.filters"
                 :suppliers="props.suppliers"
+                :suppliers-url="`/businesses/${props.business.id}/purchasing/invoices/supplier-lookup`"
                 :statuses="['draft', 'posted', 'cancelled_by_reversal']"
                 status-prefix="purchasing"
                 lang-prefix="purchasing"

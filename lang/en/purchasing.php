@@ -9,6 +9,7 @@ return [
     'create' => 'New purchase invoice',
     'edit' => 'Edit purchase invoice',
     'supplier' => 'Supplier',
+    'search_supplier' => 'Search by supplier name, code or phone',
     'warehouse' => 'Warehouse',
     'branch' => 'Branch',
     'order_number' => 'Purchase order number',

@@ -17,6 +17,7 @@ use App\Modules\Catalog\Support\CatalogSearchService;
 use App\Modules\Fx\Support\Currencies;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Services\SupplierSearchService;
 use App\Modules\Parties\Services\AgingService;
 use App\Modules\Payments\Actions\RecordPaymentAction;
 use App\Modules\Payments\Models\Payment;
@@ -99,11 +100,9 @@ final class PurchaseInvoicesController
                 'date_to' => $request->query('date_to'),
                 'search' => $request->query('search'),
             ],
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
+            // Only the supplier the filter is on: the picker searches
+            // the rest on the server (supplierLookup).
+            'suppliers' => app(SupplierSearchService::class)->find($businessModel, $request->query('supplier_id')),
             'canManage' => Gate::allows('create', [PurchaseInvoice::class, $businessModel]),
         ]);
     }
@@ -139,6 +138,22 @@ final class PurchaseInvoicesController
                 'invoice' => $invoice->getKey(),
             ])
             ->with('success', __('purchasing.created'));
+    }
+
+    /**
+     * The list filter's live supplier search: a GET that writes
+     * nothing. The page used to carry every supplier of the shop in
+     * its props to fill this dropdown.
+     */
+    public function supplierLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [PurchaseInvoice::class, $businessModel]);
+
+        return response()->json([
+            'suppliers' => app(SupplierSearchService::class)->search($businessModel, (string) $request->query('q', '')),
+        ]);
     }
 
     public function show(int $business, int $invoice): Response

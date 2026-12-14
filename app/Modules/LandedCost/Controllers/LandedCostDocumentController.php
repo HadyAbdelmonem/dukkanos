@@ -12,9 +12,11 @@ use App\Modules\LandedCost\Models\LandedCostDocument;
 use App\Modules\LandedCost\Requests\StoreLandedCostDocumentRequest;
 use App\Modules\LandedCost\Services\LandedCostPostingService;
 use App\Modules\Parties\Models\Supplier;
+use App\Modules\Parties\Services\SupplierSearchService;
 use App\Modules\Purchasing\Models\PurchaseReceipt;
 use App\Shared\Attribution\AttributionPresenter;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -76,11 +78,23 @@ final class LandedCostDocumentController extends Controller
                 'date_to' => $request->query('date_to'),
                 'search' => $request->query('search'),
             ],
-            'suppliers' => Supplier::query()
-                ->where('business_id', $businessModel->getKey())
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->all(),
+            // Only the supplier the filter is on: the picker searches
+            // the rest on the server.
+            'suppliers' => app(SupplierSearchService::class)->find($businessModel, $request->query('supplier_id')),
+        ]);
+    }
+
+    /**
+     * The list filter's live supplier search: a GET that writes nothing.
+     */
+    public function supplierLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [LandedCostDocument::class, $businessModel]);
+
+        return response()->json([
+            'suppliers' => app(SupplierSearchService::class)->search($businessModel, (string) $request->query('q', '')),
         ]);
     }
 
