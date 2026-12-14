@@ -95,15 +95,30 @@ final class ProductController extends Controller
                     ->limit(1),
                 'sale_price',
             )
-            ->when($search !== '', function ($q) use ($search): void {
+            ->when($search !== '', function ($q) use ($search, $business): void {
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
-                $q->where(function ($inner) use ($like): void {
+                $q->where(function ($inner) use ($like, $business): void {
                     $inner->where('name_ar', 'like', $like)
                         ->orWhere('name_en', 'like', $like)
                         ->orWhere('sku', 'like', $like)
-                        ->orWhere('barcode', 'like', $like);
+                        ->orWhere('barcode', 'like', $like)
+                        // The supplier's own code for the item: the number
+                        // on the invoice in front of the buyer.
+                        ->orWhereExists(function ($sub) use ($like, $business): void {
+                            $sub->selectRaw('1')
+                                ->from('supplier_product_codes')
+                                ->whereColumn('supplier_product_codes.product_id', 'products.id')
+                                ->where('supplier_product_codes.business_id', $business->getKey())
+                                ->where('supplier_product_codes.supplier_code', 'like', $like);
+                        });
                 });
             })
+            // An exact barcode or SKU is the row the buyer means: put it
+            // first instead of wherever the name sorts.
+            ->when($search !== '', fn ($q) => $q->orderByRaw(
+                'CASE WHEN products.barcode = ? OR products.sku = ? THEN 0 ELSE 1 END',
+                [$search, $search],
+            ))
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->when($request->query('category_id'), fn ($q, $id) => $q->where('category_id', $id))
             ->when($request->query('type'), fn ($q, $type) => $q->where('product_type', $type))
