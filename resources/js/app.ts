@@ -113,7 +113,7 @@ createInertiaApp({
         const messages = await loadLocaleMessages(locale, langs);
         app.use(plugin).use(i18nVue, {
             lang: locale,
-            fallbackLocale: "en",
+            fallbackLang: "en",
             resolve: (lang: string) =>
                 lang === locale || lang === `php_${locale}`
                     ? Promise.resolve({ default: messages })

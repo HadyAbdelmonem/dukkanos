@@ -17,6 +17,7 @@ use function Pest\Laravel\get;
  * The painted markup is a placeholder: aria-hidden, no links, no field
  * names, no handlers. Vue mounts into #app and replaces it.
  */
+/** @return array{0: mixed, 1: mixed} */
 function shellOwner(): array
 {
     // An owner without 2FA is sent to enrollment, so the helper that

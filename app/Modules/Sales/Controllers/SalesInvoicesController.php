@@ -933,6 +933,7 @@ final class SalesInvoicesController
         ]];
     }
 
+    /** @return list<array{id: int, name: string}> */
     private function salespeople(int $businessId): array
     {
         return BusinessMember::query()

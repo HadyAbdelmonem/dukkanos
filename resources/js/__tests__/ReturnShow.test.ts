@@ -56,6 +56,7 @@ describe("Business/Sales/SalesReturnShow", () => {
                 canPost: false,
                 canExchange: false,
                 canDelete: false,
+                canCancel: false,
                 paymentMethods: [],
                 cashAccounts: [],
             },

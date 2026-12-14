@@ -197,7 +197,7 @@ it('searches suppliers for the purchasing list filter on the server', function (
             ->assertOk()
             ->json('suppliers');
 
-        expect(collect($found)->pluck('id')->all())->toContain($supplier->getKey());
+        expect(collect((array) $found)->pluck('id')->all())->toContain($supplier->getKey());
     }
 
     // Another shop's supplier is invisible, and an empty term asks for
@@ -231,7 +231,7 @@ it('searches suppliers for the consignment and landed-cost filters on the server
         ->assertOk()
         ->json('suppliers');
 
-    expect(collect($found)->pluck('id')->all())->toContain($supplier->getKey());
+    expect(collect((array) $found)->pluck('id')->all())->toContain($supplier->getKey());
 
     $page = get("/businesses/{$business->getKey()}/{$path}")->assertOk()->viewData('page');
     expect($page['props']['suppliers'])->toBe([]);

@@ -541,7 +541,7 @@ it('prefers the forwarded host the edge worker injects', function () {
     $owner = shopLoginUser();
     $shop = memberShop($owner, 'al-nour');
 
-    $this->withHeader('X-Forwarded-Host', 'al-nour.dukkan.dpdns.org')
+    withHeaders(['X-Forwarded-Host' => 'al-nour.dukkan.dpdns.org'])
         ->post('/login', [
             'email' => $owner->email,
             'password' => 'secret123',
@@ -555,7 +555,7 @@ it('ignores a forwarded host for a shop the user does not belong to', function (
     memberShop($owner, 'al-nour');
     memberShop($owner, 'second-shop');
 
-    $this->withHeader('X-Forwarded-Host', 'someone-else.dukkan.dpdns.org')
+    withHeaders(['X-Forwarded-Host' => 'someone-else.dukkan.dpdns.org'])
         ->post('/login', [
             'email' => $owner->email,
             'password' => 'secret123',
@@ -570,7 +570,7 @@ it('lands on the shop dashboard when only the Referer names the subdomain', func
     $owner = shopLoginUser();
     $shop = memberShop($owner, 'al-nour');
 
-    $this->withHeader('Referer', 'https://al-nour.dukkan.dpdns.org/login')
+    withHeaders(['Referer' => 'https://al-nour.dukkan.dpdns.org/login'])
         ->post('/login', [
             'email' => $owner->email,
             'password' => 'secret123',
@@ -584,7 +584,7 @@ it('ignores a Referer that names a shop the user does not belong to', function (
     memberShop($owner, 'al-nour');
     memberShop($owner, 'second-shop');
 
-    $this->withHeader('Referer', 'https://other-shop.dukkan.dpdns.org/login')
+    withHeaders(['Referer' => 'https://other-shop.dukkan.dpdns.org/login'])
         ->post('/login', [
             'email' => $owner->email,
             'password' => 'secret123',
@@ -598,7 +598,7 @@ it('still honours a deep intended URL when signing in on the subdomain', functio
     $shop = memberShop($owner, 'al-nour');
     $deep = "/businesses/{$shop->getKey()}/sales/invoices";
 
-    $this->withSession(['url.intended' => 'http://localhost'.$deep])
+    withSession(['url.intended' => 'http://localhost'.$deep])
         ->post('http://al-nour.dukkan.dpdns.org/login', [
             'email' => $owner->email,
             'password' => 'secret123',

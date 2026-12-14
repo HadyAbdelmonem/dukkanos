@@ -1515,7 +1515,7 @@ it('searches customers for the list filter on the server', function () {
             ->assertOk()
             ->json('customers');
 
-        expect(collect($found)->pluck('id')->all())->toContain($customer->getKey());
+        expect(collect((array) $found)->pluck('id')->all())->toContain($customer->getKey());
     }
 
     // Another shop's customer is invisible, and an empty term asks for
@@ -1562,7 +1562,7 @@ it('searches customers for the order, quotation and return lists', function (str
         ->assertOk()
         ->json('customers');
 
-    expect(collect($found)->pluck('id')->all())->toContain($customer->getKey());
+    expect(collect((array) $found)->pluck('id')->all())->toContain($customer->getKey());
 
     // The list ships the selected customer only.
     $page = get("/businesses/{$business->getKey()}/sales/{$segment}")

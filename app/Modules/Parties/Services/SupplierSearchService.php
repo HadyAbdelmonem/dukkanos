@@ -76,7 +76,7 @@ final class SupplierSearchService
         return [
             'id' => (int) $supplier->getKey(),
             'name' => (string) $supplier->name,
-            'code' => $supplier->code !== null ? (string) $supplier->code : null,
+            'code' => (string) $supplier->code,
             'phone' => $supplier->phone !== null ? (string) $supplier->phone : null,
         ];
     }

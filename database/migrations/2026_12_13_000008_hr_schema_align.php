@@ -26,35 +26,35 @@ return new class extends Migration
 {
     /** @var array<string, array{table: string, indexes: list<string>}> */
     private array $targets = [
-            'attendance_records' => [
-                'table' => 'CREATE TABLE "attendance_records" ("id" integer primary key autoincrement not null, "business_id" integer not null, "employee_id" integer not null, "date" date not null, "status" varchar check ("status" in (\'present\', \'absent\', \'leave\', \'rest\')) not null, "check_in" time, "check_out" time, "notes" text, "created_by" integer, "created_at" datetime, "updated_at" datetime, foreign key("business_id") references "businesses"("id") on delete cascade, foreign key("created_by") references "users"("id") on delete set null, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict)',
-                'indexes' => [
-                    'CREATE UNIQUE INDEX "attendance_records_employee_id_date_unique" on "attendance_records" ("employee_id", "date")',
-                    'CREATE INDEX "attendance_biz_date_status_idx" on "attendance_records" ("business_id", "date", "status")',
-                ],
+        'attendance_records' => [
+            'table' => 'CREATE TABLE "attendance_records" ("id" integer primary key autoincrement not null, "business_id" integer not null, "employee_id" integer not null, "date" date not null, "status" varchar check ("status" in (\'present\', \'absent\', \'leave\', \'rest\')) not null, "check_in" time, "check_out" time, "notes" text, "created_by" integer, "created_at" datetime, "updated_at" datetime, foreign key("business_id") references "businesses"("id") on delete cascade, foreign key("created_by") references "users"("id") on delete set null, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict)',
+            'indexes' => [
+                'CREATE UNIQUE INDEX "attendance_records_employee_id_date_unique" on "attendance_records" ("employee_id", "date")',
+                'CREATE INDEX "attendance_biz_date_status_idx" on "attendance_records" ("business_id", "date", "status")',
             ],
-            'employee_transactions' => [
-                'table' => 'CREATE TABLE "employee_transactions" ("id" integer primary key autoincrement not null, "business_id" integer not null, "employee_id" integer not null, "type" varchar not null, "transaction_date" date not null, "amount" numeric not null, "period" varchar, "notes" text, "created_by" integer, "created_at" datetime, "updated_at" datetime, "payroll_run_id" integer, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict on update no action, foreign key("created_by") references "users"("id") on delete set null on update no action, foreign key("business_id") references "businesses"("id") on delete cascade on update no action, foreign key("business_id", "payroll_run_id") references "payroll_runs"("business_id", "id") on delete restrict)',
-                'indexes' => [
-                    'CREATE INDEX "emp_txn_biz_emp_date_idx" on "employee_transactions" ("business_id", "employee_id", "transaction_date")',
-                    'CREATE INDEX "emp_txn_biz_type_period_idx" on "employee_transactions" ("business_id", "type", "period")',
-                    'CREATE INDEX "employee_transactions_payroll_run_id_index" on "employee_transactions" ("payroll_run_id")',
-                ],
+        ],
+        'employee_transactions' => [
+            'table' => 'CREATE TABLE "employee_transactions" ("id" integer primary key autoincrement not null, "business_id" integer not null, "employee_id" integer not null, "type" varchar not null, "transaction_date" date not null, "amount" numeric not null, "period" varchar, "notes" text, "created_by" integer, "created_at" datetime, "updated_at" datetime, "payroll_run_id" integer, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict on update no action, foreign key("created_by") references "users"("id") on delete set null on update no action, foreign key("business_id") references "businesses"("id") on delete cascade on update no action, foreign key("business_id", "payroll_run_id") references "payroll_runs"("business_id", "id") on delete restrict)',
+            'indexes' => [
+                'CREATE INDEX "emp_txn_biz_emp_date_idx" on "employee_transactions" ("business_id", "employee_id", "transaction_date")',
+                'CREATE INDEX "emp_txn_biz_type_period_idx" on "employee_transactions" ("business_id", "type", "period")',
+                'CREATE INDEX "employee_transactions_payroll_run_id_index" on "employee_transactions" ("payroll_run_id")',
             ],
-            'leave_requests' => [
-                'table' => 'CREATE TABLE "leave_requests" ("id" integer primary key autoincrement not null, "business_id" integer not null, "employee_id" integer not null, "type" varchar check ("type" in (\'annual\', \'unpaid\', \'sick\')) not null default \'annual\', "start_date" date not null, "end_date" date not null, "days" numeric not null default \'0\', "status" varchar check ("status" in (\'pending\', \'approved\', \'rejected\')) not null default \'pending\', "reason" text, "decided_by" integer, "decided_at" datetime, "created_at" datetime, "updated_at" datetime, foreign key("business_id") references "businesses"("id") on delete cascade, foreign key("decided_by") references "users"("id") on delete set null, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict)',
-                'indexes' => [
-                    'CREATE INDEX "leave_req_biz_emp_status_idx" on "leave_requests" ("business_id", "employee_id", "status")',
-                    'CREATE INDEX "leave_req_biz_dates_idx" on "leave_requests" ("business_id", "start_date", "end_date")',
-                ],
+        ],
+        'leave_requests' => [
+            'table' => 'CREATE TABLE "leave_requests" ("id" integer primary key autoincrement not null, "business_id" integer not null, "employee_id" integer not null, "type" varchar check ("type" in (\'annual\', \'unpaid\', \'sick\')) not null default \'annual\', "start_date" date not null, "end_date" date not null, "days" numeric not null default \'0\', "status" varchar check ("status" in (\'pending\', \'approved\', \'rejected\')) not null default \'pending\', "reason" text, "decided_by" integer, "decided_at" datetime, "created_at" datetime, "updated_at" datetime, foreign key("business_id") references "businesses"("id") on delete cascade, foreign key("decided_by") references "users"("id") on delete set null, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict)',
+            'indexes' => [
+                'CREATE INDEX "leave_req_biz_emp_status_idx" on "leave_requests" ("business_id", "employee_id", "status")',
+                'CREATE INDEX "leave_req_biz_dates_idx" on "leave_requests" ("business_id", "start_date", "end_date")',
             ],
-            'payslips' => [
-                'table' => 'CREATE TABLE "payslips" ("id" integer primary key autoincrement not null, "business_id" integer not null, "payroll_run_id" integer not null, "employee_id" integer not null, "period" varchar not null, "basic" numeric not null default \'0\', "bonuses" numeric not null default \'0\', "advances" numeric not null default \'0\', "deductions" numeric not null default \'0\', "absence_days" numeric not null default \'0\', "absence_deduction" numeric not null default \'0\', "gross" numeric not null default \'0\', "insurance_employee" numeric not null default \'0\', "insurance_employer" numeric not null default \'0\', "tax" numeric not null default \'0\', "net" numeric not null default \'0\', "notes" text, "created_at" datetime, "updated_at" datetime, "insurance_from_employee" tinyint(1) not null default \'0\', "allowance_days" numeric not null default \'0\', "day_rate" numeric not null default \'0\', "allowance_adjustment" numeric not null default \'0\', "allowance_monthly" numeric not null default \'0\', "attended_days" numeric not null default \'0\', foreign key("business_id") references "businesses"("id") on delete cascade, foreign key("business_id", "payroll_run_id", "period") references "payroll_runs"("business_id", "id", "period") on delete restrict, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict)',
-                'indexes' => [
-                    'CREATE UNIQUE INDEX "payslips_payroll_run_id_employee_id_unique" on "payslips" ("payroll_run_id", "employee_id")',
-                    'CREATE INDEX "payslips_business_id_period_index" on "payslips" ("business_id", "period")',
-                ],
+        ],
+        'payslips' => [
+            'table' => 'CREATE TABLE "payslips" ("id" integer primary key autoincrement not null, "business_id" integer not null, "payroll_run_id" integer not null, "employee_id" integer not null, "period" varchar not null, "basic" numeric not null default \'0\', "bonuses" numeric not null default \'0\', "advances" numeric not null default \'0\', "deductions" numeric not null default \'0\', "absence_days" numeric not null default \'0\', "absence_deduction" numeric not null default \'0\', "gross" numeric not null default \'0\', "insurance_employee" numeric not null default \'0\', "insurance_employer" numeric not null default \'0\', "tax" numeric not null default \'0\', "net" numeric not null default \'0\', "notes" text, "created_at" datetime, "updated_at" datetime, "insurance_from_employee" tinyint(1) not null default \'0\', "allowance_days" numeric not null default \'0\', "day_rate" numeric not null default \'0\', "allowance_adjustment" numeric not null default \'0\', "allowance_monthly" numeric not null default \'0\', "attended_days" numeric not null default \'0\', foreign key("business_id") references "businesses"("id") on delete cascade, foreign key("business_id", "payroll_run_id", "period") references "payroll_runs"("business_id", "id", "period") on delete restrict, foreign key("business_id", "employee_id") references "employees"("business_id", "id") on delete restrict)',
+            'indexes' => [
+                'CREATE UNIQUE INDEX "payslips_payroll_run_id_employee_id_unique" on "payslips" ("payroll_run_id", "employee_id")',
+                'CREATE INDEX "payslips_business_id_period_index" on "payslips" ("business_id", "period")',
             ],
+        ],
     ];
 
     /** @var list<string> */
@@ -63,6 +63,14 @@ return new class extends Migration
     public function up(): void
     {
         $this->alignEmployeesLeaveColumns();
+
+        // The rebuild targets are SQLite DDL (the live database);
+        // a fresh MySQL database already has the target shape.
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->createPayrollRunIndexes();
+
+            return;
+        }
 
         foreach ($this->targets as $table => $target) {
             $this->rebuildIfNeeded($table, $target);

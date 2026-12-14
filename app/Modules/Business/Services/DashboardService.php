@@ -189,7 +189,7 @@ final class DashboardService
 
         $sql = 'COALESCE(SUM(ROUND(('
             .'sales_invoices.total_amount'
-            ." - COALESCE((SELECT SUM(payment_allocations.allocated_amount) FROM payment_allocations"
+            .' - COALESCE((SELECT SUM(payment_allocations.allocated_amount) FROM payment_allocations'
             ." WHERE payment_allocations.allocatable_type = 'sales_invoice'"
             .' AND payment_allocations.allocatable_id = CAST(sales_invoices.id AS CHAR)'
             ." AND payment_allocations.status = '{$active}'), 0)"
@@ -235,7 +235,7 @@ final class DashboardService
 
         $sql = 'COALESCE(SUM(ROUND(('
             .'purchase_invoices.total_amount'
-            ." - COALESCE((SELECT SUM(payment_allocations.allocated_amount) FROM payment_allocations"
+            .' - COALESCE((SELECT SUM(payment_allocations.allocated_amount) FROM payment_allocations'
             ." WHERE payment_allocations.allocatable_type = 'purchase_invoice'"
             .' AND payment_allocations.allocatable_id = CAST(purchase_invoices.id AS CHAR)'
             ." AND payment_allocations.status = '{$active}'), 0)"

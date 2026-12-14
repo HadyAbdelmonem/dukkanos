@@ -10,7 +10,13 @@ const postSpy = vi.fn();
 
 vi.mock("@inertiajs/vue3", () => ({
     useForm: (data: object) => {
-        const form = reactive({ ...data, errors: {}, processing: false, post: postSpy, delete: vi.fn() });
+        const form = reactive({
+            ...data,
+            errors: {},
+            processing: false,
+            post: postSpy,
+            delete: vi.fn(),
+        });
         return form;
     },
 }));
@@ -41,6 +47,10 @@ const postedReturn = {
     customer: { id: 13, name: "QA customer", code: "CUS-0003", is_walk_in: false },
     warehouse: { id: 1, name: "QA warehouse" },
     invoice: { id: 43, document_number: "INV-0004" },
+    quarantine_warehouse: null,
+    applied_to_invoice: null,
+    refund_payment: null,
+    exchange_invoice: null,
     lines: [],
 };
 
@@ -65,7 +75,9 @@ describe("sales return show", () => {
             },
         });
 
-        const button = wrapper.findAll("button").find((b) => b.text() === "sales.cancel_return_button");
+        const button = wrapper
+            .findAll("button")
+            .find((b) => b.text() === "sales.cancel_return_button");
         expect(button).toBeDefined();
 
         // The reason panel is closed until asked for.
@@ -103,7 +115,9 @@ describe("sales return show", () => {
             },
         });
 
-        expect(wrapper.findAll("button").some((b) => b.text() === "sales.cancel_return_button")).toBe(false);
+        expect(
+            wrapper.findAll("button").some((b) => b.text() === "sales.cancel_return_button"),
+        ).toBe(false);
         wrapper.unmount();
     });
 });
