@@ -36,11 +36,6 @@
             })();
         </script>
         @vite('resources/js/app.ts')
-        {{-- The two faces the first screen paints with, fetched in
-             parallel with the stylesheet instead of after it. --}}
-        @foreach (\App\Support\FontPreload::forLocale(app()->getLocale()) as $font)
-            <link rel="preload" href="{{ $font }}" as="font" type="font/woff2" crossorigin />
-        @endforeach
         <x-inertia::head />
         <script>
             if ('serviceWorker' in navigator) {
