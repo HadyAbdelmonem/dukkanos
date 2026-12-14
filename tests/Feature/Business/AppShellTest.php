@@ -80,14 +80,15 @@ it('keeps the painted frames out of reach of a form or a crawler', function (): 
     }
 });
 
-it('paints the settings screen heading', function (): void {
+it('leaves the settings screen to the app', function (): void {
     [$owner, $business] = shellOwner();
 
+    // Painted, the placeholder heading was smaller than the real one
+    // and the largest paint moved from 1.1 s to 3.6 s, so settings is
+    // back on the plain path.
     $html = (string) get("/businesses/{$business->id}/settings/edit")->assertOk()->getContent();
 
-    expect($html)->toContain('data-app-shell')
-        ->and($html)->toContain(__('business.edit_settings'))
-        ->and($html)->toContain('محل الهيكل');
+    expect($html)->not->toContain('data-app-shell');
 });
 
 it('paints the members screen with its invite card', function (): void {
