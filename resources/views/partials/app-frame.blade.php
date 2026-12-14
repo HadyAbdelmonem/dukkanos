@@ -31,6 +31,13 @@
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
+        {{-- A training shop carries this strip on every page; it is the
+             largest painted block there, so the frame draws it too. --}}
+        @if (data_get($page, 'props.business.is_sandbox') === true)
+            <div class="border-b border-[var(--warn-line)] bg-[var(--warn-bg)] px-4 py-1.5 text-center text-xs font-semibold text-[var(--warn)]">
+                {{ __('onboarding.sandbox_banner') }}
+            </div>
+        @endif
         <header class="app-header sticky top-0 z-20 border-b">
             <div class="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
                 <span class="text-ink truncate text-sm font-semibold">

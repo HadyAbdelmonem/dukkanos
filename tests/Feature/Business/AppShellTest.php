@@ -79,3 +79,23 @@ it('keeps the painted frames out of reach of a form or a crawler', function (): 
             ->and($html)->not->toContain('<form');
     }
 });
+
+it('paints the settings screen heading', function (): void {
+    [$owner, $business] = shellOwner();
+
+    $html = (string) get("/businesses/{$business->id}/settings/edit")->assertOk()->getContent();
+
+    expect($html)->toContain('data-app-shell')
+        ->and($html)->toContain(__('business.edit_settings'))
+        ->and($html)->toContain('محل الهيكل');
+});
+
+it('paints the members screen with its invite card', function (): void {
+    [$owner, $business] = shellOwner();
+
+    $html = (string) get("/businesses/{$business->id}/members")->assertOk()->getContent();
+
+    expect($html)->toContain('data-app-shell')
+        ->and($html)->toContain(__('members.invite_member'))
+        ->and($html)->toContain(__('members.invite_hint_new'));
+});

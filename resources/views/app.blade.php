@@ -75,6 +75,8 @@
             $contentShell = [
                 'Business/Index' => 'partials.shell.businesses',
                 'Business/Sales/SalesInvoices' => 'partials.shell.sales-invoices',
+                'Business/Settings/Edit' => 'partials.shell.settings-edit',
+                'Business/Members/Index' => 'partials.shell.members',
             ][$page['component'] ?? null] ?? null;
             $paintShell = $contentShell !== null || ($page['component'] ?? null) === 'Auth/Login';
         @endphp
