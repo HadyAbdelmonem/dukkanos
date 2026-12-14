@@ -73,6 +73,60 @@ final class PurchasePriceIntelligenceService
     }
 
     /**
+     * The newest posted purchase cost per product, for a list of
+     * products — one query for the whole page instead of a summary()
+     * per product. The dashboard asks for this for every product that
+     * needs reordering: on a 10,000-product shop that was 10,000
+     * history() queries plus 10,000 averageCost() queries, which is
+     * what made the dashboard take a minute.
+     *
+     * Same rows and same order as history(..., baseCurrencyOnly:
+     * true) for a variant-less product, so the first row per product
+     * is the same `last_from_any` the summary returns.
+     *
+     * @param  list<int>  $productIds
+     * @return array<int, string> product id => cost at 4dp
+     */
+    public function lastCostsFor(Business $business, array $productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('purchase_invoice_lines')
+            ->join('purchase_invoices', 'purchase_invoices.id', '=', 'purchase_invoice_lines.purchase_invoice_id')
+            ->where('purchase_invoices.business_id', $business->getKey())
+            ->where('purchase_invoices.status', PurchaseInvoice::STATUS_POSTED)
+            ->whereIn('purchase_invoice_lines.product_id', $productIds)
+            ->whereNull('purchase_invoice_lines.variant_id')
+            ->where('purchase_invoices.currency', $business->base_currency)
+            ->orderByDesc('purchase_invoices.posted_at')
+            ->orderByDesc('purchase_invoices.id')
+            ->orderByDesc('purchase_invoice_lines.id')
+            ->select([
+                'purchase_invoice_lines.product_id as product_id',
+                'purchase_invoice_lines.cost_snapshot as cost',
+            ])
+            ->get();
+
+        $lastCosts = [];
+
+        foreach ($rows as $row) {
+            $productId = (int) $row->product_id;
+
+            // Newest first: the first row for a product is the last
+            // purchase, exactly like last_from_any.
+            if (array_key_exists($productId, $lastCosts)) {
+                continue;
+            }
+
+            $lastCosts[$productId] = BigDecimal::of((string) $row->cost)->toScale(4)->__toString();
+        }
+
+        return $lastCosts;
+    }
+
+    /**
      * The posted price history for a
      * product (+variant), newest first.
      * Points in another currency are

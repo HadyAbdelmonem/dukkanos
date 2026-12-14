@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -20,6 +21,7 @@ use App\Modules\Parties\Models\Supplier;
 use App\Modules\Purchasing\Actions\CreatePurchaseInvoiceAction;
 use App\Modules\Purchasing\Actions\PostPurchaseInvoiceAction;
 use App\Modules\Purchasing\Models\PurchaseOrder;
+use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
 use App\Modules\Purchasing\Services\SuggestedPurchaseService;
 
 use function Pest\Laravel\actingAs;
@@ -238,4 +240,58 @@ it('forbids a cashier from creating the order and refuses an item that is not su
     ])->assertStatus(302);
 
     expect(PurchaseOrder::query()->where('business_id', $business->getKey())->count())->toBe(0);
+});
+
+it('reads the last purchase cost in one query, not one per product', function () {
+    [$business, $owner, $warehouse] = suggestedBusiness();
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+
+    $products = [];
+    for ($i = 0; $i < 5; $i++) {
+        $product = suggestedProduct($business, $supplier, '10', '20');
+        suggestedStock($business, $warehouse, $product, '1', $owner);
+        $products[] = $product;
+    }
+
+    $queries = 0;
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
+
+    $suggestions = suggestedList($business);
+
+    // The catalogue is read once and the last cost once: the count must
+    // not grow with the number of products (it used to be two queries
+    // per product, 20,000 on a 10,000-product shop).
+    expect($suggestions)->toHaveCount(5)
+        ->and($queries)->toBeLessThan(10);
+});
+
+it('keeps the last purchase cost the summary reports', function () {
+    [$business, $owner, $warehouse] = suggestedBusiness();
+    $supplier = Supplier::factory()->create(['business_id' => $business->getKey()]);
+    $product = suggestedProduct($business, $supplier, '10', '20');
+
+    suggestedStock($business, $warehouse, $product, '4', $owner);
+
+    $invoice = app(CreatePurchaseInvoiceAction::class)($business, [
+        'supplier_id' => $supplier->getKey(),
+        'warehouse_id' => $warehouse->getKey(),
+        'branch_id' => null,
+        'lines' => [[
+            'product_id' => $product->getKey(),
+            'variant_id' => null,
+            'unit_id' => null,
+            'unit_quantity' => '2',
+            'unit_cost' => '31.5',
+        ]],
+    ], $owner);
+    app(PostPurchaseInvoiceAction::class)($business, $invoice->fresh(), 'suggested-cost-'.$invoice->getKey(), $owner);
+
+    $summary = app(PurchasePriceIntelligenceService::class)->summary($business, (int) $product->getKey(), null, null);
+    $batched = app(PurchasePriceIntelligenceService::class)->lastCostsFor($business, [(int) $product->getKey()]);
+
+    expect($summary['last_from_any']['cost'])->toBe('31.5000')
+        ->and($batched[(int) $product->getKey()])->toBe($summary['last_from_any']['cost'])
+        ->and(suggestedList($business)[(int) $product->getKey()]['unit_cost'])->toBe('31.5000');
 });

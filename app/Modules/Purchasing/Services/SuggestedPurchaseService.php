@@ -99,6 +99,15 @@ final class SuggestedPurchaseService
             ->orderBy('name_ar')
             ->get();
 
+        // The last purchase cost, once for the whole catalogue: the
+        // loop used to ask the intelligence service per product, which
+        // cost two queries each (history + average cost) — 20,000 on a
+        // 10,000-product shop.
+        $lastCosts = $this->intelligence->lastCostsFor(
+            $business,
+            $products->map(fn (Product $product): int => (int) $product->getKey())->all(),
+        );
+
         $suggestions = [];
 
         foreach ($products as $product) {
@@ -150,9 +159,6 @@ final class SuggestedPurchaseService
                 $quantity = BigDecimal::of('1');
             }
 
-            $summary = $this->intelligence->summary($business, $productId, null, null);
-            $last = $summary['last_from_any'];
-
             $suggestions[] = [
                 'product_id' => $productId,
                 'product_name' => $product->name_ar,
@@ -162,7 +168,7 @@ final class SuggestedPurchaseService
                 'velocity_per_day' => $velocity->toScale(4)->__toString(),
                 'run_out_days' => $runOutDays !== null ? $runOutDays->__toString() : null,
                 'suggested_quantity' => $quantity->__toString(),
-                'unit_cost' => $last !== null ? $last['cost'] : '0.0000',
+                'unit_cost' => $lastCosts[$productId] ?? '0.0000',
                 'reasons' => $reasons,
                 'supplier_id' => $product->default_supplier_id !== null ? (int) $product->default_supplier_id : null,
                 'supplier_name' => $product->defaultSupplier !== null ? $product->defaultSupplier->name : null,
