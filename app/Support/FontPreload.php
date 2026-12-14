@@ -29,12 +29,17 @@ final class FontPreload
      */
     public static function forLocale(string $locale): array
     {
-        $subset = $locale === 'en' ? 'latin' : 'arabic';
+        // Arabic text uses the Arabic face; an English session paints
+        // with the Latin face. Both families also ship the other
+        // subset, so the family has to be named, not just the subset.
+        [$family, $subset] = $locale === 'en'
+            ? ['ibm-plex-sans', 'latin']
+            : ['ibm-plex-sans-arabic', 'arabic'];
 
         return Cache::remember(
-            'font-preload:'.$subset.':'.self::manifestStamp(),
+            'font-preload:'.$family.'-'.$subset.':'.self::manifestStamp(),
             3600,
-            static function () use ($subset): array {
+            static function () use ($family, $subset): array {
                 $manifest = self::manifest();
                 $paths = [];
 
@@ -45,12 +50,12 @@ final class FontPreload
 
                     $file = (string) $entry['file'];
 
-                    if (! str_ends_with($file, '.woff2') || ! str_contains($file, '-'.$subset.'-')) {
+                    if (! str_ends_with($file, '.woff2')) {
                         continue;
                     }
 
                     foreach (self::WEIGHTS as $weight) {
-                        if (str_contains($file, '-'.$subset.'-'.$weight.'-normal')) {
+                        if (str_contains($file, '-'.$family.'-'.$subset.'-'.$weight.'-normal')) {
                             $paths[] = '/build/'.$file;
                         }
                     }
