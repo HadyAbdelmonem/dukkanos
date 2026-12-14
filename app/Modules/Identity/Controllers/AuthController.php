@@ -61,7 +61,7 @@ final class AuthController extends Controller
         // (`<slug>.<shop_address_domain>`) lands on that shop's
         // dashboard — the platform owner included: the address he
         // typed names the shop he meant, not the console.
-        $hostShop = ShopAddress::shopForHost($request->getHost(), $user);
+        $hostShop = ShopAddress::shopForRequest($request, $user);
         $hostLanding = $hostShop !== null ? ShopAddress::hostDashboardPath($hostShop) : null;
 
         $intended = $landing->intendedPath($request, $user, $hostLanding);

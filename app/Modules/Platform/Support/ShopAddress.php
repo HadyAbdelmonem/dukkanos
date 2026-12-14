@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Identity\Models\User;
 use App\Shared\Tenancy\TenantScope;
+use Illuminate\Http\Request;
 
 /**
  * The shop's public address (Phase 18, F18.1–F18.3, P18-ADR-01).
@@ -119,5 +120,32 @@ final class ShopAddress
     public static function hostDashboardPath(Business $business): string
     {
         return '/businesses/'.$business->getKey().'/dashboard';
+    }
+
+    /**
+     * The shop whose subdomain addressed this request. The host
+     * can arrive rewritten by the hosting proxy (alwaysdata serves
+     * every site on one account), so the forwarded host is tried
+     * too — either name still has to pass the membership filter in
+     * shopForHost().
+     */
+    public static function shopForRequest(Request $request, User $user): ?Business
+    {
+        $forwarded = array_map(
+            static fn (string $host): string => trim($host),
+            explode(',', (string) $request->headers->get('X-Forwarded-Host', '')),
+        );
+
+        $candidates = array_unique(array_filter(array_merge([$request->getHost()], $forwarded)));
+
+        foreach ($candidates as $host) {
+            $shop = self::shopForHost($host, $user);
+
+            if ($shop !== null) {
+                return $shop;
+            }
+        }
+
+        return null;
     }
 }
