@@ -535,6 +535,35 @@ it('ignores a shop subdomain the user does not belong to, and lookalike hosts', 
         ->and(ShopAddress::shopForHost('al-nour.dukkan.dpdns.org', $owner))->not->toBeNull();
 });
 
+it('prefers the forwarded host the edge worker injects', function () {
+    // The worker forwards the address the browser typed; the hosting
+    // proxy rewrites Host, so the header is the reliable source.
+    $owner = shopLoginUser();
+    $shop = memberShop($owner, 'al-nour');
+
+    $this->withHeader('X-Forwarded-Host', 'al-nour.dukkan.dpdns.org')
+        ->post('/login', [
+            'email' => $owner->email,
+            'password' => 'secret123',
+        ])->assertRedirect("/businesses/{$shop->getKey()}/dashboard");
+
+    assertAuthenticatedAs($owner);
+});
+
+it('ignores a forwarded host for a shop the user does not belong to', function () {
+    $owner = shopLoginUser();
+    memberShop($owner, 'al-nour');
+    memberShop($owner, 'second-shop');
+
+    $this->withHeader('X-Forwarded-Host', 'someone-else.dukkan.dpdns.org')
+        ->post('/login', [
+            'email' => $owner->email,
+            'password' => 'secret123',
+        ])->assertRedirect('/businesses');
+
+    assertAuthenticatedAs($owner);
+});
+
 it('lands on the shop dashboard when only the Referer names the subdomain', function () {
     // The hosting proxy rewrites Host to the site's own name, so the
     // address the browser typed arrives in the same-origin Referer.

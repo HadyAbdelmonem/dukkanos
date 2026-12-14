@@ -136,15 +136,15 @@ final class ShopAddress
             explode(',', (string) $request->headers->get('X-Forwarded-Host', '')),
         );
 
-        // The alwaysdata proxy rewrites Host to the site's own name
-        // and sends no X-Forwarded-Host (measured on the live site),
-        // so the address the browser typed survives only in the
-        // same-origin Referer of the form post.
+        // The edge worker forwards the address the browser typed in
+        // X-Forwarded-Host; the hosting proxy rewrites Host to the
+        // site's own name, and the same-origin Referer is the last
+        // resort for a request that arrives without the header.
         $refererHost = parse_url((string) $request->headers->get('Referer', ''), PHP_URL_HOST);
 
         $candidates = array_unique(array_filter(array_merge(
-            [$request->getHost()],
             $forwarded,
+            [$request->getHost()],
             is_string($refererHost) ? [$refererHost] : [],
         )));
 
