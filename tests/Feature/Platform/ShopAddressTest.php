@@ -480,11 +480,18 @@ it('lands the platform owner on the shop dashboard from the shop subdomain, not 
         'invited_at' => now(),
         'joined_at' => now(),
     ]);
+    $twoFactor = app(TwoFactorService::class);
+    $twoFactor->beginEnrollment($platform);
+    $twoFactor->confirmEnrollment($platform->fresh(), $twoFactor->currentCode($platform->fresh()));
+    session()->forget(TwoFactorService::CHALLENGE_SESSION_KEY);
 
     post('http://al-nour.dukkan.dpdns.org/login', [
         'email' => $platform->email,
         'password' => 'secret123',
-    ])->assertRedirect("/businesses/{$shop->getKey()}/dashboard");
+    ])->assertRedirect('/two-factor/challenge');
+
+    post('/two-factor/challenge', ['code' => $twoFactor->currentCode($platform->fresh(), time() + 30)])
+        ->assertRedirect("/businesses/{$shop->getKey()}/dashboard");
 
     assertAuthenticatedAs($platform);
 });
@@ -492,11 +499,18 @@ it('lands the platform owner on the shop dashboard from the shop subdomain, not 
 it('keeps the console for the platform owner signing in on the main domain', function () {
     $platform = shopLoginUser();
     $platform->forceFill(['is_platform_owner' => true])->save();
+    $twoFactor = app(TwoFactorService::class);
+    $twoFactor->beginEnrollment($platform);
+    $twoFactor->confirmEnrollment($platform->fresh(), $twoFactor->currentCode($platform->fresh()));
+    session()->forget(TwoFactorService::CHALLENGE_SESSION_KEY);
 
     post('/login', [
         'email' => $platform->email,
         'password' => 'secret123',
-    ])->assertRedirect('/platform');
+    ])->assertRedirect('/two-factor/challenge');
+
+    post('/two-factor/challenge', ['code' => $twoFactor->currentCode($platform->fresh(), time() + 30)])
+        ->assertRedirect('/platform');
 
     assertAuthenticatedAs($platform);
 });
@@ -526,11 +540,11 @@ it('still honours a deep intended URL when signing in on the subdomain', functio
     $shop = memberShop($owner, 'al-nour');
     $deep = "/businesses/{$shop->getKey()}/sales/invoices";
 
-    $this->withSession(['url.intended' => url($deep)])
+    $this->withSession(['url.intended' => 'http://localhost'.$deep])
         ->post('http://al-nour.dukkan.dpdns.org/login', [
             'email' => $owner->email,
             'password' => 'secret123',
-        ])->assertRedirect($deep);
+        ])->assertRedirect('http://localhost'.$deep);
 
     assertAuthenticatedAs($owner);
 });
