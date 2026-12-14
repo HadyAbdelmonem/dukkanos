@@ -31,17 +31,24 @@ it('resolves the layout chunk the head can name', function (): void {
     $html = (string) get('/login')->assertOk()->getContent();
 
     expect($html)->not->toContain('href="/'.$chunk.'"');
-});
+})->skip(
+    fn (): bool => VitePreload::file('_AppLayout-') === null,
+    'No Vite build manifest in this environment (CI backend job does not build assets).'
+);
 
 it('names the layout chunk on a screen that renders it', function (): void {
     $chunk = VitePreload::file('_AppLayout-');
+
     $owner = actingAsOwner();
     $business = createBusinessFor($owner, ['name' => 'محل الهيكل']);
 
     $html = (string) get("/businesses/{$business->id}/expenses")->assertOk()->getContent();
 
     expect($html)->toContain('<link rel="modulepreload" href="/'.$chunk.'"');
-});
+})->skip(
+    fn (): bool => VitePreload::file('_AppLayout-') === null,
+    'No Vite build manifest in this environment (CI backend job does not build assets).'
+);
 
 it('reads the manifest once and keeps it cheap', function (): void {
     // A second call must answer from the cache: same path, no parse.

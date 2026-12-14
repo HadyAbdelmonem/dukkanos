@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Catalog\Models\SupplierProductCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\get;
 
@@ -17,7 +18,7 @@ uses(RefreshDatabase::class);
  * turns that into an index scan (20 ms, measured).
  */
 it('carries the business and id index on products', function (): void {
-    $names = collect(DB::select("PRAGMA index_list('products')"))
+    $names = collect(Schema::getIndexes('products'))
         ->pluck('name')
         ->all();
 
@@ -25,13 +26,17 @@ it('carries the business and id index on products', function (): void {
 });
 
 it('answers the list ordering from the index', function (): void {
+
     $plan = collect(DB::select('EXPLAIN QUERY PLAN select * from products where business_id = 1 order by id limit 15 offset 100'))
         ->pluck('detail')
         ->implode(' | ');
 
     expect($plan)->toContain('products_business_id_id_index')
         ->and($plan)->not->toContain('TEMP B-TREE');
-});
+})->skip(
+    fn (): bool => DB::connection()->getDriverName() !== 'sqlite',
+    'EXPLAIN QUERY PLAN is SQLite syntax; the index itself is asserted above.'
+);
 
 /**
  * The buyer types the number in front of them: the barcode on the box,
