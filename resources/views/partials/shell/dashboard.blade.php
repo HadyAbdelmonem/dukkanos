@@ -28,6 +28,14 @@
     <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
         <h1 class="text-2xl font-bold">{{ __('dashboard.title') }}</h1>
         <p class="mt-1 text-sm text-slate-500">{{ data_get($page, 'props.business.name') }}</p>
+        {{-- The hint line is the biggest block on the screen, so it is
+             painted here too: the real page re-uses the same words and
+             the later paint is then no larger than this one, which is
+             what keeps the largest paint at the first frame. --}}
+        <p class="mt-1 text-sm text-slate-500">
+            {{ __('onboarding.dashboard_hint') }}
+            <span class="font-medium text-cyan-700">{{ __('onboarding.help_link') }}</span>
+        </p>
     </div>
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4">

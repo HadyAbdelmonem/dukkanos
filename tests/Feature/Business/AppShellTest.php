@@ -35,7 +35,8 @@ it('paints the dashboard frame and its money tiles in the first HTML', function 
     expect($html)->toContain('data-app-shell')
         ->and($html)->toContain(__('dashboard.title'))
         ->and($html)->toContain(__('dashboard.net_sales'))
-        ->and($html)->toContain('محل الهيكل');
+        ->and($html)->toContain('محل الهيكل')
+        ->and($html)->toContain(__('onboarding.dashboard_hint'));
 
     // The page object still travels with the HTML, so Inertia hydrates
     // the same page instead of refetching it.
