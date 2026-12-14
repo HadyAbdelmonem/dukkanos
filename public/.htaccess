@@ -23,3 +23,12 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Hashed build assets never change under the same name, so let the
+# browser AND a shared cache (Cloudflare) keep them for a year. The
+# origin's own headers already say immutable; s-maxage is what the
+# edge was missing (it expired them and re-fetched from the origin).
+<IfModule mod_headers.c>
+    SetEnvIf Request_URI "^/build/" BUILD_ASSET
+    Header set Cache-Control "public, max-age=31536000, immutable, s-maxage=31536000" env=BUILD_ASSET
+</IfModule>
