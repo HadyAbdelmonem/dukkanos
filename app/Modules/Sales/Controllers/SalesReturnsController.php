@@ -12,6 +12,7 @@ use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Services\CustomerSearchService;
 use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Sales\Actions\CompleteExchangeAction;
 use App\Modules\Sales\Actions\CreateExchangeSaleAction;
@@ -100,7 +101,9 @@ final class SalesReturnsController extends Controller
         return Inertia::render('Business/Sales/SalesReturns', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
             'returns' => $returns,
-            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone']),
+            // Only the customer the filter is on: the picker searches the
+            // rest on the server (customerLookup).
+            'customers' => app(CustomerSearchService::class)->find($businessModel, $request->query('customer_id')),
             'filters' => $request->only(['customer_id', 'status', 'return_type', 'disposition', 'q', 'date_from', 'date_to']),
             'statuses' => [SalesReturn::STATUS_DRAFT, SalesReturn::STATUS_POSTED],
             'returnTypes' => [SalesReturn::TYPE_LINKED, SalesReturn::TYPE_NO_INVOICE],
@@ -218,6 +221,22 @@ final class SalesReturnsController extends Controller
                 'salesReturn' => $salesReturn->getKey(),
             ])
             ->with('success', __('sales.return_created'));
+    }
+
+    /**
+     * The list filter's live customer search: a GET that writes
+     * nothing. The page used to carry every customer of the shop in
+     * its props to fill this dropdown.
+     */
+    public function customerLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [SalesReturn::class, $businessModel]);
+
+        return response()->json([
+            'customers' => app(CustomerSearchService::class)->search($businessModel, (string) $request->query('q', '')),
+        ]);
     }
 
     public function show(int $business, int $salesReturn): Response

@@ -96,6 +96,7 @@ const customerFilterId = ref<number | null>(
                         name="customer_id"
                         allow-clear
                         :placeholder="$t('sales.customer_search_placeholder')"
+                        :search-url="`/businesses/${props.business.id}/sales/quotations/customer-lookup`"
                         :options="
                             props.customers.map((customer) => ({
                                 id: customer.id,

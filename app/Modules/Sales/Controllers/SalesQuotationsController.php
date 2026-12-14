@@ -14,6 +14,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductUnit;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Parties\Models\Customer;
+use App\Modules\Parties\Services\CustomerSearchService;
 use App\Modules\Sales\Actions\AcceptQuotationAction;
 use App\Modules\Sales\Actions\ConvertQuotationAction;
 use App\Modules\Sales\Actions\ConvertQuotationToOrderAction;
@@ -103,7 +104,9 @@ final class SalesQuotationsController extends Controller
         return Inertia::render('Business/Sales/Quotations', [
             'business' => ['id' => $businessId, 'name' => $businessModel->name],
             'quotations' => $quotations,
-            'customers' => Customer::query()->where('business_id', $businessId)->orderBy('name')->get(['id', 'name', 'code', 'phone']),
+            // Only the customer the filter is on: the picker searches the
+            // rest on the server (customerLookup).
+            'customers' => app(CustomerSearchService::class)->find($businessModel, $request->query('customer_id')),
             'salespeople' => $businessModel->members()->with('user:id,name')->get()->map(fn ($member) => [
                 'id' => $member->user_id,
                 'name' => $member->user !== null ? $member->user->name : '',
@@ -151,6 +154,22 @@ final class SalesQuotationsController extends Controller
                 'quotation' => $quotation->getKey(),
             ])
             ->with('success', __('sales.quotation_created'));
+    }
+
+    /**
+     * The list filter's live customer search: a GET that writes
+     * nothing. The page used to carry every customer of the shop in
+     * its props to fill this dropdown.
+     */
+    public function customerLookup(int $business, Request $request): JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        Gate::authorize('viewAny', [Quotation::class, $businessModel]);
+
+        return response()->json([
+            'customers' => app(CustomerSearchService::class)->search($businessModel, (string) $request->query('q', '')),
+        ]);
     }
 
     public function show(int $business, int $quotation): Response

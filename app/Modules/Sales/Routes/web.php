@@ -100,6 +100,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.quotations.create');
     Route::get('/businesses/{business}/sales/quotations/{quotation}/edit', [SalesQuotationsController::class, 'edit'])
         ->name('businesses.sales.quotations.edit');
+    // The list filter's live customer search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `customer-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/sales/quotations/customer-lookup', [SalesQuotationsController::class, 'customerLookup'])
+        ->name('businesses.sales.quotations.customer-lookup');
     Route::get('/businesses/{business}/sales/quotations/{quotation}', [SalesQuotationsController::class, 'show'])
         ->whereNumber('quotation')
         ->name('businesses.sales.quotations.show');
@@ -133,6 +138,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.orders.create');
     Route::get('/businesses/{business}/sales/orders/{order}/edit', [SalesOrdersController::class, 'edit'])
         ->name('businesses.sales.orders.edit');
+    // The list filter's live customer search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `customer-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/sales/orders/customer-lookup', [SalesOrdersController::class, 'customerLookup'])
+        ->name('businesses.sales.orders.customer-lookup');
     Route::get('/businesses/{business}/sales/orders/{order}', [SalesOrdersController::class, 'show'])
         ->name('businesses.sales.orders.show');
     Route::put('/businesses/{business}/sales/orders/{order}', [SalesOrdersController::class, 'update'])
@@ -171,6 +181,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.invoices.returnable');
     Route::get('/businesses/{business}/sales/returns/{salesReturn}/edit', [SalesReturnsController::class, 'edit'])
         ->name('businesses.sales.returns.edit');
+    // The list filter's live customer search: a GET that writes
+    // nothing, and it sits before the show route so
+    // `customer-lookup` is never read as a document id.
+    Route::get('/businesses/{business}/sales/returns/customer-lookup', [SalesReturnsController::class, 'customerLookup'])
+        ->name('businesses.sales.returns.customer-lookup');
     Route::get('/businesses/{business}/sales/returns/{salesReturn}', [SalesReturnsController::class, 'show'])
         ->name('businesses.sales.returns.show');
     Route::put('/businesses/{business}/sales/returns/{salesReturn}', [SalesReturnsController::class, 'update'])

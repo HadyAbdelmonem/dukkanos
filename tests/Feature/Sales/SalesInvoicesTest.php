@@ -1542,3 +1542,32 @@ it('sends only the selected customer with the invoice list', function () {
     expect($filtered['props']['customers'])->toHaveCount(1)
         ->and($filtered['props']['customers'][0]['id'])->toBe($customer->getKey());
 });
+
+/**
+ * The same server-side picker on the other sales lists: they used to
+ * carry the whole customer book too (and at 30,000 customers the
+ * request did not finish at all).
+ */
+it('searches customers for the order, quotation and return lists', function (string $segment) {
+    [$business] = invBusiness();
+
+    $customer = Customer::factory()->create([
+        'business_id' => $business->getKey(),
+        'name' => 'مؤسسة الفجر',
+        'code' => 'CUS-FAGR',
+        'phone' => '+201234567890',
+    ]);
+
+    $found = getJson("/businesses/{$business->getKey()}/sales/{$segment}/customer-lookup?q=".urlencode('الفجر'))
+        ->assertOk()
+        ->json('customers');
+
+    expect(collect($found)->pluck('id')->all())->toContain($customer->getKey());
+
+    // The list ships the selected customer only.
+    $page = get("/businesses/{$business->getKey()}/sales/{$segment}")
+        ->assertOk()
+        ->viewData('page');
+
+    expect($page['props']['customers'])->toBe([]);
+})->with(['orders', 'quotations', 'returns']);
