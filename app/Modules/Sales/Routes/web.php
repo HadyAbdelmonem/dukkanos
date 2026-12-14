@@ -190,6 +190,9 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.returns.show');
     Route::put('/businesses/{business}/sales/returns/{salesReturn}', [SalesReturnsController::class, 'update'])
         ->name('businesses.sales.returns.update');
+    Route::post('/businesses/{business}/sales/returns/{salesReturn}/cancel', [SalesReturnsController::class, 'cancel'])
+        ->name('businesses.sales.returns.cancel');
+
     Route::post('/businesses/{business}/sales/returns/{salesReturn}/post', [SalesReturnsController::class, 'post'])
         ->name('businesses.sales.returns.post');
     Route::post('/businesses/{business}/sales/returns/{salesReturn}/exchange-sale', [SalesReturnsController::class, 'exchangeSale'])

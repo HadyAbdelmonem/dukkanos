@@ -70,6 +70,13 @@ final class StockMovement extends Model
      */
     public const TYPE_SALE_REVERSAL = 'sale_reversal';
 
+    /**
+     * A posted sales return cancelled by reversal: the goods the
+     * customer brought back leave the warehouse again (an outflow at
+     * the line's cost snapshot).
+     */
+    public const TYPE_SALES_RETURN_REVERSAL = 'sales_return_reversal';
+
     public const TYPE_PURCHASE_RETURN = 'purchase_return';
 
     /** A posted purchase invoice cancelled by reversal: stock goes back out. */
@@ -116,6 +123,7 @@ final class StockMovement extends Model
         self::TYPE_PURCHASE_RECEIPT,
         self::TYPE_SALE_ISSUE,
         self::TYPE_SALES_RETURN,
+        self::TYPE_SALES_RETURN_REVERSAL,
         self::TYPE_SALE_REVERSAL,
         self::TYPE_PURCHASE_RETURN,
         self::TYPE_PURCHASE_REVERSAL,

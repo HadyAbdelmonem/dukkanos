@@ -65,7 +65,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $posted_at Posting-journal timestamp; only present when selected as a query alias.
  * @property string|null $currency Posting-journal currency; only present when selected as a query alias.
  */
-#[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'project_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by', 'posted_at'])]
+#[Fillable(['business_id', 'branch_id', 'sales_invoice_id', 'customer_id', 'project_id', 'warehouse_id', 'quarantine_warehouse_id', 'applied_to_invoice_id', 'refund_payment_id', 'exchange_invoice_id', 'document_number', 'status', 'return_type', 'disposition', 'settlement', 'reason', 'total_amount', 'subtotal_amount', 'tax_amount', 'applied_amount', 'created_by', 'posted_at', 'cancelled_at', 'cancel_reason', 'cancelled_by', 'reversal_journal_entry_id'])]
 final class SalesReturn extends Model
 {
     use HasDocumentAttribution;
@@ -81,6 +81,13 @@ final class SalesReturn extends Model
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_POSTED = 'posted';
+
+    /**
+     * A posted return undone by reversal (the invoice's F8.10 flow):
+     * the goods leave the warehouse again, the journal is reversed and
+     * the receivable comes back. The document keeps its history.
+     */
+    public const STATUS_CANCELLED = 'cancelled';
 
     public const TYPE_LINKED = 'linked';
 
@@ -120,6 +127,7 @@ final class SalesReturn extends Model
         return [
             'posted_by_backfilled_at' => 'datetime',
             'posted_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'total_amount' => 'decimal:4',
             'subtotal_amount' => 'decimal:4',
             'tax_amount' => 'decimal:4',
@@ -201,6 +209,11 @@ final class SalesReturn extends Model
     public function isPosted(): bool
     {
         return $this->status === self::STATUS_POSTED;
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === self::STATUS_CANCELLED;
     }
 
     public function isLinked(): bool

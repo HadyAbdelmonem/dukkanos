@@ -74,12 +74,14 @@ const props = defineProps<{
     canManage: boolean;
     canPost: boolean;
     canExchange: boolean;
+    canCancel: boolean;
     canDelete: boolean;
     paymentMethods: { id: number; name_ar: string; name_en: string }[];
     cashAccounts: { id: number; name_ar: string; name_en: string; type: string }[];
 }>();
 
 const isDraft = computed(() => props.salesReturn.status === "draft");
+const showCancel = ref(false);
 const isWalkIn = computed(() => props.salesReturn.customer?.is_walk_in === true);
 
 const postForm = useForm({
@@ -88,6 +90,16 @@ const postForm = useForm({
     payment_method_id: props.paymentMethods[0]?.id ?? 0,
     applied_to_invoice_id: props.offsetInvoices[0]?.id ?? (null as number | null),
 });
+
+// Cancel by reversal: the goods go back out and the journal reverses.
+// The reason is required — an unexplained reversal is an audit hole.
+const cancelForm = useForm({
+    cancel_reason: "",
+});
+
+function cancelReturn(): void {
+    cancelForm.post(`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/cancel`);
+}
 
 const exchangeForm = useForm({
     idempotency_key: crypto.randomUUID(),
@@ -187,7 +199,45 @@ function completeExchange(): void {
                 >
                     {{ $t("app.actions.delete") }}
                 </button>
+                <button
+                    v-if="!isDraft && props.canCancel"
+                    type="button"
+                    class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                    @click="showCancel = !showCancel"
+                >
+                    {{ $t("sales.cancel_return_button") }}
+                </button>
             </SalesPageHeader>
+
+            <form
+                v-if="!isDraft && props.canCancel && showCancel"
+                class="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-4"
+                @submit.prevent="cancelReturn"
+            >
+                <p class="text-sm text-red-800">{{ $t("sales.cancel_reason") }}</p>
+                <SalesFormErrors :errors="cancelForm.errors" />
+                <input
+                    v-model="cancelForm.cancel_reason"
+                    type="text"
+                    maxlength="500"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <div class="flex gap-2">
+                    <button
+                        type="button"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        @click="showCancel = false"
+                    >
+                        {{ $t("app.actions.cancel") }}
+                    </button>
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
+                    >
+                        {{ $t("sales.cancel_return_button") }}
+                    </button>
+                </div>
+            </form>
 
             <dl
                 class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm md:grid-cols-3"

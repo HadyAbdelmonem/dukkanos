@@ -17,6 +17,7 @@ use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Sales\Actions\CompleteExchangeAction;
 use App\Modules\Sales\Actions\CreateExchangeSaleAction;
 use App\Modules\Sales\Actions\CreateSalesReturnAction;
+use App\Modules\Sales\Actions\CancelSalesReturnAction;
 use App\Modules\Sales\Actions\DeleteSalesReturnAction;
 use App\Modules\Sales\Actions\PostSalesReturnAction;
 use App\Modules\Sales\Actions\UpdateSalesReturnAction;
@@ -24,6 +25,7 @@ use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesReturn;
 use App\Modules\Sales\Requests\CompleteExchangeRequest;
 use App\Modules\Sales\Requests\CreateExchangeSaleRequest;
+use App\Modules\Sales\Requests\CancelSalesReturnRequest;
 use App\Modules\Sales\Requests\PostSalesReturnRequest;
 use App\Modules\Sales\Requests\StoreSalesReturnRequest;
 use App\Modules\Sales\Requests\UpdateSalesReturnRequest;
@@ -290,6 +292,7 @@ final class SalesReturnsController extends Controller
             'canManage' => Gate::allows('update', [SalesReturn::class, $businessModel, $returnModel]),
             'canPost' => Gate::allows('post', [SalesReturn::class, $businessModel, $returnModel]),
             'canExchange' => Gate::allows('exchange', [SalesReturn::class, $businessModel, $returnModel]),
+            'canCancel' => Gate::allows('cancel', [SalesReturn::class, $businessModel, $returnModel]),
             'canDelete' => Gate::allows('delete', [SalesReturn::class, $businessModel, $returnModel]),
             'warehouses' => $businessModel->warehouses()->select('id', 'name')->orderBy('name')->get(),
             'paymentMethods' => PaymentMethod::query()->where('business_id', (int) $businessModel->getKey())->orderBy('name_ar')->get(['id', 'name_ar', 'name_en']),
@@ -558,6 +561,35 @@ final class SalesReturnsController extends Controller
             'business' => $businessModel,
             'salesReturn' => $returnModel,
         ]);
+    }
+
+    /**
+     * Cancel a posted return by reversal: the goods leave the warehouse
+     * again, the journal reverses and the receivable comes back. The
+     * document keeps its history (status, reason, who and when).
+     */
+    public function cancel(CancelSalesReturnRequest $request, int $business, int $salesReturn): RedirectResponse|JsonResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+
+        $returnModel = $this->returnInBusiness((int) $businessModel->getKey(), $salesReturn);
+
+        Gate::authorize('cancel', [SalesReturn::class, $businessModel, $returnModel]);
+
+        $cancelled = app(CancelSalesReturnAction::class)(
+            $businessModel, $returnModel, ['reason' => $request->validated('cancel_reason')], $request->user(),
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['return' => $cancelled]);
+        }
+
+        return redirect()
+            ->route('businesses.sales.returns.show', [
+                'business' => $businessModel->getKey(),
+                'salesReturn' => $returnModel->getKey(),
+            ])
+            ->with('success', __('sales.return_cancelled'));
     }
 
     public function destroy(int $business, int $salesReturn): RedirectResponse

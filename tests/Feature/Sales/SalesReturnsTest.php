@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
+use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Support\AccountMappingResolver;
 use App\Modules\Business\Models\Branch;
@@ -40,6 +41,7 @@ uses(RefreshDatabase::class);
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\post;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
@@ -902,4 +904,71 @@ it('refuses to prefill the return form from a draft invoice', function () {
 
     getJson("/businesses/{$business->getKey()}/sales/returns/create?sales_invoice_id={$draftId}")
         ->assertStatus(422);
+});
+
+/**
+ * A posted return can be undone by reversal — the same shape as the
+ * invoice's cancel: the goods leave the warehouse again, the journal
+ * mirrors, and the receivable comes back. The header keeps its history.
+ */
+it('cancels a posted return by reversal and puts stock and books back', function () {
+    [$business, $owner, $cashier, $manager, $product, $piece, $branch, $warehouse, $quarantine, $customer] = retBusiness();
+    $invoice = retPostedInvoice($business, $customer, $warehouse, $product, $piece, '10', '114.0000');
+
+    $afterSale = retOnHand($business, $warehouse, $product);
+    $receivablesAfterSale = retGlDebitBalance($business, 'receivables');
+
+    $returnId = (int) retCreate($business, retLinkedPayload($invoice, $customer, $warehouse, $product, $piece, '4'))->json('salesReturn.id');
+    retPost($business, $returnId, ['settlement' => 'credit'])->assertOk();
+
+    $afterReturn = retOnHand($business, $warehouse, $product);
+    expect((float) $afterReturn)->toBeGreaterThan((float) $afterSale);
+
+    $response = post("/businesses/{$business->getKey()}/sales/returns/{$returnId}/cancel", [
+        'cancel_reason' => 'اختبار إلغاء بعكس',
+    ]);
+
+    $response->assertRedirect();
+
+    $salesReturn = SalesReturn::query()->findOrFail($returnId);
+    expect($salesReturn->status)->toBe(SalesReturn::STATUS_CANCELLED)
+        ->and($salesReturn->cancel_reason)->toBe('اختبار إلغاء بعكس')
+        ->and($salesReturn->cancelled_at)->not->toBeNull()
+        ->and($salesReturn->reversal_journal_entry_id)->not->toBeNull();
+
+    // Stock is exactly where it was after the sale, and the receivable
+    // is back to its post-sale debit.
+    expect(retOnHand($business, $warehouse, $product))->toBe($afterSale)
+        ->and(retGlDebitBalance($business, 'receivables'))->toBe($receivablesAfterSale);
+
+    // The reversal journal is its own entry, tied to the return.
+    $reversal = JournalEntry::query()
+        ->where('business_id', $business->getKey())
+        ->where('source_type', 'sales_return_reversal')
+        ->where('source_id', $returnId)
+        ->first();
+
+    expect($reversal)->not->toBeNull();
+
+    // A second cancel refuses: the status guard is the idempotency.
+    post("/businesses/{$business->getKey()}/sales/returns/{$returnId}/cancel", [
+        'cancel_reason' => 'تاني',
+    ])->assertSessionHasErrors('return');
+});
+
+it('refuses to cancel a return without a reason, and a draft return', function () {
+    [$business, $owner, $cashier, $manager, $product, $piece, $branch, $warehouse, $quarantine, $customer] = retBusiness();
+    $invoice = retPostedInvoice($business, $customer, $warehouse, $product, $piece, '10', '114.0000');
+
+    $returnId = (int) retCreate($business, retLinkedPayload($invoice, $customer, $warehouse, $product, $piece, '2'))->json('salesReturn.id');
+
+    // Still a draft: nothing to reverse.
+    post("/businesses/{$business->getKey()}/sales/returns/{$returnId}/cancel", ['cancel_reason' => 'سبب'])
+        ->assertSessionHasErrors('return');
+
+    retPost($business, $returnId, ['settlement' => 'credit'])->assertOk();
+
+    // Posted, but an unexplained reversal is an audit hole.
+    post("/businesses/{$business->getKey()}/sales/returns/{$returnId}/cancel", [])
+        ->assertSessionHasErrors('cancel_reason');
 });

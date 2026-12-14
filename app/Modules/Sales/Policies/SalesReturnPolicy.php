@@ -70,6 +70,14 @@ final class SalesReturnPolicy
             && $this->permissions->userCan($user, $business, 'sales.manage');
     }
 
+    public function cancel(User $user, Business $business, SalesReturn $salesReturn): bool
+    {
+        // No posted requirement here: the action decides — a draft or
+        // an already-cancelled return refuses with its own error.
+        return (int) $salesReturn->business_id === (int) $business->getKey()
+            && $this->permissions->userCan($user, $business, 'sales.cancel_invoice');
+    }
+
     public function delete(User $user, Business $business, SalesReturn $salesReturn): bool
     {
         return (int) $salesReturn->business_id === (int) $business->getKey()
