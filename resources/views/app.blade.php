@@ -46,12 +46,28 @@
         </script>
     </head>
     <body>
-        {{-- The sign-in screen is the front door: paint it from the
-             server so the first frame does not wait for the app bundle.
-             Vue mounts into #app and replaces the placeholder. --}}
-        @if (($page['component'] ?? null) === 'Auth/Login')
+        {{-- The screens people open most are painted from the server
+             so the first frame does not wait for the app bundle: the
+             sign-in screen, the shop dashboard, the shop list and the
+             sales invoice list. Vue mounts into #app and replaces
+             whatever the server drew. --}}
+        @php
+            $contentShell = [
+                'Business/Dashboard/Show' => 'partials.shell.dashboard',
+                'Business/Index' => 'partials.shell.businesses',
+                'Business/Sales/SalesInvoices' => 'partials.shell.sales-invoices',
+            ][$page['component'] ?? null] ?? null;
+            $paintShell = $contentShell !== null || ($page['component'] ?? null) === 'Auth/Login';
+        @endphp
+        @if ($paintShell)
             <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG) !!}</script>
-            <div id="app">@include('partials.login-shell')</div>
+            <div id="app">
+                @if ($contentShell !== null)
+                    @include('partials.app-frame', ['shell' => $contentShell])
+                @else
+                    @include('partials.login-shell')
+                @endif
+            </div>
         @else
             <x-inertia::app />
         @endif
