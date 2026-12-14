@@ -314,6 +314,7 @@ return [
         'sales.return_created' => 'Return created sales',
         'sales.return_deleted' => 'Return deleted sales',
         'sales.return_posted' => 'Return posted sales',
+        'sales.return_cancelled' => 'Return cancelled by reversal',
         'sales.return_refunded' => 'Return refunded sales',
         'sales.return_updated' => 'Return updated sales',
         'shortage.charged' => 'Charged shortage',

@@ -314,6 +314,7 @@ return [
         'sales.return_created' => 'إنشاء مرتجع المبيعات',
         'sales.return_deleted' => 'حذف مرتجع مبيعات',
         'sales.return_posted' => 'ترحيل مرتجع مبيعات',
+        'sales.return_cancelled' => 'إلغاء مرتجع مبيعات بعكس',
         'sales.return_refunded' => 'رد مبلغ مرتجع المبيعات',
         'sales.return_updated' => 'تعديل مرتجع مبيعات',
         'shortage.charged' => 'تحميل العجز على المسؤول',
