@@ -1,0 +1,14 @@
+# DukkanOS PHPStan config (F1.2). Level 6 at scaffold; ratchet upward
+# toward 8 by V1 (Baseline §16 §4.1). No blanket ignores.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app
+        - bootstrap
+        - config
+        - database
+        - routes
+        - tests

@@ -1,0 +1,183 @@
+# DukkanOS — production stack (F1.7)
+#
+# Target: one Linux VPS (Ubuntu 24.04) running Docker Compose, behind
+# Cloudflare SSL (gate decision G15; ADR-005). The app image bakes the
+# code in (docker/app/Dockerfile.prod) — no bind mount, no dev tools.
+#
+# Deploy with: ./scripts/deploy.sh   (see docs/phase1/07-f1.7-deploy-runbook.md)
+# Production secrets live ONLY in the VPS .env — never in this file, never
+# committed. The .env file on the VPS is created from .env.example's
+# commented production block plus the owner's real values.
+#
+# Differences from the local dev compose (docker-compose.yml):
+# - no mailpit (production mail is SMTP, configured in .env)
+# - MySQL port is NOT published (only the app network reaches it)
+# - separate worker (queue:work) and scheduler (schedule:work) services
+# - nginx serves TLS with the Cloudflare Origin Certificate mounted
+#   read-only from the host (./certs/origin.pem + ./certs/origin.key)
+# - healthchecks on every service; restart policies everywhere
+# - resource limits so one runaway container cannot take the VPS down
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile.prod
+    image: dukkanos-app:${APP_IMAGE_TAG:-latest}
+    container_name: dukkanos-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+      REDIS_HOST: redis
+    volumes:
+      # Persistent storage only (uploads, logs). Code is baked into the image.
+      - storage-data:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1G
+    networks:
+      - dukkanos
+
+  worker:
+    image: dukkanos-app:${APP_IMAGE_TAG:-latest}
+    container_name: dukkanos-worker
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+      REDIS_HOST: redis
+    volumes:
+      - storage-data:/var/www/html/storage
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    networks:
+      - dukkanos
+
+  scheduler:
+    image: dukkanos-app:${APP_IMAGE_TAG:-latest}
+    container_name: dukkanos-scheduler
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+      REDIS_HOST: redis
+    volumes:
+      - storage-data:/var/www/html/storage
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    networks:
+      - dukkanos
+
+  nginx:
+    image: nginx:1.28-alpine
+    container_name: dukkanos-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx/prod.conf:/etc/nginx/nginx.conf:ro
+      - ./public:/var/www/html/public:ro
+      # Cloudflare Origin Certificate (owner-generated, see the runbook).
+      # The files must exist before the first deploy; without them nginx
+      # refuses to start — by design (no plain-HTTP first boot).
+      - ./certs/origin.pem:/etc/nginx/certs/origin.pem:ro
+      - ./certs/origin.key:/etc/nginx/certs/origin.key:ro
+    depends_on:
+      - app
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    networks:
+      - dukkanos
+
+  mysql:
+    image: mysql:8.4
+    container_name: dukkanos-mysql
+    restart: unless-stopped
+    # No published port: only the app network reaches MySQL. Backups run
+    # through `docker compose exec mysql` on the host (scripts/backup.sh).
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/conf.d:/etc/mysql/conf.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    networks:
+      - dukkanos
+
+  redis:
+    image: redis:7-alpine
+    container_name: dukkanos-redis
+    restart: unless-stopped
+    # No published port: only the app network reaches Redis.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    networks:
+      - dukkanos
+
+volumes:
+  mysql-data:
+  redis-data:
+  storage-data:
+
+networks:
+  dukkanos:
+    driver: bridge

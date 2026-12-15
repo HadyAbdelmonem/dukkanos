@@ -1,0 +1,6 @@
+vendor/
+node_modules/
+.env
+*.sqlite
+uipass
+ui_user.php

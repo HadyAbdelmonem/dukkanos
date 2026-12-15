@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'من قام بهذا المستند',
+    'created_by' => 'أنشأه',
+    'posted_by' => 'رحّله',
+    'confirmed_by' => 'استلم المبلغ / أكّده',
+    'approved_by' => 'اعتمده',
+    'collected_by' => 'حصّل المبلغ',
+    'cancelled_by' => 'ألغاه',
+    'dispatched_by' => 'أرسله',
+    'received_by' => 'استلمه',
+    'reversed_by' => 'عكسه',
+    'reviewed_by' => 'راجعه',
+    'applied_by' => 'طبّقه',
+    'counted_by' => 'عدّه',
+    'opened_by' => 'فتحه',
+    'closed_by' => 'أغلقه',
+    'voided_by' => 'أبطله',
+    'creator_deleted' => 'حساب المنشئ لم يعد موجوداً',
+    'not_posted_yet' => 'لم يُرحَّل بعد',
+    'backfilled' => 'قيمة مُستنتجة من المنشئ قبل تفعيل التتبع، وليست مُسجلة وقت الترحيل',
+    'backfilled_short' => 'مُستنتج',
+    'payload_rejected' => 'لا يمكن تحديد من أنشأ المستند أو رحّله أو استلم مبلغه من الطلب؛ يُسجَّل ذلك تلقائياً من المستخدم المسجل دخوله.',
+    'column_note' => 'يُجمَّع هذا التقرير حسب عمود :column.',
+    'columns' => [
+        'created_by' => 'منشئ المستند (created_by)',
+        'posted_by' => 'مُرحِّل المستند (posted_by)',
+        'approved_by' => 'مؤكد استلام المبلغ (approved_by)',
+        'movement_created_by' => 'منشئ حركة النقدية (cash_account_movements.created_by)',
+    ],
+];

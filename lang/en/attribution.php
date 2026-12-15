@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'Who handled this document',
+    'created_by' => 'Created by',
+    'posted_by' => 'Posted by',
+    'confirmed_by' => 'Money confirmed / received by',
+    'approved_by' => 'Approved by',
+    'collected_by' => 'Collected by',
+    'cancelled_by' => 'Cancelled by',
+    'dispatched_by' => 'Dispatched by',
+    'received_by' => 'Received by',
+    'reversed_by' => 'Reversed by',
+    'reviewed_by' => 'Reviewed by',
+    'applied_by' => 'Applied by',
+    'counted_by' => 'Counted by',
+    'opened_by' => 'Opened by',
+    'closed_by' => 'Closed by',
+    'voided_by' => 'Voided by',
+    'creator_deleted' => 'Creator account no longer exists',
+    'not_posted_yet' => 'Not posted yet',
+    'backfilled' => 'Inferred from the creator before attribution tracking; not observed at posting time',
+    'backfilled_short' => 'Inferred',
+    'payload_rejected' => 'Who created, posted or confirmed a document cannot be set from the request; it is recorded automatically from the signed-in user.',
+    'column_note' => 'This report groups by the :column column.',
+    'columns' => [
+        'created_by' => 'document creator (created_by)',
+        'posted_by' => 'document poster (posted_by)',
+        'approved_by' => 'money confirmer (approved_by)',
+        'movement_created_by' => 'cash movement creator (cash_account_movements.created_by)',
+    ],
+];

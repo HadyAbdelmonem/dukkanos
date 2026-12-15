@@ -1,0 +1,37 @@
+#!/bin/sh
+# DukkanOS pre-commit hook (F1.2; native git hook — no Husky, see §16 §4.2).
+# Runs Pint --test on staged PHP files and ESLint on staged JS/Vue/TS files.
+# Advisory by design: CI remains the only enforcement gate (F1.3).
+# Bypass locally with: git commit --no-verify
+# Enable once per clone with: git config core.hooksPath scripts/git-hooks
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACM)"
+
+PHP_FILES="$(printf '%s\n' "$STAGED" | grep -E '\.php$' || true)"
+JS_FILES="$(printf '%s\n' "$STAGED" | grep -E '\.(js|ts|vue)$' || true)"
+
+if [ -n "$PHP_FILES" ]; then
+    if [ ! -x vendor/bin/pint ]; then
+        echo "pre-commit: vendor/bin/pint not found — run 'composer install' first." >&2
+        exit 1
+    fi
+    echo "pre-commit: Pint --test on staged PHP files…"
+    # shellcheck disable=SC2086
+    ./vendor/bin/pint --test $PHP_FILES
+fi
+
+if [ -n "$JS_FILES" ]; then
+    if [ ! -d node_modules ]; then
+        echo "pre-commit: node_modules not found — run 'npm install' first." >&2
+        exit 1
+    fi
+    echo "pre-commit: ESLint on staged JS/Vue/TS files…"
+    # shellcheck disable=SC2086
+    npx eslint $JS_FILES
+fi
+
+echo "pre-commit: OK"

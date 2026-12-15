@@ -1,0 +1,197 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { useForm } from "@inertiajs/vue3";
+import AppLayout from "../../../Layouts/AppLayout.vue";
+import FieldError from "../../../Components/FieldError.vue";
+import SearchSelect from "../../../Components/SearchSelect.vue";
+import DateField from "../../../Components/DateField.vue";
+
+// Create an owner transaction (F9.4): the form asks for the kind,
+// the cash account, the amount and the occurred date. Creating
+// posts at once (movement + journal in one transaction). The
+// income account is asked only for other income — and it can
+// never be a sales account (the server refuses 4100/4200/4300/
+// 4400/4000 even if the request is forged).
+const props = defineProps<{
+    business: { id: number; name: string; currency: string };
+    kind: string;
+    incomeAccounts: { id: number; code: string; name_ar: string; name_en: string }[];
+    branches: { id: number; name_ar: string }[];
+    cashAccounts: {
+        id: number;
+        name_ar: string;
+        name_en: string;
+        currency: string;
+        type: string;
+    }[];
+}>();
+
+const form = useForm({
+    kind: props.kind,
+    cash_account_id: "",
+    gl_account_id: "",
+    branch_id: "",
+    amount: "",
+    occurred_at: new Date().toISOString().slice(0, 10),
+    notes: "",
+});
+
+const showIncomeAccount = computed(() => form.kind === "other_income");
+
+const cashAccountOptions = computed(() =>
+    props.cashAccounts.map((account) => ({
+        id: String(account.id),
+        label: `${account.name_ar} · ${account.currency}`,
+    })),
+);
+const incomeAccountOptions = computed(() =>
+    props.incomeAccounts.map((account) => ({
+        id: String(account.id),
+        label: `${account.code} · ${account.name_ar}`,
+    })),
+);
+
+function submit() {
+    form.transform((data) => ({
+        kind: data.kind,
+        cash_account_id: Number(data.cash_account_id),
+        gl_account_id:
+            data.kind === "other_income" && data.gl_account_id !== ""
+                ? Number(data.gl_account_id)
+                : null,
+        branch_id: data.branch_id === "" ? null : Number(data.branch_id),
+        amount: data.amount,
+        occurred_at: data.occurred_at,
+        notes: data.notes === "" ? null : data.notes,
+    })).post(`/businesses/${props.business.id}/owner-transactions`);
+}
+</script>
+
+<template>
+    <AppLayout>
+        <div class="mx-auto flex max-w-xl flex-col gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <h1 class="text-2xl font-bold">{{ $t("owner_transactions.new_record") }}</h1>
+            </div>
+
+            <form
+                class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                novalidate
+                @submit.prevent="submit"
+            >
+                <div>
+                    <label for="kind" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.kind") }}
+                    </label>
+                    <select
+                        id="kind"
+                        v-model="form.kind"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="other_income">
+                            {{ $t("owner_transactions.other_income") }}
+                        </option>
+                        <option value="owner_drawing">
+                            {{ $t("owner_transactions.owner_drawing") }}
+                        </option>
+                        <option value="capital_injection">
+                            {{ $t("owner_transactions.capital_injection") }}
+                        </option>
+                    </select>
+                    <FieldError :message="form.errors.kind" />
+                </div>
+
+                <div>
+                    <label for="cash_account_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.cash_account") }}
+                    </label>
+                    <SearchSelect
+                        id="cash_account_id"
+                        v-model="form.cash_account_id"
+                        :options="cashAccountOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.cash_account_id" />
+                </div>
+
+                <div v-if="showIncomeAccount">
+                    <label for="gl_account_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.income_account") }}
+                    </label>
+                    <SearchSelect
+                        id="gl_account_id"
+                        v-model="form.gl_account_id"
+                        :options="incomeAccountOptions"
+                        class="mt-1"
+                    />
+                    <FieldError :message="form.errors.gl_account_id" />
+                </div>
+
+                <div>
+                    <label for="branch_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.branch") }}
+                    </label>
+                    <select
+                        id="branch_id"
+                        v-model="form.branch_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">—</option>
+                        <option
+                            v-for="branch in props.branches"
+                            :key="branch.id"
+                            :value="branch.id"
+                        >
+                            {{ branch.name_ar }}
+                        </option>
+                    </select>
+                    <FieldError :message="form.errors.branch_id" />
+                </div>
+
+                <div>
+                    <label for="amount" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.amount") }} ({{ props.business.currency }})
+                    </label>
+                    <input
+                        id="amount"
+                        v-model="form.amount"
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+
+                <div>
+                    <label for="occurred_at" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.occurred_at") }}
+                    </label>
+                    <DateField id="occurred_at" v-model="form.occurred_at" class="w-full" />
+                </div>
+
+                <div>
+                    <label for="notes" class="block text-sm font-medium text-slate-700">
+                        {{ $t("owner_transactions.notes") }}
+                    </label>
+                    <textarea
+                        id="notes"
+                        v-model="form.notes"
+                        rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <FieldError :message="form.errors.notes" />
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                    {{ $t("app.save") }}
+                </button>
+            </form>
+        </div>
+    </AppLayout>
+</template>

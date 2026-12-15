@@ -1,0 +1,37 @@
+<?php
+
+return [
+    'title' => 'المخازن',
+    'create_warehouse' => 'إنشاء مخزن',
+    'name' => 'الاسم',
+    'no_branch_for_warehouse' => 'لازم يكون فيه فرع للنشاط قبل إنشاء المخزن. أنشئ أول فرع ثم ارجع لإنشاء المخزن.',
+    'branch' => 'الفرع',
+    'type' => 'النوع',
+    'status' => 'الحالة',
+    'archive' => 'أرشفة',
+    'reactivate' => 'إعادة تفعيل',
+    'branch_foreign' => 'الفرع لا ينتمي إلى هذا النشاط.',
+    'branch_immutable' => 'لا يمكن تغيير فرع المخزن بعد إنشائه.',
+    'warehouse_foreign' => 'المخزن لا ينتمي إلى هذا النشاط.',
+    'type_unknown' => 'نوع المخزن غير معروف.',
+    'supplier_required' => 'مخزن الأمانة يحتاج مورّدًا واحدًا هو صاحب البضاعة.',
+    'supplier_foreign' => 'المورّد لا ينتمي إلى هذا النشاط.',
+    'supplier_not_allowed' => 'المورّد يُحدَّد لمخزن الأمانة فقط.',
+    'status_unknown' => 'حالة المخزن غير معروفة.',
+    'status_redundant' => 'المخزن في هذه الحالة بالفعل.',
+    'types' => [
+        'sellable' => 'قابل للبيع',
+        'quarantine' => 'حجر صحي / معيب',
+        'damaged' => 'تالف',
+        'in_transit' => 'قيد النقل',
+        'consignment' => 'أمانة',
+    ],
+    'statuses' => [
+        'active' => 'نشط',
+        'archived' => 'مؤرشف',
+    ],
+    'supplier' => 'المورّد (صاحب بضاعة الأمانة)',
+    'choose_supplier' => 'اختر المورّد',
+    'search' => 'ابحث باسم المخزن',
+    'no_warehouses' => 'لا توجد مخازن مطابقة.',
+];

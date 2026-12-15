@@ -1,0 +1,111 @@
+# DukkanOS — local development stack (F1.1)
+#
+# Services: app (PHP 8.4-FPM), nginx, mysql (8.4), redis, mailpit.
+# Production target is the same shape on a Linux VPS (Ubuntu 24.04) behind
+# Cloudflare SSL (ADR-005, gate decision G15). This file is for local dev only.
+# Queue/cache default to `database` (see .env.example); Redis is present for
+# parity and is used only when a measured need justifies it (Baseline §2).
+# No real secrets live here — all passwords are dev-only placeholders from .env.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    container_name: dukkanos-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    env_file:
+      - .env
+    environment:
+      # The app container talks to the other services by service name.
+      DB_HOST: mysql
+      REDIS_HOST: redis
+      MAIL_HOST: mailpit
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    networks:
+      - dukkanos
+
+  nginx:
+    image: nginx:1.28-alpine
+    container_name: dukkanos-nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - .:/var/www/html:ro
+    depends_on:
+      - app
+    networks:
+      - dukkanos
+
+  mysql:
+    image: mysql:8.4
+    container_name: dukkanos-mysql
+    restart: unless-stopped
+    # Host port 33060 (not 3306) so it does not clash with a local MySQL/XAMPP
+    # on the developer's machine. Inside the network the port is 3306.
+    ports:
+      - "33060:3306"
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-dukkanos}
+      MYSQL_USER: ${DB_USERNAME:-dukkanos}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-dukkanos_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Enforce utf8mb4 / utf8mb4_unicode_ci at server level (Baseline §5).
+      - ./docker/mysql/conf.d:/etc/mysql/conf.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - dukkanos
+
+  redis:
+    image: redis:7-alpine
+    container_name: dukkanos-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - dukkanos
+
+  mailpit:
+    # Dev mail catcher (gate decision G3). No versioned tags are published
+    # for this image, so :latest is used deliberately for local dev only.
+    image: axllent/mailpit:latest
+    container_name: dukkanos-mailpit
+    restart: unless-stopped
+    ports:
+      # 1025 = SMTP, 8025 = web UI (http://localhost:8025)
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - dukkanos
+
+volumes:
+  mysql-data:
+  redis-data:
+
+networks:
+  dukkanos:
+    driver: bridge
