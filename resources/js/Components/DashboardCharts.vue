@@ -30,6 +30,7 @@ const props = defineProps<{
     topProducts: TopProduct[];
     statusCounts: StatusCounts;
     accounts: AccountRow[];
+    flows: { account_id: number; inflows: string; outflows: string }[];
 }>();
 
 // ---------- 1. sales trend (line) ----------
@@ -148,12 +149,31 @@ const donutArcs = computed(() => {
 });
 
 // ---------- 4. cash and bank balances (bars) ----------
+// Money that actually moved through the account in this period, so a
+// dormant account with a zero balance is left out instead of being
+// drawn as a flat line that looks like a rendering fault.
+const movedByAccount = computed(() => {
+    const map = new Map<number, number>();
+    for (const row of props.flows) {
+        map.set(
+            row.account_id,
+            Math.abs(Number(row.inflows)) + Math.abs(Number(row.outflows)),
+        );
+    }
+    return map;
+});
+
 const balanceRows = computed(() => {
-    const rows = props.accounts.map((account) => ({
-        id: account.id,
-        name: account.name_ar,
-        value: account.balance === null ? null : Number(account.balance),
-    }));
+    const rows = props.accounts
+        .map((account) => ({
+            id: account.id,
+            name: account.name_ar,
+            value: account.balance === null ? null : Number(account.balance),
+        }))
+        .filter((row) => {
+            const moved = (movedByAccount.value.get(row.id) ?? 0) > 0;
+            return moved || (row.value !== null && Math.abs(row.value) > 0.00005);
+        });
     const max = Math.max(
         ...rows.map((row) => (row.value === null ? 0 : Math.abs(row.value))),
         0,
@@ -163,7 +183,7 @@ const balanceRows = computed(() => {
         percent:
             row.value === null || max === 0
                 ? 0
-                : Math.max(2, (Math.abs(row.value) / max) * 100),
+                : Math.max(6, (Math.abs(row.value) / max) * 100),
         negative: row.value !== null && row.value < 0,
     }));
 });
@@ -176,7 +196,7 @@ const number = (value: number): string => formatNumber(value, props.locale);
     <div class="grid gap-3 md:grid-cols-2">
         <!-- 1. sales trend -->
         <section
-            class="chart-card rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
+            class="chart-card min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
         >
             <h2 class="text-base font-semibold">
                 {{ $t("dashboard.sales_trend") }}
@@ -230,7 +250,7 @@ const number = (value: number): string => formatNumber(value, props.locale);
 
         <!-- 2. top products -->
         <section
-            class="chart-card rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
+            class="chart-card min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
         >
             <h2 class="text-base font-semibold">
                 {{ $t("dashboard.top_products") }}
@@ -239,7 +259,7 @@ const number = (value: number): string => formatNumber(value, props.locale);
                 {{ $t("dashboard.chart_no_data") }}
             </p>
             <ul v-else class="mt-3 space-y-2">
-                <li v-for="row in topRows" :key="row.name">
+                <li v-for="row in topRows" :key="row.name" class="min-w-0">
                     <div class="flex items-baseline justify-between gap-3">
                         <span class="min-w-0 flex-1 truncate text-sm" :title="row.name">
                             {{ row.name }}
@@ -263,7 +283,7 @@ const number = (value: number): string => formatNumber(value, props.locale);
 
         <!-- 3. invoices by status -->
         <section
-            class="chart-card rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
+            class="chart-card min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
         >
             <h2 class="text-base font-semibold">
                 {{ $t("dashboard.chart_invoice_status") }}
@@ -341,7 +361,7 @@ const number = (value: number): string => formatNumber(value, props.locale);
 
         <!-- 4. cash and bank balances -->
         <section
-            class="chart-card rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
+            class="chart-card min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-4 print:break-inside-avoid"
         >
             <h2 class="text-base font-semibold">
                 {{ $t("dashboard.chart_cash_balances") }}
@@ -349,14 +369,14 @@ const number = (value: number): string => formatNumber(value, props.locale);
             <p v-if="balanceRows.length === 0" class="mt-3 text-sm text-slate-500">
                 {{ $t("dashboard.chart_no_data") }}
             </p>
-            <div v-else class="mt-3 flex items-end gap-3 overflow-hidden">
+            <div v-else class="mt-3 flex items-end justify-around gap-3">
                 <div
                     v-for="row in balanceRows"
                     :key="row.id"
                     class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
                 >
                     <span class="text-xs tabular-nums text-slate-500">
-                        {{ row.value === null ? "—" : number(row.value) }}
+                        {{ row.value === null ? "\u2014" : number(row.value) }}
                     </span>
                     <div class="flex h-20 w-full items-end">
                         <div
@@ -370,7 +390,7 @@ const number = (value: number): string => formatNumber(value, props.locale);
                         />
                     </div>
                     <span
-                        class="w-full truncate text-center text-xs text-slate-500"
+                        class="mt-0.5 w-full text-center text-[11px] leading-tight break-words text-slate-500"
                         :title="row.name"
                     >
                         {{ row.name }}

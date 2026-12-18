@@ -343,6 +343,7 @@ const varianceClass = (variance: string): string =>
                 :top-products="props.dashboard.top_products"
                 :status-counts="props.dashboard.invoice_status_counts"
                 :accounts="props.dashboard.accounts.rows"
+                :flows="props.dashboard.flows_by_account"
             />
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
