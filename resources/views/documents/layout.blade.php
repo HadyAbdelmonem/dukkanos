@@ -112,19 +112,12 @@
 </htmlpagefooter>
 
 <table class="lockup"><tr>
-    <td class="markcell"><div class="mark">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::of($sellerName)->explode(" ")->first(), 8, "") }}</div></td>
+    <td class="markcell"><div class="mark">{{ \Illuminate\Support\Str::limit((string) \Illuminate\Support\Str::of($sellerName)->explode(" ")->first(), 8, "") }}</div></td>
     <td class="namecell">
         <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
         <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
     </td>
     <td class="titlecell">
-        <div class="label">@yield('title')</div>
-        <div class="docno num">@yield('docno')</div>
-        <div class="dates">@yield('dates')</div>
-    </td>
-</tr></table>
-    </td>
-    <td style="width:42%; text-align:left">
         <div class="label">@yield('title')</div>
         <div class="docno num">@yield('docno')</div>
         <div class="dates">@yield('dates')</div>
