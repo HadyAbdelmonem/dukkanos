@@ -69,6 +69,9 @@
     table { border-collapse: collapse; width: 100%; }
     .num { direction: ltr; text-align: left; }
     .lockup td { vertical-align: bottom; padding: 0; }
+    .markcell { width: 16mm; }
+    .namecell { width: 44%; padding-left: 4mm; }
+    .titlecell { width: 40%; text-align: left; }
     .mark { width: 14mm; height: 14mm; border: 0.8pt solid #111; text-align: center; font-weight: bold; font-size: 6.5pt; line-height: 14mm; overflow: hidden; white-space: nowrap; }
     .shop { font-weight: bold; white-space: nowrap; overflow: hidden; }
     .tag { font-size: 8pt; color: #333; }
@@ -109,14 +112,17 @@
 </htmlpagefooter>
 
 <table class="lockup"><tr>
-    <td style="width:58%; padding-left:4mm">
-        <table><tr>
-            <td style="width:17mm"><div class="mark">{{ \Illuminate\Support\Str::of($sellerName)->explode(" ")->first() }}</div></td>
-            <td>
-                <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
-                <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
-            </td>
-        </tr></table>
+    <td class="markcell"><div class="mark">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::of($sellerName)->explode(" ")->first(), 8, "") }}</div></td>
+    <td class="namecell">
+        <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
+        <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
+    </td>
+    <td class="titlecell">
+        <div class="label">@yield('title')</div>
+        <div class="docno num">@yield('docno')</div>
+        <div class="dates">@yield('dates')</div>
+    </td>
+</tr></table>
     </td>
     <td style="width:42%; text-align:left">
         <div class="label">@yield('title')</div>
