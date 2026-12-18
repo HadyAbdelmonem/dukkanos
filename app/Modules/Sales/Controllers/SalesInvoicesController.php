@@ -527,7 +527,7 @@ final class SalesInvoicesController
      */
     private function printViewData(Business $businessModel, SalesInvoice $invoiceModel): array
     {
-        $doc = \App\Support\PrintedLines::build($invoiceModel->lines, (float) $invoiceModel->discount_amount);
+        $doc = \App\Support\PrintedLines::build($invoiceModel->lines, $invoiceModel);
 
         return [
             'business' => $businessModel,

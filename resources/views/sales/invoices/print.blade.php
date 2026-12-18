@@ -50,20 +50,33 @@
 @endsection
 
 @section('totals')
-    <tr>
-        <td>الإجمالي قبل الخصم</td>
-        <td class="v">{{ number_format($doc['gross'], 2, '.', ',') }}</td>
-    </tr>
-    @if ($doc['discount'] != 0.0)
+    @php($rate = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'))
+    @if ($doc['discount']['amount'] > 0)
         <tr>
-            <td>الخصم</td>
-            <td class="v">-{{ number_format(abs($doc['discount']), 2, '.', ',') }}</td>
+            <td>الإجمالي قبل الخصم</td>
+            <td class="v">{{ number_format($doc['lines_total'] + $doc['discount']['amount'], 2, '.', ',') }}</td>
+        </tr>
+        <tr>
+            <td>{{ $doc['discount']['rate'] !== null ? 'خصم '.$rate($doc['discount']['rate']).'%' : 'خصم '.number_format($doc['discount']['amount'], 2, '.', ',').' ج.م' }}</td>
+            <td class="v">-{{ number_format($doc['discount']['amount'], 2, '.', ',') }}</td>
         </tr>
     @endif
-    <tr>
-        <td>ض.ق.م 14%</td>
-        <td class="v">{{ number_format($doc['tax'], 2, '.', ',') }}</td>
-    </tr>
+    @if ($doc['addition']['amount'] > 0)
+        <tr>
+            <td>الإجمالي قبل الزيادة</td>
+            <td class="v">{{ number_format($doc['lines_total'] - $doc['addition']['amount'], 2, '.', ',') }}</td>
+        </tr>
+        <tr>
+            <td>{{ $doc['addition']['rate'] !== null ? 'زيادة '.$rate($doc['addition']['rate']).'%' : 'زيادة '.number_format($doc['addition']['amount'], 2, '.', ',').' ج.م' }}</td>
+            <td class="v">{{ number_format($doc['addition']['amount'], 2, '.', ',') }}</td>
+        </tr>
+    @endif
+    @if ($doc['tax'] > 0)
+        <tr>
+            <td>{{ $doc['tax_included'] ? 'منها ض.ق.م' : 'ض.ق.م' }} {{ $rate($doc['tax_rate']) }}%</td>
+            <td class="v">{{ number_format($doc['tax'], 2, '.', ',') }}</td>
+        </tr>
+    @endif
 @endsection
 
 @section('extra')

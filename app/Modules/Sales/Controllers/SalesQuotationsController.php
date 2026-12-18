@@ -377,7 +377,7 @@ final class SalesQuotationsController extends Controller
             'lines.unit:id,name_ar',
         ]);
 
-        $doc = \App\Support\PrintedLines::build($quotationModel->lines, (float) $quotationModel->discount_amount);
+        $doc = \App\Support\PrintedLines::build($quotationModel->lines, $quotationModel);
 
         return view('sales.quotations.print', [
             'business' => $businessModel,
@@ -412,7 +412,7 @@ final class SalesQuotationsController extends Controller
             'lines.unit:id,name_ar',
         ]);
 
-        $doc = \App\Support\PrintedLines::build($quotationModel->lines, (float) $quotationModel->discount_amount);
+        $doc = \App\Support\PrintedLines::build($quotationModel->lines, $quotationModel);
 
         $html = view('sales.quotations.print', [
             'business' => $businessModel,
