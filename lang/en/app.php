@@ -69,6 +69,8 @@ return [
 
     'footer' => [
         'tagline' => 'One shop, one ledger.',
+        'terms' => 'Terms of use',
+        'privacy' => 'Privacy policy',
     ],
     'theme' => [
         'dark' => 'Night mode',

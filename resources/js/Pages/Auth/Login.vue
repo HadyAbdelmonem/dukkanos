@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from "@inertiajs/vue3";
+import LegalFooter from "../../Components/LegalFooter.vue";
 import { ref } from "vue";
 import { BarChart3, Eye, EyeOff, Lock, ShieldCheck, Wallet } from "lucide-vue-next";
 import ThemeToggle from "../../Components/ThemeToggle.vue";
@@ -216,6 +217,8 @@ function submit(): void {
                     </p>
                 </div>
             </div>
+
+<LegalFooter />
 
             <p class="text-ink-faint mt-6 text-center text-[0.7rem] md:text-end">
                 {{ $t("app.footer.tagline") }}

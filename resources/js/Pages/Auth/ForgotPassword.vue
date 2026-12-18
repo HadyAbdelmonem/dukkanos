@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../Layouts/AppLayout.vue";
+import LegalFooter from "../../Components/LegalFooter.vue";
 
 // Forgot-password page (F2.1). The reply is always the same generic
 // message, whether or not the email exists — account existence cannot
@@ -58,6 +59,8 @@ function submit(): void {
             >
                 {{ $t("auth.back_to_login") }}
             </a>
+
+            <LegalFooter />
         </div>
     </AppLayout>
 </template>

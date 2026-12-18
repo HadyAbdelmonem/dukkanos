@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../Layouts/AppLayout.vue";
+import LegalFooter from "../../Components/LegalFooter.vue";
 
 // Reset-password page (F2.1). The token comes from the reset link;
 // the email is prefilled from the link and stays editable so a typo
@@ -94,6 +95,8 @@ function submit(): void {
                     {{ $t("auth.reset_password") }}
                 </button>
             </form>
+
+            <LegalFooter />
         </div>
     </AppLayout>
 </template>
