@@ -45,7 +45,7 @@ function goBack(): void {
                 <p class="mt-5 rounded-xl bg-slate-50 p-4 text-sm leading-7 text-slate-700">
                     هذه السياسة تشرح أي بيانات نجمعها في «دكان»، ولماذا، ومن يراها، وكيف نحفظها،
                     وما تستطيع فعله بشأنها. تُقدَّم الخدمة من
-                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[الاسم التجاري المسجّل]</span>
+                    شركة دكان
                     («نحن»)، وللتواصل بشأن الخصوصية:
                     <a href="mailto:DukkanOS2027@gmail.com" dir="ltr" class="font-semibold text-slate-900 underline">DukkanOS2027@gmail.com</a>.
                 </p>
@@ -358,15 +358,15 @@ function goBack(): void {
                                 </li>
                                 <li>
                                     مقدم الخدمة:
-                                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[الاسم التجاري المسجّل]</span>
+                                    شركة دكان
                                 </li>
                                 <li>
                                     العنوان:
-                                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[العنوان]</span>
+                                    القاهرة، مصر
                                 </li>
                                 <li>
                                     الهاتف:
-                                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[رقم الهاتف]</span>
+                                    01099010805
                                 </li>
                             </ul>
                         </div>

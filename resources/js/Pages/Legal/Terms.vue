@@ -46,7 +46,7 @@ function goBack(): void {
 
                 <p class="mt-5 rounded-xl bg-slate-50 p-4 text-sm leading-7 text-slate-700">
                     هذه الشروط هي الاتفاق بينك — بصفتك مالك حساب على «دكان» — وبين مقدم الخدمة
-                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[الاسم التجاري المسجّل]</span>.
+                    شركة دكان.
                     نرجو قراءتها قبل إنشاء الحساب أو استخدام الخدمة. إنشاء الحساب أو الاستمرار في
                     استخدامه يعني موافقتك على هذه الشروط.
                 </p>
@@ -441,15 +441,15 @@ function goBack(): void {
                                 </li>
                                 <li>
                                     مقدم الخدمة:
-                                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[الاسم التجاري المسجّل]</span>
+                                    شركة دكان
                                 </li>
                                 <li>
                                     العنوان:
-                                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[العنوان]</span>
+                                    القاهرة، مصر
                                 </li>
                                 <li>
                                     الهاتف:
-                                    <span class="rounded bg-amber-100 px-1 font-semibold text-amber-900">[رقم الهاتف]</span>
+                                    01099010805
                                 </li>
                             </ul>
                             <p class="text-xs text-slate-500">
