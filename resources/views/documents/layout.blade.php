@@ -69,10 +69,10 @@
     table { border-collapse: collapse; width: 100%; }
     .num { direction: ltr; text-align: left; }
     .lockup td { vertical-align: bottom; padding: 0; }
-    .markcell { width: 16mm; }
+    .markcell { width: 13mm; }
     .namecell { width: 44%; padding-left: 4mm; }
     .titlecell { width: 40%; text-align: left; }
-    .mark { height: 12mm; border: 0.8pt solid #111; text-align: center; vertical-align: middle; font-weight: bold; font-size: 6.5pt; }
+    .mark { height: 11mm; border: 0.8pt solid #111; text-align: center; vertical-align: middle; font-weight: bold; font-size: 6pt; padding: 0; }
     .shop { font-weight: bold; white-space: nowrap; overflow: hidden; }
     .tag { font-size: 8pt; color: #333; }
     .label { font-size: 8pt; color: #444; letter-spacing: 1pt; }
@@ -112,7 +112,7 @@
 </htmlpagefooter>
 
 <table class="lockup"><tr>
-    <td class="mark" style="width:16mm">{{ \Illuminate\Support\Str::limit((string) \Illuminate\Support\Str::of($sellerName)->explode(" ")->first(), 8, "") }}</td>
+    <td class="mark" align="center" style="width:13mm">{{ \Illuminate\Support\Str::limit((string) \Illuminate\Support\Str::of($sellerName)->explode(" ")->first(), 8, "") }}</td>
     <td class="namecell">
         <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
         <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
