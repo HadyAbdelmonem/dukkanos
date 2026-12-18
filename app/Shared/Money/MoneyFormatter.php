@@ -46,8 +46,31 @@ final class MoneyFormatter
         $grouped = strrev(implode(',', str_split(strrev($integer), 3)));
         $formatted = $sign.$grouped.'.'.str_pad($fraction, 2, '0');
 
-        return $currency !== null && $currency !== ''
-            ? $formatted.' '.$currency
-            : $formatted;
+        if ($currency === null || $currency === '') {
+            return $formatted;
+        }
+
+        return $formatted.' '.self::symbol($currency);
+    }
+
+    /**
+     * The currency as the Arabic UI writes it (report defect 8): an
+     * Arabic screen shows «ج.م», never the ISO code. Other locales
+     * keep the code.
+     */
+    private static function symbol(string $currency): string
+    {
+        if (app()->getLocale() !== 'ar') {
+            return $currency;
+        }
+
+        return match (strtoupper($currency)) {
+            'EGP' => 'ج.م',
+            'SAR' => 'ر.س',
+            'AED' => 'د.إ',
+            'USD' => 'دولار',
+            'EUR' => 'يورو',
+            default => $currency,
+        };
     }
 }

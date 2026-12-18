@@ -37,7 +37,7 @@
 
         @foreach ($invoice->lines as $line)
             <p>{{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}</p>
-            <p class="row"><span>{{ $line->unit_quantity }} × @money($line->unit_price)</span><span>@money($line->line_total)</span></p>
+            <p class="row"><span>{{ rtrim(rtrim(number_format((float) $line->unit_quantity, 4, '.', ''), '0'), '.') }} × @money($line->unit_price)</span><span>@money($line->line_total)</span></p>
         @endforeach
 
         <hr />
