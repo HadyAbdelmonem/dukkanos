@@ -534,6 +534,9 @@ final class SalesInvoicesController
             'allocatedAmount' => $invoiceModel->allocatedAmount(),
             'outstandingAmount' => $invoiceModel->outstandingAmount(),
             'settings' => $businessModel->settings()->firstOrFail(),
+            // Printed documents (18 Dec 2026): the layout prints this
+            // amount in words under the totals.
+            'totalsForWords' => (float) $invoiceModel->total_amount,
         ];
     }
 
