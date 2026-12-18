@@ -377,13 +377,16 @@ final class SalesQuotationsController extends Controller
             'lines.unit:id,name_ar',
         ]);
 
+        $doc = \App\Support\PrintedLines::build($quotationModel->lines, (float) $quotationModel->discount_amount);
+
         return view('sales.quotations.print', [
             'business' => $businessModel,
             'quotation' => $quotationModel,
             'settings' => $businessModel->settings()->firstOrFail(),
             // Printed documents (18 Dec 2026): the layout prints this
             // amount in words under the totals.
-            'totalsForWords' => (float) $quotationModel->total_amount,
+            'doc' => $doc,
+            'totalsForWords' => $doc['grand'],
         ]);
     }
 
@@ -409,11 +412,14 @@ final class SalesQuotationsController extends Controller
             'lines.unit:id,name_ar',
         ]);
 
+        $doc = \App\Support\PrintedLines::build($quotationModel->lines, (float) $quotationModel->discount_amount);
+
         $html = view('sales.quotations.print', [
             'business' => $businessModel,
             'quotation' => $quotationModel,
             'settings' => $businessModel->settings()->firstOrFail(),
-            'totalsForWords' => (float) $quotationModel->total_amount,
+            'doc' => $doc,
+            'totalsForWords' => $doc['grand'],
             'pdf' => true,
         ])->render();
 

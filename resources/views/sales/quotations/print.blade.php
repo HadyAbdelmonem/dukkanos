@@ -11,9 +11,6 @@
     @if ($quotation->valid_until ?? null)
         · صالح حتى {{ \Illuminate\Support\Carbon::parse($quotation->valid_until)->format('d/m/Y') }}
     @endif
-    @if (($quotation->version ?? 1) > 1)
-        · نسخة {{ $quotation->version }}
-    @endif
 @endsection
 
 @section('party_label', 'العميل')
@@ -46,8 +43,8 @@
             </td>
             <td class="c">{{ $line->unit?->name_ar ?? '' }}</td>
             <td class="c num">{{ rtrim(rtrim(number_format((float) $line->unit_quantity, 2, '.', ','), '0'), '.') }}</td>
-            <td class="r num">{{ number_format((float) $line->unit_price, 2, '.', ',') }}</td>
-            <td class="r num">{{ number_format((float) $line->line_total, 2, '.', ',') }}</td>
+            <td class="r num">{{ number_format($doc['rows'][$index]['unit'], 2, '.', ',') }}</td>
+            <td class="r num">{{ number_format($doc['rows'][$index]['total'], 2, '.', ',') }}</td>
         </tr>
     @endforeach
 @endsection
@@ -55,24 +52,18 @@
 @section('totals')
     <tr>
         <td>الإجمالي قبل الخصم</td>
-        <td class="v">{{ number_format((float) $quotation->subtotal_amount, 2, '.', ',') }}</td>
+        <td class="v">{{ number_format($doc['gross'], 2, '.', ',') }}</td>
     </tr>
-    @if ((float) $quotation->discount_amount != 0.0)
+    @if ($doc['discount'] != 0.0)
         <tr>
             <td>الخصم</td>
-            <td class="v">-{{ number_format(abs((float) $quotation->discount_amount), 2, '.', ',') }}</td>
+            <td class="v">-{{ number_format(abs($doc['discount']), 2, '.', ',') }}</td>
         </tr>
     @endif
-    @if (config('documents.show_tax'))
-        <tr>
-            <td>منها ض.ق.م 14% (مشمولة)</td>
-            <td class="v">{{ number_format((float) $quotation->tax_amount, 2, '.', ',') }}</td>
-        </tr>
-        <tr>
-            <td>الصافي قبل الضريبة</td>
-            <td class="v">{{ number_format((float) $quotation->subtotal_amount - (float) $quotation->tax_amount, 2, '.', ',') }}</td>
-        </tr>
-    @endif
+    <tr>
+        <td>ض.ق.م 14%</td>
+        <td class="v">{{ number_format($doc['tax'], 2, '.', ',') }}</td>
+    </tr>
 @endsection
 
 @section('extra')

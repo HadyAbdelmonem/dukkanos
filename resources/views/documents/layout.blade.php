@@ -146,7 +146,7 @@
     <tr class="grand"><td>الإجمالي المستحق</td><td class="v">{{ $money($totalForWords) }} ج.م</td></tr>
 </table>
 
-<div class="words">{{ $words((float) $totalForWords) }}@if ($showTax) — الأسعار تشمل ضريبة القيمة المضافة 14%@endif</div>
+<div class="words">{{ $words((float) $totalForWords) }}</div>
 
 @yield('extra')
 
