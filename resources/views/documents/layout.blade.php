@@ -143,10 +143,12 @@
 
 <table class="totals">
     @yield('totals')
-    <tr class="grand"><td>الإجمالي المستحق</td><td class="v">{{ $money($totalForWords) }} ج.م</td></tr>
+    <tr class="grand"><td>@yield('grand_label', 'الإجمالي المستحق')</td><td class="v">{{ $money($totalForWords) }} ج.م</td></tr>
 </table>
 
-<div class="words">{{ $words((float) $totalForWords) }}</div>
+@if (! ($hideWords ?? false))
+    <div class="words">{{ $words((float) $totalForWords) }}</div>
+@endif
 
 @yield('extra')
 

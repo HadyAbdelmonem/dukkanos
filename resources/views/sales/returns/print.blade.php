@@ -1,84 +1,80 @@
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{{ $salesReturn->document_number }} — {{ $business->name }}</title>
-        <style>
-            body { font-family: sans-serif; margin: 2rem; color: #111; }
-            h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
-            table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-            th, td { border: 1px solid #999; padding: 0.4rem; text-align: start; }
-            th { background: #eee; }
-            .totals { margin-top: 1rem; }
-            .no-print { margin-top: 1.5rem; }
-            @media print { .no-print { display: none; } }
-        </style>
-    </head>
-    <body>
-        <h1>{{ __('sales.sales_return') }} {{ $salesReturn->document_number }}</h1>
-        <p>{{ $business->name }}</p>
-        <p>{{ __('sales.customer') }}: {{ $salesReturn->customer?->name }}</p>
-        @if ($salesReturn->invoice)
-            <p>{{ __('sales.linked_invoice') }}: {{ $salesReturn->invoice->document_number }}</p>
-        @endif
-        @if ($salesReturn->warehouse)
-            <p>{{ __('sales.warehouse') }}: {{ $salesReturn->warehouse->name }}</p>
-        @endif
-        @if ($salesReturn->quarantineWarehouse)
-            <p>{{ __('sales.disposition_quarantine') }}: {{ $salesReturn->quarantineWarehouse->name }}</p>
-        @endif
-        <p>{{ __('sales.return_type') }}: {{ __('sales.return_'.$salesReturn->return_type) }}</p>
-        <p>{{ __('sales.disposition') }}: {{ __('sales.disposition_'.$salesReturn->disposition) }}</p>
-        <p>{{ __('sales.status') }}: {{ __('sales.'.$salesReturn->status) }}</p>
-        <p>{{ __('sales.settlement') }}: {{ __('sales.settlement_'.$salesReturn->settlement) }}</p>
+@extends('documents.layout')
+
+@section('title', 'مرتجع بيع')
+
+@section('docno')
+    {{ $salesReturn->document_number }}
+@endsection
+
+@section('dates')
+    التاريخ {{ $salesReturn->created_at->format('d/m/Y') }}
+    @if ($salesReturn->invoice)
+        · أصل الفاتورة {{ $salesReturn->invoice->document_number }}
+    @endif
+@endsection
+
+@section('party_label', 'العميل')
+
+@section('party')
+    <div class="pname">{{ $salesReturn->customer?->name ?? '—' }}</div>
+    @if ($salesReturn->customer?->phone)
+        <div class="pline">هاتف: {{ $salesReturn->customer->phone }}</div>
+    @endif
+    @if ($salesReturn->branch)
+        <div class="pline">الفرع: {{ $salesReturn->branch->name_ar }}</div>
+    @endif
+@endsection
+
+@section('columns')
+    <th style="width:8mm">#</th>
+    <th>الصنف</th>
+    <th style="width:15mm" class="c">الوحدة</th>
+    <th style="width:13mm" class="c">الكمية</th>
+    <th style="width:20mm" class="r">السعر</th>
+    <th style="width:23mm" class="r">الإجمالي</th>
+@endsection
+
+@section('rows')
+    @foreach ($salesReturn->lines as $index => $line)
+        <tr>
+            <td class="c">{{ $index + 1 }}</td>
+            <td>
+                {{ $line->product?->name_ar ?? '—' }}@if ($line->variant) — {{ $line->variant->name }}@endif
+            </td>
+            <td class="c">{{ $line->unit?->name_ar ?? '' }}</td>
+            <td class="c num">{{ rtrim(rtrim(number_format((float) $line->unit_quantity, 2, '.', ','), '0'), '.') }}</td>
+            <td class="r num">{{ number_format($doc['rows'][$index]['unit'], 2, '.', ',') }}</td>
+            <td class="r num">{{ number_format($doc['rows'][$index]['total'], 2, '.', ',') }}</td>
+        </tr>
+    @endforeach
+@endsection
+
+@section('totals')
+    <tr>
+        <td>الإجمالي قبل الخصم</td>
+        <td class="v">{{ number_format($doc['gross'], 2, '.', ',') }}</td>
+    </tr>
+    @if ($doc['discount'] != 0.0)
+        <tr>
+            <td>الخصم</td>
+            <td class="v">-{{ number_format(abs($doc['discount']), 2, '.', ',') }}</td>
+        </tr>
+    @endif
+    <tr>
+        <td>ض.ق.م 14%</td>
+        <td class="v">{{ number_format($doc['tax'], 2, '.', ',') }}</td>
+    </tr>
+@endsection
+
+@section('extra')
+    <p style="margin-top:4mm; font-size:8.5pt;">
+        النوع: {{ __('sales.return_'.$salesReturn->return_type) }}
+        · التصرف: {{ __('sales.disposition_'.$salesReturn->disposition) }}
         @if ($salesReturn->reason)
-            <p>{{ __('sales.return_reason') }}: {{ $salesReturn->reason }}</p>
+            · السبب: {{ $salesReturn->reason }}
         @endif
-
-        <table>
-            <thead>
-                <tr>
-                    <th>{{ __('sales.product') }}</th>
-                    <th>{{ __('sales.quantity') }}</th>
-                    <th>{{ __('sales.return_value') }}</th>
-                    <th>{{ __('sales.tax') }}</th>
-                    <th>{{ __('sales.cost') }}</th>
-                    <th>{{ __('sales.total') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($salesReturn->lines as $line)
-                    <tr>
-                        <td>
-                            {{ (app()->getLocale() === 'en' && $line->product?->name_en ? $line->product->name_en : $line->product?->name_ar) }}
-                            @if ($line->variant) — {{ $line->variant->name }} @endif
-                            @if ($line->unit) ({{ (app()->getLocale() === 'en' && $line->unit?->name_en ? $line->unit->name_en : $line->unit->name_ar) }}) @endif
-                        </td>
-                        <td>{{ $line->unit_quantity }}</td>
-                        <td>@money($line->value_amount)</td>
-                        <td>@money($line->tax_amount)</td>
-                        <td>@money($line->cost_amount)</td>
-                        <td>@money($line->line_total)</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-
-        <div class="totals">
-            <p>{{ __('sales.subtotal') }}: @money($salesReturn->subtotal_amount)</p>
-            <p>{{ __('sales.tax') }}: @money($salesReturn->tax_amount)</p>
-            <p><strong>{{ __('sales.total') }}: @money($salesReturn->total_amount)</strong></p>
-            @if ($salesReturn->appliedToInvoice)
-                <p>{{ __('sales.applied_to') }}: {{ $salesReturn->appliedToInvoice->document_number }} — @money($salesReturn->applied_amount)</p>
-            @endif
-            @if ($salesReturn->exchangeInvoice)
-                <p>{{ __('sales.exchange_invoice') }}: {{ $salesReturn->exchangeInvoice->document_number }}</p>
-            @endif
-        </div>
-
-        <div class="no-print">
-            <button onclick="window.print()">{{ __('sales.return_print') }}</button>
-        </div>
-    </body>
-</html>
+        @if ($salesReturn->appliedToInvoice)
+            · يُخصم من {{ $salesReturn->appliedToInvoice->document_number }}
+        @endif
+    </p>
+@endsection

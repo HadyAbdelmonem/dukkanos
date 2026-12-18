@@ -1,77 +1,72 @@
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{{ __('day_close.title') }} {{ $close->date->format('d/m/Y') }} — {{ $business->name }}</title>
-        <style>
-            body { font-family: sans-serif; margin: 2rem; color: #111; }
-            h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
-            h2 { font-size: 1.1rem; margin-top: 1.5rem; }
-            table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-            th, td { border: 1px solid #999; padding: 0.4rem; text-align: start; }
-            th { background: #eee; }
-            .variance { color: #b91c1c; font-weight: bold; }
-            .no-print { margin-top: 1.5rem; }
-            @media print { .no-print { display: none; } }
-        </style>
-    </head>
-    <body>
-        <h1>{{ __('day_close.title') }} — {{ $close->date->format('d/m/Y') }}</h1>
-        <p>{{ $business->name }}</p>
-        <p>{{ __('day_close.status') }}: {{ __('day_close.'.$close->status) }}</p>
-        @if ($close->lockedBy)
-            <p>{{ __('day_close.locked_by') }}: {{ $close->lockedBy->name }} — {{ $close->locked_at?->format('d/m/Y H:i') }}</p>
-        @endif
-        @if ($close->note)
-            <p>{{ __('day_close.note') }}: {{ $close->note }}</p>
-        @endif
-        <p><small>{{ __('day_close.transfers_note') }}</small></p>
+@extends('documents.layout')
 
-        @foreach ($lines as $line)
-            <h2>{{ (app()->getLocale() === 'en' && $line->cashAccount?->name_en ? $line->cashAccount->name_en : $line->cashAccount?->name_ar) ?? $line->cashAccount?->name_en ?? $line->cash_account_id }} ({{ $line->cashAccount?->currency }})</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>{{ __('day_close.account') }}</th>
-                        <th>{{ __('day_close.opening_balance') }}</th>
-                        <th>{{ __('day_close.expected_close') }}</th>
-                        <th>{{ __('day_close.actual_close') }}</th>
-                        <th>{{ __('day_close.variance') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>{{ (app()->getLocale() === 'en' && $line->cashAccount?->name_en ? $line->cashAccount->name_en : $line->cashAccount?->name_ar) ?? $line->cash_account_id }}</td>
-                        <td>@money($line->opening_balance)</td>
-                        <td>@money($line->expected_close)</td>
-                        <td>@if ($line->actual_close !== null) @money($line->actual_close) @else {{ __('day_close.unmeasured') }} @endif</td>
-                        <td class="{{ $line->variance !== null && $line->variance !== '0.0000' ? 'variance' : '' }}">@money($line->variance)</td>
-                    </tr>
-                </tbody>
-            </table>
-            <table>
-                <thead>
-                    <tr>
-                        <th>{{ __('day_close.category') }}</th>
-                        <th>{{ __('day_close.total') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ((array) $line->categories as $category => $total)
-                        @if ($total !== '0.0000')
-                            <tr>
-                                <td>{{ __('day_close.category_'.$category) }}</td>
-                                <td>@money($total)</td>
-                            </tr>
-                        @endif
-                    @endforeach
-                </tbody>
-            </table>
-        @endforeach
+@section('title', 'تقفيل يوم')
 
-        <div class="no-print">
-            <button type="button" onclick="window.print()">{{ __('day_close.print') }}</button>
-        </div>
-    </body>
-</html>
+@section('docno')
+    {{ $close->date->format('d/m/Y') }}
+@endsection
+
+@section('dates')
+    @if ($close->locked_at)
+        مُقفل {{ $close->locked_at->format('d/m/Y H:i') }}
+    @endif
+@endsection
+
+@section('party_label', 'الحالة')
+
+@section('party')
+    <div class="pname">{{ __('day_close.'.$close->status) }}</div>
+    @if ($close->lockedBy)
+        <div class="pline">أقفله: {{ $close->lockedBy->name }}</div>
+    @endif
+@endsection
+
+@section('columns')
+    <th style="width:8mm">#</th>
+    <th>الخزنة</th>
+    <th style="width:22mm" class="r">افتتاحي</th>
+    <th style="width:22mm" class="r">المتوقع</th>
+    <th style="width:22mm" class="r">الفعلي</th>
+    <th style="width:20mm" class="r">الفرق</th>
+@endsection
+
+@section('rows')
+    @foreach ($lines as $index => $line)
+        <tr>
+            <td class="c">{{ $index + 1 }}</td>
+            <td>
+                {{ $line->cashAccount?->name_ar ?? $line->cash_account_id }}
+                <span style="color:#666">{{ $line->cashAccount?->currency }}</span>
+            </td>
+            <td class="r num">{{ number_format((float) $line->opening_balance, 2, '.', ',') }}</td>
+            <td class="r num">{{ number_format((float) $line->expected_close, 2, '.', ',') }}</td>
+            <td class="r num">
+                @if ($line->actual_close !== null)
+                    {{ number_format((float) $line->actual_close, 2, '.', ',') }}
+                @else
+                    —
+                @endif
+            </td>
+            <td class="r num">{{ number_format((float) $line->variance, 2, '.', ',') }}</td>
+        </tr>
+    @endforeach
+@endsection
+
+@section('grand_label', 'إجمالي الفرق')
+
+@section('totals')
+    @foreach ($categoryTotals as $key => $total)
+        @if (abs($total) > 0.0001)
+            <tr>
+                <td>{{ __('day_close.category_'.$key) }}</td>
+                <td class="v">{{ number_format($total, 2, '.', ',') }}</td>
+            </tr>
+        @endif
+    @endforeach
+@endsection
+
+@section('extra')
+    @if ($close->note)
+        <p style="margin-top:4mm; font-size:8.5pt;">ملاحظة: {{ $close->note }}</p>
+    @endif
+@endsection

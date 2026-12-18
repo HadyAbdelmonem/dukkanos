@@ -557,9 +557,14 @@ final class SalesReturnsController extends Controller
             'lines.unit:id,name_ar',
         ]);
 
+        $doc = \App\Support\PrintedLines::build($returnModel->lines, (float) ($returnModel->discount_amount ?? 0));
+
         return view('sales.returns.print', [
             'business' => $businessModel,
             'salesReturn' => $returnModel,
+            'doc' => $doc,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => $doc['grand'],
         ]);
     }
 

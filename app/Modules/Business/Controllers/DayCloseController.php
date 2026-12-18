@@ -214,10 +214,25 @@ final class DayCloseController extends Controller
         $closeModel = $this->closeInBusiness((int) $businessModel->getKey(), $close);
         $closeModel->load(['lines.cashAccount:id,name_ar,name_en,currency,type,branch_id', 'lockedBy:id,name']);
 
+        $varianceTotal = 0.0;
+        $categoryTotals = [];
+
+        foreach ($closeModel->lines as $line) {
+            $varianceTotal += (float) $line->variance;
+
+            foreach ((array) $line->categories as $key => $total) {
+                $categoryTotals[$key] = ($categoryTotals[$key] ?? 0.0) + (float) $total;
+            }
+        }
+
         return view('business.day-closes.print', [
             'business' => $businessModel,
             'close' => $closeModel,
             'lines' => $closeModel->lines,
+            'categoryTotals' => $categoryTotals,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => $varianceTotal,
+            'hideWords' => true,
         ]);
     }
 

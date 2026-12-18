@@ -78,6 +78,9 @@ final class PartyStatementsController
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'statement' => $statement,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => (float) $statement['closing_balance'],
+            'hideWords' => true,
         ])->render();
 
         $path = app(DocumentPdfService::class)->render($html);
