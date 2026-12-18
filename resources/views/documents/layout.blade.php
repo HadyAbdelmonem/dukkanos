@@ -102,7 +102,10 @@
 </head>
 <body>
 
-{{-- repeating footer with the page number (mPDF) --}}
+{{-- Repeating footer with the page number. mPDF only: a browser does not
+     know <htmlpagefooter> and would paint this block at the top of the
+     page, above the header. The screen gets a plain footer further down. --}}
+@if ($pdf ?? false)
 <htmlpagefooter name="pagefooter">
     <table class="foot"><tr>
         <td style="width:38%">{{ $sellerName }}<br></td>
@@ -110,6 +113,7 @@
         <td style="width:30%; text-align:left">شكرًا لتعاملكم معنا<br>{{ config('documents.platform_name') }}<br><span class="num">{{ config('documents.platform_phone') }}</span><br>صفحة {PAGENO} من {nbpg}</td>
     </tr></table>
 </htmlpagefooter>
+@endif
 
 <table class="lockup"><tr>
     <td class="namecell">
@@ -157,6 +161,14 @@
 @endif
 
 @yield('extra')
+
+@unless ($pdf ?? false)
+    <table class="foot"><tr>
+        <td style="width:38%">{{ $sellerName }}</td>
+        <td style="width:32%; text-align:center">@yield('title')</td>
+        <td style="width:30%; text-align:left">شكرًا لتعاملكم معنا<br>{{ config('documents.platform_name') }}<br><span class="num">{{ config('documents.platform_phone') }}</span></td>
+    </tr></table>
+@endunless
 
 @unless($pdf ?? false)
     <div class="no-print">
