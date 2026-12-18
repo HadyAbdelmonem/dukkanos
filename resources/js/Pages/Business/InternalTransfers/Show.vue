@@ -4,6 +4,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import LinkedRecords from "../../../components/LinkedRecords.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
+import { money } from "../../../utils/format";
 
 // One internal transfer (F5.8) with its
 // workflow buttons: approve, dispatch,
@@ -110,13 +111,12 @@ function deleteAttachment(attachmentId: number): void {
                     {{ props.transfer.from_account }} ← {{ props.transfer.to_account }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ props.transfer.amount }} {{ props.transfer.currency }}
+                    {{ money(props.transfer.amount, props.transfer.currency) }}
                     ·
                     {{ $t(`internal_transfers.statuses.${props.transfer.status}`) }}
                 </p>
                 <p class="mt-1 text-sm text-slate-500">
-                    {{ $t("internal_transfers.fee") }}: {{ props.transfer.fee_amount }}
-                    {{ props.transfer.currency }}
+                    {{ $t("internal_transfers.fee") }}: {{ money(props.transfer.fee_amount, props.transfer.currency) }}
                     <span v-if="props.transfer.transfer_date">
                         · {{ $t("internal_transfers.transfer_date") }}:
                         {{ $date(props.transfer.transfer_date) }}

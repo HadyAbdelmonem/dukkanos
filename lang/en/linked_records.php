@@ -45,4 +45,13 @@ return [
     'status_open' => 'Open',
     'status_closed' => 'Closed',
     'no_links' => 'No linked records yet.',
+    'status_customer_collection' => 'Customer collection',
+    'status_customer_advance' => 'Customer advance',
+    'status_supplier_payment' => 'Supplier payment',
+    'status_supplier_advance' => 'Supplier advance',
+    'status_transfer' => 'Transfer',
+    'status_expense' => 'Expense',
+    'status_opening' => 'Opening balance',
+    'status_deposit' => 'Deposit',
+    'status_withdrawal' => 'Withdrawal',
 ];

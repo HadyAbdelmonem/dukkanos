@@ -136,7 +136,7 @@
 
 <table class="parties"><tr>
     <td>
-        <div class="phead">@yield('seller_label', 'المورد')</div>
+        <div class="phead">@yield('seller_label', 'البائع')</div>
         <div class="pname">{{ $sellerName }}</div>
         <div class="pline">{{ $sellerPhone ? "هاتف: ".$sellerPhone : "" }}</div>
     </td>

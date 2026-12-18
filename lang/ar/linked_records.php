@@ -45,4 +45,13 @@ return [
     'status_open' => 'مفتوح',
     'status_closed' => 'مغلق',
     'no_links' => 'لا توجد سجلات مرتبطة بعد.',
+    'status_customer_collection' => 'تحصيل من العميل',
+    'status_customer_advance' => 'دفعة مقدمة من عميل',
+    'status_supplier_payment' => 'سداد لمورد',
+    'status_supplier_advance' => 'دفعة مقدمة لمورد',
+    'status_transfer' => 'تحويل',
+    'status_expense' => 'مصروف',
+    'status_opening' => 'رصيد افتتاحي',
+    'status_deposit' => 'إيداع',
+    'status_withdrawal' => 'سحب',
 ];

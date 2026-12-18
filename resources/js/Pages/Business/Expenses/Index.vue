@@ -3,6 +3,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import Pagination from "../../../Components/Pagination.vue";
 import DateField from "../../../Components/DateField.vue";
+import { money } from "../../../utils/format";
 
 // Expenses (F9.3): one row per expense, newest incurred first.
 // The status is derived from the movement ledger — paid is the
@@ -215,13 +216,13 @@ const props = defineProps<{
                                 {{ $t("expenses.total_amount") }}
                             </dt>
                             <dd class="font-medium">
-                                {{ expense.total_amount }} {{ expense.currency }}
+                                {{ money(expense.total_amount, expense.currency) }}
                             </dd>
                         </div>
                         <div>
                             <dt class="text-xs text-slate-500">{{ $t("expenses.remaining") }}</dt>
                             <dd class="font-medium">
-                                {{ expense.remaining }} {{ expense.currency }}
+                                {{ money(expense.remaining, expense.currency) }}
                             </dd>
                         </div>
                     </dl>

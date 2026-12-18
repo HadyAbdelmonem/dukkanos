@@ -4,6 +4,7 @@ import { reactive, watch } from "vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import DateField from "../../../Components/DateField.vue";
+import { money } from "../../../utils/format";
 
 // Internal transfers (F5.8): the list of
 // transfers with their status.
@@ -160,7 +161,7 @@ watch(
                             {{ transfer.transfer_number }}
                         </span>
                         <span class="text-sm text-slate-500">
-                            {{ transfer.amount }} {{ transfer.currency }}
+                            {{ money(transfer.amount, transfer.currency) }}
                         </span>
                     </a>
                     <p class="mt-1 text-sm text-slate-500">

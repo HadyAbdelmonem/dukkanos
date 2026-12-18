@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
+import { money } from "../../../utils/format";
 
 // Expense show (F9.3): the accrual journal, what is paid and
 // what remains, the payment form (one explicit account), the
@@ -125,21 +126,21 @@ function submitAttach() {
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs text-slate-500">{{ $t("expenses.total_amount") }}</p>
                     <p class="mt-1 font-semibold">
-                        {{ props.expense.total_amount }} {{ props.expense.currency }}
+                        {{ money(props.expense.total_amount, props.expense.currency) }}
                     </p>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs text-slate-500">{{ $t("expenses.net_amount") }}</p>
-                    <p class="mt-1 font-semibold">{{ props.net }} {{ props.expense.currency }}</p>
+                    <p class="mt-1 font-semibold">{{ money(props.net, props.expense.currency) }}</p>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs text-slate-500">{{ $t("expenses.paid") }}</p>
-                    <p class="mt-1 font-semibold">{{ props.paid }} {{ props.expense.currency }}</p>
+                    <p class="mt-1 font-semibold">{{ money(props.paid, props.expense.currency) }}</p>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs text-slate-500">{{ $t("expenses.remaining") }}</p>
                     <p class="mt-1 font-semibold">
-                        {{ props.remaining }} {{ props.expense.currency }}
+                        {{ money(props.remaining, props.expense.currency) }}
                     </p>
                 </div>
             </div>
@@ -159,7 +160,7 @@ function submitAttach() {
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("expenses.tax_amount") }}</dt>
                         <dd class="font-medium">
-                            {{ props.expense.tax_amount }} {{ props.expense.currency }}
+                            {{ money(props.expense.tax_amount, props.expense.currency) }}
                         </dd>
                     </div>
                     <div>
@@ -225,7 +226,7 @@ function submitAttach() {
                     <div>
                         <label for="pay_amount" class="block text-sm font-medium text-slate-700">
                             {{ $t("expenses.amount") }} ({{ $t("expenses.remaining") }}:
-                            {{ props.remaining }} {{ props.expense.currency }})
+                            {{ money(props.remaining, props.expense.currency) }})
                         </label>
                         <input
                             id="pay_amount"
@@ -260,7 +261,7 @@ function submitAttach() {
                         class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0"
                     >
                         <span>{{ payment.movement_number }} · {{ payment.account ?? "—" }}</span>
-                        <span class="font-medium">{{ payment.amount }} {{ payment.currency }}</span>
+                        <span class="font-medium">{{ money(payment.amount, payment.currency) }}</span>
                     </li>
                 </ul>
             </div>
