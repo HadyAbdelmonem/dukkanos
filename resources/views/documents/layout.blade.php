@@ -69,10 +69,10 @@
     table { border-collapse: collapse; width: 100%; }
     .num { direction: ltr; text-align: left; }
     .lockup td { vertical-align: bottom; padding: 0; }
-    .markcell { width: 20mm; }
-    .namecell { width: 44%; padding-left: 4mm; }
+    
+    .namecell { width: 58%; padding-left: 4mm; }
     .titlecell { width: 40%; text-align: left; }
-    .mark { border-bottom: 1pt solid #111; font-weight: bold; font-size: 10pt; padding-bottom: 1mm; white-space: nowrap; }
+    
     .shop { font-weight: bold; white-space: nowrap; overflow: hidden; }
     .tag { font-size: 8pt; color: #333; }
     .label { font-size: 8pt; color: #444; letter-spacing: 1pt; }
@@ -112,7 +112,6 @@
 </htmlpagefooter>
 
 <table class="lockup"><tr>
-    <td class="mark" style="width:20mm">{{ \Illuminate\Support\Str::limit((string) \Illuminate\Support\Str::of($sellerName)->explode(" ")->first(), 8, "") }}</td>
     <td class="namecell">
         <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
         <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
