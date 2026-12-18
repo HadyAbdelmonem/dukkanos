@@ -70,6 +70,9 @@ class HandleInertiaRequests extends Middleware
             // Subscription period (18 Dec 2026): the banner reads this,
             // and the read-only gate enforces the same end date.
             'subscription' => fn () => SubscriptionState::for($this->currentBusiness($request))->toArray(),
+            // The default branch a form opens on (18 Dec 2026): the
+            // shop's first branch, so no create screen starts on «—».
+            'defaultBranchId' => fn (): ?int => $this->defaultBranchId($request),
             // The shop's today (18 Dec 2026): forms open on the branch's
             // date, not UTC's, so a document never starts on yesterday.
             'today' => fn (): string => \Carbon\CarbonImmutable::now(BusinessTime::timezone())->toDateString(),
@@ -164,6 +167,21 @@ class HandleInertiaRequests extends Middleware
         }
 
         return Business::query()->find((int) $businessId);
+    }
+
+
+    /** The branch a create form opens on: the shop's first branch. */
+    private function defaultBranchId(Request $request): ?int
+    {
+        $business = $this->currentBusiness($request);
+
+        if ($business === null) {
+            return null;
+        }
+
+        $id = $business->branches()->orderBy('id')->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     private function isSandboxBusiness(Request $request): bool

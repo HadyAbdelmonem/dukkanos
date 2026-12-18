@@ -22,6 +22,7 @@ const props = defineProps<{
     business: { id: number; name: string };
     accounts: AccountOption[];
     branches: { id: number; name_ar: string }[];
+    defaultBranchId?: number | null;
     currencies: { code: string; name_ar: string; name_en: string; symbol: string }[];
 }>();
 
@@ -31,7 +32,10 @@ const form = useForm({
     amount: "",
     fee_amount: "",
     currency: props.accounts[0]?.currency ?? "",
-    branch_id: "",
+    branch_id:
+        props.defaultBranchId !== null && props.defaultBranchId !== undefined
+            ? String(props.defaultBranchId)
+            : "",
     transfer_date: businessToday(),
     in_transit: false,
     notes: "",

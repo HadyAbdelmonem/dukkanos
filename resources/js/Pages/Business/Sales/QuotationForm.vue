@@ -137,6 +137,7 @@ const props = defineProps<{
         is_walk_in: boolean;
     }[];
     branches: { id: number; name_ar: string; name_en?: string | null }[];
+    defaultBranchId?: number | null;
     salespeople: { id: number; name: string }[];
     products: { id: number; name_ar: string; name_en?: string | null; sku: string }[];
     productUnits: {
@@ -231,7 +232,7 @@ function defaultValidUntil(): string {
 
 const form = useForm({
     customer_id: defaultCustomerId,
-    branch_id: props.quotation?.branch_id ?? null,
+    branch_id: props.quotation?.branch_id ?? props.defaultBranchId ?? null,
     salesperson_id: props.quotation?.salesperson_id ?? null,
     valid_until: props.quotation?.valid_until ?? defaultValidUntil(),
     invoice_discount_type: (props.quotation?.invoice_discount_type === "percent"

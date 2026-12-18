@@ -464,4 +464,6 @@ return [
     'checkout_empty_cart' => 'Add at least one item before paying.',
     'fulfillment_of_order' => 'Fulfillment of sales order :number',
     'due_date_before_document' => 'The due date cannot be before the document date.',
+    'checkout_no_branch' => 'Choose the branch before paying.',
+    'checkout_no_warehouse' => 'Choose the warehouse before paying.',
 ];

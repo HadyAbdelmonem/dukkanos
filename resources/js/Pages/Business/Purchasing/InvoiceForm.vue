@@ -137,6 +137,7 @@ const props = defineProps<{
     suppliers: Supplier[];
     warehouses: { id: number; name: string }[];
     branches: { id: number; name_ar: string; name_en?: string | null }[];
+    defaultBranchId?: number | null;
     products: { id: number; name_ar: string; name_en?: string | null; sku: string }[];
     productUnits: {
         product_id: number;
@@ -215,7 +216,7 @@ const suppliers = ref<Supplier[]>([...props.suppliers]);
 const form = useForm({
     supplier_id: props.invoice?.supplier_id ?? props.suppliers[0]?.id ?? 0,
     warehouse_id: props.invoice?.warehouse_id ?? props.warehouses[0]?.id ?? null,
-    branch_id: props.invoice?.branch_id ?? null,
+    branch_id: props.invoice?.branch_id ?? props.defaultBranchId ?? null,
     currency: props.invoice?.currency ?? props.baseCurrency,
     exchange_rate: props.invoice?.exchange_rate ?? "",
     freight_amount: props.invoice?.freight_amount ?? "0",

@@ -464,4 +464,6 @@ return [
     'checkout_empty_cart' => 'ضيف صنف واحد على الأقل عشان تقدر تدفع.',
     'fulfillment_of_order' => 'تنفيذ أمر البيع :number',
     'due_date_before_document' => 'تاريخ الاستحقاق لا يمكن أن يسبق تاريخ المستند.',
+    'checkout_no_branch' => 'اختر الفرع أولًا قبل الدفع.',
+    'checkout_no_warehouse' => 'اختر المخزن أولًا قبل الدفع.',
 ];

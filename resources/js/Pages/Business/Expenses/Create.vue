@@ -17,6 +17,7 @@ const props = defineProps<{
     business: { id: number; name: string; currency: string };
     categories: { id: number; code: string; name_ar: string; name_en: string }[];
     branches: { id: number; name_ar: string }[];
+    defaultBranchId?: number | null;
     suppliers: { id: number; name: string }[];
     payAccounts: { id: number; name_ar: string; name_en: string; currency: string; type: string }[];
     projects?: { id: number; code: string; name: string }[];
@@ -24,7 +25,10 @@ const props = defineProps<{
 
 const form = useForm({
     gl_account_id: "",
-    branch_id: "",
+    branch_id:
+        props.defaultBranchId !== null && props.defaultBranchId !== undefined
+            ? String(props.defaultBranchId)
+            : "",
     supplier_id: "",
     project_id: "",
     attachment: null as File | null,

@@ -195,6 +195,7 @@ const props = defineProps<{
     walkInCustomer: { id: number; name: string; code: string; is_walk_in: boolean };
     warehouses: { id: number; name: string }[];
     branches: { id: number; name_ar: string; name_en?: string | null }[];
+    defaultBranchId?: number | null;
     cashAccounts: {
         id: number;
         name_ar: string;
@@ -263,7 +264,9 @@ const customerId = ref<number>(props.activeCart?.customer_id ?? props.walkInCust
 const warehouseId = ref<number | null>(
     props.activeCart?.warehouse_id ?? props.warehouses[0]?.id ?? null,
 );
-const branchId = ref<number | null>(props.activeCart?.branch_id ?? null);
+const branchId = ref<number | null>(
+    props.activeCart?.branch_id ?? props.defaultBranchId ?? props.branches[0]?.id ?? null,
+);
 const invoiceDiscountType = ref<"percent" | "amount">(
     props.activeCart?.invoice_discount_type === "percent" ? "percent" : "amount",
 );
@@ -329,8 +332,11 @@ const checkoutBlockReason = computed<string | null>(() => {
     if (cart.value.length === 0) {
         return trans("sales.checkout_empty_cart");
     }
-    if (savedDraftId.value === null || dirty.value) {
-        return trans("sales.save_first");
+    if (branchId.value === null) {
+        return trans("sales.checkout_no_branch");
+    }
+    if (warehouseId.value === null) {
+        return trans("sales.checkout_no_warehouse");
     }
     if (zeroTotal.value) {
         return trans("sales.checkout_zero_total");
@@ -949,9 +955,20 @@ function onSplitMethodChange(split: SplitInput): void {
 
 const checkoutError = ref<string | null>(null);
 
-function openCheckout(): void {
+async function openCheckout(): Promise<void> {
     if (checkoutBlockReason.value !== null) {
         return;
+    }
+
+    // A pay click saves the cart first (18 Dec 2026): the button used to
+    // stay disabled until the cashier pressed "hold cart", which read as
+    // a broken button. Any failure leaves the reason on screen.
+    if (savedDraftId.value === null || dirty.value) {
+        const saved = await saveCart();
+
+        if (!saved) {
+            return;
+        }
     }
     if (checkoutDraftId.value !== savedDraftId.value) {
         checkoutDraftId.value = savedDraftId.value;
