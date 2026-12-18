@@ -24,6 +24,7 @@ $invoice = SalesInvoice::withoutGlobalScopes()
     ->where('business_id', $business->id)
     ->with(['customer', 'branch', 'lines.product', 'lines.unit', 'lines.variant'])
     ->has('lines')
+    ->where('total_amount', '>', 0)
     ->orderByDesc('id')
     ->first();
 
@@ -83,12 +84,12 @@ $wordsFn = function (float $value): string {
     if ($pounds >= 1000000) {
         $q = intdiv($pounds, 1000000);
         $pounds %= 1000000;
-        $parts[] = ($q === 1 ? 'مليون' : ($q === 2 ? 'مليونان' : $u1000($q).' ملايين'));
+        $parts[] = $q === 1 ? 'مليون' : ($q === 2 ? 'مليونان' : ($q <= 10 ? $u1000($q).' ملايين' : $u1000($q).' مليونًا'));
     }
     if ($pounds >= 1000) {
         $q = intdiv($pounds, 1000);
         $pounds %= 1000;
-        $parts[] = ($q === 1 ? 'ألف' : ($q === 2 ? 'ألفان' : $u1000($q).' آلاف'));
+        $parts[] = $q === 1 ? 'ألف' : ($q === 2 ? 'ألفان' : ($q <= 10 ? $u1000($q).' آلاف' : $u1000($q).' ألفًا'));
     }
     if ($pounds) { $parts[] = $u1000($pounds); }
     $text = 'فقط '.implode(' و', array_filter($parts)).' جنيه مصري';
