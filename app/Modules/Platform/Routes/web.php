@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Platform\Controllers\PlatformActivityController;
+use App\Modules\Platform\Controllers\PlatformAlertsController;
 use App\Modules\Platform\Controllers\PlatformDashboardController;
 use App\Modules\Platform\Controllers\PlatformPlansController;
 use App\Modules\Platform\Controllers\PlatformShopsController;
@@ -78,6 +79,9 @@ Route::middleware(['auth', 'two-factor', 'platform'])
         Route::get('/plans', [PlatformPlansController::class, 'index'])->name('plans.index');
         Route::post('/plans', [PlatformPlansController::class, 'store'])->name('plans.store');
         Route::post('/plans/{plan}', [PlatformPlansController::class, 'update'])->name('plans.update');
+
+        // Alerts (18 Dec 2026): every shop's end date, nearest first.
+        Route::get('/alerts', [PlatformAlertsController::class, 'index'])->name('alerts.index');
 
         Route::get('/users', [PlatformUsersController::class, 'index'])->name('users.index');
         Route::get('/activity', [PlatformActivityController::class, 'index'])->name('activity.index');

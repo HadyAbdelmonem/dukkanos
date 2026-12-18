@@ -51,7 +51,17 @@ final class TrialState
         }
 
         if ($business->plan_activated_at !== null) {
-            return new self(self::PAID, self::date($business->trial_ends_at), null, false);
+            // A paid shop whose subscription period has run out is
+            // read-only exactly like an expired trial (18 Dec 2026):
+            // it keeps reading, printing and exporting, and every
+            // write is refused until the console renews the period.
+            $ends = $business->subscription_ends_at;
+
+            if ($ends !== null && Carbon::parse($ends)->isPast()) {
+                return new self(self::EXPIRED, self::date($ends), 0, true);
+            }
+
+            return new self(self::PAID, self::date($ends ?? $business->trial_ends_at), null, false);
         }
 
         if ($business->trial_ends_at === null) {

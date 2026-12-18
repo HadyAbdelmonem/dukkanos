@@ -44,3 +44,8 @@ Schedule::command('login-history:prune')->daily();
 // shop is stamped when its warning goes out, so a doubled or missed
 // 15-minute run never sends a second copy.
 Schedule::command('trials:warn')->everyFifteenMinutes()->withoutOverlapping();
+
+// Subscription reminders (18 Dec 2026): three days before the paid
+// period ends and on the end date, to the shop owner and the platform
+// owner. Stamped per business, so a missed or doubled run is harmless.
+Schedule::command('subscriptions:warn')->everyFifteenMinutes()->withoutOverlapping();

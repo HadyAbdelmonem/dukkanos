@@ -6,6 +6,7 @@ namespace App\Modules\Platform\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Support\SubscriptionState;
 use App\Modules\Business\Support\TrialState;
 use App\Modules\Platform\Actions\ActivateShopAction;
 use App\Modules\Platform\Actions\SuspendShopAction;
@@ -42,6 +43,13 @@ final class PlatformSubscriptionsController extends Controller
         return $this->listing($request, false);
     }
 
+    /**
+     * Activate a trial shop, or renew a shop already on a plan
+     * (18 Dec 2026). The period is chosen here as one month or twelve,
+     * and a renewal extends from the later of the current end date and
+     * today — an annual renewal made two months early stacks on top of
+     * the running period instead of overlapping it.
+     */
     public function activate(Request $request, int $business): RedirectResponse
     {
         $shop = Business::query()->findOrFail($business);
@@ -51,9 +59,27 @@ final class PlatformSubscriptionsController extends Controller
         $actor = $request->user();
         $wasSuspended = $shop->isSuspended();
 
+        $validated = $request->validate([
+            'period' => ['nullable', 'string', 'in:monthly,yearly'],
+        ]);
+
+        $months = ($validated['period'] ?? 'monthly') === 'yearly' ? 12 : 1;
+        $now = now();
+        $renewal = $shop->plan_activated_at !== null;
+
+        $starts = $shop->subscription_starts_at ?? $now;
+        $base = $shop->subscription_ends_at !== null && $shop->subscription_ends_at->isFuture()
+            ? $shop->subscription_ends_at
+            : $now;
+        $ends = $base->copy()->addMonthsNoOverflow($months);
+
         $shop->forceFill([
-            'plan_activated_at' => now(),
+            'plan_activated_at' => $shop->plan_activated_at ?? $now,
             'plan_activated_by' => $actor?->getKey(),
+            'subscription_starts_at' => $starts,
+            'subscription_ends_at' => $ends,
+            'subscription_warned_three_days_at' => null,
+            'subscription_warned_last_day_at' => null,
             'trial_warned_three_days_at' => null,
             'trial_warned_last_day_at' => null,
             'status' => Business::STATUS_ACTIVE,
@@ -64,10 +90,17 @@ final class PlatformSubscriptionsController extends Controller
         AuditLogger::record('platform.plan_activated', $shop, [
             'plan_activated_at' => ['old' => null, 'new' => (string) $shop->plan_activated_at],
             'activated_by' => ['old' => null, 'new' => (string) $actor?->email],
+            'period' => ['old' => null, 'new' => $months === 12 ? 'yearly' : 'monthly'],
+            'subscription_starts_at' => ['old' => null, 'new' => (string) $shop->subscription_starts_at],
+            'subscription_ends_at' => ['old' => null, 'new' => (string) $shop->subscription_ends_at],
+            'renewal' => ['old' => null, 'new' => $renewal ? 'yes' : 'no'],
             'was_suspended' => ['old' => null, 'new' => $wasSuspended ? 'yes' : 'no'],
         ], $actor);
 
-        return back()->with('success', trans('subscriptions.activated'));
+        return back()->with(
+            'success',
+            trans($renewal ? 'subscriptions.renewed' : 'subscriptions.activated'),
+        );
     }
 
     public function suspend(Request $request, int $business, SuspendShopAction $suspend): RedirectResponse
@@ -158,6 +191,7 @@ final class PlatformSubscriptionsController extends Controller
     private function row(Business $shop): array
     {
         $trial = TrialState::for($shop);
+        $subscription = SubscriptionState::for($shop);
         $owner = $shop->owner;
 
         return [
@@ -173,6 +207,12 @@ final class PlatformSubscriptionsController extends Controller
             'plan_activated_at' => $shop->plan_activated_at?->toDateString(),
             'plan_note' => $shop->plan_note,
             'suspended' => $shop->isSuspended(),
+            // Subscription period (18 Dec 2026).
+            'plan_name' => $shop->plan?->name,
+            'subscription_starts_at' => $subscription->startsAt,
+            'subscription_ends_at' => $subscription->endsAt,
+            'subscription_days_left' => $subscription->daysLeft,
+            'subscription_status' => $subscription->status,
         ];
     }
 }

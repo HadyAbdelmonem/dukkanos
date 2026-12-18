@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Support\SubscriptionState;
 use App\Modules\Business\Support\TrialState;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
@@ -80,14 +81,20 @@ final class ResolveTenantContext
         $trial = TrialState::for($business);
 
         if ($trial->readOnly && ! $request->isMethodSafe()) {
+            // A paid subscription that ran out says so in its own
+            // words (18 Dec 2026); an expired trial keeps its message.
+            $message = SubscriptionState::for($business)->isReadOnly()
+                ? trans('subscriptions.subscription_expired_readonly')
+                : trans('subscriptions.trial_expired_readonly');
+
             // A page write goes back to the form with the Arabic reason
             // in the app's own toast; an API/JSON caller gets a 423 so
             // it can tell a refusal from a success.
             if (! $request->expectsJson()) {
-                return back()->with('error', trans('subscriptions.trial_expired_readonly'));
+                return back()->with('error', $message);
             }
 
-            abort(423, trans('subscriptions.trial_expired_readonly'));
+            abort(423, $message);
         }
 
         $this->context->set($business);

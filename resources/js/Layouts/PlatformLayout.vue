@@ -10,12 +10,14 @@ interface PlatformPageProps {
         user?: { id: number; name: string; email: string; is_platform_owner?: boolean } | null;
     };
     flash?: { success?: string | null; error?: string | null; warning?: string | null };
+    platformAlertsCount?: number;
     [key: string]: unknown;
 }
 
 const page = usePage<PlatformPageProps>();
 const user = computed(() => page.props.auth?.user ?? null);
 const flash = computed(() => page.props.flash ?? {});
+const alertsCount = computed(() => page.props.platformAlertsCount ?? 0);
 
 const nav = [
     { href: "/platform", label: "platform.dashboard" },
@@ -23,6 +25,7 @@ const nav = [
     { href: "/platform/subscribers", label: "subscriptions.subscribers_title" },
     { href: "/platform/trials", label: "subscriptions.trials_title" },
     { href: "/platform/plans", label: "plans.title" },
+    { href: "/platform/alerts", label: "subscriptions.alerts_nav" },
     { href: "/platform/users", label: "platform.users" },
     { href: "/platform/activity", label: "platform.activity" },
 ];
@@ -60,6 +63,12 @@ function logout(): void {
                         "
                     >
                         {{ $t(item.label) }}
+                        <span
+                            v-if="item.href === '/platform/alerts' && alertsCount > 0"
+                            class="ms-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-xs font-bold text-slate-900"
+                        >
+                            {{ alertsCount }}
+                        </span>
                     </a>
                 </nav>
                 <div class="ms-auto flex items-center gap-3 text-sm">

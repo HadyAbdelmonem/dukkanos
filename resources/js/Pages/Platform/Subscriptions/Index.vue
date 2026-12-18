@@ -20,6 +20,12 @@ interface Row {
     plan_activated_at: string | null;
     plan_note: string | null;
     suspended: boolean;
+    // Subscription period (18 Dec 2026).
+    plan_name: string | null;
+    subscription_starts_at: string | null;
+    subscription_ends_at: string | null;
+    subscription_days_left: number | null;
+    subscription_status: string;
 }
 
 const props = defineProps<{
@@ -36,6 +42,11 @@ const props = defineProps<{
 }>();
 
 const search = ref(props.filters.q);
+// Period chosen per row: one month or twelve (18 Dec 2026). A renewal
+// extends from the later of the current end date and today.
+const periods = ref<Record<number, string>>(
+    Object.fromEntries(props.rows.data.map((row) => [row.id, "monthly"])),
+);
 const noteDrafts = ref<Record<number, string>>(
     Object.fromEntries(props.rows.data.map((row) => [row.id, row.plan_note ?? ""])),
 );
@@ -49,8 +60,14 @@ function applyFilters(): void {
 }
 
 function activate(row: Row): void {
-    if (!window.confirm(`${row.name}\n\n${trans("subscriptions.activate_confirm")}`)) return;
-    router.post(`/platform/subscriptions/${row.id}/activate`, {}, { preserveScroll: true });
+    const renewal = row.plan_activated_at !== null;
+    const hint = trans(renewal ? "subscriptions.activate_period_hint" : "subscriptions.activate_confirm");
+    if (!window.confirm(`${row.name}\n\n${hint}`)) return;
+    router.post(
+        `/platform/subscriptions/${row.id}/activate`,
+        { period: periods.value[row.id] ?? "monthly" },
+        { preserveScroll: true },
+    );
 }
 
 function suspend(row: Row): void {
@@ -176,6 +193,15 @@ function planTone(row: Row): string {
                         <dt class="text-xs text-slate-500">{{ $t("subscriptions.plan") }}</dt>
                         <dd class="font-medium">{{ row.plan_activated_at ? $t("subscriptions.plan_paid") : planLabel(row) }}</dd>
                     </div>
+                    <div v-if="row.subscription_ends_at">
+                        <dt class="text-xs text-slate-500">{{ $t("subscriptions.subscription_ends") }}</dt>
+                        <dd class="font-medium">
+                            {{ $datetime(row.subscription_ends_at) }}
+                            <span class="ms-1 text-xs text-slate-500">
+                                ({{ $t(`subscriptions.subscription_status_${row.subscription_status}`) }})
+                            </span>
+                        </dd>
+                    </div>
                     <div>
                         <dt class="text-xs text-slate-500">{{ $t("subscriptions.last_payment") }}</dt>
                         <dd class="font-medium">{{ row.plan_note || $t("subscriptions.no_payment") }}</dd>
@@ -183,13 +209,25 @@ function planTone(row: Row): string {
                 </dl>
 
                 <div class="mt-4 flex flex-wrap items-end gap-2">
+                    <div>
+                        <label :for="`period-${row.id}`" class="block text-xs text-slate-500">
+                            {{ $t("subscriptions.period") }}
+                        </label>
+                        <select
+                            :id="`period-${row.id}`"
+                            v-model="periods[row.id]"
+                            class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        >
+                            <option value="monthly">{{ $t("subscriptions.period_monthly") }}</option>
+                            <option value="yearly">{{ $t("subscriptions.period_yearly") }}</option>
+                        </select>
+                    </div>
                     <button
-                        v-if="!row.plan_activated_at"
                         type="button"
                         class="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
                         @click="activate(row)"
                     >
-                        {{ $t("subscriptions.activate") }}
+                        {{ row.plan_activated_at ? $t("subscriptions.renew") : $t("subscriptions.activate") }}
                     </button>
                     <button
                         v-if="!row.suspended"

@@ -6,6 +6,7 @@ use App\Modules\Business\Models\Alert;
 use App\Modules\Business\Models\AlertRecipient;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\PermissionService;
+use App\Modules\Business\Support\SubscriptionState;
 use App\Modules\Business\Support\TrialState;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -65,6 +66,9 @@ class HandleInertiaRequests extends Middleware
             // reads this and nothing else, so it can never disagree
             // with the read-only gate on the server.
             'trial' => fn () => TrialState::for($this->currentBusiness($request))->toArray(),
+            // Subscription period (18 Dec 2026): the banner reads this,
+            // and the read-only gate enforces the same end date.
+            'subscription' => fn () => SubscriptionState::for($this->currentBusiness($request))->toArray(),
             // Flash messages (F2.1): the layout turns them into toasts.
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
@@ -77,6 +81,11 @@ class HandleInertiaRequests extends Middleware
             // leaks the existence of alerts they cannot see.
             // Lazily resolved so non-business pages pay nothing.
             'alertsUnreadCount' => fn () => $this->unreadAlertCount($request),
+            // Platform alert badge (18 Dec 2026): shops whose
+            // subscription or trial ends within three days or has
+            // already ended. Zero for anyone who is not the platform
+            // owner, so it never leaks shops to a shop user.
+            'platformAlertsCount' => fn () => $this->platformAlertsCount($request),
             // Training mode (F12.7, E12.6): true when the page is
             // inside a sandbox business, so the shell can mark every
             // page clearly. False when there is no business in the
@@ -164,6 +173,17 @@ class HandleInertiaRequests extends Middleware
         $business = Business::query()->find((int) $businessId);
 
         return $business !== null && (bool) $business->is_sandbox;
+    }
+
+    private function platformAlertsCount(Request $request): int
+    {
+        $user = $request->user();
+
+        if (! $user instanceof \App\Modules\Identity\Models\User || ! $user->isPlatformOwner()) {
+            return 0;
+        }
+
+        return \App\Modules\Platform\Support\PlanAlerts::count();
     }
 
     private function unreadAlertCount(Request $request): int

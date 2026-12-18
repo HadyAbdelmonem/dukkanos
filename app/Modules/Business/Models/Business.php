@@ -46,7 +46,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $suspended_at
  * @property string|null $suspended_reason
  */
-#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'plan_id', 'trial_ends_at', 'is_sandbox', 'restore_lock_at', 'provisioned_owner_id', 'subdomain', 'suspended_at', 'suspended_reason'])]
+#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'plan_id', 'trial_ends_at', 'subscription_starts_at', 'subscription_ends_at', 'is_sandbox', 'restore_lock_at', 'provisioned_owner_id', 'subdomain', 'suspended_at', 'suspended_reason'])]
 final class Business extends Model
 {
     /** @use HasFactory<BusinessFactory> */
@@ -85,6 +85,11 @@ final class Business extends Model
             'trial_warned_last_day_at' => 'datetime',
             'trial_ended_notified_at' => 'datetime',
             'plan_activated_at' => 'datetime',
+            // Subscription period (18 Dec 2026).
+            'subscription_starts_at' => 'datetime',
+            'subscription_ends_at' => 'datetime',
+            'subscription_warned_three_days_at' => 'datetime',
+            'subscription_warned_last_day_at' => 'datetime',
         ];
     }
 
