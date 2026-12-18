@@ -106,7 +106,7 @@
 <htmlpagefooter name="pagefooter">
     <table class="foot"><tr>
         <td style="width:38%">{{ $sellerName }}<br></td>
-        <td style="width:32%; text-align:center">{{ $showTax ? 'فاتورة ضريبية' : 'فاتورة' }}</td>
+        <td style="width:32%; text-align:center">@yield('title')</td>
         <td style="width:30%; text-align:left">شكرًا لتعاملكم معنا<br>{{ config('documents.platform_name') }}<br><span class="num">{{ config('documents.platform_phone') }}</span><br>صفحة {PAGENO} من {nbpg}</td>
     </tr></table>
 </htmlpagefooter>
