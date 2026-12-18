@@ -14,13 +14,17 @@
    out: proportional digits only, so price columns do not line up.
    Cairo is kept as a headings alternative, not the UI face. */
 @import "@fontsource/ibm-plex-sans-arabic/400.css";
-@import "@fontsource/ibm-plex-sans-arabic/500.css";
+/* perf 19 Dec 2026: 500/700 dropped (body 400, emphasis 600) */
+/* @import "@fontsource/ibm-plex-sans-arabic/500.css"; */
 @import "@fontsource/ibm-plex-sans-arabic/600.css";
-@import "@fontsource/ibm-plex-sans-arabic/700.css";
+/* perf 19 Dec 2026: 500/700 dropped (body 400, emphasis 600) */
+/* @import "@fontsource/ibm-plex-sans-arabic/700.css"; */
 @import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
+/* perf 19 Dec 2026: 500/700 dropped (body 400, emphasis 600) */
+/* @import "@fontsource/ibm-plex-sans/500.css"; */
 @import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/ibm-plex-sans/700.css";
+/* perf 19 Dec 2026: 500/700 dropped (body 400, emphasis 600) */
+/* @import "@fontsource/ibm-plex-sans/700.css"; */
 
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../../storage/framework/views/*.php";
