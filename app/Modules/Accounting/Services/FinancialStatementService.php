@@ -14,6 +14,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Financial statements (F11.1). Read-only over posted journals:
@@ -410,19 +411,74 @@ final class FinancialStatementService
      * Base debit/credit sums per GL account for posted lines in
      * [from, to).
      *
+     * One grouped query, not one hydrated model per line: a busy
+     * shop's year is millions of journal lines, and loading them
+     * into PHP is what ran the statements out of memory (audit,
+     * 18 Dec 2026). Only the account id and the two sums come back.
+     *
+     * Exactness: SQLite stores `numeric` columns as REAL, so
+     * SUM(base_debit) would add floats (899.3499999999999 instead
+     * of 899.35). On SQLite the sums are therefore taken in
+     * ten-thousandths — ROUND(amount * 10000) as an INTEGER — and
+     * divided back to 4 decimals, which is exact for money. On
+     * MySQL/MariaDB the column is DECIMAL and SUM is exact already.
+     *
      * @return array<int, array{debit: BigDecimal, credit: BigDecimal}>
      */
     private function sumsByAccount(Business $business, ?CarbonImmutable $from, ?CarbonImmutable $to, ?int $branchId): array
     {
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
+
+        $query = DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('journal_entries.business_id', $business->getKey())
+            ->whereIn('journal_entries.status', [JournalEntry::STATUS_POSTED, JournalEntry::STATUS_REVERSED]);
+
+        if ($from !== null) {
+            $query->where('journal_entries.created_at', '>=', $from);
+        }
+
+        if ($to !== null) {
+            $query->where('journal_entries.created_at', '<', $to);
+        }
+
+        if ($branchId !== null) {
+            $query->where('journal_entries.branch_id', $branchId);
+        }
+
+        $rows = $query
+            ->groupBy('journal_entry_lines.gl_account_id')
+            ->select([
+                'journal_entry_lines.gl_account_id as gl_account_id',
+                DB::raw($sqlite
+                    ? 'SUM(CAST(ROUND(journal_entry_lines.base_debit * 10000) AS INTEGER)) as debit_units, '
+                        .'SUM(CAST(ROUND(journal_entry_lines.base_credit * 10000) AS INTEGER)) as credit_units'
+                    : 'SUM(journal_entry_lines.base_debit) as debit_units, '
+                        .'SUM(journal_entry_lines.base_credit) as credit_units'),
+            ])
+            ->get();
+
         $sums = [];
-        foreach ($this->postedLines($business, $from, $to, $branchId) as $line) {
-            $id = (int) $line->gl_account_id;
-            $sums[$id] ??= ['debit' => BigDecimal::zero(), 'credit' => BigDecimal::zero()];
-            $sums[$id]['debit'] = $sums[$id]['debit']->plus(BigDecimal::of((string) $line->base_debit));
-            $sums[$id]['credit'] = $sums[$id]['credit']->plus(BigDecimal::of((string) $line->base_credit));
+        foreach ($rows as $row) {
+            $sums[(int) $row->gl_account_id] = [
+                'debit' => $this->summedMoney((string) $row->debit_units, $sqlite),
+                'credit' => $this->summedMoney((string) $row->credit_units, $sqlite),
+            ];
         }
 
         return $sums;
+    }
+
+    /** A SQL sum back to exact 4-decimal money (see sumsByAccount). */
+    private function summedMoney(string $sum, bool $sqlite): BigDecimal
+    {
+        if ($sum === '') {
+            return BigDecimal::zero();
+        }
+
+        return $sqlite
+            ? BigDecimal::of($sum)->dividedBy(10000, 4)
+            : BigDecimal::of($sum)->toScale(4, RoundingMode::HALF_UP);
     }
 
     /** @return Collection<int, ChartOfAccount> */

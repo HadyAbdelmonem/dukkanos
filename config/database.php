@@ -38,9 +38,18 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
+            // SQLite on a shared host, every shop in one file:
+            // - WAL lets readers keep reading while a writer commits
+            //   (rollback-journal mode blocks them), so two cashiers
+            //   ringing up at the same moment no longer collide;
+            // - busy_timeout makes the second writer WAIT for the lock
+            //   instead of failing at once with "database is locked";
+            // - synchronous=NORMAL is the safe pairing with WAL: the file
+            //   cannot be corrupted, at worst the last commit is lost if
+            //   the OS itself crashes.
+            'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
             'transaction_mode' => 'DEFERRED',
         ],
 

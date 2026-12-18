@@ -20,6 +20,10 @@ Route::prefix('api/bridge')
             ->withoutMiddleware([ValidateCsrfToken::class])
             ->name('bridge.ping');
 
+        Route::get('/products', [BridgeController::class, 'products'])
+            ->withoutMiddleware([ValidateCsrfToken::class])
+            ->name('bridge.products');
+
         Route::get('/outbox', [BridgeController::class, 'outbox'])
             ->withoutMiddleware([ValidateCsrfToken::class])
             ->name('bridge.outbox');

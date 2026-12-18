@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Bridge\Services;
 
 use App\Modules\Bridge\Models\BridgeReceipt;
+use App\Modules\Bridge\Support\BridgeTenant;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Catalog\Models\Product;
@@ -48,14 +49,19 @@ final class BridgeSaleService
             return ['ok' => false, 'error' => 'bad_request'];
         }
 
-        $existing = BridgeReceipt::query()->where('reference', $reference)->first();
-        if ($existing !== null) {
-            return $this->receiptResponse($existing, true);
-        }
-
         $business = $this->business();
         if ($business === null) {
             return ['ok' => false, 'error' => 'no_business'];
+        }
+
+        // The idempotency guard belongs to this business only: another shop's
+        // reference is never visible here, and never replayed back.
+        $existing = BridgeReceipt::query()
+            ->where('business_id', (int) $business->getKey())
+            ->where('reference', $reference)
+            ->first();
+        if ($existing !== null) {
+            return $this->receiptResponse($existing, true);
         }
 
         $warehouseId = $this->warehouseId($business);
@@ -169,7 +175,15 @@ final class BridgeSaleService
      */
     public function release(string $reference): array
     {
-        $receipt = BridgeReceipt::query()->where('reference', $reference)->first();
+        $business = $this->business();
+        if ($business === null) {
+            return ['ok' => false, 'error' => 'no_business'];
+        }
+
+        $receipt = BridgeReceipt::query()
+            ->where('business_id', (int) $business->getKey())
+            ->where('reference', $reference)
+            ->first();
         if ($receipt === null) {
             return ['ok' => true, 'released' => false, 'reason' => 'no_receipt'];
         }
@@ -183,18 +197,27 @@ final class BridgeSaleService
         return ['ok' => true, 'released' => true];
     }
 
+    /**
+     * The business this request belongs to: decided by the key in
+     * VerifyBridgeKey, never by anything the caller puts in the payload.
+     */
     private function business(): ?Business
     {
-        $id = config('bridge.business_id');
-
-        return $id !== null && $id !== '' ? Business::query()->find((int) $id) : null;
+        return BridgeTenant::business();
     }
 
     private function warehouseId(Business $business): int
     {
         $configured = config('bridge.warehouse_id');
         if ($configured !== null && $configured !== '') {
-            return (int) $configured;
+            // Only trust the configured warehouse when it is this business's.
+            $owns = Warehouse::query()
+                ->where('business_id', (int) $business->getKey())
+                ->whereKey((int) $configured)
+                ->exists();
+            if ($owns) {
+                return (int) $configured;
+            }
         }
 
         $warehouse = Warehouse::query()->where('business_id', (int) $business->getKey())->orderBy('id')->first();

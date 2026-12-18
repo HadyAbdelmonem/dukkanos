@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Bridge\Http;
 
+use App\Modules\Bridge\Services\BridgeCatalogService;
 use App\Modules\Bridge\Services\BridgeSaleService;
+use App\Modules\Bridge\Support\BridgeTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +47,15 @@ final class BridgeController
      */
     public function outbox(): JsonResponse
     {
+        $businessId = BridgeTenant::current();
+        if ($businessId === null) {
+            return response()->json(['ok' => false, 'error' => 'unauthorized'], 401);
+        }
+
+        // Only this business's changes. A shop never sees another shop's queue,
+        // and draining marks only the rows it actually returned.
         $rows = DB::table('bridge_outbox')
+            ->where('business_id', $businessId)
             ->whereNull('delivered_at')
             ->orderBy('id')
             ->limit(500)
@@ -53,6 +63,7 @@ final class BridgeController
 
         if ($rows->isNotEmpty()) {
             DB::table('bridge_outbox')
+                ->where('business_id', $businessId)
                 ->whereIn('id', $rows->pluck('id')->all())
                 ->update(['delivered_at' => now()]);
         }
@@ -75,5 +86,26 @@ final class BridgeController
         ]);
 
         return response()->json($sales->release($data['reference']));
+    }
+
+    /**
+     * The whole catalog, for the website to pull. Read-only by design: this
+     * never writes a row, so a product created here reaches the site without
+     * anything on this side being changed.
+     */
+    public function products(BridgeCatalogService $catalog): JsonResponse
+    {
+        $businessId = BridgeTenant::current();
+        if ($businessId === null) {
+            return response()->json(['ok' => false, 'error' => 'unauthorized'], 401);
+        }
+
+        $items = $catalog->snapshot($businessId);
+
+        return response()->json([
+            'ok' => true,
+            'count' => count($items),
+            'items' => $items,
+        ]);
     }
 }

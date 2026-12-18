@@ -21,17 +21,21 @@ final class ShopNotifier
 {
     public function stock(StockBalance $balance): void
     {
-        $product = Product::query()->find($balance->product_id);
+        $product = Product::query()
+            ->where('business_id', (int) $balance->business_id)
+            ->find($balance->product_id);
         if ($product === null) {
             return;
         }
 
         $available = (float) $balance->on_hand - (float) ($balance->reserved ?? 0);
 
+        // The row's own business decides whose queue this lands in: with one
+        // DukkanOS serving many shops, a change never crosses shops.
         $this->push([[
             'sku' => (string) $product->sku,
             'quantity' => number_format(max(0.0, $available), 3, '.', ''),
-        ]]);
+        ]], (int) $balance->business_id);
     }
 
     public function price(ProductPrice $price): void
@@ -44,7 +48,9 @@ final class ShopNotifier
             return;
         }
 
-        $product = Product::query()->find($price->product_id);
+        $product = Product::query()
+            ->where('business_id', (int) $price->business_id)
+            ->find($price->product_id);
         if ($product === null) {
             return;
         }
@@ -52,7 +58,7 @@ final class ShopNotifier
         $this->push([[
             'sku' => (string) $product->sku,
             'price' => number_format((float) $price->price, 2, '.', ''),
-        ]]);
+        ]], (int) $price->business_id);
     }
 
     /**
@@ -62,9 +68,9 @@ final class ShopNotifier
      *
      * @param  array<int, array<string, string>>  $items
      */
-    public function enqueue(array $items): void
+    public function enqueue(array $items, ?int $businessId = null): void
     {
-        $businessId = (int) config('bridge.business_id', 0);
+        $businessId = $businessId ?? (int) config('bridge.business_id', 0);
         if ($businessId === 0) {
             return;
         }
@@ -86,9 +92,9 @@ final class ShopNotifier
     }
 
     /** @param  array<int, array<string, string>>  $items */
-    public function push(array $items): void
+    public function push(array $items, ?int $businessId = null): void
     {
-        $this->enqueue($items);
+        $this->enqueue($items, $businessId);
 
         // The queue is the delivery path. A direct push only makes sense on a
         // host that accepts it, so it stays off unless explicitly enabled.

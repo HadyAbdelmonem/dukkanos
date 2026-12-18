@@ -36,6 +36,15 @@ final class LoginAction
     public const DECAY_SECONDS = 60;
 
     /**
+     * Failures allowed per IP alone, whatever the email. The email+IP
+     * key below gives every account its own budget, so one address could
+     * try a couple of passwords against every staff account of every shop
+     * and never trip a limit (audit, 18 Dec 2026). 20 a minute is far
+     * above a real cashier mistyping and far below a spray.
+     */
+    public const MAX_ATTEMPTS_PER_IP = 20;
+
+    /**
      * @param  array{email: string, password: string, remember?: bool}  $credentials
      *
      * @throws ValidationException
@@ -43,6 +52,7 @@ final class LoginAction
     public function __invoke(array $credentials, string $ip, ?Business $shop = null, ?string $userAgent = null): void
     {
         $key = $this->throttleKey($credentials['email'], $ip);
+        $ipKey = $this->ipThrottleKey($ip);
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($key);
@@ -57,11 +67,24 @@ final class LoginAction
             ]);
         }
 
+        if (RateLimiter::tooManyAttempts($ipKey, self::MAX_ATTEMPTS_PER_IP)) {
+            $seconds = RateLimiter::availableIn($ipKey);
+
+            AuditLogger::record('auth.login_ip_locked', null, [
+                'seconds' => ['old' => null, 'new' => $seconds],
+            ]);
+
+            throw ValidationException::withMessages([
+                'email' => trans('auth.throttle', ['seconds' => $seconds]),
+            ]);
+        }
+
         if (! Auth::attempt([
             'email' => $credentials['email'],
             'password' => $credentials['password'],
         ], $credentials['remember'] ?? false)) {
             RateLimiter::hit($key, self::DECAY_SECONDS);
+            RateLimiter::hit($ipKey, self::DECAY_SECONDS);
 
             AuditLogger::record(
                 'auth.login_failed',
@@ -127,6 +150,7 @@ final class LoginAction
         }
 
         RateLimiter::clear($key);
+        RateLimiter::clear($ipKey);
 
         session()->regenerate();
 
@@ -182,5 +206,10 @@ final class LoginAction
     private function throttleKey(string $email, string $ip): string
     {
         return Str::lower($email).'|'.$ip;
+    }
+
+    private function ipThrottleKey(string $ip): string
+    {
+        return 'login-ip|'.$ip;
     }
 }

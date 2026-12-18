@@ -7,6 +7,7 @@ use App\Modules\Business\Models\AlertRecipient;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\PermissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -122,7 +123,17 @@ class HandleInertiaRequests extends Middleware
             return [];
         }
 
-        return app(PermissionService::class)->permissionsFor($user, $business);
+        // The sidebar's permission list changes only when a role or a
+        // membership changes, but it was 3 queries on every authenticated
+        // page (audit, 18 Dec 2026). Cached for 60 s per user+business.
+        // Safe to cache: this list is for UI visibility only — every
+        // backend check goes through PermissionService::userCan(), which is
+        // NOT cached and still enforces scope on every request.
+        return Cache::remember(
+            'inertia:permissions:'.$user->getKey().':'.$business->getKey(),
+            now()->addSeconds(60),
+            fn (): array => app(PermissionService::class)->permissionsFor($user, $business),
+        );
     }
 
     private function isSandboxBusiness(Request $request): bool
@@ -162,13 +173,20 @@ class HandleInertiaRequests extends Middleware
             return 0;
         }
 
-        return AlertRecipient::query()
-            ->whereHas('alert', fn ($query) => $query
-                ->where('business_id', $business->getKey())
-                ->where('status', Alert::STATUS_OPEN)
-                ->notUnsubscribed((int) $business->getKey(), (int) $user->getKey()))
-            ->where('user_id', $user->getKey())
-            ->whereNull('read_at')
-            ->count();
+        // A badge count: the same whereHas count ran on every authenticated
+        // page (audit, 18 Dec 2026). 60 s is the whole freshness a badge
+        // needs; the alerts screen itself reads live rows.
+        return (int) Cache::remember(
+            'inertia:unread_alerts:'.$user->getKey().':'.$business->getKey(),
+            now()->addSeconds(60),
+            fn (): int => AlertRecipient::query()
+                ->whereHas('alert', fn ($query) => $query
+                    ->where('business_id', $business->getKey())
+                    ->where('status', Alert::STATUS_OPEN)
+                    ->notUnsubscribed((int) $business->getKey(), (int) $user->getKey()))
+                ->where('user_id', $user->getKey())
+                ->whereNull('read_at')
+                ->count(),
+        );
     }
 }
