@@ -206,6 +206,45 @@ final class DayCloseController extends Controller
         );
     }
 
+    /**
+     * The day close as a PDF, from the same view as the print page.
+     */
+    public function pdf(int $business, int $close): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        $this->authorizeView($businessModel);
+
+        $closeModel = $this->closeInBusiness((int) $businessModel->getKey(), $close);
+        $closeModel->load(['lines.cashAccount:id,name_ar,name_en,currency,type,branch_id', 'lockedBy:id,name']);
+
+        $varianceTotal = 0.0;
+        $categoryTotals = [];
+
+        foreach ($closeModel->lines as $line) {
+            $varianceTotal += (float) $line->variance;
+
+            foreach ((array) $line->categories as $key => $total) {
+                $categoryTotals[$key] = ($categoryTotals[$key] ?? 0.0) + (float) $total;
+            }
+        }
+
+        $html = view('business.day-closes.print', [
+            'business' => $businessModel,
+            'close' => $closeModel,
+            'lines' => $closeModel->lines,
+            'categoryTotals' => $categoryTotals,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => $varianceTotal,
+            'hideWords' => true,
+            'pdf' => true,
+        ])->render();
+
+        $path = app(\App\Modules\Business\Services\DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, 'day-close-'.$closeModel->dateString().'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
+    }
     public function print(int $business, int $close): View
     {
         $businessModel = $this->accessibleBusiness($business);

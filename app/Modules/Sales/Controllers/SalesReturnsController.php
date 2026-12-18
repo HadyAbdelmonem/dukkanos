@@ -537,6 +537,43 @@ final class SalesReturnsController extends Controller
         ]);
     }
 
+    /**
+     * The sales return as a PDF, from the same view as the print page.
+     */
+    public function pdf(int $business, int $salesReturn): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $returnModel = $this->returnInBusiness((int) $businessModel->getKey(), $salesReturn);
+
+        Gate::authorize('view', [SalesReturn::class, $businessModel, $returnModel]);
+
+        $returnModel->load([
+            'customer:id,name,code,phone',
+            'branch:id,name_ar',
+            'invoice:id,document_number',
+            'appliedToInvoice:id,document_number',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+        ]);
+
+        $doc = \App\Support\PrintedLines::build($returnModel->lines, $returnModel);
+
+        $html = view('sales.returns.print', [
+            'business' => $businessModel,
+            'salesReturn' => $returnModel,
+            'doc' => $doc,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => $doc['grand'],
+            'pdf' => true,
+        ])->render();
+
+        $path = app(\App\Modules\Business\Services\DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, $returnModel->document_number.'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
+    }
     public function print(int $business, int $salesReturn): View
     {
         $businessModel = self::accessibleBusiness($business);

@@ -373,6 +373,14 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.day-closes.actuals');
     Route::post('/businesses/{business}/day-closes/{close}/lock', [DayCloseController::class, 'lock'])
         ->name('businesses.day-closes.lock');
+    Route::get('/businesses/{business}/day-closes/{close}/pdf', [DayCloseController::class, 'pdf'])
+        ->name('businesses.day-closes.pdf');
+
+    Route::get('/businesses/{business}/documents/{type}/{id}/whatsapp', [\App\Modules\Business\Controllers\DocumentShareController::class, 'whatsapp'])
+        ->name('businesses.documents.whatsapp');
+    Route::post('/businesses/{business}/documents/{type}/{id}/phone', [\App\Modules\Business\Controllers\DocumentShareController::class, 'savePhone'])
+        ->name('businesses.documents.phone');
+
     Route::get('/businesses/{business}/day-closes/{close}/print', [DayCloseController::class, 'print'])
         ->name('businesses.day-closes.print');
     Route::get('/businesses/{business}/day-closes/{close}/export', [DayCloseController::class, 'export'])

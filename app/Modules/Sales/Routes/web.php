@@ -199,6 +199,9 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.sales.returns.exchange-sale');
     Route::post('/businesses/{business}/sales/returns/{salesReturn}/complete-exchange', [SalesReturnsController::class, 'completeExchange'])
         ->name('businesses.sales.returns.complete-exchange');
+    Route::get('/businesses/{business}/sales/returns/{salesReturn}/pdf', [SalesReturnsController::class, 'pdf'])
+        ->name('businesses.sales.returns.pdf');
+
     Route::get('/businesses/{business}/sales/returns/{salesReturn}/print', [SalesReturnsController::class, 'print'])
         ->name('businesses.sales.returns.print');
     Route::delete('/businesses/{business}/sales/returns/{salesReturn}', [SalesReturnsController::class, 'destroy'])
