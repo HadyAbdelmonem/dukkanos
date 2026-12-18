@@ -31,6 +31,9 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
         ->name('businesses.payments.create');
     Route::post('/businesses/{business}/payments', [PaymentsController::class, 'store'])
         ->name('businesses.payments.store');
+    Route::get('/businesses/{business}/payments/{payment}/receipt', [PaymentsController::class, 'receipt'])
+        ->name('businesses.payments.receipt');
+
     Route::get('/businesses/{business}/payments/{payment}', [PaymentsController::class, 'show'])
         ->whereNumber('payment')
         ->name('businesses.payments.show');

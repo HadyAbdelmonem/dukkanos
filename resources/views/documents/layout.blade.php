@@ -115,6 +115,12 @@
     <td class="namecell">
         <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
         <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
+        @if ($settings->address ?? null)
+            <div class="tag">{{ $settings->address }}</div>
+        @endif
+        @if ($settings->commercial_register ?? null)
+            <div class="tag">س.ت: <span class="num">{{ $settings->commercial_register }}</span></div>
+        @endif
     </td>
     <td class="titlecell">
         <div class="label">@yield('title')</div>
@@ -126,7 +132,7 @@
 
 <table class="parties"><tr>
     <td>
-        <div class="phead">المورد</div>
+        <div class="phead">@yield('seller_label', 'المورد')</div>
         <div class="pname">{{ $sellerName }}</div>
         <div class="pline">{{ $sellerPhone ? "هاتف: ".$sellerPhone : "" }}</div>
     </td>

@@ -127,6 +127,8 @@ return [
     'archive_branch_confirm' => 'Are you sure you want to archive this branch?',
     'cash_session_blind_close' => 'Blind count on drawer close',
     'print_section' => 'Printing',
+    'address' => 'Shop address',
+    'commercial_register' => 'Commercial register number',
     'print_footer_text' => 'Print footer text',
     'print_footer_hint' => 'Shown at the bottom of the invoice and the receipt (e.g. thank you for your business).',
     'print_logo' => 'Print logo',

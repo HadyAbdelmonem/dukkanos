@@ -580,6 +580,68 @@ final class PurchaseInvoicesController
         ];
     }
 
+    /**
+     * The purchase invoice on the shared printed-document layout.
+     */
+    public function print(int $business, int $invoice): \Illuminate\View\View
+    {
+        [$businessModel, $invoiceModel] = $this->printData($business, $invoice);
+
+        return view('purchasing.invoices.print', $this->printViewData($businessModel, $invoiceModel));
+    }
+
+    public function pdf(int $business, int $invoice): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        [$businessModel, $invoiceModel] = $this->printData($business, $invoice);
+
+        $html = view('purchasing.invoices.print', array_merge(
+            $this->printViewData($businessModel, $invoiceModel),
+            ['pdf' => true],
+        ))->render();
+
+        $path = app(\App\Modules\Business\Services\DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, $invoiceModel->document_number.'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
+    }
+
+    /**
+     * @return array{0: \App\Modules\Business\Models\Business, 1: PurchaseInvoice}
+     */
+    private function printData(int $business, int $invoice): array
+    {
+        $businessModel = self::accessibleBusiness($business);
+        $invoiceModel = $this->invoiceInBusiness($businessModel->getKey(), $invoice);
+
+        Gate::authorize('view', $invoiceModel);
+
+        $invoiceModel->load([
+            'supplier:id,name,code',
+            'warehouse:id,name',
+            'lines.product:id,name_ar,sku',
+            'lines.variant:id,name',
+            'lines.unit:id,name_ar',
+        ]);
+
+        return [$businessModel, $invoiceModel];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function printViewData(\App\Modules\Business\Models\Business $businessModel, PurchaseInvoice $invoiceModel): array
+    {
+        $doc = \App\Support\PrintedLines::build($invoiceModel->lines, $invoiceModel);
+
+        return [
+            'business' => $businessModel,
+            'invoice' => $invoiceModel,
+            'doc' => $doc,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => $doc['grand'],
+        ];
+    }
     private function invoiceInBusiness(int $businessId, int $invoiceId): PurchaseInvoice
     {
         return PurchaseInvoice::query()

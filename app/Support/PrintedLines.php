@@ -56,8 +56,8 @@ final class PrintedLines
         }
 
         $amount = round(abs((float) ($document->discount_amount ?? 0)), 2);
-        $type = (string) ($document->invoice_discount_type ?? '');
-        $value = $document->invoice_discount_value ?? null;
+        $type = (string) ($document->invoice_discount_type ?? $document->discount_type ?? '');
+        $value = $document->invoice_discount_value ?? $document->discount_value ?? null;
         $rate = ($type === 'percent' && $value !== null && (float) $value > 0)
             ? round((float) $value, 4)
             : null;

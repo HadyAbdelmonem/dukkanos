@@ -261,6 +261,62 @@ final class PaymentsController extends Controller
             ->with('status', trans('payments.payment_recorded'));
     }
 
+    /**
+     * The payment receipt / voucher on the shared printed-document layout.
+     */
+    public function receipt(int $business, int $payment): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $businessModel = $this->accessibleBusiness($business);
+        $paymentModel = $this->paymentFor($businessModel, $payment);
+
+        Gate::authorize('view', [Payment::class, $businessModel, $paymentModel]);
+
+        $paymentModel->loadMissing(['splits.method', 'splits.account', 'allocations']);
+
+        $party = match ((string) $paymentModel->party_type) {
+            'customer' => \App\Modules\Parties\Models\Customer::query()->where('business_id', $businessModel->getKey())->find($paymentModel->party_id),
+            'supplier' => \App\Modules\Parties\Models\Supplier::query()->where('business_id', $businessModel->getKey())->find($paymentModel->party_id),
+            default => null,
+        };
+
+        $rows = [];
+
+        foreach ($paymentModel->allocations as $allocation) {
+            $document = match ((string) $allocation->allocatable_type) {
+                'sales_invoice' => \Illuminate\Support\Facades\DB::table('sales_invoices')->where('id', $allocation->allocatable_id)->first(),
+                'purchase_invoice' => \Illuminate\Support\Facades\DB::table('purchase_invoices')->where('id', $allocation->allocatable_id)->first(),
+                default => null,
+            };
+
+            $rows[] = [
+                'document' => $document->document_number ?? (string) $allocation->allocatable_type,
+                'amount' => (float) $allocation->allocated_amount,
+            ];
+        }
+
+        $methodNames = $paymentModel->splits
+            ->map(fn ($split) => $split->method?->name_ar ?? $split->method?->name)
+            ->filter()
+            ->unique()
+            ->implode('، ');
+
+        $html = view('payments.receipt', [
+            'business' => $businessModel,
+            'payment' => $paymentModel,
+            'partyName' => $party?->name ?? '—',
+            'partyPhone' => $party?->phone ?? null,
+            'rows' => $rows,
+            'methodNames' => $methodNames,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => (float) $paymentModel->total_amount,
+        ])->render();
+
+        $path = app(\App\Modules\Business\Services\DocumentPdfService::class)->render($html);
+
+        return response()
+            ->download($path, $paymentModel->document_number.'.pdf', ['Content-Type' => 'application/pdf'])
+            ->deleteFileAfterSend(true);
+    }
     public function show(int $business, int $payment): Response
     {
         $business = $this->accessibleBusiness($business);

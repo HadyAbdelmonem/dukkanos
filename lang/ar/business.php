@@ -127,6 +127,8 @@ return [
     'archive_branch_confirm' => 'هل أنت متأكد من أرشفة هذا الفرع؟',
     'cash_session_blind_close' => 'الجرد الأعمى عند إغلاق الدرج',
     'print_section' => 'الطباعة',
+    'address' => 'عنوان المحل',
+    'commercial_register' => 'رقم السجل التجاري',
     'print_footer_text' => 'سطر التذييل في المطبوعات',
     'print_footer_hint' => 'يظهر أسفل الفاتورة والإيصال (مثال: شكرًا لتعاملكم معنا).',
     'print_logo' => 'شعار الطباعة',

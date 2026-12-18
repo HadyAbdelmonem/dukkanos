@@ -58,6 +58,8 @@ final class BusinessSettingsController extends Controller
                 'fraud_after_hours_start' => $settings->fraud_after_hours_start,
                 'fraud_after_hours_end' => $settings->fraud_after_hours_end,
                 'print_footer_text' => $settings->print_footer_text,
+                'address' => $settings->address,
+                'commercial_register' => $settings->commercial_register,
                 'print_logo_url' => $settings->print_logo_path !== null
                     ? Storage::url($settings->print_logo_path)
                     : null,

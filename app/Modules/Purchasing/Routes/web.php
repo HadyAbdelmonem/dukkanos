@@ -31,6 +31,11 @@ Route::middleware(['auth', 'two-factor', 'tenant'])->group(function (): void {
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}', [PurchaseInvoicesController::class, 'show'])
         ->whereNumber('invoice')
         ->name('businesses.purchasing.invoices.show');
+    Route::get('/businesses/{business}/purchasing/invoices/{invoice}/print', [PurchaseInvoicesController::class, 'print'])
+        ->name('businesses.purchasing.invoices.print');
+    Route::get('/businesses/{business}/purchasing/invoices/{invoice}/pdf', [PurchaseInvoicesController::class, 'pdf'])
+        ->name('businesses.purchasing.invoices.pdf');
+
     Route::get('/businesses/{business}/purchasing/invoices/{invoice}/edit', [PurchaseInvoicesController::class, 'edit'])
         ->name('businesses.purchasing.invoices.edit');
     Route::put('/businesses/{business}/purchasing/invoices/{invoice}', [PurchaseInvoicesController::class, 'update'])
