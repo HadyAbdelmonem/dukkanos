@@ -15,6 +15,7 @@ const locale = (usePage().props.locale as string) ?? "ar";
 import EstimateBadge from "../../../Components/EstimateBadge.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import PrintButton from "../../../Components/PrintButton.vue";
+import DashboardCharts from "../../../Components/DashboardCharts.vue";
 
 interface EstimateData {
     total: number;
@@ -125,6 +126,7 @@ interface DashboardData {
     unapplied_credits: { total: string; count: number };
     sales_trend: TrendRow[];
     top_products: TopProductRow[];
+    invoice_status_counts: { draft: number; posted: number; cancelled: number };
     category_mix: CategoryRow[];
     branch_comparison: BranchRow[];
     stock_alerts: { count: number; rows: StockAlertRow[] };
@@ -334,6 +336,14 @@ const varianceClass = (variance: string): string =>
                     </div>
                 </div>
             </div>
+
+            <DashboardCharts
+                :locale="locale"
+                :trend="props.dashboard.sales_trend"
+                :top-products="props.dashboard.top_products"
+                :status-counts="props.dashboard.invoice_status_counts"
+                :accounts="props.dashboard.accounts.rows"
+            />
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">
                 <h2 class="text-base font-semibold">{{ $t("dashboard.accounts") }}</h2>

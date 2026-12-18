@@ -69,4 +69,7 @@ return [
     'invalid_period' => 'Invalid period: the start must be before the end, and neither date may be in the future.',
     'unknown' => 'Unknown',
     'uncategorized' => 'Uncategorized',
+    'chart_invoice_status' => 'Invoices by status',
+    'chart_cash_balances' => 'Cash and bank balances',
+    'chart_no_data' => 'No data in this period.',
 ];

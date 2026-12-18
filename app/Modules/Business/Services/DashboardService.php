@@ -102,6 +102,7 @@ final class DashboardService
         $stockAlerts = $this->stockAlerts($business);
         $dueCheques = $this->dueCheques($business, $branchId, $today);
         $variances = $this->variances($business, $from, $to, $branchId);
+        $statusCounts = $this->invoiceStatusCounts($business, $start, $end, $branchId);
 
         return [
             'business_id' => (int) $business->getKey(),
@@ -132,6 +133,7 @@ final class DashboardService
             'transfers' => $transfers,
             'unapplied_credits' => $unapplied,
             'sales_trend' => $trend,
+            'invoice_status_counts' => $statusCounts,
             'top_products' => $topProducts,
             'category_mix' => $categoryMix,
             'branch_comparison' => $branches,
@@ -1101,5 +1103,31 @@ final class DashboardService
     private function str(BigDecimal $value): string
     {
         return $value->toScale(4, RoundingMode::HalfUp)->__toString();
+    }
+
+    /**
+     * How many sales invoices of each status were raised inside the
+     * period, drafts and cancellations included, because the status
+     * chart is about the documents rather than posted revenue. One
+     * grouped query for the whole period, never one per invoice.
+     *
+     * @return array{draft: int, posted: int, cancelled: int}
+     */
+    private function invoiceStatusCounts(Business $business, CarbonImmutable $start, CarbonImmutable $end, ?int $branchId): array
+    {
+        $counts = DB::table('sales_invoices')
+            ->where('business_id', $business->getKey())
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $end)
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->groupBy('status')
+            ->selectRaw('status, COUNT(*) as total')
+            ->pluck('total', 'status');
+
+        return [
+            'draft' => (int) ($counts[SalesInvoice::STATUS_DRAFT] ?? 0),
+            'posted' => (int) ($counts[SalesInvoice::STATUS_POSTED] ?? 0),
+            'cancelled' => (int) ($counts[SalesInvoice::STATUS_CANCELLED] ?? 0),
+        ];
     }
 }
