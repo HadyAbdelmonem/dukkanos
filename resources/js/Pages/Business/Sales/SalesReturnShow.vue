@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import WhatsAppButton from "../../../Components/WhatsAppButton.vue";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import AttributionBlock, { type AttributionEntry } from "../../../Components/AttributionBlock.vue";
@@ -177,6 +178,11 @@ function completeExchange(): void {
                         :label="$t(`sales.${props.salesReturn.status}`)"
                     />
                 </template>
+                <WhatsAppButton
+                    :business-id="props.business.id"
+                    type="sales_return"
+                    :id="props.salesReturn.id"
+                />
                 <a
                     :href="`/businesses/${props.business.id}/sales/returns/${props.salesReturn.id}/print`"
                     target="_blank"

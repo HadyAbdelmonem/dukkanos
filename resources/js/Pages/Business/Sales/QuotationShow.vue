@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import WhatsAppButton from "../../../Components/WhatsAppButton.vue";
 import { useForm } from "@inertiajs/vue3";
 import SalesFormErrors from "../../../Components/Sales/SalesFormErrors.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -358,6 +359,11 @@ function confirmPending(): void {
             </div>
 
             <div class="flex flex-wrap gap-2">
+                <WhatsAppButton
+                    :business-id="props.business.id"
+                    type="quotation"
+                    :id="props.quotation.id"
+                />
                 <a
                     :href="`/businesses/${props.business.id}/sales/quotations/${props.quotation.id}/print`"
                     target="_blank"

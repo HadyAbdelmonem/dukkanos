@@ -94,4 +94,7 @@ return [
         'confirm_title' => 'Are you sure?',
         'confirm_message' => 'This action cannot be undone from here.',
     ],
+    'send_whatsapp' => 'Send on WhatsApp',
+    'whatsapp_phone_prompt' => "The party's WhatsApp number (saved on their record):",
+    'whatsapp_share_hint' => 'Pick WhatsApp in the share sheet, then press send yourself.',
 ];
