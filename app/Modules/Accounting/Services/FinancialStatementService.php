@@ -123,19 +123,33 @@ final class FinancialStatementService
 
         $running = BigDecimal::zero();
 
+        // Opening sums, read once: the picked account's own opening
+        // for its first row, and the net across every account so the
+        // closing line at the foot is meaningful for the whole
+        // ledger as well (a balanced ledger closes at zero).
+        $opening = $this->sumsByAccount($business, null, $start, $branchId);
+
         if ($account !== null) {
-            $opening = $this->sumsByAccount($business, null, $start, $branchId)[(int) $account->getKey()]
+            $accountOpening = $opening[(int) $account->getKey()]
                 ?? ['debit' => BigDecimal::zero(), 'credit' => BigDecimal::zero()];
-            $running = $this->normalNet($account, $opening['debit'], $opening['credit']);
+            $running = $this->normalNet($account, $accountOpening['debit'], $accountOpening['credit']);
             $rows[] = [
                 'kind' => 'line',
                 'date' => null,
                 'entry' => null,
+                'document_type' => null,
                 'name' => (string) trans('reports.row_opening_balance'),
+                'description' => null,
                 'debit' => null,
                 'credit' => null,
                 'balance' => $this->str($running),
             ];
+        }
+
+        $openingNet = BigDecimal::zero();
+
+        foreach ($opening as $sums) {
+            $openingNet = $openingNet->plus($sums['debit'])->minus($sums['credit']);
         }
 
         /** @var Collection<int, JournalEntryLine> $lines */
@@ -155,11 +169,14 @@ final class FinancialStatementService
             }
 
             $source = JournalSourceLink::for($business, $entry);
+            $description = $line->description ?: $entry->description;
             $rows[] = [
                 'kind' => 'line',
                 'date' => $entry->created_at->copy()->setTimezone($tz)->format('Y-m-d H:i'),
                 'entry' => (string) $entry->document_number,
+                'document_type' => $this->sourceTypeLabel((string) $entry->source_type),
                 'name' => $line->account->code.' — '.$line->account->name_ar,
+                'description' => ($description === null || $description === '') ? null : (string) $description,
                 'debit' => $this->str($debit),
                 'credit' => $this->str($credit),
                 'balance' => $account !== null ? $this->str($running) : null,
@@ -167,10 +184,24 @@ final class FinancialStatementService
             ];
         }
 
+        // Closing balance at the foot: the picked account's own
+        // closing balance, or the net of every account (zero when
+        // the whole ledger balances).
+        $closing = $account !== null
+            ? $running
+            : $openingNet->plus($totalDebit)->minus($totalCredit);
+
         return [
-            'columns' => $this->columns(['date', 'entry', 'name', 'debit', 'credit', 'balance']),
+            'columns' => $this->columns(['date', 'entry', 'document_type', 'name', 'description', 'debit', 'credit', 'balance']),
             'rows' => $rows,
             'totals' => ['debit' => $this->str($totalDebit), 'credit' => $this->str($totalCredit)],
+            // The closing balance rides with the totals, not inside the
+            // row list: the screen prints it in the footer under the
+            // last page, and an export appends it as a final row.
+            'closing' => [
+                'label' => (string) trans($account !== null ? 'reports.row_closing_balance' : 'reports.row_closing_balance_net'),
+                'value' => $this->str($closing),
+            ],
             'note' => (string) trans('reports.note_general_ledger'),
         ];
     }
@@ -673,5 +704,13 @@ final class FinancialStatementService
     private function str(BigDecimal $value): string
     {
         return (string) $value->toScale(4, RoundingMode::HalfUp);
+    }
+
+    /** The Arabic label of a journal source type, or the raw type when no label exists. */
+    private function sourceTypeLabel(string $sourceType): string
+    {
+        $key = 'accounting.source_type_'.$sourceType;
+
+        return trans()->has($key) ? (string) trans($key) : $sourceType;
     }
 }

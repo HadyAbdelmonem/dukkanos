@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Business\Support;
 
+
+use Illuminate\Support\Facades\Lang;
 /**
  * Normalises an audit row's `changes` JSON into diff rows for the
  * viewer (F2.6). Pure — no database, no request — so it is
@@ -68,7 +70,7 @@ final class AuditDiff
         }
 
         /** @var array<string, string> $map */
-        $map = (array) trans('audit.fields');
+        $map = (array) Lang::get('audit.fields');
 
         return $map[$field] ?? ucfirst(str_replace('_', ' ', $field));
     }

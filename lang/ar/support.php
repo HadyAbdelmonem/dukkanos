@@ -21,6 +21,7 @@ return [
     'status_open' => 'مفتوح',
     'status_in_progress' => 'قيد المعالجة',
     'status_resolved' => 'تم الحل',
+    'status_answered' => 'تم الرد',
     'status_closed' => 'مغلق',
     'queue_title' => 'بلاغات الدعم',
     'queue_empty' => 'لا توجد بلاغات بعد.',

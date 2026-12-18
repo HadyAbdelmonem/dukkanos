@@ -143,6 +143,7 @@ return [
     'journal_base_credit' => 'دائن (بالعملة الأساسية)',
     'journal_empty' => 'لا توجد قيود مطابقة.',
     'journal_reverse_confirm' => 'سيُنشأ قيد عكس جديد بسطور معكوسة، وسيبقى القيد الأصلي كما هو. هل تريد المتابعة؟',
+    'chart_status' => 'الحالة',
     'chart_balance' => 'الرصيد',
     'chart_parent' => 'الحساب الأب',
     'chart_code_hint' => 'الكود 4 أرقام.',

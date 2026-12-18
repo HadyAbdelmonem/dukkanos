@@ -59,6 +59,7 @@ final class ChartOfAccountsController extends Controller
             'business' => ['id' => $business->getKey(), 'name' => $business->name],
             'accounts' => $accounts->map(function (ChartOfAccount $account) use ($balances): array {
                 $balance = $balances->get($account->getKey());
+                $rawBalance = (float) ($balance->debit_sum ?? 0) - (float) ($balance->credit_sum ?? 0);
 
                 return [
                     'id' => $account->getKey(),
@@ -70,10 +71,21 @@ final class ChartOfAccountsController extends Controller
                     'normal_balance' => $account->normal_balance,
                     'is_system' => $account->is_system,
                     'is_active' => $account->is_active,
+                    // The balance reads on the account's own side: a
+                    // credit-normal account in credit is positive, and an
+                    // account sitting on the opposite side (cash in credit,
+                    // a customer in debit) is negative. `balance_side` says
+                    // which side the figure actually sits on, so the sign is
+                    // never ambiguous.
                     'balance' => number_format(
-                        (float) ($balance->debit_sum ?? 0) - (float) ($balance->credit_sum ?? 0),
+                        $account->normal_balance === ChartOfAccount::NORMAL_CREDIT
+                            ? $rawBalance * -1
+                            : $rawBalance,
                         4, '.', '',
                     ),
+                    'balance_side' => $rawBalance > 0
+                        ? ChartOfAccount::NORMAL_DEBIT
+                        : ($rawBalance < 0 ? ChartOfAccount::NORMAL_CREDIT : $account->normal_balance),
                 ];
             })->all(),
             'types' => ChartOfAccount::TYPES,

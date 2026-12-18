@@ -6,6 +6,7 @@ use App\Modules\Platform\Controllers\PlatformActivityController;
 use App\Modules\Platform\Controllers\PlatformDashboardController;
 use App\Modules\Platform\Controllers\PlatformShopsController;
 use App\Modules\Platform\Controllers\PlatformSubscriptionsController;
+use App\Modules\Platform\Controllers\PlatformSupportController;
 use App\Modules\Platform\Controllers\PlatformUsersController;
 use App\Modules\Platform\Controllers\ShopAddressController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,11 @@ Route::middleware(['auth', 'two-factor', 'platform'])
     ->name('platform.')
     ->group(function (): void {
         Route::get('/', [PlatformDashboardController::class, 'index'])->name('index');
+
+        // Support reports from every shop (Dec 2026): the console reads and
+        // answers them, and the answer is visible to the shop that filed it.
+        Route::get('/support', [PlatformSupportController::class, 'index'])->name('support.index');
+        Route::post('/support/{report}/answer', [PlatformSupportController::class, 'answer'])->name('support.answer');
 
         Route::get('/shops', [PlatformShopsController::class, 'index'])->name('shops.index');
         Route::get('/shops/create', [PlatformShopsController::class, 'create'])->name('shops.create');

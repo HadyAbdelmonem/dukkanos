@@ -39,6 +39,7 @@ interface ReportData {
     columns: ReportColumn[];
     rows: Record<string, string | number | null>[];
     totals: Record<string, string | null>;
+    closing?: { label: string; value: string } | null;
     note: string | null;
 }
 
@@ -47,16 +48,22 @@ const props = defineProps<{
     branches: { id: number; name_ar: string }[];
     report: ReportData;
     estimates: EstimateData;
+    // General-ledger drill-down: the account list (null for every
+    // other report) and the account already picked.
+    accounts?: { id: number; code: string; name_ar: string }[] | null;
+    accountId?: number | null;
 }>();
 
 const filterForm = useForm<{
     from: string;
     to: string;
     branch_id: string;
+    account_id: string;
 }>({
     from: props.report.from,
     to: props.report.to,
     branch_id: props.report.branch_id === null ? "" : String(props.report.branch_id),
+    account_id: props.accountId === null || props.accountId === undefined ? "" : String(props.accountId),
 });
 
 const applyFilter = (): void => {
@@ -248,6 +255,8 @@ async function requestExport(): Promise<void> {
                     from: filterForm.from,
                     to: filterForm.to,
                     branch_id: filterForm.branch_id === "" ? null : Number(filterForm.branch_id),
+                    account_id:
+                        filterForm.account_id === "" ? null : Number(filterForm.account_id),
                 }),
             },
         );
@@ -334,6 +343,25 @@ async function requestExport(): Promise<void> {
                         </option>
                     </select>
                     <FieldError :message="filterForm.errors.branch_id" />
+                </label>
+                <label
+                    v-if="accounts !== null && accounts !== undefined"
+                    class="flex flex-col text-sm font-medium text-slate-700"
+                >
+                    {{ $t("reports.account") }}
+                    <select
+                        v-model="filterForm.account_id"
+                        class="mt-1 max-w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("reports.all_accounts") }}</option>
+                        <option
+                            v-for="account in accounts"
+                            :key="account.id"
+                            :value="String(account.id)"
+                        >
+                            {{ account.code }} — {{ account.name_ar }}
+                        </option>
+                    </select>
                 </label>
                 <button
                     type="submit"
@@ -490,8 +518,23 @@ async function requestExport(): Promise<void> {
                             </td>
                         </tr>
                     </tbody>
-                    <tfoot v-if="hasVisibleTotals">
-                        <tr class="border-t-2 bg-slate-50 font-semibold">
+                    <tfoot v-if="hasVisibleTotals || report.closing">
+                        <tr
+                            v-if="report.closing"
+                            class="border-t-2 bg-slate-50 font-bold"
+                        >
+                            <td
+                                v-for="(column, index) in report.columns"
+                                :key="column.key"
+                                class="px-4 py-2"
+                            >
+                                <template v-if="index === 0">{{ report.closing.label }}</template>
+                                <template v-else-if="column.key === 'balance'">{{
+                                    displayCell(column.key, report.closing.value)
+                                }}</template>
+                            </td>
+                        </tr>
+                        <tr v-if="hasVisibleTotals" class="border-t bg-slate-50 font-semibold">
                             <td
                                 v-for="column in report.columns"
                                 :key="column.key"

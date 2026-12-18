@@ -24,6 +24,9 @@ final class StoreReportExportRequest extends FormRequest
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'branch_id' => ['nullable', 'integer', 'min:1'],
+            // General-ledger account filter: an export of a drilled-down
+            // ledger must carry the same account as the screen.
+            'account_id' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

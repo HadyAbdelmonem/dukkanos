@@ -4,6 +4,8 @@
 // (frozen payload snapshots); recipients are opt-in.
 import { ref } from "vue";
 import { Link, router, useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
+import { prefixShopPath } from "../../../utils/shopAddress";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 
 interface DeliveryItem {
@@ -61,6 +63,17 @@ const addForm = useForm<{
 
 const sendForm = useForm<{ frequency: string }>({ frequency: "daily" });
 const sending = ref(false);
+// send-now answers JSON (201 with the delivery row, or 422 with a
+// refusal), so it is called with fetch, not an Inertia visit: an
+// Inertia visit would replace the page with "invalid Inertia
+// response" instead of showing the message.
+const notice = ref<{ type: "ok" | "error"; text: string } | null>(null);
+
+function xsrfToken(): string {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : "";
+}
 
 function submitAdd() {
     addForm.post(`/businesses/${props.business.id}/digests/recipients`, {
@@ -83,14 +96,56 @@ function deleteRecipient(recipient: RecipientItem) {
     });
 }
 
-function sendNow() {
+async function sendNow() {
     sending.value = true;
-    sendForm.post(`/businesses/${props.business.id}/digests/send-now`, {
-        preserveScroll: true,
-        onFinish: () => {
-            sending.value = false;
-        },
-    });
+    notice.value = null;
+
+    try {
+        const endpoint = prefixShopPath(
+            window.location.pathname,
+            `/businesses/${props.business.id}/digests/send-now`,
+        );
+        const response = await fetch(endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+                "X-XSRF-TOKEN": xsrfToken(),
+            },
+            body: JSON.stringify({ frequency: sendForm.frequency }),
+        });
+
+        const data = (await response.json().catch(() => ({}))) as {
+            message?: string;
+            delivery?: { status?: string; error?: string | null };
+        };
+
+        if (!response.ok) {
+            notice.value = { type: "error", text: data.message ?? trans("digest.failed") };
+
+            return;
+        }
+
+        if (data.delivery?.status === "failed") {
+            notice.value = {
+                type: "error",
+                text: `${trans("digest.failed")}: ${data.delivery.error ?? ""}`.trim(),
+            };
+        } else {
+            notice.value = { type: "ok", text: trans("digest.sent") };
+        }
+
+        router.reload({ only: ["deliveries", "pagination"] });
+    } catch (error) {
+        notice.value = {
+            type: "error",
+            text: error instanceof Error ? error.message : trans("digest.failed"),
+        };
+    } finally {
+        sending.value = false;
+    }
 }
 
 function goToPage(page: number) {
@@ -129,6 +184,17 @@ function goToPage(page: number) {
             </div>
             <p v-if="sendForm.errors.frequency" class="mt-2 text-sm text-red-600">
                 {{ sendForm.errors.frequency }}
+            </p>
+            <p
+                v-if="notice"
+                class="mt-2 rounded-lg px-3 py-2 text-sm"
+                :class="
+                    notice.type === 'ok'
+                        ? 'bg-green-50 text-green-800'
+                        : 'bg-red-50 text-red-700'
+                "
+            >
+                {{ notice.text }}
             </p>
 
             <section class="rounded-xl border border-slate-200 bg-white px-4 py-4">

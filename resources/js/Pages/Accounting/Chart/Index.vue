@@ -21,6 +21,7 @@ const props = defineProps<{
         normal_balance: string;
         is_system: boolean;
         is_active: boolean;
+        balance_side: string;
         balance: string;
     }[];
     types: string[];
@@ -176,58 +177,156 @@ function setActive(accountId: number, isActive: boolean): void {
                 {{ $t("accounting.chart_seed") }}
             </button>
 
-            <ul class="flex flex-col gap-2">
-                <li
-                    v-for="account in filtered"
-                    :key="account.id"
-                    :style="{ marginInlineStart: `${depth(account.id) * 24}px` }"
-                    class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"
-                >
-                    <p class="text-sm">
-                        <Link
-                            :href="`/businesses/${props.business.id}/accounting/chart/${account.id}/edit`"
-                            class="font-medium text-slate-900 hover:underline"
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full table-fixed text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50 text-start">
+                            <th
+                                class="w-20 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("accounting.chart_code") }}
+                            </th>
+                            <th class="px-4 py-2 text-start font-medium text-slate-500">
+                                {{ $t("accounting.chart_name") }}
+                            </th>
+                            <th
+                                class="w-24 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("accounting.chart_type") }}
+                            </th>
+                            <th
+                                class="w-20 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("accounting.chart_normal_balance") }}
+                            </th>
+                            <th
+                                class="w-20 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("accounting.chart_system") }}
+                            </th>
+                            <th
+                                class="w-20 px-4 py-2 text-start font-medium text-slate-500"
+                            >
+                                {{ $t("accounting.chart_status") }}
+                            </th>
+                            <th class="w-44 px-4 py-2 text-end font-medium text-slate-500">
+                                {{ $t("accounting.chart_balance") }}
+                            </th>
+                            <th class="w-28 px-4 py-2 print:hidden"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="account in filtered"
+                            :key="account.id"
+                            class="border-b border-slate-200 last:border-0 md:h-12"
                         >
-                            {{ account.code }} — {{ account.name_ar }}
-                            <span v-if="account.name_en" class="text-slate-500">
-                                ({{ account.name_en }})
-                            </span>
-                        </Link>
-                        <span class="text-slate-500">
-                            —
-                            {{ $t(`accounting.chart_type_${account.account_type}`) }}
-                            —
-                            {{ $t(`accounting.chart_normal_${account.normal_balance}`) }}
-                            —
-                            {{
-                                account.is_system
-                                    ? $t("accounting.chart_system")
-                                    : $t("accounting.chart_custom")
-                            }}
-                            —
-                            {{
-                                account.is_active
-                                    ? $t("accounting.chart_active")
-                                    : $t("accounting.chart_inactive")
-                            }}
-                            — {{ $t("accounting.chart_balance") }}:
-                            {{ money(account.balance, null) }}
-                        </span>
-                    </p>
-                    <button
-                        v-if="canManage"
-                        type="button"
-                        class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 print:hidden"
-                        @click="setActive(account.id, !account.is_active)"
-                    >
-                        {{
-                            account.is_active
-                                ? $t("accounting.chart_deactivate")
-                                : $t("accounting.chart_activate")
-                        }}
-                    </button>
-                </li>
-            </ul>
+                            <td class="whitespace-nowrap px-4 py-2 align-middle">
+                                <Link
+                                    :href="`/businesses/${props.business.id}/accounting/chart/${account.id}/edit`"
+                                    class="font-medium text-slate-900 hover:underline"
+                                >
+                                    {{ account.code }}
+                                </Link>
+                            </td>
+                            <td class="px-4 py-2 align-middle md:max-w-0">
+                                <span
+                                    class="chart-name md:block md:truncate"
+                                    :style="{
+                                        '--indent': `${depth(account.id) * 20}px`,
+                                    }"
+                                    :title="
+                                        account.name_en
+                                            ? `${account.name_ar} — ${account.name_en}`
+                                            : account.name_ar
+                                    "
+                                >
+                                    {{ account.name_ar }}
+                                    <span v-if="account.name_en" class="text-slate-500">
+                                        ({{ account.name_en }})
+                                    </span>
+                                </span>
+                            </td>
+                            <td
+                                class="whitespace-nowrap px-4 py-2 align-middle text-slate-600"
+                            >
+                                {{ $t(`accounting.chart_type_${account.account_type}`) }}
+                            </td>
+                            <td
+                                class="whitespace-nowrap px-4 py-2 align-middle text-slate-600"
+                            >
+                                {{ $t(`accounting.chart_normal_${account.normal_balance}`) }}
+                            </td>
+                            <td
+                                class="whitespace-nowrap px-4 py-2 align-middle text-slate-600"
+                            >
+                                {{
+                                    account.is_system
+                                        ? $t("accounting.chart_system")
+                                        : $t("accounting.chart_custom")
+                                }}
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-2 align-middle">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-xs font-medium"
+                                    :class="
+                                        account.is_active
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : 'bg-slate-100 text-slate-600'
+                                    "
+                                >
+                                    {{
+                                        account.is_active
+                                            ? $t("accounting.chart_active")
+                                            : $t("accounting.chart_inactive")
+                                    }}
+                                </span>
+                            </td>
+                            <td
+                                class="whitespace-nowrap px-4 py-2 align-middle text-end tabular-nums"
+                            >
+                                <span class="font-medium">{{
+                                    money(account.balance, null)
+                                }}</span>
+                                <span
+                                    class="ms-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600"
+                                >
+                                    {{
+                                        account.balance_side === "credit"
+                                            ? $t("accounting.chart_normal_credit")
+                                            : $t("accounting.chart_normal_debit")
+                                    }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2 align-middle print:hidden">
+                                <button
+                                    v-if="canManage"
+                                    type="button"
+                                    class="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    @click="setActive(account.id, !account.is_active)"
+                                >
+                                    {{
+                                        account.is_active
+                                            ? $t("accounting.chart_deactivate")
+                                            : $t("accounting.chart_activate")
+                                    }}
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
         </div>
     </AppLayout>
 </template>
+
+<style scoped>
+/* The tree indent rides on the name so the codes stay in one straight
+   column. Phones keep the plain card layout, so it applies from md up. */
+@media (min-width: 768px) {
+    .chart-name {
+        padding-inline-start: var(--indent, 0);
+    }
+}
+</style>

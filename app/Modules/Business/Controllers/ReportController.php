@@ -180,6 +180,23 @@ final class ReportController extends Controller
                 ->all(),
             'report' => $data,
             'estimates' => $estimates,
+            // General-ledger drill-down (F11.1): the account picker
+            // reads this list, and accountId is the account already
+            // picked (null = every account).
+            'accounts' => $report === 'general_ledger'
+                ? ChartOfAccount::query()
+                    ->where('business_id', $businessModel->getKey())
+                    ->where('is_active', true)
+                    ->orderBy('code')
+                    ->get(['id', 'code', 'name_ar'])
+                    ->map(fn (ChartOfAccount $account): array => [
+                        'id' => (int) $account->getKey(),
+                        'code' => (string) $account->code,
+                        'name_ar' => (string) $account->name_ar,
+                    ])
+                    ->all()
+                : null,
+            'accountId' => $accountId,
         ];
 
         if ($request->wantsJson()) {

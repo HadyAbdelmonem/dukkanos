@@ -53,14 +53,14 @@ final class ReportExportService
      * Create the export record, run the runner once to count
      * rows, then generate inline or queue the job (D3).
      */
-    public function request(Business $business, string $reportId, string $format, string $from, string $to, ?int $branchId, User $requester): ReportExport
+    public function request(Business $business, string $reportId, string $format, string $from, string $to, ?int $branchId, User $requester, ?int $accountId = null): ReportExport
     {
         $export = ReportExport::query()->create([
             'business_id' => $business->getKey(),
             'requested_by' => $requester->getKey(),
             'report_id' => $reportId,
             'format' => $format,
-            'params' => ['from' => $from, 'to' => $to, 'branch_id' => $branchId],
+            'params' => ['from' => $from, 'to' => $to, 'branch_id' => $branchId, 'account_id' => $accountId],
             'status' => ReportExport::STATUS_PENDING,
             'token' => Str::random(48),
             'expires_at' => now()->addHours($this->expiryHours()),
@@ -133,16 +133,34 @@ final class ReportExportService
 
         $params = $export->params;
 
-        return $this->reports->run(
+        $result = $this->reports->run(
             $business,
             $export->report_id,
             $params['from'],
             $params['to'],
             $params['branch_id'] ?? null,
             $requester,
-            null,
+            $params['account_id'] ?? null,
             false, // exports are never row-capped
         );
+
+        // A report that declares a closing balance (the general
+        // ledger) gets it as the last row of the file, so the
+        // export ends where the screen ends.
+        if (isset($result['closing']) && is_array($result['closing'])) {
+            $row = array_fill_keys(array_column($result['columns'], 'key'), null);
+            $row['kind'] = 'total';
+            $firstKey = $result['columns'][0]['key'] ?? null;
+            if ($firstKey !== null) {
+                $row[$firstKey] = $result['closing']['label'];
+            }
+            if (array_key_exists('balance', $row)) {
+                $row['balance'] = $result['closing']['value'];
+            }
+            $result['rows'][] = $row;
+        }
+
+        return $result;
     }
 
     public function storagePath(ReportExport $export): string

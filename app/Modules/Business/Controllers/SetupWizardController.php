@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Business\Controllers;
 
 use App\Modules\Business\Actions\CreateBranchAction;
+use App\Modules\Business\Actions\CreateCashAccountAction;
 use App\Modules\Business\Actions\CreateBusinessAction;
 use App\Modules\Business\Actions\UpdateBusinessSettingsAction;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Requests\SetupBranchRequest;
 use App\Modules\Business\Requests\SetupBusinessRequest;
 use App\Modules\Business\Requests\SetupFinishRequest;
@@ -165,6 +167,20 @@ final class SetupWizardController
         }
 
         $action($business, $request->validated(), $request->user());
+
+        // A brand-new shop has to be able to post its first cash sale: the
+        // wizard creates the branch and the warehouse but nothing to post
+        // cash against, so the sale dies on "no account for this payment
+        // method". Create the default cashbox once, the same way the
+        // platform provisioning path does.
+        if ($business->cashAccounts()->doesntExist()) {
+            app(CreateCashAccountAction::class)($business, [
+                'name_ar' => $business->settings()->value('first_cashbox_name') ?: 'الخزنة الرئيسية',
+                'name_en' => 'Main cashbox',
+                'type' => CashAccount::TYPE_CASHBOX,
+                'branch_id' => (int) $business->branches()->orderBy('id')->value('id'),
+            ], [(int) $request->user()->getKey()], $request->user());
+        }
 
         session()->forget([self::SESSION_BUSINESS, self::SESSION_STEP]);
         session([self::SESSION_DONE => $business->getKey()]);

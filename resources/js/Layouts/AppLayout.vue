@@ -403,6 +403,8 @@ interface NavItem {
     href: string;
     label: string;
     permission?: string;
+    /** Every one of these is required (used where a page needs two). */
+    permissions?: string[];
     exact?: boolean;
 }
 
@@ -432,6 +434,16 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
         label,
         permission,
         exact: path === "",
+    });
+
+    // The four core statements are also linked directly under التقارير.
+    // Each needs reports.view AND the profit permission the report
+    // itself is gated on, so a role that cannot open the report never
+    // sees the link.
+    const statement = (report: string, label: string): NavItem => ({
+        href: `/businesses/${id}/reports/${report}`,
+        label,
+        permissions: ["reports.view", "sales.view_profit"],
     });
 
     return [
@@ -581,6 +593,10 @@ const allBusinessGroups = computed<NavGroup[]>(() => {
             title: "business.nav_reports",
             items: [
                 item("reports", "reports.library_title", "reports.view"),
+                statement("general_ledger", "reports.title_general_ledger"),
+                statement("trial_balance", "reports.title_trial_balance"),
+                statement("income_statement", "reports.title_income_statement"),
+                statement("balance_sheet", "reports.title_balance_sheet"),
                 item("collections/reports", "collections.reports", "collections.view"),
             ],
         },
@@ -623,9 +639,12 @@ const businessGroups = computed<NavGroup[]>(() => {
     return allBusinessGroups.value
         .map((group) => ({
             ...group,
-            items: group.items.filter(
-                (item) => item.permission === undefined || allowed.has(item.permission),
-            ),
+            items: group.items.filter((item) => {
+                if (item.permissions !== undefined) {
+                    return item.permissions.every((permission) => allowed.has(permission));
+                }
+                return item.permission === undefined || allowed.has(item.permission);
+            }),
         }))
         .filter((group) => group.items.length > 0);
 });

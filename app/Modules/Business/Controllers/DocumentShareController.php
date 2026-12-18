@@ -93,7 +93,13 @@ final class DocumentShareController extends Controller
             return response()->json(['saved' => false], 422);
         }
 
-        Gate::authorize('update', $party);
+        // CustomerPolicy/SupplierPolicy take the business, not the model, so
+        // the class name goes with it. The party was loaded scoped to this
+        // business above, so another shop's customer can never be reached.
+        Gate::authorize('update', [
+            $party instanceof Customer ? Customer::class : Supplier::class,
+            $businessModel,
+        ]);
 
         $party->update(['phone' => $data['phone']]);
 
@@ -174,13 +180,13 @@ final class DocumentShareController extends Controller
         $businessId = $business->getKey();
 
         return match ($type) {
-            'sales_invoice' => route('businesses.sales.invoices.pdf', ['business' => $businessId, 'invoice' => $id]),
-            'quotation' => route('businesses.sales.quotations.pdf', ['business' => $businessId, 'quotation' => $id]),
-            'sales_return' => route('businesses.sales.returns.pdf', ['business' => $businessId, 'salesReturn' => $id]),
-            'purchase_invoice' => route('businesses.purchasing.invoices.pdf', ['business' => $businessId, 'invoice' => $id]),
-            'payment' => route('businesses.payments.receipt', ['business' => $businessId, 'payment' => $id]),
-            'day_close' => route('businesses.day-closes.pdf', ['business' => $businessId, 'close' => $id]),
-            'statement' => route('businesses.parties.statement.pdf', ['business' => $businessId, 'partyType' => $partyType, 'party' => $partyId]),
+            'sales_invoice' => route('businesses.sales.invoices.pdf', ['business' => $businessId, 'invoice' => $id], false),
+            'quotation' => route('businesses.sales.quotations.pdf', ['business' => $businessId, 'quotation' => $id], false),
+            'sales_return' => route('businesses.sales.returns.pdf', ['business' => $businessId, 'salesReturn' => $id], false),
+            'purchase_invoice' => route('businesses.purchasing.invoices.pdf', ['business' => $businessId, 'invoice' => $id], false),
+            'payment' => route('businesses.payments.receipt', ['business' => $businessId, 'payment' => $id], false),
+            'day_close' => route('businesses.day-closes.pdf', ['business' => $businessId, 'close' => $id], false),
+            'statement' => route('businesses.parties.statement.pdf', ['business' => $businessId, 'partyType' => $partyType, 'party' => $partyId], false),
             default => '',
         };
     }

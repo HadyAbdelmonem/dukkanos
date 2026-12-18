@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import WhatsAppButton from "../../../Components/WhatsAppButton.vue";
 import { useForm } from "@inertiajs/vue3";
 import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -519,11 +518,6 @@ function confirmCancel(): void {
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <WhatsAppButton
-                    :business-id="props.business.id"
-                    type="sales_invoice"
-                    :id="props.invoice.id"
-                />
                 <a
                     :href="`/businesses/${props.business.id}/sales/invoices/${props.invoice.id}/print`"
                     target="_blank"

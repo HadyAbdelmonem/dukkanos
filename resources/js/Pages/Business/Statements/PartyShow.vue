@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import WhatsAppButton from "../../../Components/WhatsAppButton.vue";
 import { reactive } from "vue";
 import { formatCalendarDate, money } from "../../../utils/format";
 import DateField from "../../../Components/DateField.vue";
@@ -115,13 +114,6 @@ function applyPeriod(): void {
                 >
                     {{ $t("statements.share_whatsapp") }}
                 </a>
-                <WhatsAppButton
-                    :business-id="props.business.id"
-                    type="statement"
-                    :id="props.partyId"
-            :party-type="props.partyType"
-            :party-id="props.partyId"
-                />
                 <a
                     :href="`/businesses/${props.business.id}/parties/${props.partyType}/${props.partyId}/statement/pdf?from=${props.from}&to=${props.to}`"
                     target="_blank"

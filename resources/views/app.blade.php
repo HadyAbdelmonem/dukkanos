@@ -4,6 +4,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#f2f5f9" />
+        <meta name="csrf-token" content="{{ csrf_token() }}" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/pwa/icon-192.png" />
         <title inertia>{{ config('app.name', 'Dukkan') }}</title>

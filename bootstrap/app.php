@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // The ETA e-invoice webhook is a machine-to-machine POST with
         // no session/CSRF token — its HMAC signature is the
         // authentication (EinvoiceWebhookController).
-        $middleware->validateCsrfTokens(except: ['einvoice/webhooks/*', 'api/bridge/*']);
+        $middleware->validateCsrfTokens(except: ['einvoice/webhooks/*']);
 
         // Two-factor enforcement on protected routes (F2.2).
         $middleware->alias([

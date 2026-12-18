@@ -202,12 +202,28 @@ function attest(item: ChecklistItem): void {
                         {{ reportForm.errors.description }}
                     </p>
                 </div>
-                <button
-                    type="submit"
-                    class="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
-                    {{ $t("support.report_submit") }}
-                </button>
+                <div class="flex flex-wrap items-center gap-2 self-start">
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    >
+                        {{ $t("support.report_submit") }}
+                    </button>
+                    <a
+                        href="tel:01099010805"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                        اتصل بالدعم
+                    </a>
+                    <a
+                        href="https://wa.me/201099010805?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D9%85%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D9%81%D9%8A%20%D8%AF%D9%83%D8%A7%D9%86"
+                        target="_blank"
+                        rel="noopener"
+                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                        واتساب
+                    </a>
+                </div>
             </form>
 
             <section v-if="canManage" class="flex flex-col gap-3">
@@ -284,6 +300,10 @@ function attest(item: ChecklistItem): void {
                             </span>
                         </div>
                         <p class="text-sm text-slate-600">{{ report.description }}</p>
+                        <div v-if="report.answer" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                            <strong class="block font-semibold">رد الدعم</strong>
+                            <span class="whitespace-pre-line">{{ report.answer }}</span>
+                        </div>
                         <p v-if="report.page" class="text-sm text-slate-500">
                             {{ $t("support.queue_page") }}: {{ report.page }}
                         </p>

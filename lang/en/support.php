@@ -21,6 +21,7 @@ return [
     'status_open' => 'Open',
     'status_in_progress' => 'In progress',
     'status_resolved' => 'Resolved',
+    'status_answered' => 'Answered',
     'status_closed' => 'Closed',
     'queue_title' => 'Support reports',
     'queue_empty' => 'No reports yet.',

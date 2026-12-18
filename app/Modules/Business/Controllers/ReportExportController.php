@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Business\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Accounting\Models\ChartOfAccount;
 use App\Modules\Business\Models\Branch;
 use App\Modules\Business\Models\ReportExport;
 use App\Modules\Business\Requests\StoreReportExportRequest;
@@ -59,12 +60,13 @@ final class ReportExportController extends Controller
         $today = CarbonImmutable::now($tz)->toDateString();
         $monthStart = CarbonImmutable::now($tz)->startOfMonth()->toDateString();
 
-        /** @var array{format: string, from?: string|null, to?: string|null, branch_id?: int|null} $validated */
+        /** @var array{format: string, from?: string|null, to?: string|null, branch_id?: int|null, account_id?: int|null} $validated */
         $validated = $request->validated();
 
         $from = $validated['from'] ?? $monthStart;
         $to = $validated['to'] ?? $today;
         $branchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
+        $accountId = isset($validated['account_id']) ? (int) $validated['account_id'] : null;
 
         if ($from > $to || $to > $today) {
             throw ValidationException::withMessages([
@@ -81,6 +83,15 @@ final class ReportExportController extends Controller
             abort_unless($exists, 422);
         }
 
+        if ($accountId !== null) {
+            $exists = ChartOfAccount::query()
+                ->where('business_id', $businessModel->getKey())
+                ->where('id', $accountId)
+                ->exists();
+
+            abort_unless($exists, 422);
+        }
+
         $export = $this->exports->request(
             $businessModel,
             $report,
@@ -89,6 +100,7 @@ final class ReportExportController extends Controller
             $to,
             $branchId,
             $this->user(),
+            $accountId,
         );
 
         AuditLogger::record(

@@ -143,6 +143,7 @@ return [
     'journal_base_credit' => 'Credit (base currency)',
     'journal_empty' => 'No matching journal entries.',
     'journal_reverse_confirm' => 'A new reversal entry with swapped lines will be created; the original stays unchanged. Continue?',
+    'chart_status' => 'Status',
     'chart_balance' => 'Balance',
     'chart_parent' => 'Parent account',
     'chart_code_hint' => 'The code is 4 digits.',

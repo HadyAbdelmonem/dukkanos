@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Business\Controllers;
 
+
+use Illuminate\Support\Facades\Lang;
 use App\Models\AuditLog;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Requests\AuditFilterRequest;
@@ -328,7 +330,7 @@ final class AuditLogController
     private function actionLabel(string $action): string
     {
         /** @var array<string, string> $map */
-        $map = (array) trans('audit.actions');
+        $map = (array) Lang::get('audit.actions');
 
         return $map[$action] ?? str_replace(['.', '_'], ' ', $action);
     }
@@ -366,7 +368,7 @@ final class AuditLogController
         $base = class_basename($auditableType);
 
         /** @var array<string, string> $map */
-        $map = (array) trans('audit.entities');
+        $map = (array) Lang::get('audit.entities');
 
         return $map[$base] ?? trim((string) preg_replace('/(?<!^)([A-Z])/', ' $1', $base));
     }

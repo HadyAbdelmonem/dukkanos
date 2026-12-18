@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import WhatsAppButton from "../../../Components/WhatsAppButton.vue";
 import { useForm } from "@inertiajs/vue3";
 import { money } from "../../../utils/format";
 import AppLayout from "../../../Layouts/AppLayout.vue";
@@ -376,17 +375,6 @@ function deleteAttachment(attachmentId: number): void {
             </div>
 
             <div v-if="props.canManage" class="flex flex-wrap gap-2">
-                <WhatsAppButton
-                    :business-id="props.business.id"
-                    type="purchase_invoice"
-                    :id="props.invoice.id"
-                />
-                <a
-                    :href="`/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/print`"
-                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                    {{ $t("purchasing.invoice_print") }}
-                </a>
                 <a
                     v-if="props.invoice.status === 'draft'"
                     :href="`/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/edit`"

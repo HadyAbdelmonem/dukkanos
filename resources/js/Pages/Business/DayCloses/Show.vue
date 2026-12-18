@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatCalendarDate } from "../../../utils/format";
-import WhatsAppButton from "../../../Components/WhatsAppButton.vue";
 // Day close detail (F9.8, E9.13/E9.14): per-account opening,
 // per-category totals (each drilling down to the filtered
 // movement ledger), expected close, the counted/statement
@@ -120,11 +119,6 @@ const driftFor = (accountId: number): DriftRow | null => props.drift[String(acco
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <WhatsAppButton
-                    :business-id="props.business.id"
-                    type="day_close"
-                    :id="props.close.id"
-                />
                 <a
                     :href="`/businesses/${props.business.id}/day-closes/${props.close.id}/print`"
                     target="_blank"

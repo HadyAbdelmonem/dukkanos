@@ -168,6 +168,8 @@ final class SupportController extends Controller
                 'reporter' => $report->reporter?->name,
                 'created_at' => $report->created_at?->toIso8601String(),
                 'resolved_at' => $report->resolved_at?->toIso8601String(),
+                'answer' => $report->answer,
+                'answered_at' => $report->answered_at,
             ])
             ->toArray();
     }

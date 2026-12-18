@@ -42,6 +42,27 @@ final class SupportReportService
             'severity' => $data['severity'],
         ], $reporter, (int) $business->getKey());
 
+        // The platform owner hears about it in his inbox: a report that
+        // only lives inside one shop's screen is a report nobody answers.
+        $shopName = (string) $business->name;
+        $reporterName = (string) $reporter->name;
+        $reporterEmail = (string) $reporter->email;
+        dispatch(function () use ($shopName, $reporterName, $reporterEmail, $data): void {
+            try {
+                \Illuminate\Support\Facades\Mail::to('DukkanOS2027@gmail.com')
+                    ->send(new \App\Mail\SupportReportMail($shopName, [
+                        'المحل' => $shopName,
+                        'مقدّم البلاغ' => $reporterName.' ('.$reporterEmail.')',
+                        'العنوان' => (string) $data['title'],
+                        'الصفحة' => (string) ($data['page'] ?? '—'),
+                        'الخطورة' => (string) $data['severity'],
+                        'التفاصيل' => (string) $data['description'],
+                    ]));
+            } catch (\Throwable $e) {
+                Log::error('support report mail failed', ['error' => $e->getMessage()]);
+            }
+        })->afterResponse();
+
         Log::info('support_report_created', [
             'report_id' => $report->getKey(),
             'business_id' => (int) $business->getKey(),

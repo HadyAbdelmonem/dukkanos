@@ -177,6 +177,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Absolute URLs follow APP_URL, not whatever host the request came
+        // through. Behind the host's proxy the request host is the
+        // alwaysdata name, which made in-page links to journals, payments
+        // and linked records leave the site and lose the session.
+        if (is_string(config('app.url')) && config('app.url') !== '') {
+            \Illuminate\Support\Facades\URL::forceRootUrl(config('app.url'));
+        }
+
         // Non-numeric ids are a 404, never a 500: every id-like route
         // parameter (enumerated from route:list; the controllers type
         // them int / model) only matches digits, so /businesses/abc

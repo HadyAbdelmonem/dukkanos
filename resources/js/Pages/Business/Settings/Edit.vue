@@ -38,8 +38,6 @@ interface SettingsRow {
     deposit_policy: string;
     deposit_fee_percent: string;
     print_footer_text: string | null;
-    address: string | null;
-    commercial_register: string | null;
     print_logo_url: string | null;
 }
 
@@ -87,8 +85,6 @@ const form = useForm({
     deposit_policy: props.settings.deposit_policy,
     deposit_fee_percent: props.settings.deposit_fee_percent,
     print_footer_text: props.settings.print_footer_text ?? "",
-    address: props.settings.address ?? "",
-    commercial_register: props.settings.commercial_register ?? "",
     print_logo: null as File | null,
 });
 
@@ -761,37 +757,6 @@ const errorMessages = computed(() => Object.values(form.errors));
                 </h2>
 
                 <div>
-                    <div>
-                        <label for="address" class="block text-sm font-medium text-slate-700">
-                            {{ $t("business.address") }}
-                        </label>
-                        <input
-                            id="address"
-                            v-model="form.address"
-                            type="text"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <p v-if="form.errors.address" class="mt-1 text-sm text-red-600">
-                            {{ form.errors.address }}
-                        </p>
-                    </div>
-                    <div>
-                        <label
-                            for="commercial_register"
-                            class="block text-sm font-medium text-slate-700"
-                        >
-                            {{ $t("business.commercial_register") }}
-                        </label>
-                        <input
-                            id="commercial_register"
-                            v-model="form.commercial_register"
-                            type="text"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <p v-if="form.errors.commercial_register" class="mt-1 text-sm text-red-600">
-                            {{ form.errors.commercial_register }}
-                        </p>
-                    </div>
                     <label for="print_footer_text" class="block text-sm font-medium text-slate-700">
                         {{ $t("business.print_footer_text") }}
                     </label>
