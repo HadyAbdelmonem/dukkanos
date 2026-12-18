@@ -8,6 +8,18 @@
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/pwa/icon-192.png" />
         <title inertia>{{ config('app.name', 'Dukkan') }}</title>
+        @php
+            // Preload the two faces the first paint needs (perf, 19 Dec 2026):
+            // the Arabic body weight and its emphasis weight. The CSS asks
+            // for them only after it loads, which delays the first text paint.
+            $fontPreloads = [];
+            foreach (glob(public_path("build/assets/ibm-plex-sans-arabic-arabic-{400,600}-*.woff2"), GLOB_BRACE) ?: [] as $fontFile) {
+                $fontPreloads[] = "/build/assets/".basename($fontFile);
+            }
+        @endphp
+        @foreach ($fontPreloads as $fontHref)
+            <link rel="preload" href="{{ $fontHref }}" as="font" type="font/woff2" crossorigin />
+        @endforeach
         <script>
             // Night mode before the first paint (visual redesign, Dec 2026).
             // The user's choice lives in the dukkanos_theme cookie; without
