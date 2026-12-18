@@ -13,7 +13,7 @@
         $ones = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
         $teens = ['عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
         $tens = ['', 'عشرة', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
-        $hund = ['', 'مئة', 'مئتان', 'ثلاثمئة', 'أربعمئة', 'خمسمئة', 'ستمئة', 'سبعمئة', 'ثمانمئة', 'تسعمئة'];
+        $hund = ['', 'مئة', 'مئتان', 'ثلاث مئة', 'أربع مئة', 'خمس مئة', 'ست مئة', 'سبع مئة', 'ثمان مئة', 'تسع مئة'];
         $u1000 = function (int $n) use ($ones, $teens, $tens, $hund): string {
             $out = [];
             $h = intdiv($n, 100);
@@ -44,7 +44,7 @@
             $parts[] = ($q === 1 ? 'ألف' : ($q === 2 ? 'ألفان' : $u1000($q).' آلاف'));
         }
         if ($pounds) { $parts[] = $u1000($pounds); }
-        $text = 'فقط '.implode(' و', array_filter($parts)).' جنيهًا مصريًا';
+        $text = 'فقط '.implode(' و', array_filter($parts)).' جنيه مصري';
         if ($piastres) { $text .= ' و'.$u1000($piastres).' قرشًا'; }
         return $text.' لا غير';
     };
@@ -65,8 +65,8 @@
     table { border-collapse: collapse; width: 100%; }
     .num { direction: ltr; text-align: left; }
     .lockup td { vertical-align: bottom; padding: 0; }
-    .mark { width: 15mm; height: 15mm; border: 0.8pt solid #111; text-align: center; font-weight: bold; font-size: 7pt; line-height: 15mm; overflow: hidden; }
-    .shop { font-size: 15pt; font-weight: bold; }
+    .mark { width: 14mm; height: 14mm; border: 0.8pt solid #111; text-align: center; font-weight: bold; font-size: 6.5pt; line-height: 14mm; overflow: hidden; white-space: nowrap; }
+    .shop { font-weight: bold; white-space: nowrap; overflow: hidden; }
     .tag { font-size: 8pt; color: #333; }
     .label { font-size: 8pt; color: #444; letter-spacing: 1pt; }
     .docno { font-size: 17pt; font-weight: bold; }
@@ -105,16 +105,16 @@
 </htmlpagefooter>
 
 <table class="lockup"><tr>
-    <td style="width:62%">
+    <td style="width:58%; padding-left:4mm">
         <table><tr>
             <td style="width:17mm"><div class="mark">{{ \Illuminate\Support\Str::of($sellerName)->explode(" ")->first() }}</div></td>
             <td>
-                <div class="shop">{{ $sellerName }}</div>
+                <div class="shop" style="font-size: {{ mb_strlen($sellerName) > 30 ? '10.5pt' : (mb_strlen($sellerName) > 22 ? '12pt' : '15pt') }}">{{ $sellerName }}</div>
                 <div class="tag">{{ $settings->print_footer_text ?? '' }}</div>
             </td>
         </tr></table>
     </td>
-    <td style="width:38%; text-align:left">
+    <td style="width:42%; text-align:left">
         <div class="label">@yield('title')</div>
         <div class="docno num">@yield('docno')</div>
         <div class="dates">@yield('dates')</div>

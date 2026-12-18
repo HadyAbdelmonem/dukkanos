@@ -380,6 +380,10 @@ final class SalesQuotationsController extends Controller
         return view('sales.quotations.print', [
             'business' => $businessModel,
             'quotation' => $quotationModel,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            // Printed documents (18 Dec 2026): the layout prints this
+            // amount in words under the totals.
+            'totalsForWords' => (float) $quotationModel->total_amount,
         ]);
     }
 
@@ -408,6 +412,8 @@ final class SalesQuotationsController extends Controller
         $html = view('sales.quotations.print', [
             'business' => $businessModel,
             'quotation' => $quotationModel,
+            'settings' => $businessModel->settings()->firstOrFail(),
+            'totalsForWords' => (float) $quotationModel->total_amount,
             'pdf' => true,
         ])->render();
 
