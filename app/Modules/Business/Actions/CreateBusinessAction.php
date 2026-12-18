@@ -21,6 +21,7 @@ use App\Modules\Parties\Actions\EnsureWalkInCustomerAction;
 use App\Modules\Payments\Actions\SeedDefaultPaymentMethodsAction;
 use App\Modules\Platform\Support\Subdomain;
 use App\Shared\Audit\AuditLogger;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Create a business (F2.3, memberships added in F2.4): the business
@@ -62,7 +63,14 @@ final class CreateBusinessAction extends Action
             // platform provisioning, and the console/trial emails
             // need one owner to name. A provisioned shop still passes
             // its own owner explicitly.
-            'provisioned_owner_id' => $data['provisioned_owner_id'] ?? $owner->getKey(),
+            //
+            // The stamp is UNIQUE (P-6), so it is written only when the
+            // creator does not already own a stamped shop: a platform
+            // owner creating a second shop in-app hit a unique-index
+            // 500 on this line (18 Dec 2026). An unstamped shop is a
+            // supported state — PlatformPresenter::ownersFor() names
+            // its owner from the Owner-template membership.
+            'provisioned_owner_id' => $data['provisioned_owner_id'] ?? $this->stampFor($owner),
             'subdomain' => ($data['subdomain'] ?? null) ?: Subdomain::generate((string) $data['name']),
         ]);
 
@@ -110,5 +118,19 @@ final class CreateBusinessAction extends Action
         AuditLogger::record('business.created', $business, [], $owner, $business->getKey());
 
         return $business;
+    }
+
+    /**
+     * The creator's id, when `businesses.provisioned_owner_id` is still
+     * free for it; null when this account already owns a stamped shop
+     * (the column is unique, P-6).
+     */
+    private function stampFor(User $owner): ?int
+    {
+        $taken = DB::table('businesses')
+            ->where('provisioned_owner_id', (int) $owner->getKey())
+            ->exists();
+
+        return $taken ? null : (int) $owner->getKey();
     }
 }
