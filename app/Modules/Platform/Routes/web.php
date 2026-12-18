@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Platform\Controllers\PlatformActivityController;
 use App\Modules\Platform\Controllers\PlatformDashboardController;
+use App\Modules\Platform\Controllers\PlatformPlansController;
 use App\Modules\Platform\Controllers\PlatformShopsController;
 use App\Modules\Platform\Controllers\PlatformSubscriptionsController;
 use App\Modules\Platform\Controllers\PlatformSupportController;
@@ -52,6 +53,12 @@ Route::middleware(['auth', 'two-factor', 'platform'])
         Route::post('/shops/{business}/subdomain', [PlatformShopsController::class, 'renameSubdomain'])
             ->name('shops.subdomain.rename');
 
+        // Assign a plan to the shop (18 Dec 2026). A plan only ever
+        // limits NEW invitations; it never removes or blocks anyone
+        // already in the shop.
+        Route::post('/shops/{business}/plan', [PlatformShopsController::class, 'setPlan'])
+            ->name('shops.plan.update');
+
         // Subscriptions (18 Dec 2026): paying shops and trial shops,
         // with activate / suspend / reactivate per row.
         Route::get('/subscribers', [PlatformSubscriptionsController::class, 'subscribers'])
@@ -66,6 +73,11 @@ Route::middleware(['auth', 'two-factor', 'platform'])
             ->name('subscriptions.reactivate');
         Route::post('/subscriptions/{business}/note', [PlatformSubscriptionsController::class, 'note'])
             ->name('subscriptions.note');
+
+        // Plans (18 Dec 2026): the tier catalogue the shop page assigns.
+        Route::get('/plans', [PlatformPlansController::class, 'index'])->name('plans.index');
+        Route::post('/plans', [PlatformPlansController::class, 'store'])->name('plans.store');
+        Route::post('/plans/{plan}', [PlatformPlansController::class, 'update'])->name('plans.update');
 
         Route::get('/users', [PlatformUsersController::class, 'index'])->name('users.index');
         Route::get('/activity', [PlatformActivityController::class, 'index'])->name('activity.index');

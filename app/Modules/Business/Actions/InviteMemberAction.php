@@ -12,6 +12,7 @@ use App\Modules\Business\Models\CashAccount;
 use App\Modules\Business\Models\Role;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Support\RoleTemplates;
+use App\Modules\Business\Support\SeatUsage;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Shared\Audit\AuditLogger;
@@ -127,6 +128,13 @@ final class InviteMemberAction extends Action
                     'email' => trans('members.owner_of_another_shop'),
                 ]);
             }
+        }
+
+        // The plan's employee limit (18 Dec 2026): a shop whose plan is
+        // full cannot invite one more person. The owner never takes a
+        // seat, and a shop with no plan is never limited.
+        if ($role->template !== RoleTemplates::TEMPLATE_OWNER) {
+            SeatUsage::assertCanAddEmployee($business, $email);
         }
 
         // Replace the pending invitation for this email, if any.

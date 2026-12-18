@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Business\Models;
 
 use App\Models\DocumentSequence;
+use App\Modules\Platform\Models\Plan;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use Database\Factories\BusinessFactory;
@@ -45,7 +46,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $suspended_at
  * @property string|null $suspended_reason
  */
-#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'trial_ends_at', 'is_sandbox', 'restore_lock_at', 'provisioned_owner_id', 'subdomain', 'suspended_at', 'suspended_reason'])]
+#[Fillable(['name', 'activity_preset', 'base_currency', 'timezone', 'status', 'plan_id', 'trial_ends_at', 'is_sandbox', 'restore_lock_at', 'provisioned_owner_id', 'subdomain', 'suspended_at', 'suspended_reason'])]
 final class Business extends Model
 {
     /** @use HasFactory<BusinessFactory> */
@@ -155,6 +156,17 @@ final class Business extends Model
     public function isSuspended(): bool
     {
         return $this->status === self::STATUS_SUSPENDED;
+    }
+
+    /**
+     * The subscription tier assigned from the platform console (18 Dec
+     * 2026). NULL means no plan: the shop keeps unlimited seats.
+     *
+     * @return BelongsTo<Plan, $this>
+     */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
     }
 
     /**

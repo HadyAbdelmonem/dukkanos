@@ -7,12 +7,14 @@ namespace App\Modules\Platform\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Support\SeatUsage;
 use App\Modules\Identity\Models\User;
 use App\Modules\Platform\Actions\ActivateShopAction;
 use App\Modules\Platform\Actions\ProvisionShopAction;
 use App\Modules\Platform\Actions\RenameShopSubdomainAction;
 use App\Modules\Platform\Actions\SuspendShopAction;
 use App\Modules\Platform\Models\BusinessSlugRedirect;
+use App\Modules\Platform\Models\Plan;
 use App\Modules\Platform\Requests\ProvisionShopRequest;
 use App\Modules\Platform\Requests\RenameShopSubdomainRequest;
 use App\Modules\Platform\Requests\SuspendShopRequest;
@@ -26,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -158,6 +161,24 @@ final class PlatformShopsController extends Controller
             'setupSteps' => PlatformPresenter::setupChecklist($shop),
             'pendingInvitations' => PlatformPresenter::pendingInvitations($shop),
             'activity' => PlatformPresenter::activity($activity),
+            // Plan card (18 Dec 2026): the tier assigned to this shop,
+            // how many employee seats it is using, and every tier the
+            // owner can pick from.
+            'plan' => $this->planCard($shop),
+            'planOptions' => Plan::query()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Plan $plan): array => [
+                    'id' => (int) $plan->getKey(),
+                    'name' => $plan->name,
+                    'max_branches' => $plan->max_branches,
+                    'max_employees' => $plan->max_employees,
+                    'monthly_price' => $plan->monthly_price,
+                    'is_active' => (bool) $plan->is_active,
+                ])
+                ->values()
+                ->all(),
             'credentials' => session()->pull('provisioned_credentials'),
             'slugRedirects' => BusinessSlugRedirect::query()
                 ->where('business_id', $shop->getKey())
@@ -318,6 +339,51 @@ final class PlatformShopsController extends Controller
 
             throw $e;
         }
+    }
+
+    /**
+     * Assign a plan to a shop (18 Dec 2026). Lowering the plan never
+     * removes or blocks an existing member: the limit is only read
+     * before a new invitation.
+     */
+    public function setPlan(Request $request, int $business): RedirectResponse
+    {
+        $shop = Business::query()->findOrFail($business);
+        Gate::authorize('platform.activateShop', $shop);
+
+        $validated = $request->validate([
+            'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')],
+        ]);
+
+        $oldPlanId = $shop->plan_id;
+        $newPlanId = $validated['plan_id'] ?? null;
+
+        $shop->forceFill(['plan_id' => $newPlanId])->save();
+
+        AuditLogger::record('platform.shop_plan_changed', $shop, [
+            'plan_id' => ['old' => (string) $oldPlanId, 'new' => (string) $newPlanId],
+        ], $request->user());
+
+        return back()->with(
+            'success',
+            $newPlanId === null ? trans('plans.shop_plan_cleared') : trans('plans.shop_plan_saved'),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function planCard(Business $shop): array
+    {
+        $plan = $shop->plan;
+
+        return [
+            'plan_id' => $plan?->getKey(),
+            'name' => $plan?->name,
+            'max_branches' => $plan?->max_branches,
+            'max_employees' => $plan?->max_employees,
+            'monthly_price' => $plan?->monthly_price,
+            'employees_used' => SeatUsage::employeesInUse($shop),
+            'branches_used' => $shop->branches()->count(),
+        ];
     }
 
     private function actor(Request $request): User

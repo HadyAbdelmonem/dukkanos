@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
+import { trans } from "laravel-vue-i18n";
 import PlatformLayout from "../../../Layouts/PlatformLayout.vue";
 
 // Shop detail (Phase 17, F17.3–F17.5): metadata, members, last
@@ -53,6 +54,25 @@ interface SetupStep {
     href: string | null;
 }
 
+interface ShopPlan {
+    plan_id: number | null;
+    name: string | null;
+    max_branches: number | null;
+    max_employees: number | null;
+    monthly_price: string | null;
+    employees_used: number;
+    branches_used: number;
+}
+
+interface PlanOption {
+    id: number;
+    name: string;
+    max_branches: number | null;
+    max_employees: number | null;
+    monthly_price: string | null;
+    is_active: boolean;
+}
+
 interface PendingInvitation {
     id: number;
     name: string | null;
@@ -67,6 +87,8 @@ interface PendingInvitation {
 
 const props = defineProps<{
     shop: Shop;
+    plan: ShopPlan;
+    planOptions: PlanOption[];
     members: Member[];
     setupSteps: SetupStep[];
     pendingInvitations: PendingInvitation[];
@@ -82,6 +104,26 @@ const props = defineProps<{
 }>();
 
 const suspendForm = useForm({ reason: "" });
+const planForm = useForm({ plan_id: props.plan.plan_id ?? "" });
+
+function savePlan(): void {
+    planForm.post(`/platform/shops/${props.shop.id}/plan`, { preserveScroll: true });
+}
+
+// "باقة الفروع · 15 موظف · 900.00 شهريًا" — numbers only, the words
+// come from the translation files.
+function planOptionLabel(option: PlanOption): string {
+    const parts: string[] = [option.name];
+    parts.push(
+        option.max_employees === null
+            ? trans("plans.unlimited")
+            : `${trans("plans.max_employees")}: ${option.max_employees}`,
+    );
+    if (option.monthly_price !== null) {
+        parts.push(`${option.monthly_price} ${trans("plans.per_month")}`);
+    }
+    return parts.join(" · ");
+}
 const renameForm = useForm({ subdomain: props.shop.subdomain ?? "" });
 
 function renameSubdomain(): void {
@@ -188,6 +230,71 @@ function activate(): void {
                 <span class="font-semibold">{{ shop.suspended_reason ?? "—" }}</span>
             </div>
         </div>
+
+        <form
+            class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"
+            novalidate
+            data-shop-plan
+            @submit.prevent="savePlan"
+        >
+            <h2 class="font-bold text-slate-800">{{ $t("plans.shop_plan") }}</h2>
+            <p class="text-sm text-slate-600" data-plan-usage>
+                <span v-if="plan.name" class="font-semibold">{{ plan.name }}</span>
+                <span v-else class="font-semibold">{{ $t("plans.no_plan") }}</span>
+                <span v-if="plan.max_employees !== null">
+                    ·
+                    {{
+                        $t("plans.employees_used", {
+                            used: plan.employees_used,
+                            limit: plan.max_employees,
+                        })
+                    }}
+                </span>
+                <span v-else>
+                    · {{ $t("plans.employees_unlimited", { used: plan.employees_used }) }}
+                </span>
+                <span v-if="plan.max_branches !== null">
+                    ·
+                    {{
+                        $t("plans.branches_used", {
+                            used: plan.branches_used,
+                            limit: plan.max_branches,
+                        })
+                    }}
+                </span>
+                <span v-if="plan.monthly_price">
+                    · {{ plan.monthly_price }} {{ $t("plans.per_month") }}
+                </span>
+            </p>
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="min-w-64 flex-1">
+                    <label for="plan_id" class="block text-sm font-medium text-slate-700">
+                        {{ $t("plans.plan") }}
+                    </label>
+                    <select
+                        id="plan_id"
+                        v-model="planForm.plan_id"
+                        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">{{ $t("plans.no_plan") }}</option>
+                        <option v-for="option in planOptions" :key="option.id" :value="option.id">
+                            {{ planOptionLabel(option) }}
+                        </option>
+                    </select>
+                    <p v-if="planForm.errors.plan_id" class="mt-1 text-sm text-red-600">
+                        {{ planForm.errors.plan_id }}
+                    </p>
+                </div>
+                <button
+                    type="submit"
+                    :disabled="planForm.processing"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {{ $t("plans.save") }}
+                </button>
+            </div>
+            <p class="text-sm text-slate-500">{{ $t("plans.shop_plan_hint") }}</p>
+        </form>
 
         <form
             class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4"

@@ -22,6 +22,7 @@ const nav = [
     { href: "/platform/shops", label: "platform.shops" },
     { href: "/platform/subscribers", label: "subscriptions.subscribers_title" },
     { href: "/platform/trials", label: "subscriptions.trials_title" },
+    { href: "/platform/plans", label: "plans.title" },
     { href: "/platform/users", label: "platform.users" },
     { href: "/platform/activity", label: "platform.activity" },
 ];
