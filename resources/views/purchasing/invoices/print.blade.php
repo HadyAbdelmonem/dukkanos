@@ -56,21 +56,17 @@
 
 @section('totals')
     @php($rate = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'))
+    <tr>
+        <td>إجمالي الأصناف</td>
+        <td class="v">{{ number_format($doc['items_total'], 2, '.', ',') }}</td>
+    </tr>
     @if ($doc['discount']['amount'] > 0)
-        <tr>
-            <td>الإجمالي قبل الخصم</td>
-            <td class="v">{{ number_format($doc['lines_total'] + $doc['discount']['amount'], 2, '.', ',') }}</td>
-        </tr>
         <tr>
             <td>{{ $doc['discount']['rate'] !== null ? 'خصم '.$rate($doc['discount']['rate']).'%' : 'خصم '.number_format($doc['discount']['amount'], 2, '.', ',').' ج.م' }}</td>
             <td class="v">-{{ number_format($doc['discount']['amount'], 2, '.', ',') }}</td>
         </tr>
     @endif
     @if ($doc['addition']['amount'] > 0)
-        <tr>
-            <td>الإجمالي قبل الزيادة</td>
-            <td class="v">{{ number_format($doc['lines_total'] - $doc['addition']['amount'], 2, '.', ',') }}</td>
-        </tr>
         <tr>
             <td>{{ $doc['addition']['rate'] !== null ? 'زيادة '.$rate($doc['addition']['rate']).'%' : 'زيادة '.number_format($doc['addition']['amount'], 2, '.', ',').' ج.م' }}</td>
             <td class="v">{{ number_format($doc['addition']['amount'], 2, '.', ',') }}</td>
