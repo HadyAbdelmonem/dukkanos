@@ -72,6 +72,7 @@ return [
     'party' => 'الطرف',
     'account' => 'الحساب',
     'print_voucher' => 'طباعة السند',
+    'receipt_pdf' => 'سند القبض (PDF)',
     'no_attachments' => 'لا توجد مرفقات بعد',
     'no_allocations' => 'لا توجد تخصيصات',
     'date_from' => 'من تاريخ',

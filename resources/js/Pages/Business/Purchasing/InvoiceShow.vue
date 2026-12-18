@@ -376,6 +376,12 @@ function deleteAttachment(attachmentId: number): void {
 
             <div v-if="props.canManage" class="flex flex-wrap gap-2">
                 <a
+                    :href="`/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/print`"
+                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ $t("purchasing.invoice_print") }}
+                </a>
+                <a
                     v-if="props.invoice.status === 'draft'"
                     :href="`/businesses/${props.business.id}/purchasing/invoices/${props.invoice.id}/edit`"
                     class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"

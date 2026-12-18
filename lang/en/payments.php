@@ -72,6 +72,7 @@ return [
     'party' => 'Party',
     'account' => 'Account',
     'print_voucher' => 'Print voucher',
+    'receipt_pdf' => 'Receipt (PDF)',
     'no_attachments' => 'No attachments yet',
     'no_allocations' => 'No allocations',
     'date_from' => 'From date',

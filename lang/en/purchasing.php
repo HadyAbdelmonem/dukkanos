@@ -286,6 +286,7 @@ return [
     'order_data' => 'Purchase order details',
     'order_date' => 'Order date',
     'order_print' => 'Print order',
+    'invoice_print' => 'Print invoice',
     'lines_subtotal' => 'Lines subtotal',
     'order_totals_note' => 'Discount, tax and freight are calculated on the purchase invoice at conversion — the order total is the lines subtotal only.',
     'confirm_cancel_order_title' => 'Cancel this purchase order?',

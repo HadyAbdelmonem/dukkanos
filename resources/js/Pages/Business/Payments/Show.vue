@@ -116,6 +116,12 @@ function deleteAttachment(attachmentId: number): void {
                             {{ $t(`payments.${props.payment.status}`) }}
                         </span>
                         <PrintButton label-key="payments.print_voucher" />
+                        <a
+                            :href="`/businesses/${props.business.id}/payments/${props.payment.id}/receipt`"
+                            class="w-fit rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 print:hidden"
+                        >
+                            {{ $t("payments.receipt_pdf") }}
+                        </a>
                     </div>
                 </div>
                 <p v-if="props.payment.has_duplicate_reference" class="mt-3 text-sm text-amber-600">
