@@ -29,6 +29,24 @@ const filtered = computed(() => {
     return props.options.filter((option) => option.label.toLowerCase().includes(needle));
 });
 
+/**
+ * Enter picks the first match (report defect 7). Typing a code and
+ * pressing Enter used to fill the visible fields but leave the id
+ * unset, so the save failed with "the selected value is invalid".
+ * Choosing a result with the mouse always worked; the keyboard path
+ * did not exist.
+ */
+function chooseFirst(): void {
+    const first = filtered.value[0];
+
+    if (first === undefined) {
+        return;
+    }
+
+    emit("update:modelValue", first.id);
+    query.value = first.label;
+}
+
 function onChange(event: Event): void {
     const raw = (event.target as HTMLSelectElement).value;
     const match = props.options.find((option) => String(option.id) === raw);
@@ -41,6 +59,7 @@ function onChange(event: Event): void {
         <input
             v-model="query"
             type="search"
+            @keydown.enter.prevent="chooseFirst"
             :disabled="props.disabled"
             :placeholder="$t('app.actions.search')"
             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
