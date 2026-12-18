@@ -9,6 +9,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\CashAccount;
 use App\Modules\Identity\Models\User;
 use App\Shared\Attribution\HasDocumentAttribution;
+use App\Shared\Dates\SerializesBusinessTime;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\InternalTransferFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -48,6 +49,7 @@ use Illuminate\Support\Carbon;
 final class InternalTransfer extends Model
 {
     use BelongsToBusiness;
+    use SerializesBusinessTime;
     use HasDocumentAttribution;
 
     /** @use HasFactory<InternalTransferFactory> */

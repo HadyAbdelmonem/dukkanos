@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Identity\Models\User;
 use App\Shared\Attribution\HasDocumentAttribution;
+use App\Shared\Dates\SerializesBusinessTime;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Database\Factories\StockAdjustmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -60,6 +61,7 @@ final class StockAdjustment extends Model
     public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
 
     use BelongsToBusiness;
+    use SerializesBusinessTime;
 
     /** @use HasFactory<StockAdjustmentFactory> */
     use HasFactory;

@@ -5,6 +5,7 @@ import { Link, useForm } from "@inertiajs/vue3";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Opening balances wizard (F4.6): one amount
 // per category, plus optional "other" lines on
@@ -29,7 +30,7 @@ const props = defineProps<{
 type OtherLine = { gl_account_id: number | string; side: string; amount: string };
 
 const form = useForm({
-    posted_at: new Date().toISOString().slice(0, 10),
+    posted_at: businessToday(),
     balances: { cash: "", bank: "", e_wallet: "", receivables: "", inventory: "", payables: "" },
     other_lines: [] as OtherLine[],
 });

@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Support\SubscriptionState;
 use App\Modules\Business\Support\TrialState;
+use App\Shared\Dates\BusinessTime;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -98,6 +99,10 @@ final class ResolveTenantContext
         }
 
         $this->context->set($business);
+
+        // One clock for every screen (18 Dec 2026): lists, document
+        // pages, print sheets and receipts all format through this.
+        BusinessTime::use($business->timezone);
 
         // A restore in progress locks the tenant read-only (F12.11):
         // writes are refused with 423, reads still work so the owner

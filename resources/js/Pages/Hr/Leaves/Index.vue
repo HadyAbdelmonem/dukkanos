@@ -7,6 +7,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
 import { formatDate } from "../../../utils/format";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Leave (HR, Dec 2026): the yearly balance per employee under Labor Law
 // 14/2025, the requests waiting for a decision, and one form to add a
@@ -49,8 +50,8 @@ const decisionError = ref<Record<string, string | undefined>>({});
 const form = useForm({
     employee_id: props.employees[0]?.id ?? null,
     type: "annual",
-    start_date: new Date().toISOString().slice(0, 10),
-    end_date: new Date().toISOString().slice(0, 10),
+    start_date: businessToday(),
+    end_date: businessToday(),
     reason: "",
 });
 

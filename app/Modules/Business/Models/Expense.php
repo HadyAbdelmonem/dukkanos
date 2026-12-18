@@ -9,6 +9,7 @@ use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Identity\Models\User;
 use App\Modules\Parties\Models\Supplier;
 use App\Shared\Attribution\HasDocumentAttribution;
+use App\Shared\Dates\SerializesBusinessTime;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -63,6 +64,7 @@ final class Expense extends Model
     public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_UNPAID, self::STATUS_PARTIALLY_PAID, self::STATUS_PAID];
 
     use BelongsToBusiness;
+    use SerializesBusinessTime;
 
     public const STATUS_UNPAID = 'unpaid';
 

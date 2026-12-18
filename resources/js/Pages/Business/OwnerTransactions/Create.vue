@@ -5,6 +5,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Create an owner transaction (F9.4): the form asks for the kind,
 // the cash account, the amount and the occurred date. Creating
@@ -32,7 +33,7 @@ const form = useForm({
     gl_account_id: "",
     branch_id: "",
     amount: "",
-    occurred_at: new Date().toISOString().slice(0, 10),
+    occurred_at: businessToday(),
     notes: "",
 });
 

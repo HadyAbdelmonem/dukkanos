@@ -4,6 +4,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Create a recurring expense template (F9.3, E9.6). The template
 // IS the authorisation for its generated expenses: generation
@@ -25,7 +26,7 @@ const form = useForm({
     tax_amount: "",
     frequency: "monthly",
     interval: 1,
-    next_due_at: new Date().toISOString().slice(0, 10),
+    next_due_at: businessToday(),
     ends_at: "",
     notes: "",
 });

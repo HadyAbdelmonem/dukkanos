@@ -6,6 +6,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
+import { businessToday } from "../../../utils/today";
 
 // Create a cheque (F9.5): received from a customer or issued
 // to a supplier. Receiving posts at once (Dr cheques under
@@ -46,8 +47,8 @@ const form = useForm({
     bank_name: "",
     cheque_number: "",
     amount: "",
-    received_at: new Date().toISOString().slice(0, 10),
-    issued_at: new Date().toISOString().slice(0, 10),
+    received_at: businessToday(),
+    issued_at: businessToday(),
     due_date: "",
     issued_from_account_id: "",
     allocations: [] as { invoice_id: number; amount: string }[],

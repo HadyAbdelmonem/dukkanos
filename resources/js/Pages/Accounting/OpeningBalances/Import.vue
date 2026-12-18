@@ -2,6 +2,7 @@
 import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Opening balances CSV import (F12.8), step 1: upload the file.
 // Columns: gl_account_code, side, amount. Nothing is posted here —
@@ -13,7 +14,7 @@ const props = defineProps<{
 
 const form = useForm({
     file: null as File | null,
-    posted_at: new Date().toISOString().slice(0, 10),
+    posted_at: businessToday(),
 });
 
 function submit(): void {

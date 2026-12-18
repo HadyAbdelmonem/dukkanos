@@ -14,6 +14,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Parties\Models\Customer;
 use App\Modules\Payments\Models\PaymentAllocation;
 use App\Shared\Attribution\HasDocumentAttribution;
+use App\Shared\Dates\SerializesBusinessTime;
 use App\Shared\Tenancy\BelongsToBusiness;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -88,6 +89,7 @@ final class SalesInvoice extends Model
     public const ATTRIBUTION_POSTED_STATUSES = [self::STATUS_POSTED];
 
     use BelongsToBusiness;
+    use SerializesBusinessTime;
 
     /** @use HasFactory<SalesInvoiceFactory> */
     use HasFactory;

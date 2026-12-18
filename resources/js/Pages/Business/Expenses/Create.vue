@@ -6,6 +6,7 @@ import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Create an expense (F9.3): the form asks for the category, the
 // incurred date, the total and the tax from the receipt. Creating
@@ -29,7 +30,7 @@ const form = useForm({
     attachment: null as File | null,
     total_amount: "",
     tax_amount: "",
-    incurred_at: new Date().toISOString().slice(0, 10),
+    incurred_at: businessToday(),
     notes: "",
     pay_now_enabled: false,
     pay_now: {

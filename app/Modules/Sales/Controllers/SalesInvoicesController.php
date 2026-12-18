@@ -43,6 +43,7 @@ use App\Modules\Sales\Services\SalesProfitService;
 use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\LinkedRecords\LinkedRecordsRegistry;
 use App\Shared\Money\MoneyFormatter;
+use App\Shared\Dates\BusinessTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -152,7 +153,7 @@ final class SalesInvoicesController
                 'id' => $invoice->branch->getKey(),
                 'name_ar' => $invoice->branch->name_ar,
             ] : null,
-            'created_at' => $invoice->created_at?->toDateTimeString(),
+            'created_at' => BusinessTime::wall($invoice->created_at),
         ]);
 
         return Inertia::render('Business/Sales/SalesInvoices', [

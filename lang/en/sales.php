@@ -463,4 +463,5 @@ return [
     'checkout_zero_total' => 'The invoice total is zero or negative. Adjust the discount before posting the sale.',
     'checkout_empty_cart' => 'Add at least one item before paying.',
     'fulfillment_of_order' => 'Fulfillment of sales order :number',
+    'due_date_before_document' => 'The due date cannot be before the document date.',
 ];

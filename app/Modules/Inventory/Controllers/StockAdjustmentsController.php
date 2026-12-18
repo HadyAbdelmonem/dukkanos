@@ -13,6 +13,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Requests\StoreStockAdjustmentRequest;
 use App\Modules\Inventory\Support\StockAdjustmentReason;
 use App\Shared\Attribution\AttributionPresenter;
+use App\Shared\Dates\BusinessTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -69,7 +70,7 @@ final class StockAdjustmentsController
                 'value' => (string) $adjustment->value,
                 'reason' => $adjustment->reason,
                 'status' => $adjustment->status,
-                'created_at' => $adjustment->created_at?->toDateString(),
+                'created_at' => BusinessTime::wallDate($adjustment->created_at),
                 'reversed_at' => $adjustment->reversed_at?->toDateTimeString(),
                 'reversal_reason' => $adjustment->reversal_reason,
                 'attribution' => AttributionPresenter::for($adjustment, $businessModel),

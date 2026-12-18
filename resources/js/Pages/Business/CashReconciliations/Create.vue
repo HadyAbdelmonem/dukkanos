@@ -4,6 +4,7 @@ import { money } from "../../../utils/format";
 import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Create a reconciliation (F5.9, E5.17):
 // the expected closing is the ledger
@@ -16,7 +17,7 @@ const props = defineProps<{
 }>();
 
 const form = useForm({
-    reconciliation_date: new Date().toISOString().slice(0, 10),
+    reconciliation_date: businessToday(),
     counted_closing: "",
     notes: "",
 });

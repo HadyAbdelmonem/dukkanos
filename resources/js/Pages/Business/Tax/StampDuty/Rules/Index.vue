@@ -6,6 +6,7 @@ import FieldError from "../../../../../Components/FieldError.vue";
 import PrintButton from "../../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../../Layouts/AppLayout.vue";
 import DateField from "../../../../../Components/DateField.vue";
+import { businessToday } from "../../../../../utils/today";
 
 interface Rule {
     id: number;
@@ -32,7 +33,7 @@ const form = useForm({
     calculation: "fixed",
     amount: "",
     rate: "",
-    effective_from: new Date().toISOString().slice(0, 10),
+    effective_from: businessToday(),
     effective_to: "",
     minimum_amount: "0.0000",
     maximum_amount: "",

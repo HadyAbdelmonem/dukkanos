@@ -7,7 +7,7 @@
 @endsection
 
 @section('dates')
-    التاريخ {{ $invoice->created_at->format('d/m/Y') }}
+    التاريخ {{ $invoice->created_at->setTimezone($settings->timezone ?? 'Africa/Cairo')->format('d/m/Y') }}
     @if ($invoice->supplier_invoice_number ?? null)
         · فاتورة المورد {{ $invoice->supplier_invoice_number }}
     @endif

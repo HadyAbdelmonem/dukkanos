@@ -6,6 +6,7 @@ import { trans } from "laravel-vue-i18n";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Manual journal (F4.5, Accounting Batch A): live debit/credit
 // totals with a balanced indicator (submit blocked while
@@ -45,7 +46,7 @@ const emptyLine = (): Line => ({
 });
 
 const form = useForm({
-    posted_at: new Date().toISOString().slice(0, 10),
+    posted_at: businessToday(),
     currency: props.baseCurrency,
     exchange_rate: "1",
     branch_id: "",

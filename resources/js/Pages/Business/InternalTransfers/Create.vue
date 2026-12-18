@@ -5,6 +5,7 @@ import { useForm } from "@inertiajs/vue3";
 import AppLayout from "../../../Layouts/AppLayout.vue";
 import { useFocusFirstError } from "../../../composables/useFocusFirstError";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Create an internal transfer (F5.8). The
 // money moves at dispatch, not here.
@@ -31,7 +32,7 @@ const form = useForm({
     fee_amount: "",
     currency: props.accounts[0]?.currency ?? "",
     branch_id: "",
-    transfer_date: new Date().toISOString().slice(0, 10),
+    transfer_date: businessToday(),
     in_transit: false,
     notes: "",
 });

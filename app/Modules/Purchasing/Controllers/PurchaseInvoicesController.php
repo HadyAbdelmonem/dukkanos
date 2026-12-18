@@ -36,6 +36,7 @@ use App\Modules\Purchasing\Services\PurchaseInvoiceLineResolver;
 use App\Modules\Purchasing\Services\PurchasePriceIntelligenceService;
 use App\Shared\Attribution\AttributionPresenter;
 use App\Shared\Audit\AuditLogger;
+use App\Shared\Dates\BusinessTime;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
@@ -87,7 +88,7 @@ final class PurchaseInvoicesController
                 'total_amount' => (string) $invoice->total_amount,
                 'outstanding_amount' => $invoice->outstandingAmount(),
                 'supplier' => $invoice->supplier !== null ? ['id' => $invoice->supplier->getKey(), 'name' => $invoice->supplier->name] : null,
-                'created_at' => $invoice->created_at->toDateString(),
+                'created_at' => BusinessTime::wallDate($invoice->created_at),
             ]);
 
         return Inertia::render('Business/Purchasing/Invoices', [

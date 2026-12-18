@@ -6,6 +6,7 @@ import AppLayout from "../../../../Layouts/AppLayout.vue";
 import EmptyState from "../../../../components/ui/EmptyState.vue";
 import FieldError from "../../../../Components/FieldError.vue";
 import Pagination from "../../../../Components/Pagination.vue";
+import { businessToday } from "../../../../utils/today";
 
 interface Rate {
     id: number;
@@ -33,7 +34,7 @@ const currencyCodes = Object.keys(props.currencies).filter((code) => code !== pr
 const form = useForm({
     currency: currencyCodes[0] ?? "USD",
     rate: "",
-    effective_from: new Date().toISOString().slice(0, 10),
+    effective_from: businessToday(),
 });
 
 const deactivateForm = useForm({});

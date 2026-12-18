@@ -387,4 +387,5 @@ return [
     'cancel_consignment_refused' => 'A consignment invoice cannot be cancelled here.',
     'cancel_landed_cost_refused' => 'A posted landed-cost document capitalised onto the receipt of this invoice. Cancel that document first, then cancel the invoice.',
 
+    'due_date_before_document' => 'The due date cannot be before the document date.',
 ];

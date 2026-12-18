@@ -5,6 +5,7 @@ import FieldError from "../FieldError.vue";
 import { trimMoney } from "../../utils/format";
 import { scrollBehavior } from "../../utils/scroll";
 import DateField from "../DateField.vue";
+import { businessToday } from "../../utils/today";
 
 // One form for create and edit (HR, Dec 2026): same fields, same
 // validation, so the two screens can never drift apart.
@@ -40,7 +41,7 @@ const form = useForm({
     national_id: props.employee?.national_id ?? "",
     address: props.employee?.address ?? "",
     job_title: props.employee?.job_title ?? "",
-    hire_date: props.employee?.hire_date ?? new Date().toISOString().slice(0, 10),
+    hire_date: props.employee?.hire_date ?? businessToday(),
     end_date: props.employee?.end_date ?? "",
     salary: trimMoney(props.employee?.salary) || "0",
     insurance_amount: trimMoney(props.employee?.insurance_amount),

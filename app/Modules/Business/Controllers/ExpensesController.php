@@ -23,6 +23,7 @@ use App\Modules\Business\Services\PermissionService;
 use App\Modules\Parties\Models\Supplier;
 use App\Modules\Projects\Models\Project;
 use App\Shared\Attribution\AttributionPresenter;
+use App\Shared\Dates\BusinessTime;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -199,7 +200,7 @@ final class ExpensesController extends Controller
                 'mime_type' => $row->mime_type,
                 'size' => $row->size,
                 'uploaded_by' => $row->uploader !== null ? $row->uploader->name : null,
-                'created_at' => $row->created_at->format('Y-m-d H:i'),
+                'created_at' => BusinessTime::wall($row->created_at),
                 'download_url' => $this->attachments->downloadUrl($row),
             ]);
 

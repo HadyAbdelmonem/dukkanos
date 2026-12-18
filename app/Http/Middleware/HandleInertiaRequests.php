@@ -8,6 +8,7 @@ use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\PermissionService;
 use App\Modules\Business\Support\SubscriptionState;
 use App\Modules\Business\Support\TrialState;
+use App\Shared\Dates\BusinessTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
@@ -69,6 +70,9 @@ class HandleInertiaRequests extends Middleware
             // Subscription period (18 Dec 2026): the banner reads this,
             // and the read-only gate enforces the same end date.
             'subscription' => fn () => SubscriptionState::for($this->currentBusiness($request))->toArray(),
+            // The shop's today (18 Dec 2026): forms open on the branch's
+            // date, not UTC's, so a document never starts on yesterday.
+            'today' => fn (): string => \Carbon\CarbonImmutable::now(BusinessTime::timezone())->toDateString(),
             // Flash messages (F2.1): the layout turns them into toasts.
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

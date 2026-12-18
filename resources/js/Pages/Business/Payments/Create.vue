@@ -5,6 +5,7 @@ import AppLayout from "../../../Layouts/AppLayout.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import SearchSelect from "../../../Components/SearchSelect.vue";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Record a payment / receipt (F5.6): type,
 // party, total, one split per method/account.
@@ -81,7 +82,7 @@ const form = useForm({
     party_type: props.prefill.party_type ?? "",
     party_id: props.prefill.party_id !== null ? String(props.prefill.party_id) : "",
     total_amount: "",
-    payment_date: new Date().toISOString().slice(0, 10),
+    payment_date: businessToday(),
     branch_id: "" as number | "",
     currency: props.baseCurrency,
     notes: "",

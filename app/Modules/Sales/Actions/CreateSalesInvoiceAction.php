@@ -292,7 +292,19 @@ final class CreateSalesInvoiceAction extends Action
         );
 
         return DB::transaction(function () use ($data, $actor, $business, $businessId, $customer, $projectId, $warehouseId, $branchId, $salespersonId, $computed, $resolved, $documentNumber, $currency, $exchangeRate, $approvalResult, $paymentType, $paidAmount, $paymentSplits, $invoiceDiscountType, $invoiceDiscountValue, $invoiceAdjustmentDirection): SalesInvoice {
-            $invoice = SalesInvoice::create([
+            // Due date (18 Dec 2026): measured against the branch's today,
+        // never UTC's, and never allowed to precede the document date.
+        $documentDate = \Carbon\CarbonImmutable::now(\App\Shared\Dates\BusinessTime::timezone())->startOfDay();
+        $enteredDueDate = trim((string) ($data['due_date'] ?? ''));
+        $dueDate = $paymentType === SalesInvoice::PAYMENT_CASH || $enteredDueDate === '' ? null : $enteredDueDate;
+
+        if ($dueDate !== null && $dueDate < $documentDate->toDateString()) {
+            throw ValidationException::withMessages([
+                'due_date' => trans('sales.due_date_before_document'),
+            ]);
+        }
+
+        $invoice = SalesInvoice::create([
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
                 'customer_id' => $customer->getKey(),
@@ -325,7 +337,7 @@ final class CreateSalesInvoiceAction extends Action
                 'notes' => $data['notes'] ?? null,
                 // Explicit due date only matters with an unpaid
                 // remainder; a cash invoice owes nothing.
-                'due_date' => $paymentType === SalesInvoice::PAYMENT_CASH ? null : (($data['due_date'] ?? null) !== null && $data['due_date'] !== '' ? (string) $data['due_date'] : null),
+                'due_date' => $paymentType === SalesInvoice::PAYMENT_CASH ? null : $dueDate,
             ]);
 
             foreach ($computed['lines'] as $index => $line) {

@@ -7,7 +7,7 @@
 @endsection
 
 @section('dates')
-    التاريخ {{ $invoice->created_at->format('d/m/Y') }}
+    التاريخ {{ $invoice->created_at->setTimezone($settings->timezone ?? 'Africa/Cairo')->format('d/m/Y') }}
     @if ($invoice->due_date ?? null)
         · الاستحقاق {{ \Illuminate\Support\Carbon::parse($invoice->due_date)->format('d/m/Y') }}
     @endif

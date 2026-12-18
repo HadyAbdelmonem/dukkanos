@@ -21,6 +21,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use App\Shared\Dates\BusinessTime;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -55,6 +56,22 @@ final class CreatePurchaseInvoiceAction extends Action
         if ($supplier === null) {
             throw ValidationException::withMessages([
                 'supplier_id' => trans('purchasing.supplier_foreign'),
+            ]);
+        }
+
+        // Due date (18 Dec 2026): the document date is the branch's
+        // today, never UTC's, and a due date can never land before it.
+        $documentDate = CarbonImmutable::now(BusinessTime::timezone())->startOfDay();
+        $enteredDueDate = trim((string) ($data['due_date'] ?? ''));
+        $dueDate = $enteredDueDate !== ''
+            ? $enteredDueDate
+            : ($supplier->payment_terms_days > 0
+                ? $documentDate->addDays((int) $supplier->payment_terms_days)->toDateString()
+                : null);
+
+        if ($dueDate !== null && $dueDate < $documentDate->toDateString()) {
+            throw ValidationException::withMessages([
+                'due_date' => trans('purchasing.due_date_before_document'),
             ]);
         }
 
@@ -244,9 +261,8 @@ final class CreatePurchaseInvoiceAction extends Action
                 'supplier_invoice_date' => $data['supplier_invoice_date'] ?? null,
                 // Due date defaults from the supplier's payment
                 // terms when not entered (Odoo/ERPNext behaviour).
-                'due_date' => $data['due_date'] ?? ($supplier->payment_terms_days > 0
-                    ? CarbonImmutable::today()->addDays($supplier->payment_terms_days)->toDateString()
-                    : null),
+                'due_date' => $dueDate,
+
                 'is_tax_inclusive' => $isTaxInclusive,
                 'total_amount' => $computed['total'],
                 'currency' => $currency,

@@ -6,6 +6,7 @@ import FieldError from "../../../../../Components/FieldError.vue";
 import PrintButton from "../../../../../Components/PrintButton.vue";
 import AppLayout from "../../../../../Layouts/AppLayout.vue";
 import DateField from "../../../../../Components/DateField.vue";
+import { businessToday } from "../../../../../utils/today";
 
 interface Rule {
     id: number;
@@ -27,7 +28,7 @@ const props = defineProps<{
 const form = useForm({
     category: props.categories[0] ?? "supplies",
     rate: props.referenceRates[props.categories[0] ?? "supplies"] ?? "",
-    effective_from: new Date().toISOString().slice(0, 10),
+    effective_from: businessToday(),
     effective_to: "",
     minimum_amount: "300.0000",
 });

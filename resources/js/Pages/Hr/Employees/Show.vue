@@ -7,6 +7,7 @@ import EmptyState from "../../../components/ui/EmptyState.vue";
 import FieldError from "../../../Components/FieldError.vue";
 import { formatDate, money } from "../../../utils/format";
 import DateField from "../../../Components/DateField.vue";
+import { businessToday } from "../../../utils/today";
 
 // Employee statement (HR, Dec 2026): the record, the standing, the
 // month-by-month view and every movement, with one form to add a new
@@ -94,7 +95,7 @@ const props = defineProps<{
 
 const form = useForm({
     type: "advance",
-    transaction_date: new Date().toISOString().slice(0, 10),
+    transaction_date: businessToday(),
     amount: "",
     notes: "",
 });
