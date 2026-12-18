@@ -87,6 +87,8 @@ return [
     'register_terms' => 'أوافق على الشروط وسياسة الخصوصية',
     'register_submit' => 'إنشاء الحساب',
     'register_have_account' => 'لديك حساب بالفعل؟',
+    'login_no_account' => 'ليس لديك حساب؟',
+    'register_cta' => 'أنشئ حسابًا جديدًا',
     'register_code' => 'رمز التحقق',
     'register_code_sent' => 'أرسلنا رمزًا من ٦ أرقام إلى بريدك. أدخله لتأكيد الحساب.',
     'register_code_resent' => 'أرسلنا رمزًا جديدًا إلى بريدك.',

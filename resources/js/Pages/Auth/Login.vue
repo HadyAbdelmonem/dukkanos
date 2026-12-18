@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from "@inertiajs/vue3";
+import { Head, Link, useForm } from "@inertiajs/vue3";
 import { ref } from "vue";
 import { BarChart3, Eye, EyeOff, Lock, ShieldCheck, Wallet } from "lucide-vue-next";
 import ThemeToggle from "../../Components/ThemeToggle.vue";
@@ -208,6 +208,12 @@ function submit(): void {
                             {{ $t("auth.login") }}
                         </button>
                     </form>
+                    <p v-if="!props.shop" class="text-ink-muted mt-5 text-center text-sm">
+                        {{ $t("auth.login_no_account") }}
+                        <Link href="/register" class="text-brand-ink font-semibold hover:underline">
+                            {{ $t("auth.register_cta") }}
+                        </Link>
+                    </p>
                 </div>
             </div>
 

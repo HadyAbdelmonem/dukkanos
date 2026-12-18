@@ -87,6 +87,8 @@ return [
     'register_terms' => 'I agree to the terms and privacy policy',
     'register_submit' => 'Create account',
     'register_have_account' => 'Already have an account?',
+    'login_no_account' => "Don't have an account?",
+    'register_cta' => 'Create a new account',
     'register_code' => 'Verification code',
     'register_code_sent' => 'We sent a 6-digit code to your email. Enter it to confirm the account.',
     'register_code_resent' => 'We sent a new code to your email.',

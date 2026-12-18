@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from "@inertiajs/vue3";
+import { Head, Link, router, useForm } from "@inertiajs/vue3";
 import { ref } from "vue";
 
 // Code entry (18 Dec 2026). The account exists but cannot sign in
@@ -74,6 +74,10 @@ function resend(): void {
                     {{ $t("auth.register_resend") }}
                 </button>
             </form>
+
+            <p class="mt-6 text-sm text-slate-500">
+                <Link href="/login" class="font-medium text-slate-900 underline">{{ $t("auth.back_to_login") }}</Link>
+            </p>
         </div>
     </div>
 </template>
