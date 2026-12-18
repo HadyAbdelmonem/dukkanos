@@ -6,6 +6,7 @@ use App\Modules\Business\Models\Alert;
 use App\Modules\Business\Models\AlertRecipient;
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Services\PermissionService;
+use App\Modules\Business\Support\TrialState;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
@@ -60,6 +61,10 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null,
             ],
+            // Free trial (18 Dec 2026): the banner in the app shell
+            // reads this and nothing else, so it can never disagree
+            // with the read-only gate on the server.
+            'trial' => fn () => TrialState::for($this->currentBusiness($request))->toArray(),
             // Flash messages (F2.1): the layout turns them into toasts.
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
@@ -134,6 +139,18 @@ class HandleInertiaRequests extends Middleware
             now()->addSeconds(60),
             fn (): array => app(PermissionService::class)->permissionsFor($user, $business),
         );
+    }
+
+    /** The business in the route, for the trial banner (18 Dec 2026). */
+    private function currentBusiness(Request $request): ?Business
+    {
+        $businessId = $request->route('business');
+
+        if (! is_numeric($businessId) || $this->shopMismatch($request, $businessId)) {
+            return null;
+        }
+
+        return Business::query()->find((int) $businessId);
     }
 
     private function isSandboxBusiness(Request $request): bool

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Identity\Controllers\AuthController;
+use App\Modules\Identity\Controllers\RegisterController;
 use App\Modules\Identity\Controllers\ProfileController;
 use App\Modules\Identity\Controllers\SessionController;
 use App\Modules\Identity\Controllers\TwoFactorController;
@@ -22,6 +23,15 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
+
+    // Self-service sign-up (18 Dec 2026): the account exists but
+    // cannot sign in until the mailed 6-digit code is entered.
+    Route::get('/register', [RegisterController::class, 'showRegister'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register'])
+        ->middleware('throttle:5,1');
+    Route::get('/verify-email', [RegisterController::class, 'showVerify'])->name('verification.notice');
+    Route::post('/verify-email', [RegisterController::class, 'verify'])->name('verification.verify');
+    Route::post('/verify-email/resend', [RegisterController::class, 'resend'])->name('verification.resend');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
         ->name('password.request');
@@ -95,7 +105,16 @@ Route::middleware(['shop-slug', 'guest'])
         Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
         Route::post('/login', [AuthController::class, 'login']);
 
-        Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
+        // Self-service sign-up (18 Dec 2026): the account exists but
+    // cannot sign in until the mailed 6-digit code is entered.
+    Route::get('/register', [RegisterController::class, 'showRegister'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register'])
+        ->middleware('throttle:5,1');
+    Route::get('/verify-email', [RegisterController::class, 'showVerify'])->name('verification.notice');
+    Route::post('/verify-email', [RegisterController::class, 'verify'])->name('verification.verify');
+    Route::post('/verify-email/resend', [RegisterController::class, 'resend'])->name('verification.resend');
+
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
             ->name('password.request');
         Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
             ->name('password.email')

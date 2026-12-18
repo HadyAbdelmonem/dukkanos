@@ -47,6 +47,7 @@ return [
         'auth.login' => 'تسجيل دخول',
         'auth.login_failed' => 'محاولة دخول فاشلة',
         'auth.login_locked' => 'قفل الدخول مؤقتًا',
+        'auth.login_ip_locked' => 'قفل الدخول من نفس العنوان',
         'auth.login_refused_suspended' => 'رفض الدخول: المحل موقوف',
         'platform.access_denied' => 'محاولة دخول مرفوضة إلى كونسول المنصة',
         'platform.console_viewed' => 'فتح كونسول المنصة',

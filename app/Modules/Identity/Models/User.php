@@ -62,6 +62,10 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_last_verified_at' => 'integer',
             'is_platform_owner' => 'boolean',
+            // Self-service sign-up (18 Dec 2026): the mailed code's
+            // expiry and send time are timestamps, not strings.
+            'email_verification_expires_at' => 'datetime',
+            'email_verification_sent_at' => 'datetime',
         ];
     }
 

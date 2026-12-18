@@ -9,6 +9,7 @@ use App\Modules\Accounting\Actions\GenerateFiscalYearPeriodsAction;
 use App\Modules\Accounting\Actions\SeedDefaultAccountMappingsAction;
 use App\Modules\Accounting\Actions\SeedDefaultChartOfAccountsAction;
 use App\Modules\Business\Models\Business;
+use App\Modules\Business\Support\TrialState;
 use App\Modules\Business\Models\BusinessMember;
 use App\Modules\Business\Models\BusinessSettings;
 use App\Modules\Business\Models\MemberRole;
@@ -50,8 +51,18 @@ final class CreateBusinessAction extends Action
             'base_currency' => 'EGP',
             'timezone' => 'Africa/Cairo',
             'status' => Business::STATUS_ACTIVE,
+            // Self-service sign-up (18 Dec 2026): a shop born through
+            // the wizard gets the 14-day trial. Platform-provisioned
+            // shops pass an explicit value so the console keeps
+            // creating untrialed shops.
+            'trial_ends_at' => $data['trial_ends_at'] ?? now()->addDays(TrialState::TRIAL_DAYS),
             'is_sandbox' => (bool) ($data['is_sandbox'] ?? false),
-            'provisioned_owner_id' => $data['provisioned_owner_id'] ?? null,
+            // The creator owns the shop (18 Dec 2026): self-service
+            // sign-up creates the shop through the wizard with no
+            // platform provisioning, and the console/trial emails
+            // need one owner to name. A provisioned shop still passes
+            // its own owner explicitly.
+            'provisioned_owner_id' => $data['provisioned_owner_id'] ?? $owner->getKey(),
             'subdomain' => ($data['subdomain'] ?? null) ?: Subdomain::generate((string) $data['name']),
         ]);
 

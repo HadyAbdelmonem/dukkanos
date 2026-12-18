@@ -508,7 +508,7 @@ if (! ShopAddress::$registeringPrefixedRoutes) {
 // creation is platform-owner only (Phase 17, F17.9), so the
 // wizard sits behind the `platform` guard too.
 if (! ShopAddress::$registeringPrefixedRoutes) {
-    Route::middleware(['auth', 'two-factor', 'platform'])->group(function (): void {
+    Route::middleware(['auth', 'two-factor'])->group(function (): void {
         Route::get('/setup', [SetupWizardController::class, 'router'])->name('setup.index');
         Route::get('/setup/business', [SetupWizardController::class, 'business'])->name('setup.business');
         Route::post('/setup/business', [SetupWizardController::class, 'storeBusiness'])->name('setup.business.store');

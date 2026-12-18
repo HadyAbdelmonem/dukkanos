@@ -115,6 +115,19 @@ final class LoginAction
         // and a member of a suspended shop is refused even when
         // another of his shops is active. The platform owner may
         // sign in at any address; he lands on the console.
+        // Self-service sign-up (18 Dec 2026): an account whose email
+        // was never confirmed cannot sign in. The message says exactly
+        // what to do, and the verify screen can resend the code.
+        if ($user->email_verified_at === null) {
+            Auth::logout();
+            session()->invalidate();
+            session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'email' => trans('auth.unverified'),
+            ]);
+        }
+
         if ($shop !== null && ! $user->isPlatformOwner()) {
             $refusal = $this->shopRefusal($user, $shop);
 

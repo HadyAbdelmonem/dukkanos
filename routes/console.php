@@ -39,3 +39,8 @@ Schedule::command('einvoice:retry-submissions')->hourly();
 // Login/device history retention (Phase 21, F21.3): 90 days by
 // default, pruned daily. Idempotent.
 Schedule::command('login-history:prune')->daily();
+
+// Trial warnings (18 Dec 2026): the 3-day and last-day emails. Each
+// shop is stamped when its warning goes out, so a doubled or missed
+// 15-minute run never sends a second copy.
+Schedule::command('trials:warn')->everyFifteenMinutes()->withoutOverlapping();

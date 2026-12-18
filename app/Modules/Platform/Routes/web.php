@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Platform\Controllers\PlatformActivityController;
 use App\Modules\Platform\Controllers\PlatformDashboardController;
 use App\Modules\Platform\Controllers\PlatformShopsController;
+use App\Modules\Platform\Controllers\PlatformSubscriptionsController;
 use App\Modules\Platform\Controllers\PlatformUsersController;
 use App\Modules\Platform\Controllers\ShopAddressController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,21 @@ Route::middleware(['auth', 'two-factor', 'platform'])
         // place a slug can change.
         Route::post('/shops/{business}/subdomain', [PlatformShopsController::class, 'renameSubdomain'])
             ->name('shops.subdomain.rename');
+
+        // Subscriptions (18 Dec 2026): paying shops and trial shops,
+        // with activate / suspend / reactivate per row.
+        Route::get('/subscribers', [PlatformSubscriptionsController::class, 'subscribers'])
+            ->name('subscribers.index');
+        Route::get('/trials', [PlatformSubscriptionsController::class, 'trials'])
+            ->name('trials.index');
+        Route::post('/subscriptions/{business}/activate', [PlatformSubscriptionsController::class, 'activate'])
+            ->name('subscriptions.activate');
+        Route::post('/subscriptions/{business}/suspend', [PlatformSubscriptionsController::class, 'suspend'])
+            ->name('subscriptions.suspend');
+        Route::post('/subscriptions/{business}/reactivate', [PlatformSubscriptionsController::class, 'reactivate'])
+            ->name('subscriptions.reactivate');
+        Route::post('/subscriptions/{business}/note', [PlatformSubscriptionsController::class, 'note'])
+            ->name('subscriptions.note');
 
         Route::get('/users', [PlatformUsersController::class, 'index'])->name('users.index');
         Route::get('/activity', [PlatformActivityController::class, 'index'])->name('activity.index');

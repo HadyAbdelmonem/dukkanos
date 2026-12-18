@@ -47,6 +47,7 @@ return [
         'auth.login' => 'Login',
         'auth.login_failed' => 'Failed login attempt',
         'auth.login_locked' => 'Login temporarily locked',
+        'auth.login_ip_locked' => 'Login locked for this IP address',
         'auth.login_refused_suspended' => 'Sign-in refused: shop suspended',
         'platform.access_denied' => 'Refused access to the platform console',
         'platform.console_viewed' => 'Opened the platform console',

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
+import TrialBanner from "../Components/TrialBanner.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from "vue";
 import {
     ArrowLeftRight,
@@ -1090,6 +1091,7 @@ const userInitial = computed(() => (user.value?.name ?? "?").trim().charAt(0).to
             </header>
 
             <main class="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-5 sm:py-6">
+                <TrialBanner class="no-print" />
                 <slot />
             </main>
 

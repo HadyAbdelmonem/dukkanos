@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Modules\Business\Models\Business;
 use App\Modules\Business\Models\BusinessMember;
+use App\Modules\Business\Support\TrialState;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -68,6 +69,25 @@ final class ResolveTenantContext
         // unaffected, which is how the shop gets reactivated.
         if ($business->isSuspended()) {
             abort(403, trans('platform.shop_suspended_message'));
+        }
+
+        // An expired free trial is read-only (18 Dec 2026): writes are
+        // refused with 423 and a clear Arabic message, reads keep
+        // working so the owner still sees their own data and the
+        // banner. Activating the plan in the console clears it. This
+        // is deliberately the gentler of the two options: nothing is
+        // deleted and nothing is locked away.
+        $trial = TrialState::for($business);
+
+        if ($trial->readOnly && ! $request->isMethodSafe()) {
+            // A page write goes back to the form with the Arabic reason
+            // in the app's own toast; an API/JSON caller gets a 423 so
+            // it can tell a refusal from a success.
+            if (! $request->expectsJson()) {
+                return back()->with('error', trans('subscriptions.trial_expired_readonly'));
+            }
+
+            abort(423, trans('subscriptions.trial_expired_readonly'));
         }
 
         $this->context->set($business);
