@@ -1,0 +1,1 @@
+function e(e,t){return e.is_template?t(`roles.templates.${e.template}`):e.name}export{e as t};

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from "@inertiajs/vue3";
+import LegalFooter from "../../Components/LegalFooter.vue";
 import { ref } from "vue";
 
 // Code entry (18 Dec 2026). The account exists but cannot sign in
@@ -78,6 +79,8 @@ function resend(): void {
             <p class="mt-6 text-sm text-slate-500">
                 <Link href="/login" class="font-medium text-slate-900 underline">{{ $t("auth.back_to_login") }}</Link>
             </p>
+
+            <LegalFooter />
         </div>
     </div>
 </template>

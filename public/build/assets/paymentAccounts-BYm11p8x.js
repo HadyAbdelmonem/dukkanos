@@ -1,0 +1,1 @@
+var e={cash:`cashbox`,instapay:`instapay`,vodafone_cash:`vodafone_cash`,bank:`bank`,bank_transfer:`bank`,wallet:`wallet`,card:`card_clearing`};function t(t){return t?e[t]:void 0}function n(e,n){let r=t(n);return r===void 0?null:e.find(e=>e.type===r)??null}function r(e,t){return Number.isFinite(e)&&e>0&&e<=t+.005}export{r as n,n as r,t};

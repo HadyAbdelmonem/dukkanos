@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from "@inertiajs/vue3";
+import LegalFooter from "../../Components/LegalFooter.vue";
 
 // Public sign-up (18 Dec 2026). One card, no marketing panel: the
 // person arriving here wants an account, not a tour. The server
@@ -90,7 +91,16 @@ function submit(): void {
 
                 <label class="flex items-start gap-2 text-sm text-slate-600">
                     <input v-model="form.terms" type="checkbox" class="mt-0.5 rounded border-slate-300" />
-                    <span>{{ $t("auth.register_terms") }}</span>
+                    <span>
+                        {{ $t("auth.register_terms_prefix") }}
+                        <Link href="/terms" class="font-medium text-slate-900 underline">
+                            {{ $t("auth.terms_link") }}
+                        </Link>
+                        {{ $t("auth.terms_join") }}
+                        <Link href="/privacy" class="font-medium text-slate-900 underline">
+                            {{ $t("auth.privacy_link") }}
+                        </Link>
+                    </span>
                 </label>
                 <p v-if="form.errors.terms" class="text-xs text-red-600">{{ form.errors.terms }}</p>
 
@@ -107,6 +117,8 @@ function submit(): void {
                 {{ $t("auth.register_have_account") }}
                 <Link href="/login" class="font-medium text-slate-900 underline">{{ $t("auth.login") }}</Link>
             </p>
+
+            <LegalFooter />
         </div>
     </div>
 </template>

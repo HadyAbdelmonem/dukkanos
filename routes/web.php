@@ -29,6 +29,12 @@ Route::middleware(['auth', 'two-factor'])->group(function (): void {
         ->name('help.manual');
 });
 
+// Legal pages (18 Dec 2026): public, reachable before sign-up. The
+// consent box on /register links to both, and every signed-out screen
+// carries them in its footer.
+Route::get('/terms', fn () => Inertia::render('Legal/Terms'))->name('terms');
+Route::get('/privacy', fn () => Inertia::render('Legal/Privacy'))->name('privacy');
+
 Route::get('/health', HealthController::class)->name('health');
 
 // PWA icons (F12.5): rendered on demand with GD and cached on the public

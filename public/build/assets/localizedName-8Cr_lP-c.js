@@ -1,0 +1,1 @@
+function e(){return typeof document<`u`&&document.documentElement.lang===`en`?`en`:`ar`}function t(t,n=e()){return t?n===`en`&&t.name_en?t.name_en:t.name_ar??t.name??t.name_en??``:``}export{t};

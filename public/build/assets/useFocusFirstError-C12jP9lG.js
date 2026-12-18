@@ -1,0 +1,1 @@
+function e(){function e(e){for(let t of Object.keys(e)){let e=[document.getElementById(t),document.getElementById(t.split(`.`)[0]),document.querySelector(`[name="${t}"]`)].find(e=>e!==null);if(e){e.focus();return}}}return{focusFirstError:e}}export{e as t};

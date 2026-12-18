@@ -1,0 +1,1 @@
+import{$ as e,D as t,N as n,O as r,z as i}from"./app-y3sIFtNM.js";var a={key:0,class:`mt-1 text-sm text-red-600`,role:`alert`},o=n({__name:`FieldError`,props:{message:{}},setup(n){return(o,s)=>n.message?(i(),r(`p`,a,e(n.message),1)):t(``,!0)}});export{o as t};

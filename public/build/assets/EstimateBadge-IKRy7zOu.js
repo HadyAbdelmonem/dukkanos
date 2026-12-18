@@ -1,0 +1,1 @@
+import{$ as e,N as t,O as n,z as r}from"./app-y3sIFtNM.js";var i=[`title`],a=t({__name:`EstimateBadge`,props:{reason:{}},setup(t){return(a,o)=>(r(),n(`span`,{title:t.reason,class:`inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200`},e(a.$t(`estimates.badge`)),9,i))}});export{a as t};
