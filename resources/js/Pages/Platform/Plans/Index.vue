@@ -103,6 +103,7 @@ function priceLabel(price: string | null): string {
                         min="1"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <p class="mt-1 text-xs text-slate-500">{{ $t("plans.max_branches_hint") }}</p>
                     <p v-if="row.form.errors.max_branches" class="mt-1 text-sm text-red-600">
                         {{ row.form.errors.max_branches }}
                     </p>
@@ -194,6 +195,7 @@ function priceLabel(price: string | null): string {
                         min="1"
                         class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                    <p class="mt-1 text-xs text-slate-500">{{ $t("plans.max_branches_hint") }}</p>
                 </div>
                 <div>
                     <label for="new_plan_employees" class="block text-sm font-medium text-slate-700">

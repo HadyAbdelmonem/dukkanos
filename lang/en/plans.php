@@ -8,6 +8,7 @@ return [
 
     'name' => 'Plan name',
     'max_branches' => 'Branches',
+    'max_branches_hint' => 'Display only: the branch count is not enforced on a shop yet, and the plan limits employees only.',
     'max_employees' => 'Employees',
     'max_employees_hint' => 'Employees other than the owner.',
     'monthly_price' => 'Monthly price (EGP)',
