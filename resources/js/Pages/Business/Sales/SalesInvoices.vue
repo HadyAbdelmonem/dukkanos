@@ -275,7 +275,7 @@ const customerFilterId = ref<number | null>(
                             <td v-if="props.canViewProfit" class="px-4 py-2">
                                 {{ invoice.profit ? money(invoice.profit.profit) : "—" }}
                             </td>
-                            <td class="max-w-40 truncate px-4 py-2" :title="invoice.notes ?? ''">
+                            <td class="max-w-28 truncate px-4 py-2" :title="invoice.notes ?? ''">
                                 {{ invoice.notes ?? "—" }}
                             </td>
                             <td class="px-4 py-2">{{ $datetime(dateTime(invoice.created_at)) }}</td>
