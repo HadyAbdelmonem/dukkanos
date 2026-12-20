@@ -200,6 +200,20 @@ final class PostingService
             ]);
         }
 
+        // A zero-value entry — every line carrying neither side — is
+        // legitimate: the inventory actions post one when a movement has no
+        // value because the item has no cost yet. The movement still lands and
+        // the entry balances at zero. Any other entry must give every line
+        // exactly one side.
+        $zeroValueEntry = true;
+
+        foreach ($lines as $line) {
+            if (! BigDecimal::of($line['debit'])->isZero() || ! BigDecimal::of($line['credit'])->isZero()) {
+                $zeroValueEntry = false;
+                break;
+            }
+        }
+
         // One side per line, and the base sums must
         // balance exactly after half-up rounding.
         $baseDebitTotal = BigDecimal::zero();
@@ -219,7 +233,7 @@ final class PostingService
             $debitSet = $debit->isPositive();
             $creditSet = $credit->isPositive();
 
-            if ($debitSet === $creditSet) {
+            if ($debitSet === $creditSet && ! ($zeroValueEntry && ! $debitSet)) {
                 throw ValidationException::withMessages([
                     'lines' => trans('accounting.journal_invalid_side'),
                 ]);
