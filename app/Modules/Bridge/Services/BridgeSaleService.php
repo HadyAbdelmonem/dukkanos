@@ -13,13 +13,10 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Services\StockAvailabilityService;
 use App\Modules\Inventory\Support\StockBalanceLocker;
-use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Parties\Models\Customer;
-use App\Modules\Sales\Actions\ConfirmSalesOrderAction;
-use App\Modules\Sales\Actions\CreateSalesReturnAction;
-use App\Modules\Sales\Actions\CreateSalesOrderAction;
-use App\Modules\Sales\Actions\FulfillSalesOrderAction;
-use App\Modules\Sales\Actions\PostSalesReturnAction;
+use App\Modules\Sales\Actions\CancelSalesInvoiceAction;
+use App\Modules\Sales\Actions\CheckoutSaleAction;
+use App\Modules\Sales\Actions\CreateSalesInvoiceAction;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,14 +27,9 @@ use Throwable;
  *
  * The website's reference is the idempotency key: the same reference returns
  * the stored receipt and never sells a second unit. Everything else goes
- * through the existing Sales actions, in the order the app itself uses for a
- * counter sale that is tracked as an order: CreateSalesOrderAction (draft) ->
- * ConfirmSalesOrderAction (reserves the units) -> FulfillSalesOrderAction
- * (posts the invoice from the order and consumes the reservations). The sale
- * therefore posts exactly like a shop sale — the same stock movements, the
- * same journals, the same negative-stock guard — and the invoice hangs off
- * the sales order through sales_invoices.sales_order_id, which is the link
- * the app's own fulfillment writes.
+ * through the existing Sales actions (CreateSalesInvoiceAction ->
+ * CheckoutSaleAction), so a website sale is posted exactly like a shop sale:
+ * the same stock movements, the same journals, the same negative-stock guard.
  */
 final class BridgeSaleService
 {
@@ -142,9 +134,10 @@ final class BridgeSaleService
                     }
                 }
 
-                $order = app(CreateSalesOrderAction::class)($business, [
+                $draft = app(CreateSalesInvoiceAction::class)($business, [
                     'customer_id' => $this->storeCustomer($business)->id,
                     'warehouse_id' => $warehouseId,
+                    'payment_type' => 'credit',
                     'notes' => 'طلب من الموقع — '.$reference,
                     'lines' => array_map(fn (array $line) => [
                         'product_id' => $line['product_id'],
@@ -152,21 +145,12 @@ final class BridgeSaleService
                     ], $resolved),
                 ], $actor);
 
-                // Confirmation is what reserves the units (F6.8); the
-                // reservation is not a movement, so the sale still deducts
-                // once — at fulfillment, when the invoice posts.
-                app(ConfirmSalesOrderAction::class)($business, $order, $actor);
-
-                $order = $order->fresh('lines');
-
-                return app(FulfillSalesOrderAction::class)($business, $order, [
-                    'warehouse_id' => $warehouseId,
+                $checkout = app(CheckoutSaleAction::class)($business, $draft, [
                     'idempotency_key' => $reference,
-                    'lines' => $order->lines->map(fn ($line) => [
-                        'sales_order_line_id' => (int) $line->getKey(),
-                        'unit_quantity' => (string) $line->unit_quantity,
-                    ])->all(),
+                    'notes' => 'Website order '.$reference,
                 ], $actor);
+
+                return $checkout['invoice'];
             });
         } catch (ValidationException $e) {
             $message = (string) (collect($e->errors())->flatten()->first() ?: 'تم رفض الطلب');
@@ -180,10 +164,6 @@ final class BridgeSaleService
             'invoice_id' => (int) $invoice->getKey(),
             'document_number' => (string) $invoice->document_number,
             'total' => (string) $invoice->total_amount,
-            'sales_order_id' => $invoice->sales_order_id !== null ? (int) $invoice->sales_order_id : null,
-            'sales_order_number' => $invoice->sales_order_id !== null
-                ? \App\Modules\Sales\Models\SalesOrder::query()->whereKey((int) $invoice->sales_order_id)->value('document_number')
-                : null,
         ]);
 
         return $this->receiptResponse($receipt, false);
@@ -221,7 +201,7 @@ final class BridgeSaleService
             return ['ok' => true, 'released' => true];
         }
 
-        $invoice = SalesInvoice::query()
+        $invoice = \App\Modules\Sales\Models\SalesInvoice::query()
             ->where('business_id', (int) $business->getKey())
             ->find($invoiceId);
 
@@ -229,11 +209,7 @@ final class BridgeSaleService
             return ['ok' => false, 'error' => 'no_invoice'];
         }
 
-        // Dukkan refuses to cancel an invoice that came from fulfilling a sales
-        // order: its own rule is a return. So the release posts a full sales
-        // return against the invoice, restocking the same lines and quantities,
-        // which is what puts the units back and reverses the sale in the books.
-        if ($invoice->status !== SalesInvoice::STATUS_POSTED) {
+        if ($invoice->status !== \App\Modules\Sales\Models\SalesInvoice::STATUS_POSTED) {
             return ['ok' => true, 'released' => false, 'reason' => 'invoice_'.$invoice->status, 'invoice_id' => $invoiceId];
         }
 
@@ -242,51 +218,22 @@ final class BridgeSaleService
             return ['ok' => false, 'error' => 'no_actor'];
         }
 
+        // A bridge sale is a plain invoice, not an order fulfillment, so the
+        // app allows the ordinary cancel: it reverses the sale and puts the
+        // units back on the same warehouse.
         try {
-            $salesReturn = DB::transaction(function () use ($business, $invoice, $actor, $reference) {
-                $invoice->loadMissing('lines');
-
-                $created = app(CreateSalesReturnAction::class)($business, $invoice, [
-                    'customer_id' => (int) $invoice->customer_id,
-                    'warehouse_id' => (int) $invoice->warehouse_id,
-                    'disposition' => 'restock',
-                    'reason' => 'إلغاء طلب الموقع — '.$reference,
-                    'lines' => $invoice->lines->map(fn ($line) => [
-                        'sales_invoice_line_id' => (int) $line->getKey(),
-                        'product_id' => (int) $line->product_id,
-                        'unit_quantity' => (string) $line->unit_quantity,
-                    ])->all(),
-                ], $actor);
-
-                // 'credit', not 'offset': the app refuses to offset a return
-                // against the very invoice it was created from, and a website
-                // order's customer is the shared store account, so the value
-                // lands there as credit rather than being refunded in cash.
-                return app(PostSalesReturnAction::class)($business, $created, [
-                    'settlement' => 'credit',
-                    'notes' => 'Website order cancelled '.$reference,
-                ], $actor);
-            });
+            DB::transaction(fn () => app(CancelSalesInvoiceAction::class)($business, $invoice, [
+                'reason' => 'إلغاء طلب الموقع — '.$reference,
+            ], $actor));
         } catch (ValidationException $e) {
-            return ['ok' => false, 'error' => 'refused', 'message' => (string) (collect($e->errors())->flatten()->first() ?: 'تم رفض الإرجاع')];
+            return ['ok' => false, 'error' => 'refused', 'message' => (string) (collect($e->errors())->flatten()->first() ?: 'تم رفض الإلغاء')];
         } catch (Throwable $e) {
             return ['ok' => false, 'error' => 'error', 'message' => $e->getMessage()];
         }
 
-        $receipt->forceFill([
-            'status' => 'released',
-            'result' => array_merge((array) ($receipt->result ?? []), [
-                'sales_return_id' => (int) $salesReturn->getKey(),
-                'sales_return_number' => (string) $salesReturn->document_number,
-            ]),
-        ])->save();
+        $receipt->forceFill(['status' => 'released'])->save();
 
-        return [
-            'ok' => true,
-            'released' => true,
-            'invoice_id' => $invoiceId,
-            'sales_return' => (string) $salesReturn->document_number,
-        ];
+        return ['ok' => true, 'released' => true, 'invoice_id' => $invoiceId, 'invoice_cancelled' => true];
     }
 
     /**
