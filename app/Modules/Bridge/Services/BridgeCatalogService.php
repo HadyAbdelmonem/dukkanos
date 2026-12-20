@@ -33,6 +33,11 @@ final class BridgeCatalogService
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
             ->leftJoin('categories as pc', 'pc.id', '=', 'c.parent_id')
             ->where('p.business_id', $businessId)
+            // Only live products reach the shop. An archived product is one
+            // the shop owner retired: publishing it would put a product back
+            // on the website that was taken off sale in the books (QA-AUDIT-TEMP,
+            // archived 12 Dec 2026, kept reappearing on the site on every pull).
+            ->where('p.status', 'active')
             ->orderBy('p.id')
             ->get([
                 'p.id', 'p.sku', 'p.name_ar', 'p.name_en', 'p.barcode', 'p.status',
