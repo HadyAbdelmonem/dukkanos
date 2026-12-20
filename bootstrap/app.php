@@ -25,10 +25,23 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // The ETA e-invoice webhook is a machine-to-machine POST with
-        // no session/CSRF token — its HMAC signature is the
-        // authentication (EinvoiceWebhookController).
-        $middleware->validateCsrfTokens(except: ['einvoice/webhooks/*']);
+        // Machine-to-machine POSTs carry no session and no CSRF token:
+        // the ETA e-invoice webhook is authenticated by its HMAC
+        // signature (EinvoiceWebhookController), and every shop-bridge
+        // call by the X-Bridge-Key header (VerifyBridgeKey).
+        //
+        // The bridge prefix is listed here as well as on the routes
+        // themselves (withoutMiddleware in the Bridge module). The
+        // route-level exclusion is what the module documents, but it is
+        // not enough on its own: with routes cached, or a route file
+        // rebuilt outside the module, POST /api/bridge/sell answered 419
+        // «CSRF token mismatch» before VerifyBridgeKey ever ran, so no
+        // website sale reached DukkanOS (20 Dec 2026). Path-scoped, so
+        // nothing outside /api/bridge/* is loosened.
+        $middleware->validateCsrfTokens(except: [
+            'einvoice/webhooks/*',
+            'api/bridge/*',
+        ]);
 
         // Two-factor enforcement on protected routes (F2.2).
         $middleware->alias([
